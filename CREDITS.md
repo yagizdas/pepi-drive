@@ -395,3 +395,6 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [346905](https://freesound.org/s/346905/) | Revolver calibre 38 - dois disparos | reishugo | CC0 1.0 | gun_snub |
 | [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus | CC0 1.0 | gun_rifle |
 | [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath | CC0 1.0 | gun_pistol |
+
+## Surface pictures (src/tex)
+Cut down and adjusted from CC0 materials by ambientCG (ambientcg.com): Ground031, Ground097, Ground105, Asphalt031, Concrete034, Fabric061, Wood057, Metal021, Metal022, PaintedMetal012, Rust009.
