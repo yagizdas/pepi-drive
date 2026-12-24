@@ -386,3 +386,12 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [431893](https://freesound.org/s/431893/) | Walking on dust.wav | JanIsAGuy | CC0 1.0 | step_sand |
 | [431902](https://freesound.org/s/431902/) | Footsteps on concrete | callumgrgbrrgbrvb | CC0 1.0 | step_road |
 | [433584](https://freesound.org/s/433584/) | Car Starting and Accelerating | jacklmurr27 | CC0 1.0 | engine_catch |
+| [49513](https://freesound.org/s/49513/) | 405Win.wav | Jon285 | CC0 1.0 | gun_long |
+| [149177](https://freesound.org/s/149177/) | shot and reload | deathnsorrow | CC0 1.0 | gun_load |
+| [151065](https://freesound.org/s/151065/) | Beretta M9 Shot | vabadus | CC0 1.0 | gun_pistol |
+| [159704](https://freesound.org/s/159704/) | Bryco Arms Model 38 - 1 shot, then dryfire | AnthonyChan0 | CC0 1.0 | gun_dry |
+| [162398](https://freesound.org/s/162398/) | M16 Single Shot 1.flac | qubodup | CC0 1.0 | gun_carbine |
+| [257875](https://freesound.org/s/257875/) | mp40 1 shot.wav | eCo77 | CC0 1.0 | gun_sewing |
+| [346905](https://freesound.org/s/346905/) | Revolver calibre 38 - dois disparos | reishugo | CC0 1.0 | gun_snub |
+| [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus | CC0 1.0 | gun_rifle |
+| [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath | CC0 1.0 | gun_pistol |
