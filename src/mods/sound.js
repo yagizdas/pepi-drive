@@ -407,7 +407,7 @@ export function cook(key) {                                           // one-sho
 
 /* ================================ ears ================================ */
 const ear = new T.Vector3(), iq = new T.Quaternion(), v = new T.Vector3(), w = new T.Vector3(), w2 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
-const cab = { e: null, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; let vol = .85, chans = [], turn = 0, master, dry, air;
+const cab = { e: null, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; const mix = { music: 1, engine: 1, weather: 1, other: 1 }, MOTOR = /^engine|^fan_belt|starter|stall|backfire|misfire|^crank/, mixOf = n => MOTOR.test(n) ? mix.engine : mix.other; let vol = .85, chans = [], turn = 0, master, dry, air;
 function wake() {
   if (live) { if (live.state !== 'running') live.resume().catch(() => {}); return live; }
   try { live = new AudioContext({ latencyHint: 'interactive' }); } catch { return null; } wire(live); return live;
@@ -434,7 +434,7 @@ const lastAt = {}, crowd = {}; let played = 0, dropped = 0;
 function play(name, pos = null, gain = 1, pitch = 1) {
   G.sfx?.log?.push([name, +gain.toFixed(2), +pitch.toFixed(2)]);     // tests listen here
   if (!live || live.state !== 'running' || !(gain > 0)) return; const f = find(name), d = SHOT[f.name]; if (!d) return dab(f, pos, gain, pitch);
-  const t = live.currentTime; if (hear(pos, d.reach).a * gain * d.loud < .0012 || t - (lastAt[f.name] ?? -9) < .035 || (crowd[f.name] || 0) > 5) return; lastAt[f.name] = t;
+  gain *= mixOf(f.name); const t = live.currentTime; if (hear(pos, d.reach).a * gain * d.loud < .0012 || t - (lastAt[f.name] ?? -9) < .035 || (crowd[f.name] || 0) > 5) return; lastAt[f.name] = t;
   const e = bank.get(f.name), p = pos ? new T.Vector3().copy(pos) : null; if (e) start(f, d, e, p, gain, pitch); else cook(f.name).then(e => { if (live.currentTime - t < .6) start(f, d, e, p, gain, pitch); }, () => {});
 }
 function start(f, d, e, pos, gain, pitch) {
@@ -448,7 +448,7 @@ function sfxLoop(name, where) {
   const me = { name: f.name, asked: name, L, s, pos: new T.Vector3(), at: false, on: null, loud: 0, cut: 19000, g: new Float32Array(n), r: new Float32Array(n).fill(1), where: typeof where === 'function' ? where : () => where, set(o) { Object.assign(s, o); return me; }, stop() { hush(me); loops.delete(me); } }; loops.add(me); return me;
 }
 function hush(l) { const o = l.on; if (!o) return; l.on = null; const t = live.currentTime; for (const x of o.src) if (x) { x.g.gain.cancelScheduledValues(t); x.g.gain.setTargetAtTime(0, t, .03); try { x.n.stop(t + .2); } catch {} } if (o.ch.busy === o) o.ch.busy = null; }
-function sing(l) { const ch = channel(l.s.vol, true); if (!ch) return; const o = l.on = { ch, src: [], cut() { hush(l); } }; ch.busy = o; aim(ch, l.at ? l.pos : null, l.L.reach, l.s.vol, l.cut, true); }
+function sing(l) { const vol = l.s.vol * mixOf(l.name), ch = channel(vol, true); if (!ch) return; const o = l.on = { ch, src: [], cut() { hush(l); } }; ch.busy = o; aim(ch, l.at ? l.pos : null, l.L.reach, vol, l.cut, true); }
 function feed(l) {                                                    // keep the running tracks in step with what was set
   const o = l.on, t = live.currentTime; for (let i = 0; i < l.L.parts.length; i++) {
     const want = l.g[i] > .004; let x = o.src[i]; if (want && !x) { const e = bank.get('@' + l.L.parts[i]); if (!e) { cook('@' + l.L.parts[i]); continue; } const n = live.createBufferSource(), g = live.createGain(); n.buffer = e.buf; n.loop = true; g.gain.value = 0; n.connect(g).connect(o.ch.g); n.playbackRate.value = clamp(l.r[i], .1, 6); n.start(t, Math.random() * e.len); x = o.src[i] = { n, g, quiet: 0 }; }
@@ -456,15 +456,15 @@ function feed(l) {                                                    // keep th
   }
 }
 const order = []; function runLoops() {
-  order.length = 0; for (const l of loops) { let p = null; try { p = l.where(); } catch { p = null; } l.at = !!p; if (p) l.pos.copy(p); l.cut = l.L.mix(l.s, l.g, l.r); let m = 0; for (const x of l.g) m = max(m, x); l.loud = hear(l.at ? l.pos : null, l.L.reach).a * max(0, l.s.vol) * m * (l.on ? 1.25 : 1); order.push(l); }
-  order.sort((a, b) => b.loud - a.loud); for (let i = order.length; i--;) if (order[i].on && (order[i].loud < .006 || i > 12)) hush(order[i]); for (let i = 0; i < order.length; i++) { const l = order[i]; if (l.loud >= .006 && i < 13 && !l.on) sing(l); if (l.on) { feed(l); aim(l.on.ch, l.at ? l.pos : null, l.L.reach, l.s.vol, l.cut); } }
+  order.length = 0; for (const l of loops) { let p = null; try { p = l.where(); } catch { p = null; } l.at = !!p; if (p) l.pos.copy(p); l.cut = l.L.mix(l.s, l.g, l.r); let m = 0; for (const x of l.g) m = max(m, x); l.loud = hear(l.at ? l.pos : null, l.L.reach).a * max(0, l.s.vol) * mixOf(l.name) * m * (l.on ? 1.25 : 1); order.push(l); }
+  order.sort((a, b) => b.loud - a.loud); for (let i = order.length; i--;) if (order[i].on && (order[i].loud < .006 || i > 12)) hush(order[i]); for (let i = 0; i < order.length; i++) { const l = order[i]; if (l.loud >= .006 && i < 13 && !l.on) sing(l); if (l.on) { feed(l); aim(l.on.ch, l.at ? l.pos : null, l.L.reach, l.s.vol * mixOf(l.name), l.cut); } }
 }
 
 /* ================================ the world around you ================================ */
 // A bed is a wide loop without a place: wind, rain, insects.
 function bed(name, gain, cut = 19000, rate = 1) {
   let b = beds[name]; if (!b) { if (gain < .003) return; const e = bank.get('@' + name); if (!e) { cook('@' + name); return; } const g = live.createGain(), lp = live.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .2; g.gain.value = 0; lp.connect(g).connect(master); const src = [-.8, .8].map((x, i) => { const n = live.createBufferSource(), p = live.createStereoPanner(); n.buffer = e.buf; n.loop = true; p.pan.value = x; n.connect(p).connect(lp); n.start(0, (i * .47 + .1) * e.len); return n; }); b = beds[name] = { g, lp, src, still: 0 }; }
-  const t = live.currentTime; setP(b.g.gain, gain * .72, t, .18); setP(b.lp.frequency, clamp(cut, 80, 19000), t, .15); for (const n of b.src) setP(n.playbackRate, rate, t, .2); b.still = gain < .003 ? b.still + 1 : 0; if (b.still > 240) { for (const n of b.src) try { n.stop(); } catch {} b.g.disconnect(); delete beds[name]; }
+  const t = live.currentTime; setP(b.g.gain, gain * .72 * mix.weather, t, .18); setP(b.lp.frequency, clamp(cut, 80, 19000), t, .15); for (const n of b.src) setP(n.playbackRate, rate, t, .2); b.still = gain < .003 ? b.still + 1 : 0; if (b.still > 240) { for (const n of b.src) try { n.stop(); } catch {} b.g.disconnect(); delete beds[name]; }
 }
 const speedOf = e => e?.sv ? e.sv.length() : 0, ajar = d => { const s = d.state || {}; return clamp(+(s.open ?? s.swing ?? s.ajar ?? 0) || 0); }, WALL = /^(door|window|windscreen|canopy)/;
 function cabin() {                                                    // how shut in are you, and what is over your head
@@ -579,10 +579,11 @@ function radio(dt) {
   const t = live.currentTime, st = LIVE[min(LIVE.length - 1, floor(clamp(RD.tune) * LIVE.length))], loud = clamp(RD.volume); if (st !== want) { want = st; wantFor = 0; } wantFor += dt;
   if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.on && !cur.el.paused) cur.quiet = 0; else if ((cur.quiet = (cur.quiet || 0) + dt) > 8) { cur.quiet = 0; cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
   RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; setP(cur.g.gain, cur.on ? 1 : 0, t, .1);
-  const h = hear(at, 2.2), mine = own(at) > 0; setP(box.out.gain, (mine ? 1 : h.a) * loud * .975 * (G.paused ? 0 : vol), t, .06); setP(box.dim.frequency, mine ? 20000 : clamp(h.f, 300, 20000), t, .06);
+  const h = hear(at, 2.2), mine = own(at) > 0; setP(box.out.gain, (mine ? 1 : h.a) * loud * .975 * (G.paused ? 0 : vol * mix.music), t, .06); setP(box.dim.frequency, mine ? 20000 : clamp(h.f, 300, 20000), t, .06);
   if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, .1 + loud * .5, e || 'radio'); }
 }
 
 /* ================================ what the others call ================================ */
-G.sfx = { play, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; },
-  studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };
+G.sfx = { play, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
+ 
+  studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, radio: () => box?.out.gain.value ?? 0, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };
