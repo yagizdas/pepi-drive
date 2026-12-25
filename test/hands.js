@@ -1,0 +1,9 @@
+// Close looks at the bare hands: at rest, reaching, holding, pulling, on the wheel, and every repair tool on a sheet.   node test/shot.mjs test/hands.js outdir
+const { G } = P, T = G.T, me = G.me; await wait(1500); await shot('hands-rest');
+const put = (k, d = 1.2) => P.spawn(k, { pos: [me.eye.x + me.dir.x * d, me.eye.y - .1, me.eye.z + me.dir.z * d] });
+for (const k of ['jerrycan', 'wrench', 'tinbeans', 'suitcase']) { const e = put(k); await wait(120); P.grab(me, e); await wait(900); await shot('hands-' + k); P.drop(me); P.remove(e); await wait(100); }
+const car = [...G.ents.values()].find(e => e.state.starter); P.sit(me, car, 0); me.pitch = .5; await wait(1200); await shot('hands-wheel'); me.seat = null;
+/* every tool on one sheet */
+const S = new T.Scene(), c = new T.PerspectiveCamera(35, 16 / 9, .1, 60); c.position.z = 13; S.add(new T.HemisphereLight('#fff', '#b89a80', 1.6)); const l = new T.DirectionalLight('#fff', 2.6); l.position.set(-3, 5, 6); S.add(l); S.background = new T.Color('#5d6468');
+const L = ['hand', 'putty', 'fist', 'brush', 'wrench', 'bar', 'hammer', 'emery', 'sponge', 'plug', 'rag'], A = P.tools; L.forEach((k, i) => { const m = A[k](); m.position.set(-5.6 + i % 4 * 3.4, 2.4 - Math.floor(i / 4) * 2.7, 0); S.add(m); }); const pair = [0, 1].map(i => { const m = P.makePerson(i); m.root.scale.setScalar(2.2); m.root.position.set(4.6 + i * 1.7, -3.9, 0); S.add(m.root); return m; });
+G.paused = true; const r = G.renderer.render.bind(G.renderer); r(S, c); const cv = G.renderer.domElement; await new Promise(ok => { const f = n => { G.renderer.setRenderTarget(null); r(S, c); n ? requestAnimationFrame(() => f(n - 1)) : ok(); }; f(5); }); const u = (r(S, c), cv.toDataURL()); const im = new Image(); im.src = u; im.style.cssText = 'position:fixed;inset:0;width:100%;z-index:99'; document.body.append(im); await wait(300); await shot('hands-tools'); return { car: car.state.body };

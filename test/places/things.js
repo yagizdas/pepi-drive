@@ -1,0 +1,13 @@
+// Stand in front of every machine in every place, look at it and press E with the real keys. Prints what changed and what came out.
+const res = {}, done = new Set(), pl = G.me; day(.45); const kinds = {}; const born = []; P.on('spawn', e => born.push(e.kind)); const err = [];
+const use = async (e, hold = 200, aimY = null) => {
+  const f = V(0, 0, 1).applyQuaternion(e.q), box = new T.Box3().setFromObject(e.mesh), c = box.getCenter(V()); const from = V(e.p.x, 0, e.p.z).addScaledVector(f, 1.35); from.y = Math.min(e.p.y, G.height(e.p.x + G.origin.x, e.p.z + G.origin.z) + (e.state.t === 'beacon' || e.state.t === 'telescope' ? 9 : .2)) + .95; if (e.state.t === 'telescope') from.y = e.p.y + .95; pl.pos.copy(from); pl.vel.set(0, 0, 0); pl.body.setTranslation(from, true); await wait(150);
+  let ok = false; for (const h of aimY !== null ? [aimY] : [c.y - e.p.y, 1.35, 1.1, .8, .5, 1.6]) { const t = V(e.p.x, e.p.y + h, e.p.z).sub(pl.eye); pl.yaw = Math.atan2(t.x, t.z); pl.pitch = Math.atan2(-t.y, Math.hypot(t.x, t.z)); await wait(120); if (pl.look?.e === e) { ok = round(h); break; } }
+  if (ok === false) return { looked: pl.look?.e?.kind || null }; const s0 = JSON.stringify(e.state); born.length = 0; press('KeyE', true); await wait(hold); press('KeyE', false); const list = P.G.hud?.shown; await wait(2600); const s1 = e.gone ? 'gone' : JSON.stringify(e.state); return { ok, changed: s0 !== s1, born: [...new Set(born)].join(' ') };
+};
+for (const [id, l] of [...Object.entries(G.places.BUILDINGS), ...Object.entries(G.places.EVENTS)]) { let p = first(id, 200); if (!p) continue; await warp(p.z - 20, 100); p = G.places.live.get(p.id); if (!p || !p.b.things.some(t => !done.has(t.t + (t.state.style || '')))) continue; stand(p, 0, p.def.off - 3, [0, 1, 0]); G.places.now(); await wait(250);
+  for (const e of [...p.ents]) { if (e.kind !== 'place_thing') continue; const k = e.state.t + (e.state.style || ''); if (done.has(k)) continue; done.add(k); const hold = { relic: 1500, vaultdoor: 3000 }[e.state.t] || 200;
+    if (e.state.t === 'pump') { const c = P.spawn('jerrycan', { pos: [e.p.x, e.p.y + 1, e.p.z + 1], state: { tank: { cap: 20, mix: {} } } }); const r = await use(e, hold); await wait(1500); res[id + '.' + k] = { ...r, can: JSON.stringify(c.state.tank.mix), left: JSON.stringify(e.state.tank.mix), d: round(c.p.distanceTo(e.p)) }; P.remove(c); continue; }
+    if (e.state.t === 'toll') { const c = P.spawn('boot', { pos: [e.p.x, e.p.y + 1, e.p.z + 1] }); pl.pos.set(e.p.x, e.p.y + 1, e.p.z + 1.4); await wait(100); P.grab(pl, c); res[id + '.' + k] = await use(e, hold); if (pl.held) P.drop(pl); continue; }
+    res[id + '.' + k] = await use(e, hold); }
+} return Object.fromEntries(Object.entries(res).map(([k, v]) => [k, JSON.stringify(v)]));

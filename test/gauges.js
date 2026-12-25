@@ -1,0 +1,6 @@
+// The bars, fine and in trouble, and the distance bar while driving.   node test/shot.mjs test/gauges.js outdir
+const { G } = P, me = G.me, out = {}, read = () => document.getElementById('gauges').innerText.replace(/\s*\n\s*/g, ' | '); await wait(3000); out.start = read(); await shot('gauges-start');
+Object.assign(me.needs, { food: 20, water: 5, rest: 40, pee: 80, poop: 95 }); me.hp = 12; await wait(700); out.trouble = read(); out.classes = [...document.querySelectorAll('#gauges .row div')].map(n => n.className.trim()).join(','); await shot('gauges-trouble'); Object.assign(me.needs, { food: 90, water: 90, rest: 90, pee: 5, poop: 5 }); me.hp = 100;
+const car = [...G.ents.values()].find(e => e.state.starter), at = (d, v) => { G.edgeTest.z = car.p.z + G.origin.z + d; };
+const z = G.edge.z; P.sit(me, car, 0); const go = async (v, n) => { const t0 = performance.now(); while (performance.now() - t0 < 6000) { car.keep = true; car.p.z += 0; me.seat && car.body.setLinvel({ x: 0, y: car.body.linvel().y, z: v }, true); await wait(30); } out[n] = read(); await shot('gauges-' + n); }; await go(24, 'closer');
+at(640); await wait(800); out.near = read(); await shot('gauges-near'); at(-40); await wait(800); out.past = read(); return out;

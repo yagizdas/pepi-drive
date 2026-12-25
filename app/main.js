@@ -1,0 +1,50 @@
+// PEPI: Drive as a program of its own: one window with the same page everybody plays in the browser.
+// The page always lives at HOME, so saves stay in one place and app and browser can play together. Where its text comes from:
+//   1. the newest one from HOME, 2. the last one that was downloaded, 3. the one packed into this program. So it also starts without internet.
+const { app, BrowserWindow, ipcMain, net, protocol, session, shell, screen } = require('electron');
+const fs = require('fs'), path = require('path');
+
+const HOME = 'https://yagizdas.github.io/pepi-drive/', ORIGIN = new URL(HOME).origin, WAIT = 5000;
+const packed = path.join(__dirname, 'game', 'index.html'), dir = () => path.join(app.getPath('userData'), 'game'), kept = () => path.join(dir(), 'index.html'), tag = () => path.join(dir(), 'etag.txt'), look = () => path.join(app.getPath('userData'), 'window.json');
+const whole = b => b.length > 1e6 && b.length < 6e7 && b.subarray(0, 4096).includes('<title>PEPI: Drive') && b.subarray(-64).includes('</html>');      // not a login page of some hotel, and not half a file
+const read = f => { try { return fs.readFileSync(f); } catch { return null; } };
+
+if (process.env.PEPI_DATA) app.setPath('userData', process.env.PEPI_DATA);        // for the tests
+app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');   // whoever hosts keeps the world running behind other windows
+if (!app.requestSingleInstanceLock()) app.quit();
+let win = null, from = '';
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+function old() { const b = read(kept()); if (b && whole(b)) { from = 'kept'; return b; } from = 'packed'; return read(packed); }
+async function newest() {
+  if (process.env.PEPI_NET === 'off') throw new Error('test');
+  const have = read(kept()), t = have && whole(have) ? read(tag())?.toString() : null;
+  const r = await net.fetch(HOME, { bypassCustomProtocolHandlers: true, cache: 'no-store', headers: t ? { 'If-None-Match': t } : {} });
+  if (r.status === 304 && have) { from = 'same'; return have; } if (!r.ok) throw new Error('status ' + r.status);
+  const b = Buffer.from(await r.arrayBuffer()); if (!whole(b)) throw new Error('not the game');
+  try { fs.mkdirSync(dir(), { recursive: true }); fs.rmSync(tag(), { force: true }); fs.writeFileSync(kept() + '.new', b); fs.renameSync(kept() + '.new', kept()); if (r.headers.get('etag')) fs.writeFileSync(tag(), r.headers.get('etag')); } catch { /* full disk: it still plays */ }
+  from = 'new'; return b;
+}
+// A slow line does not hold up the start: after WAIT the old one is played, and the download goes on for the next time.
+async function page() { const n = newest().catch(() => null), first = await Promise.race([n, new Promise(r => setTimeout(r, WAIT, 'late'))]); return first && first !== 'late' ? first : old(); }
+
+const mayLoad = u => { try { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith('/pepi-drive'); } catch { return false; } };
+function make() {
+  let at = {}; try { at = JSON.parse(read(look())) || {}; } catch { /* first start */ }
+  const area = screen.getPrimaryDisplay().workAreaSize; win = new BrowserWindow({ width: Math.min(1600, Math.round(area.width * .85)), height: Math.min(900, Math.round(area.height * .85)), minWidth: 640, minHeight: 400, show: false, fullscreen: at.full !== false, backgroundColor: '#1d1714', title: 'PEPI: Drive', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false } });
+  win.removeMenu(); win.once('ready-to-show', () => win.show()); const c = win.webContents, full = v => { win.setFullScreen(v); };
+  const say = () => { c.send('full', win.isFullScreen()); try { fs.writeFileSync(look(), JSON.stringify({ full: win.isFullScreen() })); } catch { /* not important */ } }; win.on('enter-full-screen', say); win.on('leave-full-screen', say);
+  c.on('before-input-event', (e, k) => { if (k.type !== 'keyDown' || k.isAutoRepeat) return; if (k.key === 'F11' || k.key === 'Enter' && k.alt) { e.preventDefault(); full(!win.isFullScreen()); } else if (k.key === 'Escape') c.send('esc'); });
+  c.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  c.on('will-navigate', (e, u) => { if (!mayLoad(u)) e.preventDefault(); }); c.on('will-attach-webview', e => e.preventDefault()); c.on('zoom-changed', () => c.setZoomFactor(1));
+  c.on('render-process-gone', (e, d) => { if (d.reason !== 'clean-exit' && !make.again) { make.again = true; c.reload(); } });      // the graphics driver gave up once: the trip is saved, open it again
+  ipcMain.handle('full', () => { full(!win.isFullScreen()); }); ipcMain.handle('is-full', () => win.isFullScreen()); ipcMain.handle('quit', () => app.quit()); win.on('closed', () => { win = null; }); win.loadURL(HOME);
+}
+app.whenReady().then(() => {
+  const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
+  s.protocol.handle('https', async r => mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing else is ever loaded; meeting friends uses sockets, which do not pass here
+  make();
+});
+app.on('before-quit', () => session.defaultSession.flushStorageData()); app.on('window-all-closed', () => app.quit());

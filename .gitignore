@@ -1,0 +1,9 @@
+node_modules/
+# made by the build, never edited by hand
+/index.html
+/app/dist/
+/app/game/
+/looks/try-it.html
+.DS_Store
+.env*
+*.log

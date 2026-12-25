@@ -1,0 +1,15 @@
+// Finds steering gains for Lofty's hoist: the same cable, hook and crate as in cargo.js, alone in a Rapier world. node test/places/crane.mjs
+import R from '@dimforge/rapier3d-compat'; await R.init(); const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), UPH = .55, TOP = 5.5, CABLE = 25000, dt = 1 / 60;
+export function sim(k, L, dist, kg, off = .05, amax = 4, vmax = 3.4, reev = 1.8) {
+  const w = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = dt; const y0 = TOP - L - UPH, b = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, y0, 0).setLinearDamping(.25).setAngularDamping(k[4] ?? 1.6)); w.createCollider(R.ColliderDesc.cylinder(.12, .34).setTranslation(0, .3, 0).setMass(30).setCollisionGroups(0), b);
+  if (kg) { const g = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(off, y0 - .35, 0).setAngularDamping(.3)); w.createCollider(R.ColliderDesc.cuboid(.3, .3, .3).setMass(kg).setCollisionGroups(0), g); w.createImpulseJoint(R.JointData.fixed({ x: off, y: -.35, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), b, g, true); }
+  let c = 0, v = 0, trim = 0, ok = 0, t = 0, peak = 0; const M = (30 + kg) * reev * dt;
+  for (; t < 14; t += dt) {
+    const p = b.translation(), r = b.rotation(), l = b.linvel(), s = { x: 2 * (r.x * r.y - r.w * r.z) * UPH, y: (1 - 2 * (r.x * r.x + r.z * r.z)) * UPH, z: 0 }, px = p.x + s.x, py = p.y + s.y, u = b.velocityAtPoint({ x: px, y: py, z: 0 }), sway = p.x - c, e = dist - p.x;
+    if (Math.abs(e) < .25 && Math.abs(l.x) < .3) trim = clamp(trim + e * .9 * dt, -.2, .2);
+    v = clamp(v + clamp(k[0] * clamp(dist + trim - c, -k[5], k[5]) - k[1] * v + k[2] * sway + k[3] * (l.x - v), -amax, amax) * dt, -vmax, vmax); c += v * dt; let X = c - px, Y = TOP - py; const f = Math.hypot(X, Y); X /= f; Y /= f; const away = (v - u.x) * X - u.y * Y, F = f > L ? clamp((f - L) * CABLE + away * 900, 0, 6000) : 0; if (F) b.applyImpulseAtPoint({ x: X * F * dt, y: Y * F * dt, z: 0 }, { x: px, y: py, z: 0 }, true); b.applyImpulseAtPoint({ x: (v - u.x) * M, y: 0, z: 0 }, { x: px, y: py, z: 0 }, true); w.step(); peak = Math.max(peak, Math.abs(sway));
+    ok = Math.abs(e) < .075 && Math.abs(l.x) < .16 ? ok + 1 : 0; if (ok > 9) break; } w.free(); return [t, peak];
+}
+const cases = []; for (const L of [1, 3.2]) for (const d of [.5, 6]) for (const kg of [0, 14, 45]) cases.push([L, d, kg]); let best = null, seed = 5; const rnd = (a, b) => a + (seed = (seed * 16807) % 2147483647) / 2147483647 * (b - a);
+for (let n = 0; n < +(process.argv[2] || 700); n++) { let k = [rnd(1, 12), rnd(1, 9), rnd(-8, 8), rnd(-5, 5), rnd(1, 5), rnd(.8, 2.5)]; if (best && rnd(0, 1) < .7) k = best[1].map(x => x * rnd(.75, 1.33)); let sum = 0; for (const q of cases) { const [t, pk] = sim(k, ...q); sum += t + Math.max(0, pk - .7) * 4; if (best && sum > best[0]) break; } if (!best || sum < best[0]) best = [sum, k]; }
+console.log((best[0] / cases.length).toFixed(2), best[1].map(x => +x.toFixed(2)).join(' ')); for (const q of cases) console.log(q.join(' '), sim(best[1], ...q).map(x => x.toFixed(2)).join(' '));

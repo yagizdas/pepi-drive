@@ -1,0 +1,5 @@
+// node test/net/slide.mjs   The world slides 60 times at odd moments: the guest must hear of every single one, also in the snapshot that carries the shared numbers.
+import { lab, wait, until } from './lib.mjs';
+const L = await lab({ out: process.argv[2] }), host = await L.page('host'); await host.evaluate(() => { PEPI.G.me.pos.set(0, 1, 0); PEPI.G.net.open(); }); await until(host, () => PEPI.G.net.ready); const g = await L.page('g1', '?bus#' + await host.evaluate(() => PEPI.G.net.code)); await until(g, () => PEPI.G.net.test.me()?.full);
+let missed = 0; for (let i = 0; i < 60; i++) { const z = await host.evaluate(d => { PEPI.rebase(0, d); return PEPI.G.origin.z; }, i % 2 ? -8 : 8); await wait(170 + Math.random() * 90); if (await g.evaluate(() => PEPI.G.origin.z) !== z) { missed++; await until(g, z => PEPI.G.origin.z === z, 1500, z) || console.log('   slide', i, 'never arrived'); } }
+L.ok('every slide of the origin reaches the guest', missed === 0, missed + ' of 60 missed'); await L.done();

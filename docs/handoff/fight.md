@@ -1,0 +1,11 @@
+# Fighting, the gorilla, rivals, surprises
+
+**Rule: the click is answered in the frame it happens, on every computer. The host decides what it did.**
+
+- `src/mods/combat.js` (`G.combat`): `targets(p, dir, reach, cone, max)` is the one place that says who a blow reaches (a cone in front of the eyes, walls block it). `fling` is the visible shove. Kick (right click, not while holding a gun or an ordinary thing), G held throws a weapon, hit mark, `jolt` for the camera. The camera gives way and returns; aim is never moved.
+- `src/mods/items.js`, melee: `click()` is local (picture of the weapon: `sw`, system `swingView`), `begin/swing/strikes/land` run on the host. Order of three: right, left, down on the head (x1.35 and a big shove). `LANDS`, `AGAIN` and `long()` set the timing. Clicks during a swing are kept, a held button repeats. The real body still follows the arc, so props and doors get knocked about.
+- Fists: `pockets.js`. Triggers: `guns.js` (early clicks kept .22 s, a hair's breadth past a zombie counts, `G.marks` = extra things that can be hit, e.g. a driver behind glass).
+- `src/mods/gorilla.js`, `src/art/ape.js`: sits by the road, warns once, charges, rides on the roof and tears parts off. Eats what a player drops or throws; bananas calm it longest. Braking and swerving shake it off.
+- `src/mods/rivals.js`, `src/art/raider.js`: an ordinary car whose `G.driver` is a small brain: chase, level, ram, steal the best thing off the roof or out of the boot, away. Shoot the driver or wreck the car: it is yours. Sitting down in seat 0 throws the driver out.
+- `src/mods/surprises.js` (`G.surprises.start('gorilla' | 'rival' | 'horde' | 'drop' | 'wheels')`): one every 2.3 to 3.9 km, never the same twice in a row, not near stops or the machine. Tests: set `G.surprises.off = true`.
+- Checks: `node test/net/fight.mjs <out>`.

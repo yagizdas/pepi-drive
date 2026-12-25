@@ -1,0 +1,17 @@
+{
+  "name": "pepi-drive",
+  "productName": "PEPI Drive",
+  "version": "1.0.0",
+  "description": "PEPI: Drive",
+  "author": "PEPI Drive",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "windows": "node build.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

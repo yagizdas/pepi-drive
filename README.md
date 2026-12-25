@@ -10,4 +10,38 @@ A first-person road trip in the browser. Get a worn-out car running, follow an e
 - Play alone or with up to four people: open "Play with friends" in the menu, open a room, and give your friends the five letters.
 - Players connect directly to each other, with an encrypted relay as a fallback. There is no game server.
 
-Built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs). Sound recordings are listed in [CREDITS.md](CREDITS.md).
+Built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs). Sound recordings are listed in [CREDITS.md](docs/CREDITS.md).
+
+## Build it yourself
+
+Needs Node 22.
+
+```sh
+npm ci
+npm run build
+```
+
+This writes `index.html`. Open it in Chrome.
+
+## Work on it together
+
+1. Make a branch, change files in `src/`, and run `npm run build` to try it.
+2. Open a pull request. GitHub builds the page for every push and pull request; download it from the run's "Artifacts" section to play that version.
+3. Merge into `main`. That publishes the game: a few minutes later everyone plays the new version.
+
+`index.html` is not in git. It is one 13 MB file made from the source, so two people changing it would conflict every time. Edit `src/`, never the built page.
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `src/` | the game: `mods/` (features), `art/` (drawn things and characters), `tex/` (textures), `tapes.json` (sounds) |
+| `docs/` | `CONTRACT.md` (how the parts fit together), `handoff/` (notes per area, start with its README), `CREDITS.md` |
+| `test/` | check scripts; they expect Chrome at its usual place on a Mac |
+| `tools/` | turns character models into `src/art/cast.json` |
+| `app/` | the Windows program |
+| `looks/` | the look comparison from which the gritty style was chosen |
+
+## Before merging
+
+The GitHub build only proves that the page builds; it does not play the game. Run the checks named under "Check before every release" in `docs/handoff/README.md` first. The Windows program loads the published page, so it only needs a new release when something in `app/` changes.

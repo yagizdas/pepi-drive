@@ -1,0 +1,4 @@
+// the machine and its blink from further and further away, by day and by night
+go(99.6, 0); await wait(1500); const z = G.goal.paver.state.z; for (const [km, n] of [[30, 'k30'], [50, 'k50'], [75, 'k75'], [92, 'k92'], [98.3, 'k98']]) { go(km, 0); look(0, 0); sky(0); await wait(700); await shot(n + '-day'); sky(1); await wait(300); await flash(); await shot(n + '-night'); }
+go(99.5, 0); await wait(900); for (const d of [500, 250, 90]) { const z = G.goal.paver.state.z; cam(0, 1.7, z - d, 0, 3, z); sky(0); await wait(1500); await shot('d' + d); sky(1); await wait(200); await until(() => { const f = Math.cos(0); return true; }); await flash(); await wait(700); await shot('n' + d); }
+sky(0, .7); go(75, 0); cam(); await wait(500); await shot('storm75-day'); sky(1, .6, .5); await wait(200); await flash(); await shot('storm75-night');

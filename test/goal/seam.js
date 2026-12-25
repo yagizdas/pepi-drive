@@ -1,0 +1,7 @@
+// The seam where the world is made, from the driver's seat and from above. QUERY='?seed=7&km=22&edge=22.6' node test/shot.mjs test/goal/seam.js out     globalThis.VIEWS, NIGHT, DAY choose
+const { G } = P, E = G.edgeTest, me = G.me; let fly = null; document.querySelector('#title') && (document.querySelector('#title').style.display = 'none');
+G.systems.push({ name: 'fly', order: 11, frame() { if (fly) { const z = E.z + fly[0], h = G.road.heading(z), x = G.roadX(z) + (fly[1] || 0), y = G.height(x, z) + (fly[2] || 1.5); G.camera.position.set(x - G.origin.x, y, z - G.origin.z); G.camera.rotation.set(fly[4] || 0, Math.PI + h + (fly[3] || 0), 0, 'YXZ'); } } }); G.systems.sort((a, b) => a.order - b.order);
+// v: [metres past the machine, metres left of the road, eye height, yaw, pitch]; the player comes along so that the ground is there
+const at = async (...v) => { const z = E.z + v[0], want = z - G.origin.z, o = Math.round(want / 1024) * 1024; if (o) P.rebase(0, o); me.vel.set(0, 0, 0); const x = G.roadX(z) + (v[1] || 0); me.pos.set(x - G.origin.x, G.height(x, z) + (v[5] || 1), z - G.origin.z); me.body.setTranslation(me.pos, true); fly = v; };
+const fps = async () => { let n = 0; const t = performance.now(); await new Promise(r => { const f = () => { if (++n > 60) r(); else requestAnimationFrame(f); }; f(); }); return +((performance.now() - t) / 60).toFixed(1); };
+G.setWeather('clear'); G.setDay(.42); const out = { fps: {} };

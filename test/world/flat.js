@@ -1,0 +1,9 @@
+// Level ground asked for while the chunk under it is half built: no broken heights in the mesh, and what the wheels touch is what G.height says.
+await wait(800); const { G } = P, T = G.T, raf = () => new Promise(r => requestAnimationFrame(r)), me = G.me; G.paused = true; if (me.seat) P.stand(me);
+G.edge = { z: 1e9, speed: 0, past: z => z - 1e9 }; let asked = 0; const mine = [], go = z => { const o = Math.round(z / 1024) * 1024 - G.origin.z; if (o) P.rebase(0, o); me.pos.set(G.roadX(z) - G.origin.x + 3, G.height(G.roadX(z) + 3, z) + 1, z - G.origin.z); me.vel.set(0, 0, 0); };
+let Z = 3000; go(Z);
+for (let i = 0; i < 900; i++) { if (i % 90 === 89) go(Z += 256); if (i % 3 === 0 && i < 780) { const z = Z + 40 + (i * 37 % 620), f = { x: G.roadX(z) + (i % 2 ? 24 : -24), z, r: 9, soft: 8 }; G.flat.push(f); mine.push(f); asked++; if (mine.length > 12) { const g = mine.shift(), k = G.flat.indexOf(g); if (k >= 0) G.flat.splice(k, 1); } } me.vel.set(0, 0, 0); steps(1); await raf(); }
+for (let i = 0; i < 240; i++) { me.vel.set(0, 0, 0); steps(1); await raf(); }
+let nan = 0, meshes = 0, holes = 0, worst = 0, rays = 0; G.scene.traverse(m => { const a = m.geometry?.attributes; if (!a?.aRoad) return; meshes++; for (const v of a.position.array) if (v !== v) nan++; for (const v of a.normal.array) if (v !== v) nan++; });
+for (let z = Z - 60; z < Z + 500; z += 3.1) for (const u of [-24, -9, 0, 9, 24]) { const x = G.roadX(z) + u, y = G.height(x, z), h = G.phys.castRay(new G.R.Ray({ x: x - G.origin.x, y: y + 6, z: z - G.origin.z }, { x: 0, y: -1, z: 0 }), 30, true, 0xffff0000 >>> 0 | 1); rays++; if (!h) holes++; else { const d = Math.abs(y + 6 - (h.timeOfImpact ?? h.toi) - y); if (d < 2) worst = Math.max(worst, d); } }
+return { asked, meshes, nan, rays, holes, worstCm: +(worst * 100).toFixed(1) };

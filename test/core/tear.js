@@ -1,0 +1,5 @@
+// a lid on a heavy block that is stopped dead from several speeds: when does the hinge give way?
+const { G } = P, T = G.T; G.paused = true; G.phys.createCollider(G.R.ColliderDesc.cuboid(500, .5, 500).setTranslation(0, -.5, 0));
+const box = (k, w, h, d, mass) => { G.defs[k] = { kind: k, mass, tags: [], model: () => new T.Mesh(new T.BoxGeometry(w, h, d)), shape: [{ t: 'box', w, h, d }] }; }; box('block', 1.6, 1, 1.6, 900); box('lid', 1, .08, .8, 14); const out = {};
+let x = 20; for (const kmh of [10, 20, 40, 60, 90, 120]) { x += 12; const b = P.spawn('block', { pos: [x, .55, 2] }), l = P.spawn('lid', { pos: [x, 1.15, 2] }); let peak = 0; P.hang(l, b, { at: [0, .6, .4], axis: [1, 0, 0], min: -.02, max: 2, strength: 1500 }); const v = { x: 0, y: 0, z: kmh / 3.6 }; b.body.setLinvel(v, true); l.body.setLinvel(v, true); l.hang.v = null; steps(20); b.body.setLinvel({ x: 0, y: 0, z: 0 }, true); for (let i = 0; i < 90; i++) { steps(1); peak = Math.max(peak, l.hang?.load || 0); } out[kmh] = { hp: l.hang ? +l.hang.hp.toFixed(2) : 'torn', peak: Math.round(peak) }; }
+return out;

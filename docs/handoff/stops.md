@@ -1,0 +1,25 @@
+# stops: places, depots, cargo (handoff)
+**State**: builds, boots, last smoke run (test/cargo/smoke.js) without console errors. Run tests with `sh test/places/run.sh <script> <outdir>`.
+**Done and seen in the full game**
+- All 21 buildings and 22 roadside events are placed; screenshots of each from outside, 18 buildings also inside. New hail planks by the road, paths follow the ground.
+- Fixed: lighthouse door walled up (window rings built at floor level), kitchen and museum back doors blocked by furniture, vending machine upside down (never set mesh.rotation on a yawed thing), depot console errors, loot tables that did not exist, ground levels lost with the chunk that announced them (this last fix is not tested by a long drive).
+- places.js plans depots too (`G.places.depots`), so they no longer overlap with places. Pacing: test/places/pacing.js.
+- Wrecks come from G.spawnCar. Edge: places and depots wait for G.edge; one kitchen was seen to assemble itself (places: `assemble`).
+- Serum dispenser `dose` at depots: 120 tokens, 72 after mourning, refill after 10 min. Buying works.
+**Written, never run**: mourning (`grieve`, `bringFlower`, `mercy` in cargo.js: needs entity tag `body`, not defined yet when tested); depot assembly at the edge (`popIn`).
+**Not done**: delivery, pay, four vehicles, missing door, dirty car; wash, paint, tyres, pumps, vend; behaviour of the cargo types; robots over time; frame cost with several places; interiors at night; stripping or driving a wreck; loot staying gone after a reload.
+**Known bugs / suspicions**
+- A muckle parked in the bay for 70 s got nothing loaded. Cause unknown: start here (`parked`, `shift`, `load` in cargo.js; the test may have parked it wrongly).
+- The door fixes were not re-run through test/places/doors.js. The three `[noise]` errors ("reading 'tags'") seen once in test/places/things.js were not traced.
+- piano and flash showed no state change in things.js; telescope is local, so unproven.
+- Places test helper _real.js sets G.edge far away unless window.EDGE is set.
+**Next step**: doors.js again, then a real car through one depot, then a `body` in the bay.
+---
+**24 Dec, second round (newest first)**
+- ROOT CAUSE of "cargo cannot be loaded" AND "parked car jumps 100 m near the machine": world.js published `G.weather.wind` in newtons (3.1 v^2) while vehicles.js, cargo.js, sound.js, mobs and goal read it as m/s. Clear weather blew parked cars away with ~100 m/s. It is now m/s (4 clear, ~27 dust). Do NOT convert it again in vehicles.js. Earlier car tests were made in that hurricane.
+- Tests: `KIT=../vehicles/_kit.js QUERY='?seed=7&body=muckle' sh test/places/run.sh test/places/depot.js out`
+- Cargo loop works with real keys in the full game: mallow (starter), muckle, wattle, grub, pip: load, drive 520 m at 55 km/h, park at depot 2, unload, paid (35-50 tokens). Lofty's hoist is now a real pendulum (cable spring + jointed crate, `hoistStep`, gains from test/places/crane.mjs), about 15 s per crate; it lets go when somebody drives off with the crate.
+- Machine: `noSpit` in goal.js caps what an overlap spits out, `crush` = stampers hit bodies below them with 62 kN. test/goal/jump.js: 20 parked cars x 3, max 4.5 m/s (only when pushed). All dead = the edge runs on at 45.
+## The depot is one building now (2026-12-24, later)
+- `robots.js`: `layoutOf(n, lay)` decides which wing is where (`mirror`), the rooms, colours and roof things; `station()` draws, `stationShapes()` collides. `lay` is in the state of the depot and says which machines stand there; 0 (old saves) gives the plain order. Crane, shelf, belt and hatch never move, the robots drive by those numbers.
+- Lofty: closing the hand used to count as a knock (slip ignored for .5 s), and he tries goods three times.

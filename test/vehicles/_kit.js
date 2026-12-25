@@ -1,0 +1,19 @@
+// Real keys, fixed steps, real world. G.paused stops the live clock: time only moves in run().
+const { G, input, spawn, get, place, on, emit } = P, T = G.T, raf = () => new Promise(r => requestAnimationFrame(r)), V3 = (...a) => new T.Vector3(...a), me = G.me, J = (v, n = 2) => +(+v).toFixed(n), out = {};
+G.paused = true; G.starterCar ??= !!globalThis.STARTER; me.needs && (G.easy = true);
+const sounds = {}; { const play = G.sfx.play; G.sfx.play = (n, ...a) => { sounds[n] = (sounds[n] || 0) + 1; return play.call(G.sfx, n, ...a); }; }
+const press = (c, d = true) => input.fake(c, d), frames = async (n = 2) => { for (let i = 0; i < n; i++) await raf(); };
+const tap = async (c, s = .05) => { press(c); await frames(2); steps(Math.max(1, Math.round(s * 60))); await frames(2); press(c, false); await frames(2); };
+let each = null; const run = async (s, f) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { each?.(i / 60); if (f?.(i / 60) === false) return i / 60; steps(1); if (i % 60 === 59) { if (calm) quiet(); well(); await raf(); } } await frames(1); return s; };
+const kmh = e => e.rt.v * 3.6, az = e => e.p.z + G.origin.z, ax = e => e.p.x + G.origin.x, upY = e => 1 - 2 * (e.q.x ** 2 + e.q.z ** 2), yawOf = e => { const f = V3(0, 0, 1).applyQuaternion(e.q); return Math.atan2(f.x, f.z); };
+// straightest road from a given place
+const straight = (from = 1200, len = 900, span = 9000) => { let b = from, bd = 1e9; for (let z = from; z < from + span; z += 100) { let d = 0; const x0 = G.roadX(z), s = (G.roadX(z + len) - x0) / len; for (let k = 0; k <= len; k += 30) d = Math.max(d, Math.abs(G.roadX(z + k) - x0 - s * k)); if (d < bd) { bd = d; b = z; } } return b; };
+const goTo = async (z, car) => { me.seat && P.stand(me); if (car) { car.keep = true; place(car, V3(G.roadX(z) - G.origin.x, 60, z - G.origin.z), new T.Quaternion()); car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } const o = Math.round(z / 1024) * 1024 - G.origin.z; if (o) P.rebase(0, o); const x = G.roadX(z) - G.origin.x, lz = z - G.origin.z; me.pos.set(x + 5, G.height(x + 5 + G.origin.x, z) + 1, lz); for (let i = 0; i < 60; i++) { steps(2); await raf(); } if (car) { const x = G.roadX(z); place(car, V3(x - G.origin.x, G.height(x, z) + .06, z - G.origin.z), new T.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.atan2(G.roadX(z + 4) - G.roadX(z - 4), 8))); car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); car.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } return z; };
+const carAt = (body, z, dx = 0, o = {}) => { const x = G.roadX(z) + dx, yaw = Math.atan2(G.roadX(z + 4) - G.roadX(z - 4), 8); return G.spawnCar(body, { pos: [x - G.origin.x, G.height(x, z) + .05, z - G.origin.z], yaw, wear: .1, fuel: G.cars[body].tank * .5, ...o }); };
+// bang-bang keyboard driver: holds the lane the way a person tapping A/D would
+const lane = (e, dx = 0) => () => { const v = Math.max(3, e.rt.v), look = 3 + v * .9, z = az(e) + look, want = Math.atan2(G.roadX(z) + dx - ax(e), look), d = want - yawOf(e) - (e.body.angvel().y) * .22, k = .012 + .02 * Math.min(1, 6 / v); press('KeyA', d > k); press('KeyD', d < -k); };
+const well = () => { if (me.dead) P.revive(me, me.pos); me.hp = 100; for (const k in me.needs) if (k === 'pee' || k === 'poop') me.needs[k] = 0; else me.needs[k] = 100; };
+const loose = () => { each = null; for (const c of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']) press(c, false); };
+const start = async e => { well(); P.sit(me, e, 0); me.yaw = 0; me.pitch = 0; press('KeyE'); await frames(2); let t = 0; while (!e.state.on && t < 6) { await run(.1); t += .1; } press('KeyE', false); await frames(2); return J(t); };
+const quiet = () => { for (const e of [...G.ents.values()]) if (e.def.tags.includes('mob') || e.def.layer === 16) P.remove(e); }; let calm = true;
+{ const er = console.error; let n = 0; console.error = (...a) => { if (n++ < 6) er(...a, new Error().stack.split('\n').slice(2, 7).join(' | ')); }; }

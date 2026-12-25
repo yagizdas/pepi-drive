@@ -1,0 +1,7 @@
+const errs=[]; const ce=console.error; console.error=(...a)=>{ errs.push(a.map(x=>x?.stack?.split('\n').slice(0,3).join(' < ')||String(x)).join(' ').slice(0,300)); };
+const o={}; const D=G.cargo.list[0]; o.list=G.cargo.list.slice(0,4).map(d=>[d.n,Math.round(d.z)]); await warp(D.z-20,1500); const d=G.depots.get(D.n); o.depot=!!d; if(!d) return {o,errs};
+o.kin=d.kin.map(e=>e.kind).join(' '); o.y=[round(d.p.y),round(G.height(d.p.x+G.origin.x,d.p.z+G.origin.z))];
+let n0=G.bank; const car=G.spawnCar('muckle',{pos:[d.p.x,d.p.y+.5,d.p.z],yaw:D.yaw||0,wear:.3,fuel:10}); steps(60*70); await wait(100); o.onboard=G.cargo.onBoard(car).map(e=>e.kind); P.remove(car);
+P.emit('money',200); const dose=d.kin.find(e=>e.kind==='dose'); if(dose){P.act(dose,'buy'); steps(100); o.serum=[...G.ents.values()].filter(e=>e.kind==='serum').length; o.bank=[n0,G.bank];}
+if(!G.defs.body) o.nobody=1; else { try{ const b=P.spawn('body',{pos:[d.p.x,d.p.y+.6,d.p.z+1],state:{of:'x'}}); steps(60*40); o.wept=!!d.wept?.has(b.id); o.flower=[...G.ents.values()].some(e=>e.kind==='tinflower'); P.remove(b);}catch(e){o.bodyErr=String(e)} }
+const p=first('kitchen',200); G.edge={z:p.z-200,past:z=>z-G.edge.z}; await warp(p.z-150,300); o.before=G.places.live.has(p.id); G.edge.z=p.z+300; steps(40); await wait(700); o.growing=!!G.places.live.get(p.id)?.grow; await wait(6000); const q=G.places.live.get(p.id); o.after=q&&[!!q.grow,q.stage]; o.sick=G.systems.filter(s=>s.sick).map(s=>s.name); return {o,errs:[...new Set(errs)]};

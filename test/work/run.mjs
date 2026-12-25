@@ -1,0 +1,4 @@
+// node test/work/run.mjs name[,name] [outdir]   joins _kit.js with test/work/<name>.js and runs it through test/shot.mjs. MODS defaults to work.
+import { spawnSync } from 'child_process'; import { readFileSync, writeFileSync, mkdtempSync } from 'fs'; import { join } from 'path'; import { tmpdir } from 'os';
+const here = new URL('.', import.meta.url).pathname, dir = mkdtempSync(join(tmpdir(), 'pepi-work-')); let bad = 0;
+for (const n of process.argv[2].split(',')) { const f = join(dir, n + '.js'); writeFileSync(f, readFileSync(join(here, '_kit.js'), 'utf8') + '\n' + readFileSync(join(here, n + '.js'), 'utf8')); const r = spawnSync('node', [join(here, '../shot.mjs'), f, ...(process.argv[3] ? [process.argv[3]] : [])], { stdio: 'inherit', env: { MODS: 'work', ...process.env } }); bad |= r.status; } process.exit(bad);

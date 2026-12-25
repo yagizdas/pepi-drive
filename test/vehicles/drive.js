@@ -1,0 +1,9 @@
+// the starter car, from cold, by keys. Then what it can do.
+G.starterCar = true; await run(1); let e = [...G.ents.values()].find(x => x.state.starter); out.found = !!e; out.missing = Object.keys(G.cars[e.state.body].slots).filter(s => !e.rt.slots[s]);
+out.rest0 = [J(e.p.x), J(e.p.y), J(e.p.z), J(upY(e), 4)]; me.pos.set(e.p.x - 3.2, e.p.y + 1.2, e.p.z + 3.5); me.yaw = -2.6 + Math.PI * 1.75; me.pitch = .15; await run(.3); await shot('starter');
+const wh = spawn('wheelPillow', { pos: [e.p.x, e.p.y + 2, e.p.z] }); G.vehicles.fit(wh, e, Object.keys(e.rt.wheels).find(k => !e.rt.slots[k])); await run(1); const E0 = e.rt.slots.engine.def.engine, F0 = Object.keys(E0.fuel).sort((a, b) => E0.fuel[b] - E0.fuel[a])[0]; e.state.tank.mix = { [F0]: Math.min(25, e.state.tank.cap * .8) }; out.fuel = F0; out.body = e.state.body;   // the first car is random: give it the wheel and the fuel it needs
+out.start = await start(e); await run(1); await shot('starter_in'); const z = straight(); await goTo(z, e); out.z = z; out.curve = J(Math.max(...[...Array(30)].map((_, k) => Math.abs(G.roadX(z + k * 30) - G.roadX(z) - (G.roadX(z + 900) - G.roadX(z)) * k / 30))));
+out.start2 = await start(e); await run(1); out.idle = [J(kmh(e)), J(e.rt.rpm, 0)];
+const log = []; each = lane(e, 0); press('KeyW'); let t60 = null; const t0 = G.time; let k = 0; await run(25, t => { if (t60 === null && kmh(e) > 60) t60 = t; if (k++ % 120 === 0) log.push([J(t, 0), J(kmh(e), 0), J(e.rt.rpm, 0), e.state.gear, J(ax(e) - G.roadX(az(e)), 1), J(e.state.temp, 0)]); }); out.t60 = t60 && J(t60, 1); out.log = log.map(a => a.join(' ')); out.top = J(kmh(e), 0);
+await shot('starter_drive'); press('KeyW', false); const v0 = kmh(e), z1 = az(e); press('KeyS'); const tb = await run(12, () => kmh(e) > .8); out.brake = { from: J(v0, 0), metres: J(az(e) - z1, 1), secs: J(tb), up: J(upY(e), 3) }; press('KeyS', false); loose(); await run(1);
+out.on = e.state.on; out.sounds = sounds; return out;

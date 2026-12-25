@@ -1,0 +1,123 @@
+// The spine: physics world, entities, systems, the fixed-step loop and the floating origin. Modules hang everything on G.
+import * as T from 'three';
+import { present, sizeFor } from './look.js';
+import R from '@dimforge/rapier3d-compat';
+import { clamp } from './lib.js';
+
+export const STEP = 1 / 60, REBASE = 1024;
+export const LAYER = { GROUND: 1, CAR: 2, ITEM: 4, PLAYER: 8, MOB: 16, SENSOR: 32, PART: 64 };
+export const layers = (is, hits) => ((is << 16) | hits) >>> 0;
+const HITS = { [LAYER.GROUND]: 0xffff, [LAYER.CAR]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PLAYER | LAYER.MOB, [LAYER.ITEM]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB, [LAYER.PLAYER]: LAYER.GROUND | LAYER.CAR, [LAYER.MOB]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB };
+
+export const G = {
+  T, R, scene: new T.Scene(), camera: new T.PerspectiveCamera(75, 1, .05, 2400), renderer: null, phys: null,
+  defs: {}, ents: new Map(), players: new Map(), me: null, systems: [],
+  host: true, time: 0, seed: 1, origin: { x: 0, z: 0 }, paused: false,
+  // filled in by modules; these fallbacks keep every module testable alone
+  height: () => 0, roadX: () => 0, sfx: { play() {}, loop: () => ({ set() {}, stop() {} }) }, hud: { hint() {}, flash() {} }, weather: { rain: 0, wind: new T.Vector3(), dust: 0, night: 0, temp: 20 },
+};
+
+/* ---------- messages between modules ---------- */
+const ears = new Map();
+export const on = (name, f) => { if (!ears.has(name)) ears.set(name, new Set()); ears.get(name).add(f); return () => ears.get(name).delete(f); };
+export const emit = (name, ...a) => { for (const f of ears.get(name) || []) try { f(...a); } catch (e) { console.error(`[${name}]`, e); } };
+
+/* ---------- things ----------
+   define('wrench', { model: () => Object3D, shape: [...], mass: 1.2, tags: ['tool'], state: { ... }, actions(e, player, held) {}, act(e, id, player, arg) {} }) */
+export const define = (kind, def) => { G.defs[kind] = { kind, mass: 1, tags: [], ...def }; return G.defs[kind]; };
+export const is = (e, tag) => !!e?.def?.tags?.includes(tag);
+export const get = id => G.ents.get(id);
+export const touch = e => { e.dirty = true; };                       // call after changing e.state, so it is saved and sent
+let nid = 1;
+
+export function shapeDesc(s) {
+  const d = s.t === 'ball' ? R.ColliderDesc.ball(s.r) : s.t === 'cyl' ? R.ColliderDesc.cylinder(s.h / 2, s.r) : s.t === 'cap' ? R.ColliderDesc.capsule(s.h / 2, s.r) : s.t === 'hull' ? R.ColliderDesc.convexHull(new Float32Array(s.pts.flat())) : R.ColliderDesc.cuboid(s.w / 2, s.h / 2, s.d / 2);
+  if (s.at) d.setTranslation(...s.at); if (s.rot) { const q = new T.Quaternion().setFromEuler(new T.Euler(...s.rot)); d.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }); }
+  return d.setFriction(s.friction ?? .7).setRestitution(s.bounce ?? .05);
+}
+export function spawn(kind, o = {}) {
+  const def = G.defs[kind]; if (!def) throw new Error('unknown thing: ' + kind);
+  const e = { id: o.id ?? nid, kind, def, state: { ...structuredClone(def.state || {}), ...o.state }, mount: null, holder: null, body: null, mesh: null, dirty: true, born: G.time, p: new T.Vector3(...(o.pos || [0, 0, 0])), q: new T.Quaternion(...(o.rot || [0, 0, 0, 1])), p0: new T.Vector3(), q0: new T.Quaternion() };
+  nid = Math.max(nid, e.id) + 1; e.p0.copy(e.p); e.q0.copy(e.q);
+  e.mesh = def.model ? def.model(e) : new T.Group(); e.mesh.userData.ent = e.id; e.mesh.position.copy(e.p); e.mesh.quaternion.copy(e.q); G.scene.add(e.mesh);
+  if (def.shape || def.body) {
+    const bd = def.fixed ? R.RigidBodyDesc.fixed() : G.host ? R.RigidBodyDesc.dynamic() : R.RigidBodyDesc.kinematicPositionBased();
+    bd.setTranslation(e.p.x, e.p.y, e.p.z).setRotation({ x: e.q.x, y: e.q.y, z: e.q.z, w: e.q.w }).setCcdEnabled(!!def.ccd).setLinearDamping(def.drag ?? .05).setAngularDamping(def.spin ?? .3);
+    if (o.vel) bd.setLinvel(...o.vel); e.body = G.phys.createRigidBody(bd); e.body.userData = e;
+    const shapes = typeof def.shape === 'function' ? def.shape(e) : def.shape || [], L = def.layer || LAYER.ITEM;
+    for (const s of shapes) { const c = shapeDesc(s).setCollisionGroups(layers(L, def.hits ?? HITS[L] ?? 0xffff)); if (!def.fixed) c.setMass(s.mass ?? def.mass / shapes.length); if (s.sensor) c.setSensor(true); if (!def.fixed && G.host) c.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.feel ?? Math.max(40, def.mass * 9.81 * 4)); G.phys.createCollider(c, e.body); }
+  }
+  G.ents.set(e.id, e); def.spawned?.(e); emit('spawn', e); return e;
+}
+export function remove(e) {
+  if (!G.ents.has(e.id)) return; for (const k of [...G.ents.values()]) if (k.mount?.to === e.id) remove(k);
+  emit('remove', e); e.def.removed?.(e); G.ents.delete(e.id); e.mesh.removeFromParent(); if (e.body) G.phys.removeRigidBody(e.body); e.body = null; e.gone = true;
+}
+// Fix a thing onto another one (a wheel on a hub, a crate strapped in a truck bed). Its own body sleeps meanwhile.
+export function mount(e, to, slot, pos = [0, 0, 0], rot = [0, 0, 0, 1]) {
+  e.holder = null; e.mount = { to: to.id, slot, pos, rot }; e.body?.setEnabled(false); to.mesh.add(e.mesh); e.mesh.position.set(...pos); e.mesh.quaternion.set(...rot); touch(e); emit('mount', e, to, slot);
+}
+const _v = new T.Vector3(), _q = new T.Quaternion();
+// Where a mounted thing is by physics, not where it was last drawn: at speed the picture can be several steps behind.
+function trueAt(e, p, r) { const to = e.mount && get(e.mount.to); if (!to) { p.copy(e.p); r.copy(e.q); return; } const lp = e.mesh.position.clone(), lq = e.mesh.quaternion.clone(); trueAt(to, p, r); p.add(lp.applyQuaternion(r)); r.multiply(lq); }
+export function unmount(e, vel) {
+  const to = e.mount && get(e.mount.to), slot = e.mount?.slot; if (!e.mount) return; if (G.host) trueAt(e, _v, _q); else { e.mesh.updateWorldMatrix(true, false); e.mesh.getWorldPosition(_v); e.mesh.getWorldQuaternion(_q); } e.mount = null;
+  G.scene.add(e.mesh); place(e, _v, _q); if (e.body) { e.body.setEnabled(true); const v = vel || to?.body?.linvel(); if (v && G.host) e.body.setLinvel(Array.isArray(v) ? { x: v[0], y: v[1], z: v[2] } : v, true); } touch(e); emit('unmount', e, to, slot);
+}
+const hq = new T.Quaternion(), hv = new T.Vector3();
+export function place(e, p, q = e.q) {
+  if (e.rt?.hung) for (const k in e.rt.hung) { const h = e.rt.hung[k]; if (!h.hang || !h.body) continue; hq.copy(e.q).invert(); hv.copy(h.p).sub(e.p).applyQuaternion(hq).applyQuaternion(q).add(p); place(h, hv.clone(), hq.premultiply(q).multiply(h.q).clone()); }     // what dangles from it comes along, or its hinge would fling the car
+  e.p.copy(p); e.p0.copy(p); e.q.copy(q); e.q0.copy(q); e.mesh.position.copy(p); e.mesh.quaternion.copy(q); e.body?.setTranslation({ x: p.x, y: p.y, z: p.z }, true); e.body?.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); }
+export const mounted = (to, slot) => { for (const e of G.ents.values()) if (e.mount?.to === to.id && (slot === undefined || e.mount.slot === slot)) return e; return null; };
+export const near = (p, r, test) => { const out = []; for (const e of G.ents.values()) if (!e.mount && e.p.distanceToSquared(p) < r * r && (!test || test(e))) out.push(e); return out.sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p)); };
+// Everything a player does to the world goes through here: the host does it, a guest asks the host.
+export const act = (e, id, arg) => { if (G.host) e.def.act?.(e, id, G.me, arg); else emit('ask', { e: e.id, id, arg }); };
+
+/* ---------- feeling ----------
+   emit('impact', e, force N, other entity or null, { col, otherCol, dir: [x, y, z] }): the hardest contact of each pair in this step. def.feel is the threshold. */
+let queue = null; const blows = [];
+function feel() {
+  blows.length = 0; queue.drainContactForceEvents(c => { const d = c.maxForceDirection(); blows.push([c.collider1(), c.collider2(), c.totalForceMagnitude(), d ? [d.x, d.y, d.z] : [0, 1, 0]]); });
+  if (blows.length > 70) { blows.sort((x, y) => y[2] - x[2]); blows.length = 70; }                 // a heap of wrecks: the hardest ones tell the story
+  for (const [a, b, f, d] of blows) { const A = G.phys.getCollider(a), B = G.phys.getCollider(b); if (!A || !B) continue; const x = A.parent()?.userData || null, y = B.parent()?.userData || null; if (x?.kind && !x.gone) emit('impact', x, f, y, { col: A, otherCol: B, dir: d }); if (y?.kind && !y.gone && !G.phys.getCollider(b)?.parent()?.isFixed?.()) emit('impact', y, f, x, { col: B, otherCol: A, dir: d }); }
+}
+
+/* ---------- looking ---------- */
+export function ray(from, dir, far, hits = 0xffff, skip) {
+  const r = new R.Ray(from, dir), h = G.phys.castRayAndGetNormal(r, far, true, undefined, layers(0xffff, hits), undefined, skip?.body || undefined);
+  return h ? { d: h.timeOfImpact, p: new T.Vector3().copy(from).addScaledVector(dir, h.timeOfImpact), n: new T.Vector3(h.normal.x, h.normal.y, h.normal.z), e: h.collider.parent()?.userData || null, col: h.collider } : null;
+}
+
+/* ---------- the road is endless, floats are not: every kilometre the world slides back under the player ---------- */
+export const abs = p => ({ x: p.x + G.origin.x, z: p.z + G.origin.z });
+export const km = (p = G.me?.pos) => p ? Math.max(0, p.z + G.origin.z) / 1000 : 0;
+export function rebase(dx, dz) {
+  G.origin.x += dx; G.origin.z += dz; G.phys.forEachRigidBody(b => { const t = b.translation(); b.setTranslation({ x: t.x - dx, y: t.y, z: t.z - dz }, false); });
+  for (const e of G.ents.values()) if (!e.mount) for (const v of [e.p, e.p0, e.mesh.position]) { v.x -= dx; v.z -= dz; }
+  for (const p of G.players.values()) { p.pos.x -= dx; p.pos.z -= dz; } emit('rebase', dx, dz);
+}
+
+/* ---------- systems and the loop ----------
+   system({ name, order, init(), fixed(dt), frame(dt, alpha) }); fixed runs at 60 Hz before physics, after() right behind it */
+export const system = s => { G.systems.push({ order: 50, ...s }); };
+const run = (k, ...a) => { for (const s of G.systems) if (s[k]) try { s[k](...a); } catch (e) { if (!s.sick) { s.sick = true; console.error(`[${s.name}.${k}]`, e); } } };
+export async function boot({ canvas, seed = 1, host = true }) {
+  await R.init(); G.seed = seed; G.host = host; G.phys = new R.World({ x: 0, y: -9.81, z: 0 }); G.phys.timestep = STEP; queue = new R.EventQueue(true);
+  G.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
+  const size = () => { const w = innerWidth, h = innerHeight; if (!sizeFor(G.renderer, w, h)) G.renderer.setPixelRatio(Math.min(devicePixelRatio, G.pixels || 1.5)); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+  G.systems.sort((a, b) => a.order - b.order); for (const s of G.systems) await s.init?.(); emit('ready');
+}
+export function tick() {                                              // one fixed step, also used by headless tests
+  for (const e of G.ents.values()) { e.p0.copy(e.p); e.q0.copy(e.q); }
+  run('fixed', STEP); G.phys.step(queue, G.hooks); G.time += STEP;
+  for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { const t = e.body.translation(), r = e.body.rotation(); e.p.set(t.x, t.y, t.z); e.q.set(r.x, r.y, r.z, r.w); if (G.host && t.y < -80) { e.p.y = G.height(t.x + G.origin.x, t.z + G.origin.z) + 1; place(e, e.p); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }
+  if (G.host) feel(); run('after', STEP);
+}
+let acc = 0, then = 0;
+export function loop(now) {
+  requestAnimationFrame(loop); const dt = Math.min(.1, (now - then) / 1000 || 0); then = now;
+  if (!G.paused) { acc += dt; let n = 0; const t0 = performance.now(); while (acc >= STEP && n++ < 5) { tick(); acc -= STEP; if (performance.now() - t0 > 22) { n = 5; break; } } if (n >= 5) acc = Math.min(acc, STEP); }      // a slow computer gets slow motion for a moment, never a queue of steps that makes the next picture later still
+  if (G.host && G.me && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE);
+  const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { e.mesh.position.lerpVectors(e.p0, e.p, a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
+  run('frame', dt, a); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera);          // G.view = { scene, camera } shows another place to this player only
+}

@@ -1,0 +1,6 @@
+// One hinge motor alone: does it reach its target, and with what torque does it give up?
+import R from '@dimforge/rapier3d-compat'; await R.init(); const ang = b => { const q = b.rotation(); return 2 * Math.atan2(q.x, q.w); };
+for (const lock of [0, 1]) for (const dt of [1 / 120, 1 / 240]) for (const [k, d, f] of [[600, 40, 0], [600, 40, 80], [600, 40, 1e6], [2500, 110, 190]]) {
+  const W = new R.World({ x: 0, y: -9.81, z: 0 }); W.timestep = dt; const A = W.createRigidBody(R.RigidBodyDesc.fixed()), B = W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, .5, 0).enabledTranslations(!lock, true, true).enabledRotations(true, !lock, !lock)); W.createCollider(R.ColliderDesc.cuboid(.05, .5, .05).setMass(20), B);
+  const j = W.createImpulseJoint(R.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: -.5, z: 0 }, { x: 1, y: 0, z: 0 }), A, B, true); j.setLimits(-2, 2); j.configureMotorModel(R.MotorModel.ForceBased); if (f) j.setMotorMaxForce(f); j.configureMotorPosition(.3, k, d); for (let i = 0; i < 4 / dt; i++) W.step();
+  console.log('lock', lock, 'hz', Math.round(1 / dt), 'k,d,max', k, d, f || 'unset', 'angle', ang(B).toFixed(3), 'expected about', (.3 + 20 * 9.81 * .5 * Math.sin(.3) / k).toFixed(3)); W.free(); }

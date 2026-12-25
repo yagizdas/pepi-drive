@@ -1,0 +1,55 @@
+// The travellers. makePerson(who) => { root, pose(o, dt), props(on) }. root stands on its feet at (0, 0, 0) and looks along +z; +x is its left.
+// The bodies come from cast.js; this file only knows how they walk, sit and reach.
+import * as T from 'three';
+import { figure, chunk, JOINT, KNEE, S, BONES, CAST } from './cast.js';
+import { clamp, lerp, damp, PI } from '../lib.js';
+
+export const SLOTS = ['#d9772b', '#3fa39c', '#dcb23c', '#c9606f'];     // the four places in a trip, for name tags and the last post
+const J = (n, k) => JOINT[n][k] * S, HIP = J('hips', 1), CHEST = J('chest', 1) - HIP, NECK = J('head', 1) - HIP, SHOULDER = [J('upperL', 0), J('upperL', 1) - HIP], THIGH = HIP - KNEE * S, ANKLE = J('footL', 1), SHIN = KNEE * S - ANKLE, UPPER = J('upperL', 1) - J('foreL', 1), FORE = J('foreL', 1) - J('handL', 1), LEGX = J('thighL', 0), GRIP = .15 * S;
+export const EYES = 2.44 * S, SEATED = .92, DIM = { S, HIP, NECK, SHOULDER, THIGH, SHIN, ANKLE, UPPER, FORE, LEGX };      // SEATED: how much of the size fits behind a wheel
+export const seatRoot = (at, k = SEATED) => [at[0], at[1] - EYES * k + .03, at[2] - .08];              // where the feet of a sitting person would be: the eyes belong where the seat has its camera
+
+// the same person in eleven pieces, for when nobody is holding them up (art/death.js puts the pieces on real bodies)
+const PIECES = { pelvis: ['hips'], chest: ['chest'], head: ['head'], upperL: ['upperL'], foreL: ['foreL', 'handL'], upperR: ['upperR'], foreR: ['foreR', 'handR'], thighL: ['thighL'], shinL: ['shinL', 'footL'], thighR: ['thighR'], shinR: ['shinR', 'footR'] };
+export const piece = (who, name, c) => chunk(who, PIECES[name], c);
+
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), d = V(), n = V(), s = V(), X = V(), Y = V(), Z = V(), M = new T.Matrix4(), knee = V(), hold = V(), I = Object.fromEntries(BONES.map((b, i) => [b, i]));
+const aim = (bone, from, to, front) => { Y.copy(from).sub(to).normalize(); Z.copy(front).addScaledVector(Y, -front.dot(Y)); if (Z.lengthSq() < 1e-5) Z.set(0, 0, 1); Z.normalize(); X.crossVectors(Y, Z); bone.position.copy(from); bone.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); };
+// Two bones from a to b, bending towards `pole`. Out of reach the limb grows a little (`give`), and then b moves closer.
+function limb(up, low, a, b, l1, l2, pole, front, give = 1) {
+  d.copy(b).sub(a); let r = d.length() || 1e-4; const f = clamp(r / (l1 + l2 - .004), 1, give); l1 *= f; l2 *= f; const far = l1 + l2 - .004; if (r > far) { b.copy(a).addScaledVector(d, far / r); r = far; } const near = Math.abs(l1 - l2) + .02; if (r < near) { b.copy(a).addScaledVector(d, near / r); r = near; } d.normalize(); const x = clamp((l1 * l1 - l2 * l2 + r * r) / (2 * r), -l1, l1);
+  n.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); knee.copy(a).addScaledVector(d, x).addScaledVector(n, Math.sqrt(Math.max(0, l1 * l1 - x * x))); aim(up, a, knee, front); aim(low, knee, b, front); up.scale.y = low.scale.y = f;
+}
+
+export function makePerson(who = 0) {
+  who = CAST[who] ? who : 0; const F = figure(who), root = new T.Group(), B = n => F.bones[I[n]], hips = B('hips'), chest = B('chest'), top = B('head'), arm = [], leg = []; root.add(F.root);
+  for (const [side, k] of [[1, 'L'], [-1, 'R']]) { arm.push({ side, up: B('upper' + k), low: B('fore' + k), end: B('hand' + k), at: V(), hand: V(side * SHOULDER[0], HIP, .08) }); leg.push({ side, up: B('thigh' + k), low: B('shin' + k), foot: B('foot' + k), at: V(), to: V() }); }
+  const me = { root, who, ready: F.ready, phase: 0, go: 0, sit: 0, squat: 0, swing: 1, breath: Math.random() * 9, roll: 0, air: 0, bare: false }, hip = V(), spine = new T.Quaternion(), e = new T.Euler(), front = V(0, 0, 1), elbow = V(), kneeWay = V();
+  me.props = on => { me.bare = !on; };                                // Emre's brush and palette
+
+  /* o = { vx, vz: speed over the ground to its left and forward, crouch: 0..1, air, seat, drive, steer, lean: -1..1, yaw, pitch: head against the chest, hands: [left, right] points in root space or null } */
+  me.pose = (o, dt) => {
+    const sp = Math.hypot(o.vx, o.vz), k = clamp(sp / 1.2), run = clamp((sp - 3.8) / 2.2); me.breath += dt; me.go = damp(me.go, k, 10, dt); me.squat = damp(me.squat, o.crouch || 0, 14, dt); me.air = damp(me.air, o.air ? 1 : 0, 12, dt); me.roll = damp(me.roll, o.lean || 0, 16, dt); me.swing = Math.min(1, me.swing + dt / .42);
+    const stride = lerp(.42, .95, clamp(sp / 6)), dirX = sp > .05 ? o.vx / sp : 0, dirZ = sp > .05 ? o.vz / sp : 1; me.phase += sp / stride * PI * dt; const w = me.phase, bob = Math.abs(Math.sin(w)) * me.go;
+    if (o.seat) hip.set(me.roll * .15, HIP, 0); else hip.set(0, HIP - me.squat * .17 - bob * lerp(.012, .03, run) - .004 + me.air * .03, -me.squat * .08);
+    const tilt = o.seat ? -.06 : me.squat * .5 + me.go * lerp(.03, .2, run) * (dirZ > -.2 ? 1 : -.5), twist = o.seat ? 0 : Math.sin(w) * me.go * .16; spine.setFromEuler(e.set(tilt + Math.sin(me.breath * 1.6) * .01, twist + (o.seat ? clamp(o.yaw || 0, -.5, .5) * .4 : 0), -me.roll * .74 + Math.sin(w) * me.go * .06, 'ZYX'));
+    hips.position.copy(hip); hips.quaternion.identity().slerp(spine, .45); chest.position.set(0, CHEST, 0).applyQuaternion(spine).add(hip); chest.quaternion.copy(spine); const br = 1 + Math.sin(me.breath * 1.6) * .008; chest.scale.set(br, 1, br); top.position.set(0, NECK, .005).applyQuaternion(spine).add(hip); top.quaternion.setFromEuler(e.set(clamp(o.pitch || 0, -.9, .75) * .85, o.yaw || 0, -me.roll * .25 + Math.sin(w) * me.go * .04, 'YXZ'));
+
+    for (const [i, l] of leg.entries()) {
+      l.at.set(l.side * LEGX, 0, 0).add(hip); const f = w + (i ? PI : 0), lift = Math.max(0, Math.cos(f)); let toe = 0;
+      if (o.seat) { l.to.set(l.side * LEGX * .95 + hip.x * .4, HIP - .1, .3 + (o.drive && !i ? Math.sin(me.breath * .7) * .012 : 0)); toe = -.3; }
+      else { const reach = Math.sin(f) * lerp(.13, .25, run) * me.go; l.to.set(l.side * LEGX + dirX * reach, ANKLE + lift * me.go * lerp(.06, .15, run) + me.air * (.08 + .05 * i), dirZ * reach - me.air * .08 * (i ? 1 : -.6)); toe = (lift * .6 - Math.max(0, -Math.sin(f)) * .35) * me.go * dirZ + me.air * .4; }
+      kneeWay.set(l.side * (.1 + me.squat * .4), o.seat ? 1 : .1, 1); limb(l.up, l.low, l.at, l.to, THIGH, SHIN, kneeWay, front, 1.12); l.foot.position.copy(l.to); l.foot.quaternion.setFromEuler(e.set(toe, l.side * (.08 + me.squat * .3), 0, 'YXZ'));
+    }
+    for (const [i, a] of arm.entries()) {
+      a.at.set(a.side * SHOULDER[0], SHOULDER[1], 0).applyQuaternion(spine).add(hip); const f = w + (i ? 0 : PI), got = o.hands?.[i]; let rate = 18;
+      if (got) { s.copy(got); d.copy(s).sub(a.at); const l = d.length(); if (l > GRIP * 2) s.addScaledVector(d, -GRIP / l); rate = 40; }                    // the wrist stops short of what the fingers hold
+      else if (me.swing < 1 && i) { const u = me.swing, q = u < .3 ? u / .3 : 1, v = clamp((u - .3) / .3); s.set(lerp(lerp(-.34, -.5, q), .2, v), hip.y + lerp(lerp(.1, .95, q), .25, v), lerp(lerp(.2, -.2, q), .5, Math.sin(v * PI / 2))); if (u > .7) s.lerp(hold.set(-.38, hip.y + .06, .06), (u - .7) / .3); rate = 45; }
+      else if (o.seat && o.drive) { const t = (o.steer || 0) * .6; s.set(a.side * .19 * Math.cos(t), HIP + .43 + a.side * .19 * Math.sin(t), .42); }
+      else if (o.seat) { s.set(a.side * .2 + hip.x, HIP + .16, .27); if (Math.abs(me.roll) > .25 && Math.sign(me.roll) !== a.side) s.set(a.side * .24, HIP + .4, .2); }                      // the hand that stays inside holds on
+      else { const v = Math.sin(f) * me.go * lerp(.16, .3, run); s.set(a.side * (.4 + me.air * .2) - run * a.side * .03, hip.y + .055 + Math.abs(v) * .25 + run * .16 + me.air * .4, .03 + dirZ * v + run * .1 + me.squat * .15); }
+      if (got || Math.abs(a.hand.distanceToSquared(s)) > 4) a.hand.copy(s); else a.hand.lerp(s, 1 - Math.exp(-rate * dt)); s.copy(a.hand); elbow.set(a.side * .6, -1, -.6); limb(a.up, a.low, a.at, s, UPPER, FORE, elbow, front, got ? 1.7 : 1.05); a.end.position.copy(s); a.end.quaternion.copy(a.low.quaternion); if (F.props[i]) F.props[i].visible = !me.bare && !got && !o.seat;
+    }
+  };
+  me.pose({ vx: 0, vz: 0 }, 1); return me;
+}

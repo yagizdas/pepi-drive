@@ -1,0 +1,87 @@
+// Four pockets and two fists. What you hold sits in the slot that is lit; 1 2 3 4 swaps it for what is in another one, the same number again leaves your hands free.
+// Every player has a `satchel`: one invisible thing that walks along. What is in a pocket is mounted on it (slot 'bag:<i>'), so it is saved, sent and unloaded like every other mounted thing.
+// state = { of: player slot, sel: lit slot or -1, ammo: { p, r } }. For other modules: G.pockets = { bag(p), fits(e), stash(p), take(p, e) }, and G.bagActs[id] = (p, arg) => {} runs on the host.
+import * as T from 'three';
+import { G, STEP, LAYER, layers, define, spawn, remove, mount, unmount, place, system, on, emit, get, is, touch, act } from '../core.js';
+import { grab, drop, canGrab } from '../player.js';
+import { input } from '../input.js';
+import { clamp } from '../lib.js';
+
+const N = 4, bags = new Map(), slotOf = p => p.slot ?? (+p.id.slice(1) || 0), V = () => new T.Vector3(), v = V(), w = V(), d = V(), size = V();
+define('satchel', { model: () => { const g = new T.Group(); g.visible = false; return g; }, tags: ['nograb', 'notug'], state: { of: 0, sel: 0, ammo: { p: 0, r: 0 } }, spawned(e) { e.items = []; e.mesh.visible = false; const old = bags.get(e.state.of); if (old && !old.gone) doubles.push(old, e); bags.set(e.state.of, e); }, act: (e, id, p, arg) => ACTS[id]?.(p, arg, e) });
+const doubles = [], bag = p => { const e = p && bags.get(slotOf(p)); return e && !e.gone ? e : null; }, hold = slot => /^bag:([0-3])$/.exec(slot || '')?.[1];
+on('mount', (e, to, slot) => { const i = hold(slot); if (i && to.items) to.items[i] = e; }); const out = (e, to, slot) => { const i = hold(slot); if (i && to?.items?.[i] === e) to.items[i] = null; };
+on('unmount', out); on('remove', e => { if (e.mount) out(e, get(e.mount.to), e.mount.slot); });
+const load = e => e.items.filter(Boolean).length;
+
+/* ---------- what goes into a pocket: anything one hand can carry ---------- */
+export const fits = e => { if (!e || e.def.goods || is(e, 'nograb') || is(e, 'ammo') || e.def.mass > 14 || e.kind === 'token') return false; const b = G.hands?.boxOf(e); if (!b) return e.def.mass < 6; const s = b.getSize(size).toArray().sort((x, y) => x - y); return s[1] < .52 && s[0] * s[1] * s[2] < .06; };
+const free = B => { for (let i = 0; i < N; i++) if (!B.items[i] && B.state.sel !== i) return i; return -1; };
+let busy = false;
+function put(e, B, i) { if (e.state.on && e.def.drain) { e.state.on = 0; touch(e); } mount(e, B, 'bag:' + i); }
+function stash(p) {                                                    // hands free, now: what is held goes back into its pocket
+  const B = bag(p), e = get(p.held); if (!B || !e || !fits(e)) return false; let i = B.state.sel; if (i < 0 || B.items[i]) i = free(B); if (i < 0) return false; busy = true; drop(p); busy = false; put(e, B, i); B.state.sel = -1; touch(B); return true;
+}
+function draw(p, e) {
+  unmount(e, [0, 0, 0]); const far = Math.min(e.def.hold ?? .8, 1), h = G.phys.castRay(new G.R.Ray(p.eye, p.dir), far + .3, true, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR), undefined, e.body || undefined, c => c.parent()?.userData?.id !== p.seat?.to); v.copy(p.eye).addScaledVector(p.dir, Math.max(.25, Math.min(far, (h?.timeOfImpact ?? 9) - .25))); v.y -= .12; place(e, v, p.camq || e.q); if (e.body && p.vel) e.body.setLinvel(p.seat ? get(p.seat.to)?.body?.linvel() || p.vel : p.vel, true); grab(p, e);
+}
+const ACTS = {
+  slot(p, i, B) {
+    if (!Number.isInteger(i) || i < 0 || i >= N || p.dead || p.limp) return; const S = B.state, h = get(p.held); if (i === S.sel) { if (h) { if (!stash(p)) return; } else if (!B.items[i]) return; else { S.sel = -1; } touch(B); if (h) return; }
+    busy = true; if (h && i !== S.sel) { let k = S.sel; if (k < 0 || B.items[k]) k = free(B) === i ? -1 : free(B); drop(p); if (fits(h) && k >= 0) put(h, B, k); }
+    S.sel = i; const e = B.items[i]; if (e) draw(p, e); busy = false; touch(B); G.sfx.play('pocket', p.eye, .6);
+  },
+  stow(p, id, B) { const e = Number.isInteger(id) && get(id), i = free(B); if (!e || i < 0 || !canGrab(e) || !fits(e) || e.p.distanceTo(p.eye) > 4.5) return; if (e.mount) unmount(e); put(e, B, i); G.sfx.play('pocket', p.eye, .7); emit('stowed', p, e); },
+  punch(p, a) { punch(p, a); },
+};
+G.bagActs = ACTS;
+on('grab', (p, e) => { const B = G.host && !busy && bag(p); if (!B || is(e, 'ammo')) return; const S = B.state; if (!fits(e)) { if (S.sel >= 0 && B.items[S.sel]) S.sel = -1; touch(B); return; } if (S.sel < 0 || B.items[S.sel]) { S.sel = -1; S.sel = free(B); touch(B); } });
+G.stash = p => G.host && stash(p);
+
+/* ---------- fists ---------- */
+const alive = e => is(e, 'mob') && e.state.hp > 0, fist = { t: 0, s: -1 };
+function punch(p, a) {
+  if (p.held || p.dead || p.limp || p.seat || (p.fist || 0) > G.time) return; if (!Array.isArray(a) || a.length !== 3 || !a.every(Number.isFinite)) return; p.combo = G.time - (p.fist || 0) < .7 ? (p.combo || 0) + 1 : 1; p.fist = G.time + .3; d.set(...a).normalize(); const big = p.combo % 3 === 0; if (p.needs) p.needs.rest = Math.max(0, p.needs.rest - .15);
+  let best = null, bd = 9; const near = (x, y, z, r, half) => { v.set(x - p.eye.x, 0, z - p.eye.z); const l = v.length(), dy = clamp(p.eye.y + d.y * l, y - half, y + half) - p.eye.y; w.set(v.x, dy, v.z); const far = w.length(), side = Math.sqrt(Math.max(0, w.lengthSq() - w.dot(d) ** 2)); return w.dot(d) > 0 && far - r < 1.65 && side < r + .24 ? far - r : 9; };
+  for (const e of G.ents.values()) if (e.sag && !e.mount && alive(e)) { const k = near(e.p.x, e.p.y, e.p.z, e.sag.k.r, e.sag.c); if (k < bd) { bd = k; best = e; } }
+  for (const o of G.players.values()) if (o !== p && !o.dead && !o.seat) { const k = near(o.pos.x, o.pos.y, o.pos.z, .28, .8); if (k < bd) { bd = k; best = o; } }
+  G.sfx.play('swing', p.eye, .5, 1.25); if (!best) return; const at = best.p || best.pos, wall = G.phys.castRay(new G.R.Ray(p.eye, w.copy(at).sub(p.eye).normalize()), Math.max(.1, bd), true, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR)); if (wall) return;
+  G.sfx.play(big ? 'smack' : 'punch', v.copy(p.eye).addScaledVector(d, bd), big ? 1 : .8, .95 + Math.random() * .15); emit('hit', best, best.eye ? (big ? 9 : 5) : big ? 17 : 9.5, d.clone(), p, null, best.eye ? undefined : big ? 27 : 12);
+}
+(G.handy ||= []).push((p, L, held, list) => {
+  const B = bag(p); if (!B) return; const has = k => list.some(a => a.key === k);
+  if (held && L?.e && !has('KeyE') && canGrab(L.e) && fits(L.e) && free(B) >= 0) list.push({ key: 'KeyE', icon: 'hand', id: 'stow', e: B, arg: L.e.id, text: 'Pocket' });
+  if (held || p.seat || has('Mouse0') || p.mouseWait) return; const foe = L?.e && alive(L.e); if (!foe && L?.e && (canGrab(L.e) || !L.e.def.fixed)) return;
+  list.push({ key: 'Mouse0', icon: foe ? 'fight' : null, text: 'Punch', id: 'punch', e: B, run() { if (G.time < fist.t) return; fist.t = G.time + .31; fist.s = -fist.s; emit('jab', p, fist.s); p.pitch += .008; p.yaw += fist.s * .012; act(B, 'punch', p.dir.toArray().map(k => +k.toFixed(3))); } });
+});
+
+/* ---------- the row at the bottom ---------- */
+let bar = null, cells = [], shown = '', last = null; const shots = new Map(), RES = 112;
+let stage = null; function picture(e) {                                // a small photograph of the real thing, taken once per kind
+  const key = `${e.kind}|${e.state.v ?? ''}|${e.state.paint ?? ''}|${e.state.color ?? ''}`; if (shots.has(key)) return shots.get(key); if (shots.size > 160) shots.clear(); let url = '';
+  try {
+    if (!stage) { const s = new T.Scene(), sun = new T.DirectionalLight('#fff4de', 3.2), rim = new T.DirectionalLight('#bcd8ff', 1.4); sun.position.set(-2, 4, 3); rim.position.set(3, 1, -2); s.add(new T.HemisphereLight('#fff', '#8a7a66', 2.2), sun, rim); stage = { s, c: new T.OrthographicCamera(-1, 1, 1, -1, .01, 20), t: new T.WebGLRenderTarget(RES, RES, { samples: 4 }), px: new Uint8Array(RES * RES * 4) }; stage.c.position.set(0, 0, 5); }
+    const g = new T.Group(), m = e.mesh.clone(true); m.traverse(o => { if (o.userData.ghost || o.isLight) o.visible = false; }); m.visible = true; m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); g.add(m); g.updateMatrixWorld(true); const b = new T.Box3(), t = new T.Box3(); m.traverseVisible(o => { if (o.isMesh && o.geometry?.attributes.position) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+    const s = b.getSize(V()), long = s.y > Math.max(s.x, s.z) * 1.5; m.position.copy(b.getCenter(V())).negate(); if (e.def.gun) g.rotation.set(.12, Math.PI / 2 - .25, 0); else if (long) g.rotation.set(0, -.5, -.72); else g.rotation.set(.42, -.55, 0); if (e.def.gun) { const o = new T.Group(); o.add(g); o.rotation.z = .3; stage.s.add(o); stage.o = o; } else { stage.s.add(g); stage.o = g; }
+    stage.s.updateMatrixWorld(true); b.setFromObject(stage.o); b.getSize(s); const k = Math.max(s.x, s.y) / 2 * 1.08, c = b.getCenter(V()), C = stage.c; C.left = c.x - k; C.right = c.x + k; C.top = c.y + k; C.bottom = c.y - k; C.updateProjectionMatrix();
+    const R = G.renderer, old = R.getRenderTarget(), col = R.getClearColor(new T.Color()), al = R.getClearAlpha(), sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(stage.t); R.setClearColor(0, 0); R.clear(); R.render(stage.s, C); R.readRenderTargetPixels(stage.t, 0, 0, RES, RES, stage.px); R.setRenderTarget(old); R.setClearColor(col, al); R.shadowMap.autoUpdate = sh; stage.o.removeFromParent();
+    const cv = document.createElement('canvas'); cv.width = cv.height = RES; const x = cv.getContext('2d'), im = x.createImageData(RES, RES); for (let y = 0; y < RES; y++) for (let i = 0; i < RES * 4; i += 4) { const a = (RES - 1 - y) * RES * 4 + i, o = y * RES * 4 + i, A = stage.px[a + 3] / 255 || 1; for (let q = 0; q < 3; q++) im.data[o + q] = 255 * Math.min(1, (stage.px[a + q] / 255 / A)) ** .4545; im.data[o + 3] = stage.px[a + 3]; } x.putImageData(im, 0, 0); url = cv.toDataURL();
+  } catch (x) { console.error('[pocket picture]', x); } shots.set(key, url); return url;
+}
+function row() {
+  if (!bar) { bar = document.createElement('div'); bar.id = 'slots'; for (let i = 0; i < N; i++) { const c = document.createElement('div'); c.innerHTML = `<small>${i + 1}</small><img alt=""><b></b>`; bar.append(c); cells.push(c); } G.hud.root.append(bar); }
+  const p = G.me, B = bag(p); bar.style.display = !B || p.dead || G.view ? 'none' : ''; if (!B) return; const S = B.state, h = get(p.held), l = [0, 1, 2, 3].map(i => B.items[i] || (S.sel === i && h && fits(h) ? h : null)); let key = S.sel + '';
+  const num = e => e?.def.gun ? `${e.state.ammo}<i>${S.ammo[e.def.gun.ammo]}</i>` : ''; for (const e of l) key += '|' + (e ? e.id + num(e) + (e.state.color ?? '') : ''); if (key === shown) return; shown = key;
+  l.forEach((e, i) => { const c = cells[i], [, img, b] = c.children; c.className = (S.sel === i ? 'lit' : '') + (e ? ' full' : ''); img.src = e ? picture(e) : 'data:,'; b.innerHTML = num(e); });
+}
+
+system({ name: 'pockets', order: 9.5,
+  fixed() {
+    if (!G.host) return; if (doubles.length) { const l = [...new Set(doubles.splice(0))].filter(e => !e.gone), by = new Map(); for (const e of l) { const o = by.get(e.state.of); if (!o) { by.set(e.state.of, e); continue; } const [keep, lose] = load(e) + (e.state.ammo.p + e.state.ammo.r > 0) >= load(o) + (o.state.ammo.p + o.state.ammo.r > 0) ? [e, o] : [o, e]; by.set(e.state.of, keep); if (!load(lose)) remove(lose); } for (const [k, e] of by) bags.set(k, e); }
+    for (const p of G.players.values()) { let B = bag(p); if (!B) { if (G.time < .5) continue; B = spawn('satchel', { pos: p.pos.toArray(), state: { of: slotOf(p) } }); } B.p.copy(p.pos); B.p0.copy(p.pos); B.mesh.position.copy(p.pos); if (p.limp && p.held) stash(p); }
+  },
+  frame() {
+    const p = G.me, B = bag(p); if (p && B && !input.owner && !p.dead && !p.load) for (let i = 0; i < N; i++) if (input.pressed('Digit' + (i + 1)) && !(p.seat && input.held('ShiftLeft'))) act(B, 'slot', i);
+    if (B) { const a = B.state.ammo; if (last && last.B === B) for (const k of ['p', 'r']) if (a[k] > last[k] && G.time - last.t > .5 && !last.re) G.tell?.(`+${a[k] - last[k]} ${k === 'p' ? 'pistol' : 'rifle'} bullets`, 2.2); last = { B, p: a.p, r: a.r, t: last?.B === B ? last.t : G.time }; } if (p) row();
+  } });
+G.pockets = { bag, fits, stash, free: p => { const B = bag(p); return B ? free(B) : -1; }, picture };

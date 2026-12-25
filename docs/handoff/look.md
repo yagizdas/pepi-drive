@@ -1,0 +1,7 @@
+# The gritty look, window shooting, welded scrap (24 December 2026)
+**Look** (`src/look.js`): the user chose "gritty", toned down a little. Models have no UVs: `dress(material, kind)` lays photo textures (`src/tex`, CC0, credited) over them in object space. Kinds: paint, metal, scrap, matte, skin, rubber, wall, pave, prop. `present()` is the last pass over the picture (grain, vignette, haze). The HUD style is at the end of the file. Text is written in capitals by CSS, so tests that read the screen must ignore case.
+**Zombies**: `src/art/corpse.js`. The playable characters are the user's own people: textured only, never replaced.
+**Shooting from windows** (`src/mods/guns.js`): right click aims (`p.aimK` 0..1, less spread, zoom). In a car it also leans out (`G.guns.out`). Firing from inside breaks the car's own glass (`ownGlass`). Guns are put down with G; right click no longer throws them.
+**Welded scrap** (`src/mods/weld.js`, `src/art/weld.js`): hold a scrap plate, look at nose, tail or side, hold E. `car.state.weld = { n, t, l, r }`, 0..3 each. Less crash damage from that side, harder ramming (n), spikes from layer 2 on hurt clinging zombies (l, r), hard crashes can tear a layer off. The nose and side meshes have no colliders of their own.
+**Tests**: `node test/net/fight.mjs [out]` (guest shoots from the window and welds).
+**Ideas agreed but not started**: rival cars, rare road surprises, tuning.

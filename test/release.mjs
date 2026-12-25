@@ -1,0 +1,5 @@
+// node test/release.mjs   Opens the finished index.html like a player would and reports errors.
+import puppeteer from 'puppeteer-core'; import { mkdtempSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,720', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'pepi-'))}`] }); let bad = 0;
+try { const p = await b.newPage(); p.on('console', m => { if (m.type() === 'error') { bad++; console.log(m.text().slice(0, 300)); } }); p.on('pageerror', e => { bad++; console.log(e.message.slice(0, 300)); });
+  await p.goto(new URL('../index.html', import.meta.url).href); await p.waitForFunction("document.body.matches('.ready,.broken')", { timeout: 40000 }); await new Promise(r => setTimeout(r, 4000)); console.log('state', await p.evaluate(() => document.body.className), 'errors', bad); } finally { await b.close(); } process.exit(bad ? 1 : 0);

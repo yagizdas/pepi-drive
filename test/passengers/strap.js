@@ -1,0 +1,8 @@
+// The solo answer: how long does the car look after itself, straight and in a bend, and does a knock drop the brick?
+const e = newCar(); if (real) await wait(10); P.sit(G.me, e, 0); launch(e, 38); delete e.cruise; press('KeyW'); run(.1); out.before = J(kmh(e)); lookAt(e.mesh.worldToLocal((() => { let s; e.mesh.traverse(o => { if (o.userData.zone === 'steer' || o.name === 'steer') s ||= o; }); return s.getWorldPosition(V3()); })()));
+run(.2); await shot('strap0'); press('KeyE'); run(.75); press('KeyE', false); press('KeyW', false); run(.1); out.strap = e.state.strap; out.kmh = J(kmh(e)); await shot('strap1');
+G.me.yaw = -1.2; G.me.pitch = .5; run(.2); await shot('switch'); tap('Digit2'); out.seat = G.me.seat; const x0 = e.p.x; let t = 0; while (t < 20 && Math.abs(e.p.x + G.origin.x) < 3.2) { run(.25); t += .25; } out.straight = { secs: t, kmh: J(kmh(e)), drift: J(e.p.x - x0) };
+tap('Digit1'); out.back = G.me.seat.i; run(.8); tap('KeyA'); run(.1); out.unstrapped = e.state.strap;
+// a gentle bend: hold a touch of left, strap, let go
+press('KeyW'); press('KeyA'); run(.12); press('KeyA', false); e.state.strap = { steer: .06, v: 10.5, t: G.time }; press('KeyW', false); tap('Digit2'); const x1 = e.p.x; t = 0; while (t < 20 && Math.abs(e.p.x - x1) < 2.6) { run(.25); t += .25; } out.bend = { secs: t, kmh: J(kmh(e)) };
+const l = e.body.linvel(); e.body.setLinvel({ x: l.x, y: l.y, z: l.z - 5 }, true); run(.1); out.brick = e.state.strap; launch(e, 70); delete e.cruise; tap('Digit1'); e.state.strap = null; run(.8); lookAt(real ? [.42, .9, .6] : [.42, .95, .68]); press('KeyE'); run(.8); press('KeyE', false); out.tooFast = e.state.strap; out.sounds = sounds; return out;

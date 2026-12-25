@@ -1,0 +1,4 @@
+// node test/vehicles/run.mjs drive[,name] [outdir]   joins _kit.js with test/vehicles/<name>.js and runs it in the full game (MODS=... for less).
+import { spawnSync } from 'child_process'; import { readFileSync, writeFileSync, mkdtempSync } from 'fs'; import { join } from 'path'; import { tmpdir } from 'os';
+const here = new URL('.', import.meta.url).pathname, dir = mkdtempSync(join(tmpdir(), 'pepi-veh-')); let bad = 0;
+for (const n of process.argv[2].split(',')) { const f = join(dir, n + '.js'); writeFileSync(f, readFileSync(join(here, '_kit.js'), 'utf8') + '\n' + readFileSync(join(here, n + '.js'), 'utf8')); const r = spawnSync('node', [join(here, '../shot.mjs'), f, ...(process.argv[3] ? [process.argv[3]] : [])], { stdio: 'inherit', env: process.env }); bad |= r.status; } process.exit(bad);
