@@ -1,0 +1,6 @@
+// node test/limbo/bare.mjs easy [args]   Runs a file of this folder with only the physics of Limbo: pictures, input and the rest of the game are left out (node cannot load them).
+import { build } from 'esbuild'; import { readFileSync, mkdtempSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path'; import { pathToFileURL } from 'url';
+const here = new URL('.', import.meta.url).pathname, out = join(mkdtempSync(join(tmpdir(), 'pepi-limbo-')), 'run.mjs'), rng = readFileSync(join(here, '../../src/lib.js'), 'utf8').match(/export (?:const|function) rng\b.*/)[0].split(/;(?= *(?:export|\/\/|$))/)[0];
+const STUB = { 'art/limbo.js': 'export const KEYS={},makeLimbo=()=>0', 'core.js': 'export const G={},system=()=>0,on=()=>0,emit=()=>0', 'input.js': 'export const input={}', 'lib.js': rng };
+await build({ entryPoints: [join(here, process.argv[2] + '.mjs')], bundle: true, platform: 'node', format: 'esm', outfile: out, logLevel: 'error', plugins: [{ name: 'bare', setup(b) { b.onResolve({ filter: /(art\/limbo|core|input|lib)\.js$/ }, a => ({ path: Object.keys(STUB).find(k => a.path.endsWith(k)), namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, a => ({ contents: STUB[a.path] })); } }] });
+process.argv.splice(2, 1); await import(pathToFileURL(out));

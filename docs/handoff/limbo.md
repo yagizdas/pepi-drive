@@ -1,4 +1,5 @@
 # Limbo handoff: playable
+**Made much easier on 25 December (user wish; replaces the numbers below)**: the walk starts at 15 m (`START`), a fall costs three metres at most, `holdMin` .9, `lump` .3, `push` 6. Same bred pilot, `node test/limbo/bare.mjs easy`: trained, ordinary and clumsy hands all reach the light 12/12, about 100 s, 0 to 2 falls. `bare.mjs <file>` runs any physics file here without the pictures.
 A dead player walks 30 m to a pothole of light through a low seam inside the road, one muscle at a time.
 **Files** src/mods/limbo.js (physics + `G.limbo`), src/art/limbo.js (scene, figure, marks). No words on screen.
 **API** `G.limbo = { start(p), stop(), active, tries, best, walk }`. `start` only takes `G.me`. Emits `limboWon(p)` 1.5 s after reaching the light (after stopping itself) and `limboFell(p, z)`. Rendered through `G.view`, input captured as 'limbo'. Best and tries are kept in `G.save.beyond.limbo`. death.js opens it with Tab, and only if another player is there: alone there is no Limbo.

@@ -407,7 +407,7 @@ export function cook(key) {                                           // one-sho
 
 /* ================================ ears ================================ */
 const ear = new T.Vector3(), iq = new T.Quaternion(), v = new T.Vector3(), w = new T.Vector3(), w2 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
-const cab = { e: null, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; const mix = { music: 1, engine: 1, weather: 1, other: 1 }, MOTOR = /^engine|^fan_belt|starter|stall|backfire|misfire|^crank/, mixOf = n => MOTOR.test(n) ? mix.engine : mix.other; let vol = .85, chans = [], turn = 0, master, dry, air;
+const cab = { e: null, top: false, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; const mix = { music: 1, engine: 1, weather: 1, other: 1 }, MOTOR = /^engine|^fan_belt|starter|stall|backfire|misfire|^crank/, mixOf = n => MOTOR.test(n) ? mix.engine : mix.other; let vol = .85, chans = [], turn = 0, master, dry, air;
 function wake() {
   if (live) { if (live.state !== 'running') live.resume().catch(() => {}); return live; }
   try { live = new AudioContext({ latencyHint: 'interactive' }); } catch { return null; } wire(live); return live;
@@ -469,7 +469,7 @@ function bed(name, gain, cut = 19000, rate = 1) {
 const speedOf = e => e?.sv ? e.sv.length() : 0, ajar = d => { const s = d.state || {}; return clamp(+(s.open ?? s.swing ?? s.ajar ?? 0) || 0); }, WALL = /^(door|window|windscreen|canopy)/;
 function cabin() {                                                    // how shut in are you, and what is over your head
   const p = G.me; if (!p) return; const e = p.seat && get(p.seat.to), car = e && (e.def.parts || is(e, 'car')) ? e : null, dt = 1 / 20; cab.e = car; cab.lean = damp(cab.lean, abs(p.lean) > .45 ? 1 : 0, 8, dt); let shut = 0;
-  if (car) { const body = G.cars?.[car.state.body]; let want = 0, got = 0; for (const k in body?.slots || {}) if (WALL.test(k)) want++; for (const o of G.ents.values()) if (o.mount?.to === car.id && WALL.test(o.mount.slot || '')) got += 1 - ajar(o); shut = body?.open ? 0 : want ? clamp(got / want) ** 1.6 * .95 : .15; try { cab.seatZ = e.def.seats(e)[p.seat.i].at[2]; } catch { cab.seatZ = 0; } }
+  if (car) { const body = G.cars?.[car.state.body]; let want = 0, got = 0; for (const k in body?.slots || {}) if (WALL.test(k)) want++; for (const o of G.ents.values()) if (o.mount?.to === car.id && WALL.test(o.mount.slot || '')) got += 1 - ajar(o); shut = body?.open ? 0 : want ? clamp(got / want) ** 1.6 * .95 : .15; try { const s = e.def.seats(e)[p.seat.i]; cab.seatZ = s.at[2]; cab.top = !!s.roof || !!s.z; } catch { cab.seatZ = 0; } }
   cab.shut = damp(cab.shut, shut, 6, dt); w.copy(ear); w.y += .1; const h = ray(w, up, 14, LAYER.GROUND | LAYER.CAR); cab.roof = car && shut > .3 ? 1 : h ? (h.e && (h.e.def.parts || is(h.e, 'car')) ? 1 : 2) : 0; cab.roofed = damp(cab.roofed, cab.roof === 2 ? 1 : 0, 4, dt); cab.speed = speedOf(car);
 }
 let thunderAt = 0, farAt = 20, flash = -99;
@@ -557,8 +557,8 @@ on('crash', (e, speed, p, other) => { if (!speed || speed < 1.2 || G.time < (e?.
 on('hurt', (p, n) => { if (p !== G.me || n > 2) play('hurt', p === G.me ? null : p.pos, clamp(.4 + n / 30)); }); on('death', p => play('death', p === G.me ? null : p.pos)); on('grab', (p, e) => play('grab', e.p, .8, clamp(1.2 - Math.log10(max(.1, e.def.mass)) * .15, .7, 1.4))); on('throw', (p, e) => play('throw', e?.p || p.pos)); on('lightning', (p, power) => { flash = G.time; rumble(p?.x !== undefined ? p : null, power ?? 1); });
 
 /* ================================ the radio ================================
-   Three real stations, as they are on the air right now, each with a third of the dial, so wherever the needle stands there is music. It plays plain and in stereo wherever you are, only softer
-   (and a little darker) from outside the car, and past the squeeze on `master` that holds engine and crashes together: that made it pump. Nothing is loaded until somebody switches on.
+   Three real stations, as they are on the air right now, each with a third of the dial, so wherever the needle stands there is music. In the car it plays plain and in stereo; for everybody outside
+   it comes out of the car, from where the car stands (`spot`), duller and softer with distance. Both go past the squeeze on `master` that holds engine and crashes together: that made it pump. Nothing is loaded until somebody switches on.
    A station has to allow other pages (CORS), else the sound stays silent. */
 const RD = G.radio = { on: false, tune: .24, volume: .6, at: null, pos: null, signal: 0, station: null, live: '' };
 export const LIVE = [
@@ -567,23 +567,23 @@ export const LIVE = [
   { name: 'JoyTürk', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_ITUNES.mp3' },
 ]; if (!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl')) LIVE[0] = LIVE[1];                 // Firefox and old browsers cannot play Kral FM's kind of stream: the neighbour then
 let box = null, cur = null, want = null, wantFor = 0, calmFor = 0, radioLast = null;
-function setup() { const c = live, out = c.createGain(), dim = c.createBiquadFilter(); out.gain.value = 0; dim.type = 'lowpass'; dim.Q.value = -3; dim.frequency.value = 20000; out.connect(dim).connect(c.destination); box = { out, dim }; }
+function setup() { const c = live, out = c.createGain(), dim = c.createBiquadFilter(); out.gain.value = 0; dim.type = 'lowpass'; dim.Q.value = -3; dim.frequency.value = 5000; const spot = c.createPanner(), far = c.createGain(); far.gain.value = 0; spot.panningModel = 'HRTF'; spot.distanceModel = 'linear'; spot.rolloffFactor = 0; spot.positionZ.value = -1; spot.channelCount = 1; spot.channelCountMode = 'explicit'; out.connect(c.destination); far.connect(dim).connect(spot).connect(c.destination); box = { out, far, dim, spot }; }
 function onAir(st) {
-  const el = new Audio(), src = live.createMediaElementSource((el.crossOrigin = 'anonymous', el)), g = live.createGain(); g.gain.value = 0; src.connect(g).connect(box.out);
+  const el = new Audio(), src = live.createMediaElementSource((el.crossOrigin = 'anonymous', el)), g = live.createGain(); g.gain.value = 0; src.connect(g); g.connect(box.out); g.connect(box.far);
   const c = { st, g, el, on: 0, retry: 0, go() { c.retry = 0; el.src = st.url; el.play().catch(() => c.lost()); }, lost() { if (cur === c && !c.retry) { c.on = 0; c.retry = performance.now() + 5000; } }, end() { el.onplaying = el.onerror = el.onended = el.onwaiting = null; el.pause(); el.removeAttribute('src'); el.load(); src.disconnect(); g.disconnect(); } }; el.onplaying = () => { c.on = 1; }; el.onwaiting = () => { c.on = 0; }; el.onerror = el.onended = () => c.lost(); return c;
 }
 function leave() { if (!cur) return; const c = cur; cur = null; c.g.gain.cancelScheduledValues(live.currentTime); c.g.gain.setTargetAtTime(0, live.currentTime, .03); setTimeout(c.end, 300); }
 function radio(dt) {
   let at = null, e = null; if (RD.on) { e = RD.at != null ? (typeof RD.at === 'object' ? RD.at : get(RD.at)) : cab.e || get(radioLast); if (typeof RD.pos === 'function') at = RD.pos(); else if (RD.pos) at = RD.pos; else if (e) at = w2.set(0, .55, .75).applyQuaternion(e.mesh.quaternion).add(e.mesh.position); if (e) radioLast = e.id; }
-  if (!at) { if (box?.out.gain.last > 0) setP(box.out.gain, 0, live.currentTime, .05); RD.signal = 0; RD.station = null; RD.live = ''; want = null; leave(); return; } if (!box) setup();
+  if (!at) { if (box) for (const n of [box.out, box.far]) if (n.gain.last > 0) setP(n.gain, 0, live.currentTime, .05); RD.signal = 0; RD.station = null; RD.live = ''; want = null; leave(); return; } if (!box) setup();
   const t = live.currentTime, st = LIVE[min(LIVE.length - 1, floor(clamp(RD.tune) * LIVE.length))], loud = clamp(RD.volume); if (st !== want) { want = st; wantFor = 0; } wantFor += dt;
   if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.on && !cur.el.paused) cur.quiet = 0; else if ((cur.quiet = (cur.quiet || 0) + dt) > 8) { cur.quiet = 0; cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
   RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; setP(cur.g.gain, cur.on ? 1 : 0, t, .1);
-  const h = hear(at, 2.2), mine = own(at) > 0; setP(box.out.gain, (mine ? 1 : h.a) * loud * .975 * (G.paused ? 0 : vol * mix.music), t, .06); setP(box.dim.frequency, mine ? 20000 : clamp(h.f, 300, 20000), t, .06);
+  const h = hear(at, 2.2), mine = !cab.top && own(at) > 0, all = loud * .975 * (G.paused ? 0 : vol * mix.music); setP(box.out.gain, mine ? all : 0, t, .08); setP(box.far.gain, mine ? 0 : all * h.a * 1.3, t, .08); setP(box.dim.frequency, clamp(h.f, 300, 5000), t, .06); box.spot.positionX.value = v.x; box.spot.positionY.value = v.y; box.spot.positionZ.value = v.z;
   if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, .1 + loud * .5, e || 'radio'); }
 }
 
 /* ================================ what the others call ================================ */
 G.sfx = { play, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
  
-  studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, radio: () => box?.out.gain.value ?? 0, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };
+  studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, radio: () => box ? box.out.gain.value + box.far.gain.value : 0, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };

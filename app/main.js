@@ -32,7 +32,7 @@ async function page() { const n = newest().catch(() => null), first = await Prom
 const mayLoad = u => { try { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith('/pepi-drive'); } catch { return false; } };
 // the car radio: only the houses the stations of src/mods/sound.js send from, only to listen. Passed on as it comes in, it never ends
 const RADIO = ['radyotvonline.net', 'streamtheworld.com'], isRadio = u => { try { const x = new URL(u); return x.protocol === 'https:' && RADIO.some(h => x.hostname.endsWith('.' + h)); } catch { return false; } };
-async function radio(r) { try { const a = await net.fetch(r.url, { bypassCustomProtocolHandlers: true, cache: 'no-store', credentials: 'omit', signal: r.signal }), h = new Headers({ 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store' }); if (a.headers.get('content-type')) h.set('content-type', a.headers.get('content-type')); return new Response(a.body, { status: a.status, headers: h }); } catch { return new Response('', { status: 502 }); } }
+async function radio(r) { try { return await net.fetch(r, { bypassCustomProtocolHandlers: true }); } catch { return new Response('', { status: 502 }); } }      // the request exactly as the page made it: with a plainer one of our own the MP3 stations hang up after two seconds
 function make() {
   let at = {}; try { at = JSON.parse(read(look())) || {}; } catch { /* first start */ }
   const area = screen.getPrimaryDisplay().workAreaSize; win = new BrowserWindow({ width: Math.min(1600, Math.round(area.width * .85)), height: Math.min(900, Math.round(area.height * .85)), minWidth: 640, minHeight: 400, show: false, fullscreen: at.full !== false, backgroundColor: '#1d1714', title: 'PEPI: Drive', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
@@ -48,8 +48,13 @@ function make() {
 app.whenReady().then(() => {
   const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
   s.protocol.handle('https', async r => isRadio(r.url) && r.method === 'GET' ? radio(r) : mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing but the game and its radio is ever loaded; meeting friends uses sockets, which do not pass here
-  make(); renew();
+  renew(); make();
 });
-// The program itself: a newer one among the releases on GitHub is fetched while you play and put in when you quit. If any of it fails, the old one goes on.
-function renew() { if (!app.isPackaged || process.platform !== 'win32' || process.env.PEPI_NET === 'off') return; try { const { autoUpdater: u } = require('electron-updater'); u.disableDifferentialDownload = true; u.on('error', () => {}); setTimeout(() => u.checkForUpdates().then(r => r?.downloadPromise).catch(() => {}), 15000); } catch { /* still plays */ } }
+// The program itself: a newer one among the releases on GitHub is fetched while you play. The menu says so and offers to restart; else it is put in when you quit. If any of it fails, the old one goes on.
+let fresh = null, updater = null; const tell = o => { fresh = o; win?.webContents.send('update', o); };
+function renew() {
+  ipcMain.handle('version', () => app.getVersion()); ipcMain.handle('update', () => fresh); ipcMain.handle('renew', () => { if (fresh?.ready) updater.quitAndInstall(true, true); });
+  if (!app.isPackaged || process.platform !== 'win32' || process.env.PEPI_NET === 'off') return;
+  try { const u = updater = require('electron-updater').autoUpdater; let v = '', last = -1; u.disableDifferentialDownload = true; u.on('error', () => { if (fresh) tell(null); }); u.on('update-available', i => { v = i.version; tell({ v, at: 0 }); }); u.on('download-progress', p => { const at = Math.floor(p.percent); if (at > last) { last = at; tell({ v, at }); } }); u.on('update-downloaded', i => tell({ v: i.version, ready: true })); setTimeout(() => u.checkForUpdates().then(r => r?.downloadPromise).catch(() => {}), 15000); } catch { /* still plays */ }
+}
 app.on('before-quit', () => session.defaultSession.flushStorageData()); app.on('window-all-closed', () => app.quit());

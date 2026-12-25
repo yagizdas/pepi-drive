@@ -15,3 +15,7 @@ NOT DONE: nobody has listened to the sounds (only levels and names are checked);
 - `mods/boot.js`: T packs into the boot (`boot:<id>` mounts); loose load is bolted down when somebody sits at the wheel, the car moves or the lid shuts. Goods are left alone while a depot serves the car (`d.car`), else the crane cannot get at them.
 - Loot by distance: `clubs`, `armed`, `boxed` curves in items.js.
 - Checked: guest uses all of it, everything survives a save, items stay in six bodies over bumps. Not checked: how the loot curves feel over a long trip.
+
+## Repairs made easier (2026-12-25)
+- `crank` in work.js ties the hand to the nut while the button is down; either direction or back and forth counts. Bolts cannot be overtightened, the belt and the tyre cannot burst, letting go of the belt loses nothing, wider windows everywhere, and the result is judged more kindly.
+- `node test/work/run.mjs play <out>` lets sloppy hands do all ten repairs (about 2 minutes, real time).

@@ -239,8 +239,8 @@ function badge(kind) { if (kind === shown) return; shown = kind; ui.className = 
 /* the needle: keep the button down and lean on it with the mouse. The hand pushes the real thing against the chest */
 let jab = null; const needle = e => { if (jab || !input.capture('serum')) return; jab = { e, k: 0, t: 0, d: G.me.grip.dist, tick: 0 }; snd('serumCap', G.me.eye, .6); };
 function press(p, dt) {
-  const j = jab, h = get(p.held), done = why => { input.release('serum'); if (get(p.held)) p.grip.dist = j.d; jab = null; G.hud.hint([], 0, false); }; j.t += dt; if (!h || h.kind !== 'serum' || p.dead || p.limp || j.e.gone || !input.held('Mouse0') || j.t > 8) return done();
-  const c = parts(j.e)[1], far = c ? c.p.distanceTo(p.eye) : 9; if (far > 3.2) return done(); j.k = clamp(j.k + Math.max(0, input.dy) * .0042 - dt * .18); p.grip.dist = lerp(.62, Math.max(.7, far - .16), smooth(0, .55, j.k)); if ((j.tick += Math.max(0, input.dy)) > 40) { j.tick = 0; snd('plunger', p.eye, .5, .8 + j.k * .8); } G.hud.hint([{ key: 'Mouse0', icon: 'serum' }], j.k, false); if (j.k >= 1) { act(j.e, 'inject'); done(); }
+  const j = jab, h = get(p.held), done = why => { input.release('serum'); if (get(p.held)) p.grip.dist = j.d; jab = null; G.hud.hint([], 0, false); }; j.t += dt; if (!h || h.kind !== 'serum' || p.dead || p.limp || j.e.gone || !input.held('Mouse0') || j.t > 15) return done();
+  const c = parts(j.e)[1], far = c ? c.p.distanceTo(p.eye) : 9; if (far > 3.2) return done(); j.k = clamp(j.k + Math.max(0, input.dy) * .008 - dt * .06); p.grip.dist = lerp(.62, Math.max(.7, far - .16), smooth(0, .55, j.k)); if ((j.tick += Math.max(0, input.dy)) > 40) { j.tick = 0; snd('plunger', p.eye, .5, .8 + j.k * .8); } G.hud.hint([{ key: 'Mouse0', icon: 'serum' }], j.k, false); if (j.k >= 1) { act(j.e, 'inject'); done(); }
 }
 
 let selfT = 0, veilT = 0, hid = null;
