@@ -38,3 +38,6 @@
 - The shop row (reworked 2026-12-25, the user: "feels like a roblox obby prize section"): no matching frames, no titles. `layoutOf` says where things are: a hatch with an awning (`hatch`), the slot machine alone beside the toilets, the serum at the back of a parked ambulance outside (`ambulance`). Rope (`towrope`) is always first on the shelf and never sold out; 'strap' was the belt that holds bodies, never sell that. A serum is 20.
 - Sell box (`sellbox` in cargo.js, one per depot): buys anything that is not cargo, thrown in or held at it with E. `resale(e)`: 1 for rubbish up to 5 for gold; the inspector's plate pays the same.
 - Checks: `sh test/places/run.sh test/cargo/addresses.js|errands.js|sidecargo.js <out>`, `test/world/sideroads.js`, `node test/vehicles/run.mjs sideroad <out>`, `node test/net/errands.mjs <out>`, `node test/shot.mjs test/cargo/wares.js <out>`.
+
+## Live radio (2026-12-25)
+- `LIVE` in src/mods/sound.js: Kral FM at 17 on the dial, Süper FM at 31, JoyTürk at 45, streamed from the stations. Nothing is loaded before somebody tunes in, it stops when they turn away, and a lost stream is called again after 5 s. The invented stations are unchanged. A new one needs https and CORS. Kral FM is HLS: fine in Chrome and Safari, browsers without HLS only hear static there.
