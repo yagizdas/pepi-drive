@@ -60,11 +60,13 @@ function read() {
 }
 const seatIn = m => { const at = m.me.at; G.me.pos.set(at[0] - G.origin.x, at[1], at[2] - G.origin.z); G.me.body.setTranslation(G.me.pos, false); };
 define('keepsake', { nosave: true, state: {} });
+const MOVED = ['vend', 'slots', 'dose'];                               // the depots were furnished anew: what an older trip remembers of these belongs to the one that stands there now
 function restore(m) {
+  m.rows = m.rows.filter(r => !G.defs[m.kinds[r[0]]].nosave);
   const here = new T.Vector3(m.me.at[0] - G.origin.x, m.me.at[1], m.me.at[2] - G.origin.z), still = [], fresh = [...G.ents.values()], ids = new Set(m.rows.map(r => r[1])); let top = 1; for (const e of fresh) top = Math.max(top, e.id + 1); for (const i of ids) top = Math.max(top, i + 1);
   for (const e of fresh) { if (e.gone || e.mount) continue; if (e.def.fixed) still.push(e); else if (e.p.distanceTo(here) < NEAR) remove(e); }                               // starter things and loot that the seed laid out again: the save knows better
   const name = (e, id) => { if (e.id === id) return; const kids = [...G.ents.values()].filter(k => k.mount?.to === e.id); G.ents.delete(e.id); e.id = id; e.mesh.userData.ent = id; G.ents.set(id, e); for (const k of kids) k.mount.to = id; };
-  const taken = new Set(), pair = new Map(); for (const r of m.rows) { const kind = m.kinds[r[0]]; if (!G.defs[kind].fixed || r[11]) continue; const e = still.find(s => !taken.has(s) && s.kind === kind && Math.hypot(s.p.x + G.origin.x - r[3], s.p.z + G.origin.z - r[5]) < .5 && Math.abs(s.p.y - r[4]) < 2); if (e) { taken.add(e); pair.set(r, e); } }
+  const taken = new Set(), pair = new Map(); for (const r of m.rows) { const kind = m.kinds[r[0]]; if (!G.defs[kind].fixed || r[11]) continue; const e = still.find(s => !taken.has(s) && s.kind === kind && Math.hypot(s.p.x + G.origin.x - r[3], s.p.z + G.origin.z - r[5]) < .5 && Math.abs(s.p.y - r[4]) < 2) || MOVED.includes(kind) && still.find(s => !taken.has(s) && s.kind === kind && Math.hypot(s.p.x + G.origin.x - r[3], s.p.z + G.origin.z - r[5]) < 16); if (e) { taken.add(e); pair.set(r, e); } }
   for (const e of [...G.ents.values()]) if (ids.has(e.id)) name(e, top++); remove(spawn('keepsake', { id: top }));
   for (const r of m.rows) try {
     const [k, id, born, x, y, z, a, b, c, d, st] = r, kind = m.kinds[k], old = pair.get(r), l = Math.hypot(a, b, c, d) || 1; if (old) { name(old, id); if (plain(st)) Object.assign(old.state, st); touch(old); continue; }
@@ -79,7 +81,7 @@ function restore(m) {
 /* ---------- when ---------- */
 system({ name: 'save', order: -990,
   init() {
-    G.save ||= {}; G.loaded = false; if (!G.host || off) return; const m = read(); if (!m) return; pending = m; K.found = G.loaded = true; G.seed = m.seed; G.time = m.t; G.bank = N(m.bank) ? m.bank : 0; if (N(m.day)) G.day = m.day; Object.assign(G.save, m.save); G.roster = plain(m.who) ? m.who : {};
+    G.save ||= {}; G.loaded = false; if (!G.host) return; G.save.road = 2; if (off) return; const m = read(); if (!m) return; pending = m; K.found = G.loaded = true; G.seed = m.seed; G.time = m.t; G.bank = N(m.bank) ? m.bank : 0; if (N(m.day)) G.day = m.day; G.save.road = 1; Object.assign(G.save, m.save); G.roster = plain(m.who) ? m.who : {};
     G.origin.x = 0; G.origin.z = Math.floor(m.me.at[2] / 128) * 128; emit('kept');
   },
   fixed() { if (pending) { const m = pending; pending = null; try { restore(m); } catch (e) { console.error('[save]', e.stack || e); } } },

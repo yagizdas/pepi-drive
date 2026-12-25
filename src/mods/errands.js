@@ -6,20 +6,20 @@ import { kit, group, hash } from '../lib.js';
 import { PLACES, about } from '../words.js';
 
 const bridges = (a, b) => { const l = [], seen = new Set(); for (let z = a - 60; z < b + 60; z += 60) { const f = G.road?.feature?.(z); if (f?.t === 'bridge' && !seen.has(f)) { seen.add(f); if (f.z >= a && f.z < b && f.z > 2500 && f.D > 1.8 && hash(Math.round(f.z), G.seed, 402) < .65) l.push(f); } } return l; };
-const takes = p => p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < .4 && p.z > 2500), home = p => Math.round(p.home ?? p.z);
+const takes = p => p.post ? true : p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < .4 && p.z > 2500), home = p => Math.round(p.home ?? p.z);
 // every address between a and b: { k: 'p', id, z, name, side, turn }
 function drops(a, b) {
   const l = []; for (const p of G.places?.plan(a, b) || []) if (takes(p)) l.push({ k: 'p', id: p.id, z: home(p), name: PLACES[p.type], side: p.on ? p.on.side : p.side, ...(p.on ? { turn: Math.round(p.on.z0) } : {}) });
-  for (const f of bridges(a, b)) l.push({ k: 'p', id: 'under' + Math.round(f.z), z: Math.round(f.z), name: PLACES.bridge, side: hash(Math.round(f.z), 7) < .5 ? 1 : -1 }); return l;
+  for (const f of bridges(a, b)) l.push({ k: 'p', id: 'under' + Math.round(f.z), z: Math.round(f.z), name: PLACES.bridge, side: hash(Math.round(f.z), 7) < .5 ? 1 : -1 }); return l.sort((a, b) => a.z - b.z);
 }
 G.errands = { drops, bridges };
 
 /* ---------- the plate and its post ---------- */
 const board = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return new T.MeshStandardMaterial({ map: t, roughness: .8, emissive: '#fff', emissiveMap: t, emissiveIntensity: .16 }); }, F = '"DIN Condensed","Arial Narrow",Arial,sans-serif';
 let sign = null; const dropSign = () => sign ||= board(384, 128, x => { x.fillStyle = '#d6a72c'; x.fillRect(0, 0, 384, 128); x.strokeStyle = x.fillStyle = '#241f1b'; x.lineWidth = 8; x.strokeRect(9, 9, 366, 110); x.font = `900 78px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DROP-OFF', 192, 70, 330); });
-define('dropspot', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: { id: '' }, shape: [{ t: 'cyl', r: 1.5, h: .1, at: [0, .02, 0], friction: 1 }, { t: 'box', w: .12, h: 2.6, d: .12, at: [0, 1.3, -1.75] }],
+define('dropspot', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: { id: '' }, shape: [{ t: 'cyl', r: 1.5, h: .5, at: [0, -.18, 0], friction: 1 }, { t: 'box', w: .12, h: 2.6, d: .12, at: [0, 1.3, -1.75] }],
   model() {
-    const k = kit().cyl(1.5, 1.62, .1, '#4a4640', 0, .02, 0, 0, 0, 0, 28).torus(1.38, .05, '#d6a72c', 0, .07, 0, Math.PI / 2, 0, 0, 32).box(.9, .02, .16, '#d6a72c', 0, .075, 0, 0, Math.PI / 4).box(.9, .02, .16, '#d6a72c', 0, .076, 0, 0, -Math.PI / 4).cyl(.05, .06, 2.6, '#6d6a62', 0, 1.3, -1.75).box(1.3, .46, .05, '#241f1b', 0, 2.2, -1.72).cyl(.1, .13, .1, '#241f1b', 0, 2.62, -1.75).mesh('metal'), lamp = new T.Mesh(new T.SphereGeometry(.12, 14, 10), new T.MeshBasicMaterial({ color: '#ffb84a' })); lamp.position.set(0, 2.76, -1.75); lamp.userData.ghost = true;
+    const k = kit().cyl(1.5, 1.62, .1, '#4a4640', 0, .02, 0, 0, 0, 0, 28).cyl(1.56, 1.6, .5, '#3c3833', 0, -.27, 0, 0, 0, 0, 28).torus(1.38, .05, '#d6a72c', 0, .07, 0, Math.PI / 2, 0, 0, 32).box(.9, .02, .16, '#d6a72c', 0, .075, 0, 0, Math.PI / 4).box(.9, .02, .16, '#d6a72c', 0, .076, 0, 0, -Math.PI / 4).cyl(.05, .06, 2.6, '#6d6a62', 0, 1.3, -1.75).box(1.3, .46, .05, '#241f1b', 0, 2.2, -1.72).cyl(.1, .13, .1, '#241f1b', 0, 2.62, -1.75).mesh('metal'), lamp = new T.Mesh(new T.SphereGeometry(.12, 14, 10), new T.MeshBasicMaterial({ color: '#ffb84a' })); lamp.position.set(0, 2.76, -1.75); lamp.userData.ghost = true;
     const g = group(k, lamp); for (const s of [1, -1]) { const m = new T.Mesh(new T.PlaneGeometry(1.22, .4), dropSign()); m.position.set(0, 2.2, -1.72 + s * .03); if (s < 0) m.rotation.y = Math.PI; g.add(m); } g.userData.lamp = lamp; return g; } });
 const DARK = new T.Color('#5a3d16'), LIT = new T.Color('#ffd27a'), coin = v => [25, 10, 5, 1].flatMap(c => { const n = Math.floor(v / c); v -= n * c; return Array(n).fill(c); });
 function pay(e, g) {
@@ -35,10 +35,11 @@ define('forkpost', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: 
   model(e) { const s = e.state.left ? 1 : -1, k = kit().box(.13, 2.1, .13, '#6b5a45', 0, 1.02, 0, .05, 0, .07), y = 1.72; k.box(1.15, .3, .045, '#8c7658', s * .22, y, -.09, 0, 0, s * -.05); for (const r of [1, -1]) k.box(.34, .08, .02, '#2c241c', s * .56, y - .02 + r * .055, -.12, 0, 0, s * r * -.7); k.box(.62, .07, .02, '#2c241c', s * .2, y, -.12, 0, 0, s * -.05); return group(k.mesh('matte')); } });
 
 /* ---------- putting them there ---------- */
+const top = (x, z) => { let y = G.height(x, z); for (let i = 0; i < 6; i++) y = Math.max(y, G.height(x + Math.cos(i) * 1.3, z + Math.sin(i) * 1.3) - .04); return Math.min(y, G.height(x, z) + .35); };      // on a slope the plate stands on its higher side, nothing of it is buried
 const up = new Map(), yawQ = a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)];
 function plan(a, b) {
   const W = (G.roadW || 8) / 2, out = [], put = (key, z, x, y, yaw, kind, state) => out.push({ key, z, f: () => spawn(kind, { pos: [x - G.origin.x, y ?? G.height(x, z), z - G.origin.z], rot: yawQ(yaw), state }) });
-  for (const p of G.places?.plan(a, b) || []) if (takes(p) && p.road !== undefined) { const X = p.on ? z => G.road.trailX(p.on, z) : G.roadX, s = hash(p.seed, 403) < .5 ? 8 : -8, z = p.road + s, h = Math.atan2(X(z + 5) - X(z - 5), 10), o = p.side * ((p.on ? 2.7 : W) + 2.7); put('d' + p.id, z - Math.sin(h) * o, X(z) + Math.cos(h) * o, undefined, h + (p.side > 0 ? -1 : 1) * Math.PI / 2, 'dropspot', { id: p.id }); }
+  for (const p of G.places?.plan(a, b) || []) if (takes(p) && p.road !== undefined) { const X = p.on ? z => G.road.trailX(p.on, z) : G.roadX, s = (hash(p.seed, 403) < .5 ? 1 : -1) * (p.post ? 5 : 8), z = p.road + s, h = Math.atan2(X(z + 5) - X(z - 5), 10), o = p.side * ((p.on ? 2.7 : W) + 2.7); const x1 = X(z) + Math.cos(h) * o, z1 = z - Math.sin(h) * o; put('d' + p.id, z1, x1, top(x1, z1), h + (p.side > 0 ? -1 : 1) * Math.PI / 2, 'dropspot', { id: p.id }); }
   for (const f of bridges(a, b)) { const s = hash(Math.round(f.z), 7) < .5 ? 1 : -1, x = G.roadX(f.z) + s * 7.5; put('u' + Math.round(f.z), f.z, x, undefined, -s * Math.PI / 2, 'dropspot', { id: 'under' + Math.round(f.z) }); }
   for (const t of G.road?.trails?.(a, b + 60) || []) { const z = t.z0 - 32; if (z < a || z >= b) continue; const l = G.places.plan(t.z0, t.z1).filter(p => p.on === t && (p.kind === 'depot' || p.drop)).map(p => p.kind === 'depot' ? 'Depot ' + p.n : PLACES[p.type]); const h = Math.atan2(G.roadX(z + 5) - G.roadX(z - 5), 10), o = t.side * (W + 2.6); put('f' + t.c, z - Math.sin(h) * o, G.roadX(z) + Math.cos(h) * o, undefined, h, l.length ? 'forksign' : 'forkpost', { l: l.slice(0, 3), left: t.side > 0 ? 1 : 0 }); }
   return out;

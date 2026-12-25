@@ -10,46 +10,59 @@ import * as A from '../art/buildings.js';
 /* ================= PACING: every number that decides how worried people get (km, litres in art/buildings.js) ================= */
 export const PACE = {
   first: [.45, .8],                                                    // the first place: always fuel, always close
-  gaps: [[.16, 1.9, 3], [.46, 3.1, 5.3], [.38, 5.3, 8]],               // [share, from, to]: what usually lies between two places
-  nothing: { from: 8.5, to: 12, every: 40, after: 12, chance: .3 },    // the long nothing: fuel before it, fuel after it, a big sign in front, never twice within `every`
+  gaps: [[.3, 1.3, 2.2], [.5, 2.2, 3.3], [.2, 3.3, 4.4]],              // [share, from, to]: what usually lies between two places
+  nothing: { from: 5.6, to: 6.7, every: 28, after: 12, chance: .3 },   // the long nothing: from one depot to the next without a house, a big sign in front, never twice within `every`
   warn: .32, ended: .28,                                               // how far after the last place the sign stands, and how far before the next one it is over
-  depot: { first: [1, 1.5], every: [6, 9.4] },                          // the first one follows the first place, then one roughly this often; always one at the far end of a long nothing
-  fuel: { tank: 20, sure: 11.5, also: .6, free: 6 },                  // km on a normal tank; never further than this between two sure sources (depots want money); how often a place has fuel without having to; after this long without a free drop the next place has some
-  events: { gap: [.9, 2.5], clear: .32 },                              // roadside things between places, and how much room places want around them
+  depot: { first: [1, 1.5], every: [3.4, 6.6], near: 3, far: 7, clear: .7 },      // the first one follows the first place, then one this often, never closer than near nor further than far, and no house closer than clear
+  fuel: { tank: 20, also: .3, free: 6 },                               // km on a normal tank; how often a place has fuel without having to (depots always do, for money); after this long without a free drop the next place has some
+  events: { gap: [1.1, 2.9], clear: .32 },                             // roadside things between places, and how much room places want around them
+  stops: { every: 1500, used: .85, room: 170, depot: 420 },            // small places where cargo is dropped off: one in most stretches of this many metres, this far from anything else and from a depot
   side: { depot: .4, house: .72, odd: .3, near: 70, end: 36 },         // side roads: how often a depot stands on one if it is near; without a depot, how often there is a building at all; how often something small on the way; metres a building keeps from the start, and from a dead end
   see: { detail: 330, furnish: 150, loot: 80, forget: 430 },           // metres: silhouette until detail, then doors and machines, then things on shelves
 };
+
+// Trips saved before the depots moved closer together keep the road they have (G.save.road = 1).
+const OLD = { gaps: [[.16, 1.9, 3], [.46, 3.1, 5.3], [.38, 5.3, 8]], nothing: { from: 8.5, to: 12, every: 40, after: 12, chance: .3 }, depot: { first: [1, 1.5], every: [6, 9.4] }, fuel: { sure: 11.5, also: .6, free: 6 }, events: { gap: [.9, 2.5], clear: .32 } };
+const road = () => G.save?.road === 1 ? 1 : 2;
 
 /* ---------- the plan: a list that grows forward and never changes ---------- */
 const plan = []; let gen = null;
 const DEPOT = { id: 'depot', r: 31, off: 0 };                          // cargo.js builds these; the plan only knows where, and keeps their ground level
 const calm = (km, r, most = .3) => { const q = G.road?.quiet; if (!q) return km; for (let d = 0; d <= most; d += .03) for (const s of d ? [1, -1] : [1]) if (q((km + s * d) * 1000 - r, (km + s * d) * 1000 + r)) return km + s * d; return km; };      // no doors on a bridge or in the crook of a bend
 const between = (r, [a, b]) => lerp(a, b, r());
-function* planner(seed) {
+function* planner(seed, old) {
+  const WAY = old ? { ...PACE, ...OLD } : PACE;
   const r = rng(Math.floor(hash(seed, 7, 9176) * 4294967295)), draw = (defs, bag, recent, n) => { for (let tries = 0; ; tries++) { if (!bag.length) { for (const k in defs) for (let i = 0; i < defs[k].w; i++) bag.push(k); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } } const at = bag.findIndex(k => !recent.includes(k)); if (at < 0) { bag.length = 0; if (tries > 3) recent.length = 0; continue; } const [k] = bag.splice(at, 1); recent.push(k); if (recent.length > n) recent.shift(); return k; } };
   const bag = [], ebag = [], recent = [], erecent = []; let z = 0, n = 0, m = 0, k = 1, sinceFuel = 0, had = false, lastNothing = -1e9, lastDepot = 0, wait = 0, free = 0;
   const event = (type, z, more) => ({ id: 'e' + m++, type, def: A.EVENTS[type], z: z * 1000, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind: 'event', fuel: 0, ...more });
   for (;;) {
-    const N = PACE.nothing; let gap, long = false;
-    if (!n) gap = between(r, PACE.first); else if (n === 1) gap = between(r, PACE.depot.first); else { const roll = weighted(r, Object.fromEntries(PACE.gaps.map((g, i) => [i, g[0]]))), g = PACE.gaps[roll]; gap = between(r, [g[1], g[2]]); const may = z > N.after && z - lastNothing >= N.every && had; if (may && r() < N.chance) { gap = between(r, [N.from, N.to]); long = true; } else if (sinceFuel + gap > PACE.fuel.sure) gap = Math.max(PACE.gaps[0][1], PACE.fuel.sure - sinceFuel); }
-    const depot = n === 1 || long || n > 1 && z + gap - lastDepot >= wait, must = !n || !had || long || depot; let fuel = must || r() < PACE.fuel.also, z1 = calm(z + gap, depot ? 34 : 20), type = depot ? 'depot' : n ? draw(A.BUILDINGS, bag, recent, 5) : (recent.push('filling'), 'filling'); gap = z1 - z; let way = null; if (!depot) { if (fuel || z1 - free > PACE.fuel.free) { fuel = true; free = z1; } } if (depot && k > 2 && !long && r() < PACE.side.depot) { way = G.road?.trails?.((z1 - 1.3) * 1000, (z1 + 1.3) * 1000).find(t => goalOf(t) / 1000 > z + 1.2) || null; if (way) { z1 = goalOf(way) / 1000; gap = z1 - z; } } if (depot) { lastDepot = z1; wait = between(r, PACE.depot.every); }
-    if (long) { lastNothing = z; yield event('nothing', z + PACE.warn, { next: Math.round(gap - PACE.warn) }); yield event('ended', z1 - PACE.ended); }
-    else for (let e = z + (n ? PACE.events.clear : .3) + r() * .5; e < z1 - PACE.events.clear; e += between(r, PACE.events.gap)) yield event(draw(A.EVENTS, ebag, erecent, 8), calm(e, 12, .12));
+    const N = WAY.nothing; let gap, long = false;
+    if (!n) gap = between(r, WAY.first); else if (n === 1) gap = between(r, WAY.depot.first); else if (!old) { if (z === lastDepot && z > N.after && z - lastNothing >= N.every && r() < N.chance) { gap = between(r, [N.from, N.to]); long = true; } else { const g = WAY.gaps[weighted(r, Object.fromEntries(WAY.gaps.map((g, i) => [i, g[0]])))], end = lastDepot + wait; gap = between(r, [g[1], g[2]]); if (z + gap > end - WAY.depot.clear) gap = end - z; } } else { const roll = weighted(r, Object.fromEntries(WAY.gaps.map((g, i) => [i, g[0]]))), g = WAY.gaps[roll]; gap = between(r, [g[1], g[2]]); const may = z > N.after && z - lastNothing >= N.every && had; if (may && r() < N.chance) { gap = between(r, [N.from, N.to]); long = true; } else if (sinceFuel + gap > WAY.fuel.sure) gap = Math.max(WAY.gaps[0][1], WAY.fuel.sure - sinceFuel); }
+    const depot = n === 1 || long || n > 1 && z + gap - lastDepot >= wait - 1e-9, must = !n || old && !had || long || depot; let fuel = must || r() < WAY.fuel.also, z1 = calm(z + gap, depot ? 34 : 20), type = depot ? 'depot' : n ? draw(A.BUILDINGS, bag, recent, 5) : (recent.push('filling'), 'filling'); gap = z1 - z; let way = null; if (!depot) { if (fuel || z1 - free > WAY.fuel.free) { fuel = true; free = z1; } } if (depot && k > 2 && !long && r() < WAY.side.depot) { way = G.road?.trails?.((z1 - 1.3) * 1000, (z1 + 1.3) * 1000).find(t => { const g = goalOf(t) / 1000; return old ? g > z + 1.2 : g > z + WAY.depot.clear && g - lastDepot >= WAY.depot.near && g - lastDepot <= WAY.depot.far; }) || null; if (way) { z1 = goalOf(way) / 1000; gap = z1 - z; } } if (depot) { lastDepot = z1; wait = between(r, WAY.depot.every); }
+    if (long) { lastNothing = z; yield event('nothing', z + WAY.warn, { next: Math.round(gap - WAY.warn) }); yield event('ended', z1 - WAY.ended); }
+    else for (let e = z + (n ? WAY.events.clear : .3) + r() * .5; e < z1 - WAY.events.clear; e += between(r, WAY.events.gap)) yield event(draw(A.EVENTS, ebag, erecent, 8), calm(e, 12, .12));
     yield { id: depot ? 'k' + k : 'b' + n, n: depot ? k++ : 0, type, def: depot ? DEPOT : A.BUILDINGS[type], z: z1 * 1000, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind: depot ? 'depot' : 'building', fuel: fuel ? 1 : 0, gap, long, on: way }; n++; sinceFuel = fuel ? 0 : sinceFuel + gap; had = fuel; z = z1;
   }
 }
-const upto = z => { if (!gen || gen.seed !== G.seed) { gen = planner(G.seed); gen.seed = G.seed; plan.length = 0; } while (!plan.length || plan.at(-1).z < z) plan.push(gen.next().value); return plan; };
+const upto = z => { const w = road(); if (!gen || gen.seed !== G.seed || gen.road !== w) { gen = planner(G.seed, w === 1); gen.seed = G.seed; gen.road = w; plan.length = sides.length = 0; posts.clear(); } while (!plan.length || plan.at(-1).z < z) plan.push(gen.next().value); return plan; };
 // what stands on the side roads: at most one building or depot, at the far end or half way round, and now and then something small. Sometimes nothing at all. Made from the seed, one road at a time
 const SIDE = ['pileup', 'satellite', 'picnic', 'bigchair', 'lounge', 'piano', 'tyres', 'queue', 'ladder', 'buried', 'phone', 'vending', 'doorfence'], HOUSES = Object.keys(A.BUILDINGS).filter(k => k !== 'filling' && k !== 'busstop'), sides = [];
 function along(t) {
-  if (t.seed === G.seed && t.spots) return t.spots; t.seed = G.seed; const r = rng(Math.floor(hash(t.z0, G.seed, 5521) * 4294967295)), deps = upto(t.z1 + 9000).filter(p => p.on === t), l = t.spots = [], S = PACE.side; let m = 0;
+  const w = road(); if (t.seed === G.seed && t.way === w && t.spots) return t.spots; t.seed = G.seed; t.way = w; const r = rng(Math.floor(hash(t.z0, G.seed, 5521) * 4294967295)), deps = upto(t.z1 + 9000).filter(p => p.on === t), l = t.spots = [], S = PACE.side; let m = 0;
   const add = (kind, type, z, more) => { const def = (kind === 'event' ? A.EVENTS : A.BUILDINGS)[type]; l.push({ id: 's' + t.c + '.' + m++, n: 0, type, def, z, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind, fuel: 0, gap: 0, on: t, ...more }); };
   const goal = goalOf(t), house = r() < S.house || t.c < 1, odd = r() < S.odd; if (!deps.length && house) add('building', pick(r, HOUSES), goal, { fuel: r() < .75 ? 1 : 0, treat: 1, drop: r() < .6 ? 1 : 0 });
   else if (!deps.length && r() < .6) add('event', pick(r, SIDE), goal); if (odd) { const z = lerp(t.z0, goal, .55 + r() * .1); if (goal - z > 90 && G.road.trailOff(t, z) > S.near) add('event', pick(r, SIDE), z); } for (const p of l) sides.push(p); return l;
 }
 const goalOf = t => t.end ? t.z1 - PACE.side.end : t.goal ??= (() => { let best = t.z0, far = 0; for (let z = t.z0; z < t.z1; z += 8) { const o = G.road.trailOff(t, z); if (o > far) { far = o; best = z; } } return best; })();
 G.stands = t => { along(t); return [...plan, ...t.spots].filter(p => p.on === t && p.def.r).map(p => [p.home ?? p.z, p.def.r]); };      // the track is level where these stand, because their ground is
-const within = (z0, z1) => { const l = upto(z1 + 9000).filter(p => p.z >= z0 && p.z < z1); for (const t of G.road?.trails?.(z0 - 60, z1 + 60) || []) for (const p of along(t)) if (p.z >= z0 && p.z < z1) l.push(p); return l; };
+// Small places that take cargo, so that there is always something close: a mailbox, a parked caravan, a bus stop, a camp. One in most stretches of PACE.stops.every, never next to anything else.
+const POSTS = { mailbox: 4, caravan: 3, shelter: 3, camp: 3 }, posts = new Map();
+function post(i) {
+  if (posts.has(i)) return posts.get(i); const S = PACE.stops, r = rng(Math.floor(hash(i, G.seed, 6133) * 4294967295)), use = r() < S.used, type = weighted(r, POSTS), seed = Math.floor(r() * 1e9), side = r() < .5 ? 1 : -1; let p = null;
+  if (use && i > 0) { const l = upto((i + 1) * S.every + 9000).filter(o => o.z > (i - 1) * S.every && o.z < (i + 2) * S.every), k = r(); for (let t = 0; t < 12 && !p; t++) { const z = (i + (k + t / 12) % 1) * S.every; if (G.road?.quiet && !G.road.quiet(z - 60, z + 60) || l.some(o => Math.abs(o.z - z) < (o.kind === 'depot' ? S.depot : S.room))) continue; p = { id: 'm' + i, n: 0, type, def: A.EVENTS[type], z, side, seed, kind: 'event', post: 1, fuel: 0, gap: 0, on: null }; } }
+  posts.set(i, p); return p;
+}
+const within = (z0, z1) => { const l = upto(z1 + 9000).filter(p => p.z >= z0 && p.z < z1); for (const t of G.road?.trails?.(z0 - 60, z1 + 60) || []) for (const p of along(t)) if (p.z >= z0 && p.z < z1) l.push(p); if (road() > 1) { const E = PACE.stops.every; for (let i = Math.max(0, Math.floor((z0 - 60) / E)); i <= (z1 + 60) / E; i++) { const p = post(i); if (p && p.z >= z0 && p.z < z1) l.push(p); } } return l; };
 
 /* ---------- where exactly: on the flattest bit nearby, facing the road ---------- */
 const width = () => G.roadW || 8;
@@ -65,7 +78,7 @@ const world = (p, x, z) => [p.x + x * p.cos + z * p.sin, p.z - x * p.sin + z * p
 const context = p => ({ off: p.def.off, roadW: p.on ? 5.4 : width(), flow: p.side, fuel: p.fuel, km: p.z / 1000, next: p.next || 0, sand: G.sand?.(p.z) || undefined, ground: (x, z) => { const [X, Z] = world(p, x, z); return G.height(X, Z) - p.y; }, road: x => { const Z = p.road + x * p.side, X = wayX(p)(Z); return (X - p.x) * p.sin + (Z - p.z) * p.cos; } });
 // Level ground belongs to us, not to the chunk that happened to be announced first: what is pushed while a chunk is announced would vanish together with that chunk.
 let announcing = false; const level = (z0, z1) => { const f = G.flat ||= []; for (const p of within(z0, z1)) { settle(p); if (p.flat && !f.includes(p.flat)) { f.push(p.flat); p.lent = announcing; } } };
-function ground() { let lo = 1e12, hi = -1e12; for (const o of G.players.values()) { const z = o.pos.z + G.origin.z; lo = Math.min(lo, z); hi = Math.max(hi, z); } if (lo > hi) return; level(lo - 1500, hi + 2700); const f = G.flat; for (const l of [plan, sides]) for (const p of l) if (p.flat && p.yaw !== undefined) { if (p.lent) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); f.push(p.flat = { ...p.flat }); p.lent = false; } else if (p.z < lo - 2200 || p.z > hi + 4200) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); } } }
+function ground() { let lo = 1e12, hi = -1e12; for (const o of G.players.values()) { const z = o.pos.z + G.origin.z; lo = Math.min(lo, z); hi = Math.max(hi, z); } if (lo > hi) return; level(lo - 1500, hi + 2700); const f = G.flat; for (const l of [plan, sides, posts.values()]) for (const p of l) if (p?.flat && p.yaw !== undefined) { if (p.lent) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); f.push(p.flat = { ...p.flat }); p.lent = false; } else if (p.z < lo - 2200 || p.z > hi + 4200) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); } } }
 
 /* ---------- loading and unloading ---------- */
 const live = new Map(), doors = new Set(), things = new Set(), v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion(), q2 = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), rec = id => { const s = (G.save ||= {}).places ||= {}; return s[id] ||= {}; }, seen = id => G.save?.places?.[id], out = (id, key) => { const r = rec(id); if (!(r.o ||= []).includes(key)) r.o.push(key); }, isOut = (id, key) => !!seen(id)?.o?.includes(key), back = (id, key) => { const r = seen(id); if (r?.o) r.o = r.o.filter(k => k !== key); };
