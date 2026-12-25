@@ -4,7 +4,7 @@ import * as T from 'three';
 import { figure, chunk, JOINT, KNEE, S, BONES, CAST } from './cast.js';
 import { clamp, lerp, damp, PI } from '../lib.js';
 
-export const SLOTS = ['#d9772b', '#3fa39c', '#dcb23c', '#c9606f'];     // the four places in a trip, for name tags and the last post
+export const SLOTS = ['#d9772b', '#3fa39c', '#dcb23c', '#c9606f', '#7b8fd0', '#8fae4a'];     // the six places in a trip, for name tags and the last post
 const J = (n, k) => JOINT[n][k] * S, HIP = J('hips', 1), CHEST = J('chest', 1) - HIP, NECK = J('head', 1) - HIP, SHOULDER = [J('upperL', 0), J('upperL', 1) - HIP], THIGH = HIP - KNEE * S, ANKLE = J('footL', 1), SHIN = KNEE * S - ANKLE, UPPER = J('upperL', 1) - J('foreL', 1), FORE = J('foreL', 1) - J('handL', 1), LEGX = J('thighL', 0), GRIP = .15 * S;
 export const EYES = 2.44 * S, SEATED = .92, DIM = { S, HIP, NECK, SHOULDER, THIGH, SHIN, ANKLE, UPPER, FORE, LEGX };      // SEATED: how much of the size fits behind a wheel
 export const seatRoot = (at, k = SEATED) => [at[0], at[1] - EYES * k + .03, at[2] - .08];              // where the feet of a sitting person would be: the eyes belong where the seat has its camera
@@ -27,7 +27,7 @@ export function makePerson(who = 0) {
   const me = { root, who, ready: F.ready, phase: 0, go: 0, sit: 0, squat: 0, swing: 1, breath: Math.random() * 9, roll: 0, air: 0, bare: false }, hip = V(), spine = new T.Quaternion(), e = new T.Euler(), front = V(0, 0, 1), elbow = V(), kneeWay = V();
   me.props = on => { me.bare = !on; };                                // Emre's brush and palette
 
-  /* o = { vx, vz: speed over the ground to its left and forward, crouch: 0..1, air, seat, drive, steer, lean: -1..1, yaw, pitch: head against the chest, hands: [left, right] points in root space or null } */
+  /* o.floor: sitting flat on something, legs out in front. o = { vx, vz: speed over the ground to its left and forward, crouch: 0..1, air, seat, drive, steer, lean: -1..1, yaw, pitch: head against the chest, hands: [left, right] points in root space or null } */
   me.pose = (o, dt) => {
     const sp = Math.hypot(o.vx, o.vz), k = clamp(sp / 1.2), run = clamp((sp - 3.8) / 2.2); me.breath += dt; me.go = damp(me.go, k, 10, dt); me.squat = damp(me.squat, o.crouch || 0, 14, dt); me.air = damp(me.air, o.air ? 1 : 0, 12, dt); me.roll = damp(me.roll, o.lean || 0, 16, dt); me.swing = Math.min(1, me.swing + dt / .42);
     const stride = lerp(.42, .95, clamp(sp / 6)), dirX = sp > .05 ? o.vx / sp : 0, dirZ = sp > .05 ? o.vz / sp : 1; me.phase += sp / stride * PI * dt; const w = me.phase, bob = Math.abs(Math.sin(w)) * me.go;
@@ -37,7 +37,7 @@ export function makePerson(who = 0) {
 
     for (const [i, l] of leg.entries()) {
       l.at.set(l.side * LEGX, 0, 0).add(hip); const f = w + (i ? PI : 0), lift = Math.max(0, Math.cos(f)); let toe = 0;
-      if (o.seat) { l.to.set(l.side * LEGX * .95 + hip.x * .4, HIP - .1, .3 + (o.drive && !i ? Math.sin(me.breath * .7) * .012 : 0)); toe = -.3; }
+      if (o.floor) { l.to.set(l.side * LEGX * 1.25, HIP - .06, THIGH + SHIN - .07); toe = -1.2; } else if (o.seat) { l.to.set(l.side * LEGX * .95 + hip.x * .4, HIP - .1, .3 + (o.drive && !i ? Math.sin(me.breath * .7) * .012 : 0)); toe = -.3; }
       else { const reach = Math.sin(f) * lerp(.13, .25, run) * me.go; l.to.set(l.side * LEGX + dirX * reach, ANKLE + lift * me.go * lerp(.06, .15, run) + me.air * (.08 + .05 * i), dirZ * reach - me.air * .08 * (i ? 1 : -.6)); toe = (lift * .6 - Math.max(0, -Math.sin(f)) * .35) * me.go * dirZ + me.air * .4; }
       kneeWay.set(l.side * (.1 + me.squat * .4), o.seat ? 1 : .1, 1); limb(l.up, l.low, l.at, l.to, THIGH, SHIN, kneeWay, front, 1.12); l.foot.position.copy(l.to); l.foot.quaternion.setFromEuler(e.set(toe, l.side * (.08 + me.squat * .3), 0, 'YXZ'));
     }

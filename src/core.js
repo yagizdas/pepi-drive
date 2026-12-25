@@ -1,6 +1,6 @@
 // The spine: physics world, entities, systems, the fixed-step loop and the floating origin. Modules hang everything on G.
 import * as T from 'three';
-import { present, sizeFor } from './look.js';
+import { present, sizeFor, GRIT } from './look.js';
 import R from '@dimforge/rapier3d-compat';
 import { clamp } from './lib.js';
 
@@ -103,13 +103,16 @@ export const system = s => { G.systems.push({ order: 50, ...s }); };
 const run = (k, ...a) => { for (const s of G.systems) if (s[k]) try { s[k](...a); } catch (e) { if (!s.sick) { s.sick = true; console.error(`[${s.name}.${k}]`, e); } } };
 export async function boot({ canvas, seed = 1, host = true }) {
   await R.init(); G.seed = seed; G.host = host; G.phys = new R.World({ x: 0, y: -9.81, z: 0 }); G.phys.timestep = STEP; queue = new R.EventQueue(true);
-  G.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
-  const size = () => { const w = innerWidth, h = innerHeight; if (!sizeFor(G.renderer, w, h, G.pixels || 1.5)) G.renderer.setPixelRatio(Math.min(devicePixelRatio, G.pixels || 1.5)); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+  G.renderer = new T.WebGLRenderer({ canvas, antialias: !GRIT, powerPreference: 'high-performance' }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
+  const size = () => { const w = innerWidth, h = innerHeight; sizeFor(G.renderer, h, G.lines); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
   G.systems.sort((a, b) => a.order - b.order); for (const s of G.systems) await s.init?.(); emit('ready');
 }
+// Following a thrown thing between two steps also cuts short the way of every other fast body that touches something: a car scraping over a rough road stood still for half a step, again and again.
+// So it is only on while such a thing really flies (bodies with enableCcd), and then with enough part steps for the others to catch up.
+function swift() { for (const e of G.ents.values()) { const b = e.body; if (!b || e.mount || e.def.fixed || e.def.parts || b.isSleeping() || !b.isCcdEnabled()) continue; if (e.follow && G.time > e.follow) { e.follow = 0; b.enableCcd(!!e.def.ccd); continue; } const l = b.linvel(); if (l.x * l.x + l.y * l.y + l.z * l.z > 25) return true; } return false; }
 export function tick() {                                              // one fixed step, also used by headless tests
   for (const e of G.ents.values()) { e.p0.copy(e.p); e.q0.copy(e.q); }
-  run('fixed', STEP); G.phys.step(queue, G.hooks); G.time += STEP;
+  run('fixed', STEP); G.phys.maxCcdSubsteps = swift() ? 4 : 0; G.phys.step(queue, G.hooks); G.time += STEP;
   for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { const t = e.body.translation(), r = e.body.rotation(); e.p.set(t.x, t.y, t.z); e.q.set(r.x, r.y, r.z, r.w); if (G.host && t.y < -80) { e.p.y = G.height(t.x + G.origin.x, t.z + G.origin.z) + 1; place(e, e.p); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }
   if (G.host) feel(); run('after', STEP);
 }

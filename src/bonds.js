@@ -30,7 +30,8 @@ on('tug', (e, p) => { const force = p.tug?.strain || 0; if (e.hang && force > e.
 on('remove', e => { if (e.hang) unhang(e); for (const k of [...hung]) if (k.hang.to === e) unhang(k); });
 on('mount', e => { if (e.hang) unhang(e); });
 // The engine does not report joint loads. Two measurements stand in: how hard the part is being jerked along (m x a), and whether the joint stretches.
+// (a stretch counts when it lasts two steps: at speed the solver now and then puts one body a hand's width off for a single step)
 system({ name: 'bonds', order: 95, after() {
-  for (const e of [...hung]) { const h = e.hang; h.t += STEP; if (h.to.gone || !h.to.body) { unhang(e); continue; } v.set(...h.at).applyQuaternion(h.to.q).add(h.to.p); w.set(...h.own).applyQuaternion(e.q).add(e.p); const gap = v.distanceTo(w), l = e.body.linvel(), m = e.def.mass; if (h.v) { const k = .2; h.ax += ((l.x - h.v.x) / STEP - h.ax) * k; h.ay += ((l.y - h.v.y) / STEP + 9.81 - h.ay) * k; h.az += ((l.z - h.v.z) / STEP - h.az) * k; h.load = m * Math.hypot(h.ax, h.ay, h.az); if (h.t > .3) wear(e, h.load, .4); } h.v = l;   // averaged over about five steps, or a lid falling shut would count as a crash
-    if (!e.hang) continue; if (h.t > .3 && gap > .05) h.hp -= (gap - .05) * 6; if (h.hp <= 0 || gap > .6) unhang(e, true); }
+  for (const e of [...hung]) { const h = e.hang; h.t += STEP; if (h.to.gone || !h.to.body) { unhang(e); continue; } v.set(...h.at).applyQuaternion(h.to.q).add(h.to.p); w.set(...h.own).applyQuaternion(e.q).add(e.p); const far = v.distanceTo(w), gap = Math.min(far, h.far ?? 0), l = e.body.linvel(), m = e.def.mass; if (h.v) { const k = .2; h.ax += ((l.x - h.v.x) / STEP - h.ax) * k; h.ay += ((l.y - h.v.y) / STEP + 9.81 - h.ay) * k; h.az += ((l.z - h.v.z) / STEP - h.az) * k; h.load = m * Math.hypot(h.ax, h.ay, h.az); if (h.t > .3) wear(e, h.load, .4); } h.v = l;   // averaged over about five steps, or a lid falling shut would count as a crash
+    h.far = far; if (!e.hang) continue; if (h.t > .3 && gap > .05) h.hp -= (gap - .05) * 6; if (h.hp <= 0 || gap > .6) unhang(e, true); }
 } });

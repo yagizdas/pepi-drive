@@ -1,4 +1,4 @@
-// Playing together. One browser (the host) runs the world; up to three guests send where they stand, what they press and what they ask for,
+// Playing together. One browser (the host) runs the world; up to five guests send where they stand, what they press and what they ask for,
 // and get back what changed near any player, 20 times a second. Guests see everything about 0.1 s late, which hides the gaps between packets.
 // Meeting: PeerJS' public broker passes sealed envelopes between two random ids, then the browsers talk directly (WebRTC). If they cannot,
 // a public MQTT relay carries encrypted packets. Nobody types a name, so there is none to leak.
@@ -10,7 +10,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 2, SEATS = 4, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 3, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -166,12 +166,12 @@ const putInts = (was, is, n, extra = 0) => { let m = extra; for (let i = 0; i < 
 
 const PQ = 512, RQ = 4096, AQ = 1024, SLOW = 128, EVERY = 3, SNAP = EVERY * STEP;   // 2 mm, 0.03 degrees, 0.001 rad
 const I = { x: 0, y: 1, z: 2, yaw: 3, pitch: 4, lean: 5, duck: 6, flags: 7, on: 8, seat: 9, seatI: 10, held: 11, hp: 12, keys: 13, tug: 14 }, PN = 18, F = { air: 1, run: 2, seat: 4, threw: 8, dead: 16, limp: 32 };
-const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyC', 'KeyQ', 'KeyZ', 'KeyE', 'KeyV', 'KeyB', 'KeyX', 'KeyR', 'Mouse0', 'Mouse2', 'KeyG', 'KeyH', 'KeyT'], BIT = Object.fromEntries(CODES.map((c, i) => [c, 1 << i]));
+const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyC', 'KeyQ', 'KeyZ', 'KeyE', 'KeyN', 'KeyB', 'KeyX', 'KeyR', 'Mouse0', 'Mouse2', 'KeyG', 'KeyH', 'KeyT'], BIT = Object.fromEntries(CODES.map((c, i) => [c, 1 << i]));
 const _t = new Int32Array(7), _p = V(), _v = V(), _w = V(), _u = V(), _q = new T.Quaternion(), _r = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _b = new T.Box3();
 function measure(e, was, out = _t) { const p = e.p, q = e.q, s = q.x * was[3] + q.y * was[4] + q.z * was[5] + q.w * was[6] < 0 ? -RQ : RQ; out[0] = Math.round((p.x + G.origin.x) * PQ); out[1] = Math.round(p.y * PQ); out[2] = Math.round((p.z + G.origin.z) * PQ); out[3] = Math.round(q.x * s); out[4] = Math.round(q.y * s); out[5] = Math.round(q.z * s); out[6] = Math.round(q.w * s); return out; }
 
 /* ================= bodies of the others, the same on every side ================= */
-export const S = G.net = { cast: [null, null, null, null], online: false, code: '', slot: 0, ping: 0, link: null, note: '', relayed: false, stats: { snaps: 0, bin: 0, text: 0, big: 0 } };
+export const S = G.net = { cast: Array(SEATS).fill(null), online: false, code: '', slot: 0, ping: 0, link: null, note: '', relayed: false, stats: { snaps: 0, bin: 0, text: 0, big: 0 } };
 let me = null, said = false;                                          // said: what is emitted right now came over the wire
 const guests = new Map(), alone = () => !guests.size, live = () => G.host ? guests.size > 0 : !!me?.up, slotOf = p => +p.id.slice(1) || 0, playerOf = s => G.players.get('p' + s);
 const toWorld = (e, l, out) => e ? out.copy(l).applyQuaternion(e.q).add(e.p) : out.set(l.x - G.origin.x, l.y, l.z - G.origin.z), toLocal = (e, p, out) => e ? out.copy(p).sub(e.p).applyQuaternion(_r.copy(e.q).invert()) : out.set(p.x + G.origin.x, p.y, p.z + G.origin.z);
@@ -260,7 +260,7 @@ function greet(l) {
   l.onbin = b => { if (l.steps()) { if (l.guest?.in && b[0] === 2) body(l.guest, b); } else { l.close(); if (l.guest) part(l.guest); } };                // steps build on each other: too many is a reason to hang up, never to skip one
   l.onmsg = m => {
     if (!l.may()) { if (++l.bad > 900) { l.close(); if (l.guest) part(l.guest); } return; } if (l.guest) return heard(l.guest, m); if (m.t !== 'hi') return; if (m.v !== VERSION()) return no('version'); const tok = typeof m.tok === 'string' && /^[a-z0-9]{12,30}$/.test(m.tok) ? m.tok : null; if (!tok || banned.has(tok)) return no('version');
-    const old = [...guests.values()].find(g => g.tok === tok); if (old) { old.link.send({ t: 'no', why: 'dup' }); old.link.close(); part(old); } const free = [1, 2, 3].filter(s => !guests.has(s)); if (!free.length) return no('full'); const was = roster()[tok]?.slot, slot = free.includes(was) ? was : free.find(s => !Object.values(roster()).some(r => r.slot === s)) || free[0];
+    const old = [...guests.values()].find(g => g.tok === tok); if (old) { old.link.send({ t: 'no', why: 'dup' }); old.link.close(); part(old); } const free = Array.from({ length: SEATS - 1 }, (_, i) => i + 1).filter(s => !guests.has(s)); if (!free.length) return no('full'); const was = roster()[tok]?.slot, slot = free.includes(was) ? was : free.find(s => !Object.values(roster()).some(r => r.slot === s)) || free[0];
     const g = l.guest = { link: l, tok, slot, id: 'p' + slot, p: null, in: false, full: false, ints: new Int32Array(11), tp: 0, asks: bucket(60, 120), rates: {}, ping: 0, seen: now() }; guests.set(slot, g); clearTimeout(wait);
     S.cast[slot] = okWho(m.who) ? m.who : null; l.send({ t: 'hi', slot, seed: G.seed, time: G.time, g: globals(), at: at(G.me.pos) }); told(); paint();
   };
@@ -271,7 +271,7 @@ const note = g => { if (g.p) roster()[g.tok] = { slot: g.slot, at: at(g.p.pos), 
 const told = () => { for (const g of guests.values()) g.link.send({ t: 'cast', c: S.cast }); };
 G.whoOf = p => { const s = p.slot ?? slotOf(p), w = p === G.me ? G.who : S.cast[s]; return okWho(w) ? w : (s * 2 + 6) % CAST.length; };
 S.iam = w => { if (!okWho(w)) return; G.who = w; S.cast[S.slot] = w; if (S.online) { if (G.host) told(); else if (me?.link?.open) me.link.send({ t: 'who', w }); } paint(); };
-S.here = () => S.online ? [0, 1, 2, 3].filter(i => i === S.slot || (G.host ? guests.has(i) : !!playerOf(i))) : [S.slot];
+S.here = () => S.online ? Array.from({ length: SEATS }, (_, i) => i).filter(i => i === S.slot || (G.host ? guests.has(i) : !!playerOf(i))) : [S.slot];
 S.who = () => { for (const g of guests.values()) note(g); return roster(); };
 function enter(g) {
   if (g.in) { note(g); dismiss(g.p); } if (![...guests.values()].some(o => o.in)) { ev = []; gone.length = 0; moved.clear(); for (const e of G.ents.values()) if (e.n) e.n.still = false; } g.in = true; g.full = true; g.ints.fill(0); g.tp = 0; const p = g.p = fresh(P.makePlayer(g.id)), old = roster()[g.tok]; p.put = V(); p.slot = g.slot;
@@ -458,7 +458,7 @@ system({ name: 'net', order: -1000,
     if (G.me && G.me.held === null) me.hand = null; else if (G.me?.held) { const e = get(G.me.held); if (e && !moving.has(e)) { track(e); moving.add(e); } } for (const e of moving) pose(e); for (const p of G.players.values()) { if (p !== G.me) puppet(p); if (p.tug) hauled(p); }
     if (later.length && later[0][0] <= G.time) { said = true; try { while (later.length && later[0][0] <= G.time) { const [, name, a] = later.shift(); if (EV[name].once && now() - (lastLocal[name] || -1e9) < 2500) continue; const h = name === 'hurt' && a[0]; if (h && h.dead) continue; emit(name, ...a); if (h) h.hp = h.hpWas ?? h.hp; } } finally { said = false; } }
   },
-  frame(dt, a) { if (me?.full) skyNow(dt); for (const p of G.players.values()) if (p !== G.me) show(p, dt, a); } });
+  frame(dt, a) { if (me?.full) skyNow(dt); for (const p of G.players.values()) if (p !== G.me || G.chase) show(p, dt, a); else if (p.crew) p.crew.root.visible = false; } });
 system({ name: 'net-name', order: 10.5, init() { const p = G.me; G.players.delete(p.id); p.id = 'p' + S.slot; p.slot = S.slot; G.players.set(p.id, p); if (me?.spot) { p.pos.set(me.spot[0] - G.origin.x + 1, me.spot[1] + .3, me.spot[2] - G.origin.z); p.body.setTranslation(p.pos, false); } } });
 system({ name: 'net-out', order: 1000, after() { count++; if (G.host) { if (guests.size && count % EVERY === 0) snapshot(); } else if (me && count % 2 === 0) tell(); } });
 on('ready', () => { hookSounds(); if (me && !G.host) { me.booted = true; me.link?.send({ t: 'ready' }); } else if (session.get('pepi-room') && G.host && !cleanCode(location.hash.slice(1))) openRoom(); });
@@ -472,15 +472,15 @@ every(() => {
 addEventListener('pagehide', () => { if (G.host) for (const g of guests.values()) g.link.send({ t: 'drop' }); else me?.link?.send({ t: 'bye' }); });
 
 /* ================= seeing the others ================= */
-const ghost = V(), rel = V(), mat = new T.Matrix4(), hands = [null, null], hv = [V(), V()];
+const ghost = V(), rel = V(), turnQ = new T.Quaternion(), mat = new T.Matrix4(), hands = [null, null], hv = [V(), V()];
 on('hit', (t, d, dir, by) => { if (by?.crew) by.crew.swing = 0; }); on('swing', p => { if (p?.crew) p.crew.swing = 0; });
 function show(p, dt, a) {
   const who = G.whoOf(p); if (p.crew && p.crew.who !== who) { p.crew.root.removeFromParent(); p.crew = null; } const c = p.crew ||= makePerson(who), root = c.root; root.visible = !p.dead && !p.limp; if (p.dead || p.limp) return; if (root.parent !== G.scene) { G.scene.add(root); c.face = p.yaw; } const car = p.seat && get(p.seat.to), s = car?.def.seats?.(car)[p.seat.i], o = c.o ||= { vx: 0, vz: 0, crouch: 0, air: false, seat: false, drive: false, steer: 0, lean: 0, yaw: 0, pitch: 0, hands };
-  if (s) { car.mesh.updateWorldMatrix(true, false); root.position.set(...seatRoot(s.at)).applyMatrix4(car.mesh.matrixWorld); root.scale.setScalar(SEATED); car.mesh.getWorldQuaternion(root.quaternion); o.vx = o.vz = 0; o.crouch = 0; o.air = false; o.seat = true; o.drive = p.seat.i === 0; o.steer = o.drive ? damp(o.steer, (p.keys & BIT.KeyA ? 1 : 0) - (p.keys & BIT.KeyD ? 1 : 0), 6, dt) : 0; o.lean = p.lean; o.yaw = clamp(p.yaw, -1.5, 1.5); }
+  if (s) { car.mesh.updateWorldMatrix(true, false); root.position.set(...seatRoot(s.at)); if (!s.roof) { const D = G.cars?.[car.state.body]; if (D && D.roof !== false) root.position.y -= clamp(.42 - D.H + s.at[1], 0, .13); } root.position.applyMatrix4(car.mesh.matrixWorld); root.scale.setScalar(SEATED); car.mesh.getWorldQuaternion(root.quaternion); o.vx = o.vz = 0; o.crouch = 0; o.air = false; o.seat = true; o.drive = p.seat.i === 0; o.steer = o.drive ? damp(o.steer, (G.holds(p, 'KeyA') ? 1 : 0) - (G.holds(p, 'KeyD') ? 1 : 0), 6, dt) : 0; o.lean = p.lean; o.yaw = clamp(p.yaw, -1.5, 1.5); o.floor = !!s.roof; if (s.z === 'trunk') { root.quaternion.multiply(turnQ.set(0, 1, 0, 0)); const t = p.yaw - Math.PI; o.yaw = clamp(Math.atan2(Math.sin(t), Math.cos(t)), -1.5, 1.5); } if (s.lie) { root.position.set(s.at[0] - Math.sin(p.yaw) * 1.25, s.at[1] - .14, s.at[2] - Math.cos(p.yaw) * 1.25).applyMatrix4(car.mesh.matrixWorld); root.quaternion.multiply(turnQ.setFromEuler(_e.set(Math.PI / 2, p.yaw, 0))); o.seat = o.floor = false; o.yaw = 0; } }
   else {
     const r = p.trail, on = r?.on ? get(r.on) : null; if (r) { ghost.lerpVectors(r.was, r.loc, a); if (on) on.mesh.localToWorld(ghost); else { ghost.x -= G.origin.x; ghost.z -= G.origin.z; } } else ghost.copy(p.pos); root.position.set(ghost.x, ghost.y - .83, ghost.z); root.scale.setScalar(1); if (r) rel.subVectors(r.loc, r.was).divideScalar(STEP); else rel.set(0, 0, 0); if (on) rel.applyQuaternion(on.q);
     const sp = Math.hypot(rel.x, rel.z); let off = Math.atan2(Math.sin(p.yaw - c.face), Math.cos(p.yaw - c.face)); if (sp > .4) c.face += off * (1 - Math.exp(-10 * dt)); else if (Math.abs(off) > .7) c.face += (off - Math.sign(off) * .7) * (1 - Math.exp(-12 * dt)); off = Math.atan2(Math.sin(p.yaw - c.face), Math.cos(p.yaw - c.face));
-    root.quaternion.setFromAxisAngle(T.Object3D.DEFAULT_UP, c.face); const sn = Math.sin(c.face), cs = Math.cos(c.face); o.vx = damp(o.vx, rel.x * cs - rel.z * sn, 14, dt); o.vz = damp(o.vz, rel.x * sn + rel.z * cs, 14, dt); o.seat = o.drive = false; o.lean = 0; o.yaw = off; o.crouch = (p.duck || 0) / .55; o.air = !p.grounded;
+    root.quaternion.setFromAxisAngle(T.Object3D.DEFAULT_UP, c.face); const sn = Math.sin(c.face), cs = Math.cos(c.face); o.vx = damp(o.vx, rel.x * cs - rel.z * sn, 14, dt); o.vz = damp(o.vz, rel.x * sn + rel.z * cs, 14, dt); o.seat = o.drive = o.floor = false; o.lean = 0; o.yaw = off; o.crouch = (p.duck || 0) / .55; o.air = !p.grounded;
   }
   o.pitch = p.pitch; const h = p.held && get(p.held); hands[0] = hands[1] = null; if (h) { root.updateMatrixWorld(); mat.copy(root.matrixWorld).invert(); ghost.copy(h.mesh.position).applyMatrix4(mat); const two = h.def.mass > 6 || h.def.twohand, wide = two ? .16 : 0; hands[1] = hv[1].copy(ghost); hands[1].x -= wide; if (two) { hands[0] = hv[0].copy(ghost); hands[0].x += wide; } } else if (p.tug?.p && !p.tug.root.gone) { root.updateMatrixWorld(); mat.copy(root.matrixWorld).invert(); p.tug.root.mesh.localToWorld(ghost.set(...p.tug.at)).applyMatrix4(mat); hands[1] = hv[1].copy(ghost); hands[0] = hv[0].copy(ghost); hands[1].x -= .08; hands[0].x += .08; }
   if (p.load) { hands[1] = hv[1].set(-.2, .82, .3); hands[0] = null; }                              // one arm over the legs of whoever lies on the shoulder

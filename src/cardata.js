@@ -198,7 +198,7 @@ export const CARS = {
     hood: { at: [0, 1.40, 1.18], size: [.92, .05, 1.10], hinge: { at: [0, 0, -.55], axis: 'x', angle: -1.0 } },
     seats: [['seatL', 0, 1.12, -.10], ['seatR', -.56, .98, -.62]], sit: [[0, 1.80, .02], [-.56, 1.56, -.50]], bed: { y: .96, z0: -1.75, z1: -.85, w: 1.30, wall: .14 },
     bumperY: .66, lamp: [.36, 1.22, 1.76], exhaust: [.42, 1.62, .86], stack: true, fillers: { fuel: { at: [.62, .98, -.48], n: [.5, 1, 0] }, oil: { at: [.18, 1.30, 1.16], n: [0, 1, 0] }, cool: { at: [0, 1.27, 1.68], n: [0, 1, 0] } },
-    extra: [{ size: [.9, .34, 1.3], at: [0, .72, 1.12] }], dash: { at: [0, 1.30, .50], tilt: .5, dials: ['rpm', 'fuel', 'temp'], w: .42 }, helm: { at: [0, 1.28, .34], tilt: 1.0, r: .20, kind: 'thick' }, lever: [.30, 1.0, .20], tank: 60, oil: 6, cool: 9,
+    extra: [{ size: [.9, .34, 1.3], at: [0, .72, 1.12] }], dash: { at: [0, 1.30, .50], tilt: .5, dials: ['speed', 'fuel', 'temp'], w: .42 }, helm: { at: [0, 1.28, .34], tilt: 1.0, r: .20, kind: 'thick' }, lever: [.30, 1.0, .20], tank: 60, oil: 6, cool: 9,
   }),
 };
 export const BODY_IDS = Object.keys(CARS);

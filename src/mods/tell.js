@@ -4,12 +4,13 @@
 import * as T from 'three';
 import { G, system, get, is } from '../core.js';
 import { CARS } from '../cardata.js';
-import { about, diagnose, step, repairName, lidOver, suits, BOOST } from '../words.js';
+import { about, diagnose, step, repairName, lidOver, suits, BOOST, whyLine } from '../words.js';
 import { keyName } from '../hud.js';
 
 const el = (tag, id) => { const n = document.createElement(tag); n.id = id; n.hidden = true; return n; }, box = document.createElement('div'); box.id = 'tell'; const coach = el('div', 'coach'), held = el('div', 'held'), toast = el('p', 'toast'), bench = el('div', 'step'), mark = el('div', 'mark'); box.append(mark, coach, held, toast, bench); document.body.append(box);
 const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), key = k => `<kbd>${esc(keyName(k))}</kbd>`, put = (n, html) => { if (n.html !== html) { n.html = html; if (html) n.innerHTML = html; } n.hidden = !html; };
-const v = new T.Vector3(), a = new T.Vector3(), q = new T.Quaternion(); let next = 0, target = null, toastT = 0, drove = false, began = false, wasOn = false, was = null, since = 0, shownKeys = 0;
+const v = new T.Vector3(), a = new T.Vector3(), q = new T.Quaternion(); let next = 0, target = null, toastT = 0, drove = false, dark = false, began = false, wasOn = false, was = null, since = 0, shownKeys = 0;
+const duo = (k, t) => `<span style="white-space:nowrap;margin:0 .35em">${key(k)} ${t}</span>`;
 G.tell = (html, s = 9) => { put(toast, html); toast.style.opacity = 1; toastT = s; };
 
 const amount = t => Object.values(t?.mix || {}).reduce((x, y) => x + y, 0), mainOf = t => Object.entries(t?.mix || {}).sort((x, y) => y[1] - x[1])[0]?.[0];
@@ -33,14 +34,14 @@ function think(p) {
   if (job || p.dead) { put(coach, ''); put(held, ''); return; }
   const n = h && about(h), can = h && is(h, 'can') && h.state.tank; if (h && h !== was) { was = h; since = G.time; if (n) shownKeys++; } if (!h) was = null; const keys1 = shownKeys < 3; put(held, n && (can || G.time - since < (keys1 ? 6 : 2.5)) ? `<strong>${esc(n.name)}</strong>${n.line ? `<em>${esc(n.line)}</em>` : ''}${keys1 ? `<div class="do"><span>${key('KeyG')} ${h.def.melee ? 'Drop, hold to throw' : 'Drop'}</span><span><kbd>Right click</kbd> ${h.def.gun ? 'Aim' : h.def.melee ? 'Kick' : 'Throw'}</span></div>` : ''}` : '');      // the name for a moment, the two keys only for the first things you pick up
   const car = inCar || nearest(p), all = car ? diagnose(car).filter(d => !driver || !car.state.on || d.stop || d.bad >= .5) : [], top = all[0];
-  const wet = can || h && is(h, 'nozzle'), tip = !inCar && wet ? advice(p, h, car, L) : null, say = tip || (inCar && !driver ? null : top);
-  put(coach, say ? `<strong>${esc(say.t)}</strong><em>${esc(say.how)}</em>` : ''); coach.className = tip ? tip.bad ? 'bad' : '' : top?.stop ? 'bad' : '';
+  const wet = can || h && is(h, 'nozzle'), tip = !inCar && wet ? advice(p, h, car, L) : null, w = car?.state.why, fresh = w && !tip && G.time - w.t < (inCar ? 25 : 12) && G.time >= w.t - 1, no = fresh && (inCar || gap(car, p) < 3) ? whyLine(car) : null, say = tip || no || (inCar && !driver ? null : top);
+  put(coach, say ? `<strong>${esc(say.t)}</strong><em>${esc(say.how)}</em>` : ''); coach.className = tip ? tip.bad ? 'bad' : '' : no || top?.stop ? 'bad' : '';
   if (!inCar && car) { if (wet) target = fillWith(car, can ? h : { state: { tank: { mix: { [h.state.k]: 1 } } } }); else if (top) { const t = spot(car, top); if (t && gap(car, p) < 3) target = t; } }
 }
 system({ name: 'tell', order: 4, frame(dt) {
   const p = G.me, on1 = G.hud?.words !== false && !!p && !G.view; box.style.display = on1 ? '' : 'none'; if (!on1) { if (G.hud) G.hud.top = null; return; } if (toastT > 0 && document.body.classList.contains('playing') && (toastT -= dt) <= .5) { toast.style.opacity = 0; if (toastT <= 0) toast.hidden = true; }
   if (document.body.classList.contains('playing') && !began && !p.dead) { began = true; if (!(G.host && G.keep?.found) && !(G.origin.z > 200)) G.tell('Get this car running, then follow the road.<br>Far ahead a huge machine is building it. Catch it.', 11); }
-  const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${key('KeyW')} Gas &nbsp; ${key('KeyS')} Brake, then reverse &nbsp; ${key('Space')} Handbrake &nbsp; ${key('KeyF')} Get out`, 9); } wasOn = running;
+  const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(`${duo('KeyB', 'Headlights')} ${duo('KeyL', 'Light inside')}`, 8); }
   if (G.time - next > .15 || G.time < next) { next = G.time; think(p); }
 } });
 system({ name: 'tell.mark', order: 95, frame() {

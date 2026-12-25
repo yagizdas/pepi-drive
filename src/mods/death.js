@@ -89,9 +89,10 @@ on('throw', (p, e) => heat(e, p)); on('unmount', e => heat(e)); on('hang', e => 
 let sweepN = 0; function sweep() {                                        // nobody has to throw it: whatever moves fast near somebody counts, from a shelf, a wall or a crash
   if (++sweepN % 3) return; for (const e of G.ents.values()) { if (!e.body || e.mount || e.holder || e.def.fixed || hot.has(e.id) || e.body.isSleeping()) continue; let near = false; for (const p of G.players.values()) if (!p.dead && p.pos.distanceToSquared(e.p) < 30) near = true; if (!near) continue; const l = e.body.linvel(); if (l.x * l.x + l.y * l.y + l.z * l.z > 4) heat(e); }
 }
+const calmCar = c => { const l = c.body?.linvel(); return !l || l.x * l.x + l.y * l.y + l.z * l.z < 12; };      // doors, bonnets and boot lids of a car that stands or rolls slowly push nobody over: people open those by hand
 function flying() {                                                   // things in the air and doors on their hinges against people
   for (const [id, h] of hot) {
-    const { e } = h, b = e.body; h.t += STEP; if (e.gone || !b || e.mount || e.holder || !e.hang && h.t > 6) { hot.delete(id); continue; } if (b.isSleeping()) continue; const l = b.linvel(), a = b.angvel(), sp = Math.hypot(l.x, l.y, l.z) + (e.hang ? Math.hypot(a.x, a.y, a.z) : 0); if (sp < 2) continue;
+    const { e } = h, b = e.body; h.t += STEP; if (e.gone || !b || e.mount || e.holder || !e.hang && h.t > 6) { hot.delete(id); continue; } if (b.isSleeping()) continue; if (e.hang?.to?.def.parts && calmCar(e.hang.to)) continue; const l = b.linvel(), a = b.angvel(), sp = Math.hypot(l.x, l.y, l.z) + (e.hang ? Math.hypot(a.x, a.y, a.z) : 0); if (sp < 2) continue;
     for (const p of G.players.values()) {
       if (p.dead || p.limp || p === h.by && h.t < .35 || p.pos.distanceToSquared(e.p) > 9 || e.hang && p.seat?.to === e.hang.to.id) continue; let hit = null; if (p.seat) { if (p.eye.distanceTo(e.p) < .42) hit = { p: p.eye, n: n.copy(p.eye).sub(e.p).normalize() }; }
       else for (let i = 0; i < b.numColliders() && !hit; i++) { const c = b.collider(i).contactCollider(p.col, .04 + sp * STEP); if (c) hit = { p: c.point1, n: n.set(c.normal1.x, c.normal1.y, c.normal1.z) }; } if (!hit) continue;
@@ -126,7 +127,7 @@ function cars() {                                                     // a car n
 const hall = e => G.cars?.[e.state?.body], sitsIn = e => e.def.seats && e.def.layer === LAYER.CAR;
 function spots(p, L) {                                                // where whoever lies on your shoulder could go: the car you look at, or the nearest one
   let best = null, bd = 2.2; for (const c of G.ents.values()) { if (c.mount || !c.body || !sitsIn(c) || c.p.distanceToSquared(p.pos) > 49) continue; const C = hall(c); q.copy(c.q).invert(); v.copy(p.pos).sub(c.p).applyQuaternion(q); const d = L?.e && (L.e === c || L.e.mount?.to === c.id) ? -1 : Math.hypot(Math.max(0, Math.abs(v.x) - (C?.W || 1.7) / 2), Math.max(0, Math.abs(v.z) - (C?.L || 4) / 2)); if (d < bd) { bd = d; best = { c, at: v.clone() }; } } if (!best) return {};
-  const { c, at: l } = best, C = hall(c); let seat = null, bs = 9; c.def.seats(c).forEach((s, i) => { if (P.taken(c, i)) return; const d = Math.hypot(l.x - s.at[0], l.z - s.at[2]) + (i ? 0 : 2.5); if (d < bs) { bs = d; seat = [c.id, i]; } });
+  const { c, at: l } = best, C = hall(c); let seat = null, bs = 9; c.def.seats(c).forEach((s, i) => { if (s.roof || P.taken(c, i)) return; const d = Math.hypot(l.x - s.at[0], l.z - s.at[2]) + (i ? 0 : 2.5); if (d < bs) { bs = d; seat = [c.id, i]; } });
   const free = k => ![...mains].some(m => m.state.on?.car === c.id && m.state.on.place === k); return { seat, lay: C?.bed && free('bed') ? [c.id, 'bed'] : C?.slots.roof && C.roof !== false && free('roof') ? [c.id, 'roof'] : null };
 }
 const anchor = (c, k) => { const C = hall(c); if (k === 'bed') return [0, C.bed.y + .2, (C.bed.z0 + C.bed.z1) / 2]; const r = C.slots.roof?.at || [0, C.H, 0]; return [r[0], Math.max(r[1], C.H || 0) + .16, r[2]]; };
@@ -139,7 +140,7 @@ function handle(e, id, p, arg) {
   if (id === 'unpocket') return void unpocket(p); if (id === 'inject') { const h = get(p.held); if (h?.kind === 'serum' && !h.state.used && h.p.distanceTo(e.p) < 3.2) { h.state.used = 1; touch(h); rouse(e); } return; }
   if (id === 'lift') { if (!p.seat && !p.held && !p.load && !s.on?.by && !s.waking && parts(e).some(o => o && o.p.distanceTo(p.eye) < 3.4)) shoulder(e, p); return; } if (s.on?.by !== p.id) return;
   if (id === 'putdown') return void unload(e, p, 1.1); if (id === 'toss') return void unload(e, p, 4.6);
-  if (id === 'load' && Array.isArray(arg)) { const o = spots(p, p.look), c = get(arg[0]), k = arg[1]; if (!c?.body || c.p.distanceToSquared(p.pos) > 49) return; if (Number.isInteger(k) ? !c.def.seats?.(c)[k] || P.taken(c, k) : k !== o.lay?.[1]) return; stow(e, c, k); }
+  if (id === 'load' && Array.isArray(arg)) { const o = spots(p, p.look), c = get(arg[0]), k = arg[1]; if (!c?.body || c.p.distanceToSquared(p.pos) > 49) return; if (Number.isInteger(k) ? !c.def.seats?.(c)[k] || P.taken(c, k) : k !== o.lay?.[1]) return; if (k === 'roof') { if (!G.lash.useRope(p)) return; e.state.rope = 1; } stow(e, c, k); }
 }
 
 /* ================= over the shoulder: hips and chest go where the carrier goes, arms, legs and head dangle ================= */
@@ -161,7 +162,7 @@ function stow(e, c, k) {                                               // from t
 }
 const FLAT = { 3: turn(-.1, 0, .25), 4: turn(-.2), 5: turn(-.1, 0, -.25), 6: turn(-.2), 7: turn(-.2), 8: turn(.5), 9: turn(-.1), 10: turn(.35) };
 const NAMES = (c, k) => { const s = c.def.seats(c)[k], z = c.def.seats(c)[0].at[2]; return k === 0 ? 'behind the wheel' : s.at[2] < z - .4 ? 'on the back seat' : 'in the front seat'; };
-G.shoulder = (p, L) => { const e = p.load && get(p.load); if (!e) return null; const o = spots(p, L), out = []; if (o.seat) out.push({ e, id: 'load', key: 'KeyE', icon: 'seat', arg: o.seat, text: 'Put ' + NAMES(get(o.seat[0]), o.seat[1]) }); if (o.lay) out.push({ e, id: 'load', key: 'KeyT', icon: 'rope', arg: o.lay, text: o.lay[1] === 'bed' ? 'Lay in the back' : 'Tie on the roof' }); out.push({ e, id: 'putdown', key: 'KeyG', icon: 'hand', text: 'Put down' }, { e, id: 'toss', key: 'Mouse2', icon: 'turn', text: 'Throw' }); return out; };
+G.shoulder = (p, L) => { const e = p.load && get(p.load); if (!e) return null; const o = spots(p, L), out = []; if (o.seat) out.push({ e, id: 'load', key: 'KeyE', icon: 'seat', arg: o.seat, text: 'Put ' + NAMES(get(o.seat[0]), o.seat[1]) }); if (o.lay) out.push({ e, id: 'load', key: 'KeyT', icon: 'rope', arg: o.lay, ...(o.lay[1] === 'roof' && !G.lash.ropeOf(p) ? { run: () => G.tell?.('You need a rope for that.', 3) } : {}), text: o.lay[1] === 'bed' ? 'Lay in the back' : 'Tie on the roof' }); out.push({ e, id: 'putdown', key: 'KeyG', icon: 'hand', text: 'Put down' }, { e, id: 'toss', key: 'Mouse2', icon: 'turn', text: 'Throw' }); return out; };
 const loads = () => { for (const p of G.players.values()) p.load = 0; for (const e of mains) { const p = bearer(e); if (p) p.load = e.id; } };
 // everybody sees the load exactly on the shoulder it lies on, however late the news of it arrives
 const aQ = new T.Quaternion(), aP = V(), tP = V(), tQ = new T.Quaternion();
@@ -176,16 +177,16 @@ function strap(e, c, { seat, place: spot, at }) {
   snd('buckle', e.p, .8); touch(e);
 }
 const loose = d => { for (const j of d.raw) try { G.phys.removeImpulseJoint(j, true); } catch {} d.raw.length = 0; };
-function untie(e) { const d = dolls.get(e.id); if (e.hang) G.bonds.unhang(e); if (e.state.on?.by) return unload(e, bearer(e), 0); if (d) { loose(d); for (const o of d.list) { groups(o, THIN); d.wait.add(o); o.body?.wakeUp(); } } for (const s of [...G.ents.values()]) if (s.kind === 'strap' && s.state.b === e.id) remove(s); if (e.state.on) { e.state.on = null; touch(e); snd('buckle', e.p, .7, .8); } }
+function untie(e) { if (e.state.rope) { e.state.rope = 0; G.lash.freeRope(e.p); } const d = dolls.get(e.id); if (e.hang) G.bonds.unhang(e); if (e.state.on?.by) return unload(e, bearer(e), 0); if (d) { loose(d); for (const o of d.list) { groups(o, THIN); d.wait.add(o); o.body?.wakeUp(); } } for (const s of [...G.ents.values()]) if (s.kind === 'strap' && s.state.b === e.id) remove(s); if (e.state.on) { e.state.on = null; touch(e); snd('buckle', e.p, .7, .8); } }
 on('tug', (e, p, f) => {                                               // a hand alone weighs two kilos: the arm that pulls it feels the whole body behind it, up to the same 750 N
   if (!G.host || !e.body || !is(e, 'flesh') || !p.tug?.p || !p.dir) return; const g = p.tug, m = e.body.mass(); if (m >= 10) return; w.copy(p.eye).addScaledVector(p.dir, g.d); w.x -= g.p[0]; w.y -= g.p[1]; w.z -= g.p[2]; const F = Math.min((10 - m) * 70 * w.length(), 750 - Math.min(750, f)); if (F <= 0 || w.lengthSq() < 1e-6) return; w.setLength(F * STEP); e.body.applyImpulse({ x: w.x, y: w.y, z: w.z }, true);
 });
-on('tear', e => { if (G.host && e.kind === 'body') { snd('strapSnap', e.p, 1); untie(e); } }); on('remove', c => { if (G.host && c.def.seats) for (const m of [...mains]) if (m.state.on?.car === c.id) untie(m); });
+on('tear', e => { if (G.host && e.kind === 'body') { snd('rope_snap', e.p, 1); e.state.rope = 0; untie(e); } }); on('remove', c => { if (G.host && c.def.seats) for (const m of [...mains]) if (m.state.on?.car === c.id) untie(m); });
 
 /* ================= dying ================= */
 on('death', (p, why) => {
   if (!G.host) return; let e = body(p); const pocketed = !!pocket(p); if (e && p.limp) { e.state.limp = 0; e.state.why = why || ''; for (const o of parts(e)) if (o) o.nosave = false; p.limp = null; }
-  else { if (e) remove(e); const car = p.lastSeat && get(p.lastSeat.to), i = p.lastSeat?.i; if (car?.def.seats && !P.taken(car, i)) { e = make(p, { car, i, vel: car.body?.linvel() || still, why }); const at = footOf(car.def.seats(car)[i]); at[1] += A.RIG[0].c[1]; if (car.body && sitsIn(car)) strap(e, car, { seat: i, at }); } else e = make(p, { vel: p.vel, why }); }
+  else { if (e) remove(e); const car = p.lastSeat && get(p.lastSeat.to), i = p.lastSeat?.i; if (car?.def.seats && car.def.seats(car)[i] && !car.def.seats(car)[i].roof && !P.taken(car, i)) { e = make(p, { car, i, vel: car.body?.linvel() || still, why }); const at = footOf(car.def.seats(car)[i]); at[1] += A.RIG[0].c[1]; if (car.body && sitsIn(car)) strap(e, car, { seat: i, at }); } else e = make(p, { vel: p.vel, why }); }
   p.vel.set(0, 0, 0); p.on = 0; e.state.last = 0; if (pocketed) { if (others(p).length) { const at = parts(e)[1].p; delete G.save.pocket[p.id]; if (G.defs.serum) spawn('serum', { pos: [at.x, at.y + .3, at.z], vel: [e.body.linvel().x, 1.5, e.body.linvel().z] }); } else e.state.last = TUNE.last; } touch(e); D.since = G.time; snd('lifeOut', e.p, .7);
 });
 function rouse(e) { const d = dolls.get(e.id), p = G.players.get(e.state.of); if (!d || !p?.dead || d.wake) return; d.wake = G.time + TUNE.wake; e.state.waking = 1; touch(e); snd('serum', e.p, 1); }

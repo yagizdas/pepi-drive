@@ -242,7 +242,7 @@ const sideOf = new Map(); let noticed = false;
 function showEdge() {
   const c = G.camera.position, o = G.origin.z, gap = E.front - o - c.z, b = B(); U.uOn.value = gap < 1500 ? 1 : 0; U.uSkyOn.value = smooth(9000, 5500, gap); U.uBeat.value = Math.min(1e7, E.front - o); U.uHit.value = hitK();
   U.uEnd.value = paver ? paver.mesh.position.z + A.PAVER.chute * Math.cos(eulerY(paver.mesh)) : E.z - o + A.PAVER.chute; U.uDab.value = b.color ? b.dabZ - o : 1e9; if (b.color) U.uLine2.value.set(b.color); G.line.color = b.prev || A.INK.white;
-  let i = 0; for (const p of G.players.values()) if (i < 4) U.uWho.value[i++].copy(p.pos); for (; i < 4; i++) U.uWho.value[i].set(0, 0, -1e5);
+  let i = 0; for (const p of G.players.values()) if (i < 6) U.uWho.value[i++].copy(p.pos); for (; i < 6; i++) U.uWho.value[i].set(0, 0, -1e5);
   for (const p of G.players.values()) { const s = G.edge.past(p.pos.z + o), was = sideOf.get(p.id); if (was === undefined) { sideOf.set(p.id, s > 0); continue; } if (was ? s < -4 : s > 4) { sideOf.set(p.id, !was); emit('edgeCross', p, !was); } } if (!noticed && G.me && Math.abs(G.edge.past(G.me.pos.z + o)) < PACE.notice) { noticed = true; emit('edgeNear'); }
 }
 const eulerY = m => { eul.setFromQuaternion(m.quaternion); return eul.y; }, nightK = () => clamp(G.weather.night ?? 0);

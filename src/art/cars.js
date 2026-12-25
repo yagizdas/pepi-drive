@@ -57,6 +57,10 @@ const bolt = (K, r, h, c, x, y, z, rx = 0, ry = 0, rz = 0) => K.cyl(r, r, h, c, 
 
 /* ---------- things you read and touch on a dashboard ----------
    A dial faces its local +z, which is turned towards the driver. needle.rotation.z = lerp(userData.from, userData.to, value) */
+const figs = new Map(); function figures(r, o, ink, from, to) {         // the numbers on a speedometer, printed on a clear sheet just above the face
+  const key = o.max + ink; let m = figs.get(key); if (!m) { const c = document.createElement('canvas'), x = c.getContext('2d'), S = c.width = c.height = 512; x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; const every = o.max > 130 ? 40 : 20, px = 84; x.font = `900 ${px}px "Arial Narrow", Arial, sans-serif`; for (let v = 0; v <= o.max; v += every) { const a = lerp(from, to, v / o.max), q = S / 2 * (v > 99 ? .54 : .57); x.fillText(v, S / 2 - Math.sin(a) * q, S / 2 - Math.cos(a) * q); } x.font = '800 46px Arial, sans-serif'; x.fillText('km/h', S / 2, S * .79); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; figs.set(key, m = new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, depthWrite: false })); }
+  const f = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), m); f.position.z = .003; f.name = 'figures'; f.userData.ghost = true; return f;
+}
 function dial(name, r, o = {}) {
   const K = kit(), face = o.face || C.cream, ink = o.ink || C.black, from = o.from ?? 2.2, to = o.to ?? -2.2, n = o.n ?? 10; disc(K, r, face, 0, 0, 0, 0, 0, 0, 20); ring(K, r, r * .09 + .002, o.rim || C.chrome, 0, 0, .002, 0, 0, 0, 5, 20);
   for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n), big = i % 2 === 0, l = r * (big ? .24 : .14), hot = o.hot !== undefined && (o.hot > .5 ? i / n >= o.hot : i / n <= o.hot); plate(K, r * (hot ? .1 : .05), l, hot ? C.red : ink, -Math.sin(a) * (r * .88 - l / 2), Math.cos(a) * (r * .88 - l / 2), .0015, 0, 0, a); }
@@ -64,7 +68,7 @@ function dial(name, r, o = {}) {
   if (o.sign === 'temp') { plate(K, r * .09, r * .3, ink, 0, -r * .43, .0015); disc(K, r * .11, ink, 0, -r * .6, .0015, 0, 0, 0, 10); for (const y of [.36, .46]) plate(K, r * .1, r * .04, ink, r * .1, -r * y, .0015); }
   if (o.sign === 'amp') { plate(K, r * .3, r * .18, ink, 0, -r * .5, .0015); for (const x of [-.08, .08]) plate(K, r * .06, r * .06, ink, r * x, -r * .38, .0015); }
   const g = group(K.mesh('matte', false)); const N = kit(), s = new T.Shape([[-.05, -.2], [.05, -.2], [.018, .8], [-.018, .8]].map(p => new T.Vector2(p[0] * r, p[1] * r))); N.add(new T.ShapeGeometry(s), o.hand || C.red, 0, 0, 0); N.cyl(r * .1, r * .12, .008, ink, 0, 0, 0, PI / 2, 0, 0, 8);
-  const nd = tag(N.mesh('matte', false), 'needle:' + name, null, { from, to }); nd.position.z = .006; nd.rotation.z = from; g.add(nd); return g;
+  if (o.max) g.add(figures(r, o, ink, from, to)); const nd = tag(N.mesh('matte', false), 'needle:' + name, null, { from, to }); nd.position.z = .006; nd.rotation.z = from; g.add(nd); return g;
 }
 // warning lamp: dead glass is always there, the object called lamp:<name> is its light. on = visible
 function telltale(K, name, r, x, y, z, c = '#ff4a2a') {
@@ -215,11 +219,11 @@ function plumbing(B, o = {}) {
   const d = put('capCool', 'coolcap', .024, .018, C.red, F.cool, 'matte'); if (o.tankBox !== false) { pad(B.K, .17, .075, .09, '#d8cfae', d[0], d[1] - .045, d[2] - .01, 0, 0, 0, .25, [2, 1, 1]); hose(B.K, [[d[0] + .07, d[1] - .07, d[2]], [d[0] + .1, d[1] - .13, d[2] - .02], [d[0] + .09, d[1] - .26, d[2] - .03]], .01, C.rubber, 5, 5); }
   const D = c.drain, K = kit(); K.cyl(.013, .017, .05, C.brass, 0, .005, 0, 0, 0, 0, 8); K.cyl(.008, .008, .05, C.brass, 0, .02, .02, PI / 2, 0, 0, 6); K.box(.012, .012, .06, C.red, 0, .045, 0); const m = tag(K.mesh('metal'), 'drain', 'drain'); const x = Math.sign(D.at[0]) * Math.min(Math.abs(D.at[0]), s.hw ? s.hw(D.at[2], D.at[1]) + .005 : 9); B.g.add(aim(m, [x, D.at[1], D.at[2]], D.n));
 }
-const SPAN = { speed: 1, rpm: .92, fuel: .62, temp: .62, volt: .62 };
+const SPAN = { speed: 1.18, rpm: .92, fuel: .62, temp: .62, volt: .62 };
 // dials, warning lamps, wheel, stick, pedals, key: all named as cardata.js asks
 function cockpit(B, o = {}) {
   const s = B.s, c = s.c, D = c.dash, h = c.helm, K = kit(), g = new T.Group(), slab = D.style === 'slab', list = D.dials, sum = list.reduce((a, d) => a + SPAN[d] * 2, 0) + .35 * (list.length - 1), R = Math.min(slab ? .058 : .07, D.w / sum), big = Math.max(...list.map(d => SPAN[d])) * R, sun = slab ? { face: '#14181a', ink: '#bfe6dc', rim: '#2a2e30', hand: '#ff7a3a' } : o.dial || {};
-  const wide = R * sum, hot = { speed: { n: 12 }, rpm: { n: 10, hot: .8 }, fuel: { n: 4, hot: .2, sign: 'fuel', from: 1.2, to: -1.2 }, temp: { n: 4, hot: .8, sign: 'temp', from: 1.2, to: -1.2 }, volt: { n: 4, hot: .2, sign: 'amp', from: 1.2, to: -1.2 } }; let x = -wide / 2;
+  const wide = R * sum, top = c.dial || 160, hot = { speed: { n: top / (top > 160 ? 20 : 10), max: top }, rpm: { n: 10, hot: .8 }, fuel: { n: 4, hot: .2, sign: 'fuel', from: 1.2, to: -1.2 }, temp: { n: 4, hot: .8, sign: 'temp', from: 1.2, to: -1.2 }, volt: { n: 4, hot: .2, sign: 'amp', from: 1.2, to: -1.2 } }; let x = -wide / 2;
   const cw = wide + .07, ch = big * 2 + .085, pod = o.pod || C.dark; pad(K, cw, ch, .09, pod, 0, -.012, -.05, 0, 0, 0, slab ? .12 : .38, [4, 2, 1]); solid(K, (u, v) => { const a = lerp(-1, 1, u); return [a * cw / 2, ch / 2 - .03 + (1 - a ** 4) * .016, lerp(-.06, .055, v)]; }, 6, 1, [0, 1, 0], .008, shade(pod, .8));
   for (const d of list) { const r = R * SPAN[d]; x += r; const m = dial(d, r, { ...sun, ...hot[d] }); m.position.set(x, 0, .003); g.add(m); x += r + R * .35; }
   const L = ['oil', 'battery', 'heat', 'engine', 'brake'], cl = { oil: '#ff4a2a', battery: '#ff4a2a', heat: '#ff4a2a', engine: '#ffb02a', brake: '#ff4a2a' }, st = Math.min(.034, (cw - .03) / 5); L.forEach((n, i) => g.add(telltale(K, n, .0105, (i - 2) * st, -big - .02, .002, cl[n])));

@@ -7,6 +7,7 @@ import { input } from '../input.js';
 import { seated, sit, stand, grab, drop } from '../player.js';
 import { PI, TAU, clamp, damp, lerp, smooth, hash, vnoise, fbm } from '../lib.js';
 import * as A from '../art/passengers.js';
+import { shut } from '../words.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), UP = V(0, 1, 0), GR = 9.81, KMH = 3.6;
 const a = V(), b = V(), c = V(), d = V(), q = Q(), q2 = Q(), iq = Q(), eu = new T.Euler(), caster = new T.Raycaster();
@@ -63,6 +64,28 @@ function fitGlass(e, f) {                                               // the p
 }
 const roofY = (f, x, z) => { let y = 0, w = 0; for (const p of f.roof) { const k = 1 / (.02 + (p.x - x) ** 2 + (p.z - z) ** 2); y += p.y * k; w += k; } return y / w; };
 
+/* ---------- where else one can sit: on the roof, the bonnet, the shut boot lid, in the open boot, on the load bed ----------
+   zone(car, k) => { b: [x0, x1, z0, z1], y(x, z), wall: it has sides that keep you in, top: how high the eyes may be } or null when that place is not there now */
+const PERCH = { roof: 'Sit on the roof', hood: 'Sit on the bonnet', lid: 'Sit on the boot', trunk: 'Sit in the boot', bed: 'Sit in the back' }, RIDERS = 6, SITS = .96, LIES = .3;
+function feelTop(e, x0, x1, z0, z1, y) {
+  const P = probe(e), l = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const h = P.cast(lerp(x0, x1, i / 3), y + .5, lerp(z0, z1, j / 3), 0, -1, 0, .8); if (h && h.n.y > .6) l.push(h.p); } if (l.length < 6) return null;
+  const X = l.map(p => p.x), Z = l.map(p => p.z), o = { roof: l }; return { b: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], y: (x, z) => roofY(o, x, z) };
+}
+function findZone(e, k) {
+  const D = G.cars?.[e.state.body], S = D?.slots, on1 = e.rt?.slots; if (k === 'roof') { const f = fit(e); fitGlass(e, f); return f.roof ? { b: f.rb, y: (x, z) => roofY(f, x, z) } : null; } if (!S || !on1) return null;
+  if (k === 'hood' || k === 'lid') { const s = k === 'lid' ? 'trunk' : k, q = S[s]; if (!q || q.size[1] > .2 || k === 'lid' && D.bed || !on1[s] || !shut(e, s)) return null; const [w, , d] = q.size, [x, y, z] = q.at; return feelTop(e, x - w / 2 + .14, x + w / 2 - .14, z - d / 2 + .08, z + d / 2 - .08, y); }
+  const R = G.boot?.room(e.state.body).load; if (!R || !D.bed === (k === 'bed') || !R.open && !R.lid) return null; const m = Math.min(.24, (R.x1 - R.x0) / 4), n = Math.min(.24, (R.z1 - R.z0) / 4); return { b: [R.x0 + m, R.x1 - m, R.z0 + n, R.z1 - n], y: () => R.y0, wall: 1, top: !R.open && shut(e, R.lid) ? R.y1 - .1 : 9, closed: !R.open && shut(e, R.lid) };
+}
+const zone = (e, k = 'roof') => { const r = rt(e), Z = r.zones ||= {}, o = Z[k]; if (o && Math.abs(G.time - o.t) < .6) return o.v; const v = findZone(e, k); Z[k] = { t: G.time, v }; return v; }, highOn = (Z, x, z, lie) => Math.min(Z.y(x, z) + (lie ? LIES : SITS), Z.top || 9);
+// what F offers somebody who stands next to a car (or on it) and looks at one of these places
+G.perchAt = (p, L) => {
+  if (p.seat || !L?.e || !L.p) return null; const e = isCar(L.e) ? L.e : get(L.e.mount?.to ?? L.e.state.hang?.to); if (!e || !isCar(e) || e.mount) return null; const D = G.cars?.[e.state.body]; if (!D || (e.state.riders || []).filter(Boolean).length >= RIDERS) return null;
+  const l = local(e, a.copy(L.p)), x = l.x, y = l.y, z = l.z, ny = L.n?.y || 0, kind = L.e.kind, R = G.boot?.room(e.state.body).load; let k = null;
+  if (kind === 'hood' && L.e.mount) k = 'hood'; else if (kind === 'trunk' && L.e.mount) k = D.bed ? 'bed' : 'lid'; else if (R && x > R.x0 - .16 && x < R.x1 + .16 && z > R.z0 - .16 && z < R.z1 + .16 && y > R.y0 - .12 && y < (R.open ? R.y0 + .62 : R.y1)) k = D.bed ? 'bed' : 'trunk';
+  if (!k && !/^(door|seat)/.test(kind) && z > D.cabin[0] - .1 && z < D.cabin[1] + .1 && (y > D.H - .12 || y > D.H - .4 && ny > .6)) k = 'roof'; const Z = k && zone(e, k); return Z && !Z.closed ? { key: 'KeyF', icon: 'seat', text: PERCH[k], e, id: 'pax', arg: { k: 'perch', z: k, at: [+x.toFixed(2), +z.toFixed(2)] } } : null;
+};
+G.perched = (e, slot) => !!e.state.riders?.some(o => o && (slot === 'hood' ? o.z === 'hood' : slot === 'trunk' && o.z === 'lid'));      // somebody sits on this lid
+
 /* ---------- furniture: every car gets a tin radio and a bent wire in the door ---------- */
 define('tinRadio', { model: A.radio, shape: [{ t: 'box', w: .25, h: .1, d: .1, at: [0, 0, -.05] }], mass: 2.4, tags: ['radio'], hold: .8, state: { on: 1, dial: 22, vol: .45 }, act(e, id, p, o) { if (id === 'tune') { e.state.dial = clamp(o.d, 0, 100); touch(e); } if (id === 'vol') { e.state.vol = clamp(o.v); touch(e); } if (id === 'power') { e.state.on = e.state.on ? 0 : 1; touch(e); } } });
 define('bentWire', { model: A.wire, shape: [{ t: 'cap', h: .7, r: .02, at: [0, .01, .42], rot: [PI / 2, 0, 0] }], mass: .5, tags: ['tool', 'aerial'], hold: .55, pose: [-.35, PI, 0], reach: .9 });
@@ -80,7 +103,7 @@ const HOST = {};
 on('spawn', e => {
   if (isCar(e) && G.host && e.state.pax) { const S = e.state; for (const k in S.hold || {}) if (S.faults?.[k]) S.faults[k] = S.hold[k].f0; for (const k of ['riders', 'belts', 'pour', 'hold', 'snag', 'strap']) delete S[k]; }
   const D = e.def; if (!isCar(e) || D.seats0 || !D.seats) return; const seats = D.seats, act0 = D.act; D.seats0 = seats;
-  D.seats = x => { const r = x.state.riders; if (!r?.some(Boolean)) return seats(x); return [...seats(x), ...r.map(o => o ? { at: o.at, roof: true, id: o.id, out: [Math.sign(o.at[0] || 1) * ((x && rt(x).fit?.w) || 1) * 1.5, o.at[1] - .2, o.at[2]] } : { at: [0, -99, 0], roof: true })]; };
+  D.seats = x => { const r = x.state.riders; if (!r?.some(Boolean)) return seats(x); return [...seats(x), ...r.map(o => o ? { at: o.at, roof: true, z: o.z || 'roof', lie: o.lie, id: o.id, out: [Math.sign(o.at[0] || 1) * ((x && rt(x).fit?.w) || 1) * 1.5, o.at[1] - .2, o.at[2]] } : { at: [0, -99, 0], roof: true })]; };
   D.act = (x, id, p, o) => id === 'pax' ? HOST[o?.k]?.(x, p, o) : act0?.(x, id, p, o);
 });
 const move = (p, e, i) => { const h = get(p.held); p.held = null; const ok = sit(p, e, i); if (h) { p.held = h.id; h.holder = p.id; } return ok; };
@@ -107,9 +130,9 @@ function eject(e, p, side, up = 1.6) {
 function outside(e, r, p, s, dt) {
   const o = outward(p, s), side = Math.sign(p.lean) || 1; p.pax ||= { hit: 0, scrape: 0, slide: 0 }; const x = p.pax; x.hit = Math.max(0, x.hit - dt); const held = belted(e, p);
   if (s.roof) {
-    const k = e.state.riders.find(q => q?.id === p.id); if (!k) return; const hold = (k.grip ? 1 : .42) * (k.lie ? 1.5 : 1) * (held ? 2 : 1) * 13.5, pull = Math.hypot(r.acc.x + r.up.x * GR, r.acc.z + r.up.z * GR); x.slide = pull > hold ? x.slide + dt * (pull / hold) : Math.max(0, x.slide - dt);
-    if (x.slide > .16 || r.up.y < .2 || (r.acc.y < -7 && !k.grip)) { eject(e, p, Math.abs(r.acc.x) > 2 ? -Math.sign(r.acc.x) : Math.sign(s.at[0]) || 1); return; }
-    const M = e.body?.mass?.() || 1100; if (e.body && G.host) { a.set(s.at[0], s.at[1] - .4, s.at[2]); world(e, a); e.body.applyImpulseAtPoint({ x: 0, y: -Math.min(80, M * .09) * GR * dt, z: 0 }, a, false); }
+    const k = e.state.riders.find(q => q?.id === p.id); if (!k) return; const Z = zone(e, k.z); if (!Z) { stand(p); return; } const hold = (k.grip ? 1.1 : .72) * (k.lie ? 1.4 : 1) * (Z.wall ? 4 : 1) * (held ? 2 : 1) * 13.5, pull = Math.hypot(r.acc.x + r.up.x * GR, r.acc.z + r.up.z * GR); x.slide = pull > hold ? x.slide + dt * (pull / hold) : Math.max(0, x.slide - dt);
+    if (x.slide > .16 || r.up.y < .2 || (r.acc.y < -11 && !k.grip && !Z.wall)) { eject(e, p, Math.abs(r.acc.x) > 2 ? -Math.sign(r.acc.x) : Math.sign(s.at[0]) || 1); return; }
+    const M = e.body?.mass?.() || 1100; if (e.body && G.host) { a.set(s.at[0], s.at[1] - .4, s.at[2]); world(e, a); e.body.applyImpulseAtPoint({ x: 0, y: -Math.min(80, M * .09) * GR * dt, z: 0 }, a, false); } if (Z.wall) return;
   } else if (o < .3) { x.scrape = 0; return; }
   headOf(p, e, c); const gy = G.height(c.x + G.origin.x, c.z + G.origin.z);
   if (r.kmh > 6 && !x.hit) {
@@ -123,7 +146,10 @@ HOST.belt = (e, p, o) => { const t = G.players.get(o.id); if (!t || t.seat?.to !
 HOST.unbelt = (e, p) => { for (const k in e.state.belts || {}) if (e.state.belts[k] === p.id) delete e.state.belts[k]; touch(e); };
 
 /* ---------- 3. life on the roof: the rider is a seat that crawls ---------- */
-HOST.climb = (e, p) => { const f = fit(e); fitGlass(e, f); if (!f.roof || p.seat?.to !== e.id) return; const s = seatOf(p, e), R = e.state.riders ||= [null, null, null, null], k = R.findIndex(o => !o); if (k < 0 || s.roof) return; const x = clamp(s.at[0], f.rb[0], f.rb[1]), z = clamp(s.at[2] - .2, f.rb[2], f.rb[3]); R[k] = { id: p.id, at: [x, roofY(f, x, z) + .82, z], grip: 1, lie: 0 }; const n = baseSeats(e).length + k, yaw = p.yaw; if (!move(p, e, n)) R[k] = null; else p.yaw = yaw * .3; touch(e); G.sfx.play('metal', e.p, .7); };
+const board = (e, p, z, x, w) => { const Z = zone(e, z); if (!Z) return false; let R = e.state.riders; if (!R || R.length < RIDERS) R = e.state.riders = Array.from({ length: RIDERS }, (_, i) => R?.[i] || null); const k = R.findIndex(o => !o); if (k < 0) return false; x = clamp(x, Z.b[0], Z.b[1]); w = clamp(w, Z.b[2], Z.b[3]); let n = 0; while (n++ < 8 && R.some(o => o && (o.z || 'roof') === z && Math.hypot(o.at[0] - x, o.at[2] - w) < .42)) { x = lerp(Z.b[0], Z.b[1], (n * .382) % 1); w = lerp(Z.b[2], Z.b[3], (n * .618) % 1); }
+  R[k] = { id: p.id, at: [x, highOn(Z, x, w), w], grip: z === 'roof' ? 1 : 0, lie: 0, z }; if (!move(p, e, baseSeats(e).length + k)) { R[k] = null; return false; } touch(e); G.sfx.play('metal', e.p, .7); return true; };
+HOST.climb = (e, p) => { const s = p.seat?.to === e.id && seatOf(p, e); if (!s || s.roof) return; const yaw = p.yaw; if (board(e, p, 'roof', s.at[0], s.at[2] - .2)) p.yaw = yaw * .3; };
+HOST.perch = (e, p, o) => { if (p.seat || p.dead || p.limp || p.load || !Object.hasOwn(PERCH, o.z) || !Array.isArray(o.at) || !o.at.every(Number.isFinite) || o.at.length !== 2 || p.eye.distanceTo(world(e, a.set(o.at[0], zone(e, o.z)?.y(...o.at) ?? 0, o.at[1]))) > 4.5 || zone(e, o.z)?.closed) return; board(e, p, o.z, o.at[0], o.at[1]); };
 HOST.crawl = (e, p, o) => { const k = e.state.riders?.find(q => q?.id === p.id); if (!k) return; k.at = o.at; k.grip = o.grip; k.lie = o.lie; touch(e); };
 HOST.getin = (e, p) => { const s = seatOf(p, e), B = baseSeats(e); let bi = -1, bd = 9; if (!s?.roof) return; B.forEach((q, i) => { if (seated(e, i)) return; const n = Math.hypot(q.at[0] - s.at[0], q.at[2] - s.at[2]); if (n < bd) { bd = n; bi = i; } }); if (bi >= 0) { move(p, e, bi); G.sfx.play('metal', e.p, .5); } };
 HOST.stamp = (e, p) => { G.sfx.play('knock', headOf(p, e, V()), 1, .9 + Math.random() * .2); emit('noise', e.p, .35, p); };
@@ -284,8 +310,8 @@ const JOBS = {
 };
 
 function collect(p, e) {
-  const L = p.look, s = seatOf(p, e), F = fit(e), z = L?.zone, held = get(p.held), out = outward(p, s), ours = !L?.e || L.e === e || L.e.mount?.to === e.id, driver = p.seat.i === 0; if (!s) return; fitGlass(e, F); const kind = L?.e?.kind, out3 = out > .5 || s.roof;
-  if (s.roof) { if (!held) offer('KeyE', 'stamp', () => { ask(e, 'stamp'); me.kick = .25; }); if (p.pitch > .55) offer('KeyF', 'seat', () => ask(e, 'getin')); }
+  if (G.chase && !seatOf(p, e)?.roof) return; const L = p.look, s = seatOf(p, e), F = fit(e), z = L?.zone, held = get(p.held), out = outward(p, s), ours = !L?.e || L.e === e || L.e.mount?.to === e.id, driver = p.seat.i === 0; if (!s) return; fitGlass(e, F); const kind = L?.e?.kind, out3 = out > .5 || s.roof;
+  if (s.roof) { if (!held) offer('KeyE', 'stamp', () => { ask(e, 'stamp'); me.kick = .25; }); if (s.z === 'roof' && p.pitch > .55 && !G.chase) offer('KeyF', 'seat', () => ask(e, 'getin'), 0, 'Get in'); else offer('KeyF', 'seat', () => G.host ? stand(p) : emit('ask', { id: 'stand' }), 0, 'Get off'); if (!held && !me.gripping && !zone(e, s.z)?.wall && rt(e).kmh > 4) offer('Mouse0', 'hand', () => {}, 1e6, 'Hold on'); }
   if (kind === 'tinRadio' && L.e.mount) { offer('KeyE', 'radio', () => act(L.e, 'power')); if (!held) { offer('Mouse0', 'turn', () => start('dial', { r: L.e })); if (input.wheel) act(L.e, 'vol', { v: L.e.state.vol - input.wheel * .1 }); } }
   if (held?.kind === 'bentWire' && !out3 && ours && !mounted(e, 'wire')) offer('KeyE', 'wire', () => ask(e, 'wedge')); if (held?.kind === 'tinRadio' && !mounted(e, 'radio')) offer('KeyE', 'radio', () => ask(e, 'bolt'));
   if (!held && L?.e?.mount?.to === e.id && (L.e.mount.slot === 'wire' || L.e.mount.slot === 'hook')) offer('KeyE', 'hand', () => ask(e, 'unwedge', { slot: L.e.mount.slot }), 0, 'Take it off');
@@ -301,8 +327,8 @@ function collect(p, e) {
   if (!s.roof && input.held('ShiftLeft')) for (let i = 0; i < Math.min(8, B.length); i++) if (input.pressed('Digit' + (i + 1)) && i !== p.seat.i && !seated(e, i)) ask(e, 'seat', { i });
 }
 function roofLife(p, e, s, dt) {
-  const F = fit(e), k = e.state.riders?.find(o => o?.id === p.id); if (!k || !F.roof) return; const lie = input.held('KeyC') || input.held('ControlLeft') ? 1 : 0, held = get(p.held), grip = !held && !me.open && input.held('Mouse0') ? 1 : lie ? .7 : 0, f = input.axis('KeyS', 'KeyW'), sd = input.axis('KeyA', 'KeyD'), v = (lie ? .5 : 1.15) * (grip === 1 ? .55 : 1), sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
-  let x = k.at[0], z = k.at[2]; if (f || sd) { const n = Math.hypot(f, sd); x += (sn * f - cs * sd) / n * v * dt; z += (cs * f + sn * sd) / n * v * dt; } x = clamp(x, F.rb[0], F.rb[1]); z = clamp(z, F.rb[2], F.rb[3]); const y = damp(k.at[1], roofY(F, x, z) + (lie ? .3 : .82), 8, dt), g = grip === 1 ? 1 : 0; me.gripping = g;
+  const k = e.state.riders?.find(o => o?.id === p.id), F = k && zone(e, k.z); if (!F) return; const lie = input.held('KeyC') || input.held('ControlLeft') ? 1 : 0, held = get(p.held), grip = !held && !me.open && input.held('Mouse0') ? 1 : lie ? .7 : 0, f = input.axis('KeyS', 'KeyW'), sd = input.axis('KeyA', 'KeyD'), v = (lie ? .5 : 1.15) * (grip === 1 ? .55 : 1), sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+  let x = k.at[0], z = k.at[2]; if (f || sd) { const n = Math.hypot(f, sd); x += (sn * f - cs * sd) / n * v * dt; z += (cs * f + sn * sd) / n * v * dt; } x = clamp(x, F.b[0], F.b[1]); z = clamp(z, F.b[2], F.b[3]); const y = damp(k.at[1], highOn(F, x, z, lie), 8, dt), g = grip === 1 ? 1 : 0; me.gripping = g;
   if (Math.abs(x - k.at[0]) + Math.abs(y - k.at[1]) + Math.abs(z - k.at[2]) > 1e-4 || g !== k.grip || lie !== k.lie) { k.at = [x, y, z]; const edge = g !== k.grip || lie !== k.lie; k.grip = g; k.lie = lie; if ((me.crawl = (me.crawl || 0) - dt) < 0 || edge) { me.crawl = .1; ask(e, 'crawl', { at: k.at, grip: g, lie }); } }
 }
 
@@ -396,7 +422,7 @@ function myHands(p, e, s, f, dt) {
   if (j?.k === 'dial') { const m = j.r.mesh; glove('R', 'grip', m, V(.09, -.03, .15), Q().setFromAxisAngle(a.set(0, 0, 1), -j.r.state.dial * .05)); return; }
   if (j?.k === 'pour') { if (!e.state.cap) glove('R', 'grip', g, V().copy(f.filler).addScaledVector(f.fn, .15), gaze(V().copy(f.fn).negate(), V(0, Math.cos(j.cap * 5), Math.sin(j.cap * 5)), q)); }
   if (me.open > 0) { a.copy(p.dir).multiplyScalar(.95).add(p.eye); glove('R', 'open', G.scene, a.clone(), Q().copy(p.camq).multiply(q2.setFromEuler(eu.set(.55, 0, -.3)))); }
-  if (s.roof) { if (me.gripping) for (const [n, x] of [['L', .22], ['R', -.22]]) { const c0 = V(s.at[0] + Math.sin(p.yaw) * .45 + Math.cos(p.yaw) * x, 0, s.at[2] + Math.cos(p.yaw) * .45 - Math.sin(p.yaw) * x); c0.y = roofY(f, clamp(c0.x, f.rb[0], f.rb[1]), clamp(c0.z, f.rb[2], f.rb[3])) + .045; glove(n, 'grip', g, c0.add(sh), gaze(V(Math.sin(p.yaw), -.15, Math.cos(p.yaw)), UP, q)); } return; }
+  if (s.roof) { const Z = zone(e, s.z); if (me.gripping && Z) for (const [n, x] of [['L', .22], ['R', -.22]]) { const c0 = V(s.at[0] + Math.sin(p.yaw) * .45 + Math.cos(p.yaw) * x, 0, s.at[2] + Math.cos(p.yaw) * .45 - Math.sin(p.yaw) * x); c0.y = Z.y(clamp(c0.x, Z.b[0], Z.b[1]), clamp(c0.z, Z.b[2], Z.b[3])) + .045; glove(n, 'grip', g, c0.add(sh), gaze(V(Math.sin(p.yaw), -.15, Math.cos(p.yaw)), UP, q)); } return; }
   if (out > .3) { const k = clamp((out - .3) * 3), x = side * (f.w - .02 - (1 - k) * .15); glove(side > 0 ? 'R' : 'L', 'grip', g, V(x - side * .05, f.sill + .035, s.at[2] + .26).add(sh), gaze(V(side, -.12, .15), UP, q)); }
 }
 const m0 = e => rt(e).vis?.fix.crank?.arm.rotation.z || 0;
@@ -404,7 +430,7 @@ const m0 = e => rt(e).vis?.fix.crank?.arm.rotation.z || 0;
 system({ name: 'paxLate', order: 11, frame(dt) {
   eaten.clear(); const p = G.me; if (!p) return; const e = rideOf(p), cam = G.camera; if (gloves) for (const k in gloves) gloves[k].visible = false; if (!p.camq) return;
   if (me.kick > 0 || me.spin > 0) { const k = me.kick * me.kick; cam.rotateZ((Math.random() - .5) * .07 * k + Math.sin(me.spin * PI) * 2.2 * me.spin); cam.rotateX((Math.random() - .5) * .05 * k); }
-  if (e) { const s = seatOf(p, e); if (s) { const n = smooth(.28, 0, me.arms) * (outward(p, s) > .3 || s.roof ? 1 : 0); if (n) { cam.rotateZ(Math.sin(G.time * 41) * .006 * n); cam.position.y += Math.sin(G.time * 53) * .003 * n; } myHands(p, e, s, fit(e), dt); } }
+  if (e) { const s = seatOf(p, e); if (s) { const n = smooth(.28, 0, me.arms) * (outward(p, s) > .3 || s.roof ? 1 : 0); if (n) { cam.rotateZ(Math.sin(G.time * 41) * .006 * n); cam.position.y += Math.sin(G.time * 53) * .003 * n; } if (!G.chase) myHands(p, e, s, fit(e), dt); } }
   for (const [id, r] of cars) { const c = get(id); if (!c) continue; const l = c.p.distanceToSquared(p.pos), inside = c === e; if (!r.vis && (inside || l < 60) && r.fit) { fitGlass(c, r.fit); r.vis = dress(c, r, r.fit); } const v = r.vis; if (!v) continue; v.g.visible = l < 900; if (!v.g.visible) continue; const s = c.state, f = r.fit;
     v.strap.visible = !!s.strap; v.brick.visible = !!s.strap && !s.strap.fell; if (v.film) { const w = s.screen; v.film.visible = !!w && w.d + w.w > .02; if (v.film.visible) paintFilm(v.film, w); const k = me.job?.k === 'wipe' && inside ? me.wiper ?? 0 : w?.at || 0; v.wp = damp(v.wp || 0, k, 14, dt); v.blades.forEach(b => { b.rotation.z = lerp(1.36, -1.0, v.wp); }); v.beads[0].rotation.x = Math.sin(G.time * 9) * .02 + (v.wp - .5) * .5; v.beads[1].rotation.x = -(v.wp - .5) * .5; v.beads[0].position.y = f.glass.low.y + .1 - v.wp * .045; v.beads[1].position.y = f.glass.low.y + .055 + v.wp * .045; v.cord.visible = v.beads[1].visible = !w?.snap; }
     if (v.toys.length && l < 36) toys(v, f, r, Math.min(dt, .033)); if (v.filler) { const o = s.cap ? 1 : inside && me.job?.k === 'pour' ? me.cap || 0 : 0; v.filler.cap.rotation.z = -o * 9; v.filler.cap.position.set(0, s.cap ? -.09 : 0, s.cap ? .02 : o * .012); v.filler.cap.rotation.x = s.cap ? .9 : 0; } v.stained = Math.max(0, (v.stained || 0) - dt * .03); v.stain.visible = v.stained > .03; v.stain.scale.set(.09 + v.stained * .05, .05 + v.stained * .2, 1); v.stain.material.opacity = Math.min(.6, v.stained); pouring(c, r, f, v, dt); props(c, r, f, v, dt); flames(c, f, v);

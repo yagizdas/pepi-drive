@@ -128,7 +128,7 @@ function wear() {                                                      // your o
 system({ name: 'handview', order: 72,
   init() { R0 = glove(1); L0 = glove(-1); G.scene.add(R0.mesh, L0.mesh); wear(); },
   frame(dt) {
-    const p = G.me; if (!p?.camq) return; for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
+    const p = G.me; if (!p?.camq) return; if (G.chase) update(p, dt); for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands && !G.chase; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
     const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06).applyQuaternion(FQ).add(FP); M.set(H.wp, H.wq, H.bend, el, 1.08); }
     const L = p.look?.e, free = L && !p.held && !p.tug && !input.owner && p.look.d < 2.8, light = free && canGrab(L); outline(light || (free && canTug(L) && !L.def.parts) ? L : null, light, dt);
   } });

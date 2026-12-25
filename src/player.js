@@ -92,9 +92,9 @@ system({ name: 'player', order: 10,
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
   frame(dt) {
     const p = G.me; if (!p) return; const look = !input.owner;
-    if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { p.yaw -= input.dx * .0022; p.pitch = clamp(p.pitch + input.dy * .0022, -1.5, 1.5); } if (p.seat) p.yaw = clamp(p.yaw, -2.7, 2.7); }
+    if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { p.yaw -= input.dx * .0022; p.pitch = clamp(p.pitch + input.dy * .0022, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
     if (p.held && input.wheel) p.grip.dist = clamp(p.grip.dist - input.wheel * .12, .6, 2.1); p.lean = damp(p.lean, p.seat ? G.guns?.out(p) || input.axis('KeyQ', 'KeyZ') * -Math.sign(get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i].at[0] || 1) : 0, 9, dt);
-    eyes(p, input.held('ControlLeft') || input.held('KeyC')); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
+    eyes(p, input.held('ControlLeft') || input.held('KeyC')); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
   } });
 
 /* Which seat F means: the one you look at, also when you look at the seat itself or at the door in front of it. On the bodywork, where no seat is in line, the nearest free one. */
@@ -114,7 +114,7 @@ let holding = null;
 function hands(p) {
   const L = p.look, held = get(p.held), list = []; const add = (e, src) => { for (const a of src || []) if (!list.some(b => b.key === (a.key || 'KeyE'))) list.push({ key: 'KeyE', ...a, e }); };
   if (held?.def.uses) add(held, held.def.uses(held, p, L)); if (L?.e) add(L.e, L.e.def.actions?.(L.e, p, held, L));
-  if (!p.seat && !list.some(a => a.key === 'KeyF')) { const S = seatAt(p, L); if (S) list.push({ key: 'KeyF', icon: 'seat', e: S[0], id: 'sit', arg: S[1] }); }
+  if (!p.seat && !p.load && !list.some(a => a.key === 'KeyF')) { const Z = G.perchAt?.(p, L), S = !Z && seatAt(p, L); if (Z) list.push(Z); if (S) list.push({ key: 'KeyF', icon: 'seat', e: S[0], id: 'sit', arg: S[1] }); }
   for (const f of G.handy || []) f(p, L, held, list);                                            // pockets, boots, fists: [{ key, icon, text, run or e + id }]
   const full = G.shoulder?.(p, L); if (full) list.splice(0, 99, ...full);                       // somebody lies over your shoulder: no hands for anything else
   const fire = a => { if (a.id === 'sit') { if (G.host) sit(p, a.e, a.arg); else emit('ask', { e: a.e.id, id: 'sit', arg: a.arg }); } else if (a.run) a.run(); else act(a.e, a.id, a.arg); };
