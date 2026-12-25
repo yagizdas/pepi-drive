@@ -129,7 +129,7 @@ function outside(e, r, p, s, dt) {
   if (s.roof) {
     const k = e.state.riders.find(q => q?.id === p.id); if (!k) return; const Z = zone(e, k.z); if (!Z) { stand(p); return; } const hold = (k.grip ? 1.1 : .72) * (k.lie ? 1.4 : 1) * (Z.wall ? 4 : 1) * (held ? 2 : 1) * 13.5, pull = Math.hypot(r.acc.x + r.up.x * GR, r.acc.z + r.up.z * GR); x.slide = pull > hold ? x.slide + dt * (pull / hold) : Math.max(0, x.slide - dt);
     if (x.slide > .16 || r.up.y < .2 || (r.acc.y < -11 && !k.grip && !Z.wall)) { eject(e, p, Math.abs(r.acc.x) > 2 ? -Math.sign(r.acc.x) : Math.sign(s.at[0]) || 1); return; }
-    const M = e.body?.mass?.() || 1100; if (e.body && G.host) { a.set(s.at[0], s.at[1] - .4, s.at[2]); world(e, a); e.body.applyImpulseAtPoint({ x: 0, y: -Math.min(80, M * .09) * GR * dt, z: 0 }, a, false); } if (Z.wall) return;
+    if (Z.wall) return;
   } else if (o < .3) { x.scrape = 0; return; }
   headOf(p, e, c); const gy = G.height(c.x + G.origin.x, c.z + G.origin.z);
   if (r.kmh > 6 && !x.hit) {

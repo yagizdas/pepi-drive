@@ -253,12 +253,12 @@ on('mount', (e, to, slot) => { const r = to.rt; if (!r) return; if (CARS[to.stat
 const gone = (e, to, slot) => { const r = to?.rt; if (!r) return; if (r.slots[slot] === e) delete r.slots[slot]; r.dirty = r.undressed = true; r.seats = null; if (is(e, 'engine') && to.state.on) { to.state.on = false; r.we = 0; } if (r.wheels[slot]) delete to.state.faults['puncture:' + slot]; };
 on('unmount', gone); on('remove', e => { if (e.mount) gone(e, get(e.mount.to), e.mount.slot); }); on('sit', (p, e) => { if (e.rt) { e.rt.dirty = true; wake(e); } }); on('stand', (p, e, i) => { if (e.rt) { e.rt.dirty = true; if (i === 0) { e.rt.crank = false; e.state.horn = false; } wake(e); } });
 
-/* ---------- weight: shell, parts, load, liquids and people, all where they really are ---------- */
+/* ---------- weight: shell, parts, load and liquids, all where they really are. People weigh nothing (the user's wish: six of them were too much for the bus); every car is tuned for a driver of 80 kg, and that much is always there, whoever sits in it ---------- */
 const box3 = (m, w, h, d, o) => { o.x += m * (h * h + d * d) / 11; o.y += m * (w * w + d * d) / 11; o.z += m * (w * w + h * h) / 11; }, _i = V();
 function weigh(e) {
   const c = CARS[e.state.body], r = e.rt, f0 = e.state.frame || PLUMB, list = [[c.mass, c.com[0] + f0.cx, c.com[1] + f0.cy, c.com[2] + f0.cz]]; r.dirty = false; for (const s in r.slots) { const at = c.slots[s].at; list.push([weight(r.slots[s]), at[0], at[1], at[2]]); }
   for (const k of G.ents.values()) if (k.mount?.to === e.id && !c.slots[k.mount.slot] | ['bed', 'roof'].includes(k.mount?.slot) && k.mount?.to === e.id && r.slots[k.mount.slot] !== k) list.push([weight(k), ...k.mount.pos]);
-  for (const p of G.players.values()) if (p.seat?.to === e.id) { const a = c.sit[p.seat.i]; if (a) list.push([80, a[0], a[1] - .38, a[2]]); } const f = fluid.total(e.state.tank) * .8; if (f) list.push([f, c.fillers.fuel.at[0] * .4, c.clear + .25, c.fillers.fuel.at[2]]); r.fuelW = f; const iron = G.weld?.mass(e); if (iron) list.push([iron, 0, c.bumperY, 0]);
+  list.push([80, c.sit[0][0], c.sit[0][1] - .38, c.sit[0][2]]); const f = fluid.total(e.state.tank) * .8; if (f) list.push([f, c.fillers.fuel.at[0] * .4, c.clear + .25, c.fillers.fuel.at[2]]); r.fuelW = f; const iron = G.weld?.mass(e); if (iron) list.push([iron, 0, c.bumperY, 0]);
   let M = 0; r.com.set(0, 0, 0); for (const [m, x, y, z] of list) { M += m; r.com.x += m * x; r.com.y += m * y; r.com.z += m * z; } r.com.multiplyScalar(1 / M); _i.set(0, 0, 0); box3(c.mass, c.W, c.H * .8, c.L, _i); for (const [m, x, y, z] of list) { const a = x - r.com.x, b = y - r.com.y, d = z - r.com.z; _i.x += m * (b * b + d * d); _i.y += m * (a * a + d * d); _i.z += m * (a * a + b * b); }
   r.M = M; r.I = { x: _i.x, y: _i.y, z: _i.z }; e.body.setAdditionalMassProperties(M, { x: r.com.x, y: r.com.y, z: r.com.z }, r.I, { x: 0, y: 0, z: 0, w: 1 }, true);
 }
@@ -504,7 +504,7 @@ G.wreck = { dangle: W.dangle, ajar: W.ajar, tear: W.tear, shove: W.shove, openne
 G.vehicles = { potential: e => potentialOf(e).top, speed: e => e.rt?.v || 0, slots: e => e.rt?.slots || {}, flipped, cars, setFault, age, hazard, blow, digest, fit, kmh: e => (e.rt?.v || 0) * 3.6 };
 // The first car: never the same one twice, always something a yard would be glad to lose. Dealt again until it can pull away on a slope and tops out somewhere near 45-78 km/h.
 const DEAL = { pip: .5, mallow: 1.6, wattle: 4, muckle: 1.1, pantry: .8, shiv: 2, tippet: .3, choir: 1.5 }, OFFER = { engineSputnip: 1, engineQuartet: 1.2, engineClatter: .9, engineFryer: .9, engineWhirl: .7, engineLawnlord: .35, engineBasso: .35, engineHum: .2 }, AILING = ['hood', 'trunk', 'doorL', 'doorR', 'doorBL', 'doorBR', 'bumperF', 'bumperB', 'lampL', 'lampR', 'mirror', 'exhaust'];
-const seatsOf = b => CARS[b].seats.length;
+const seatsOf = b => CARS[b].seats.length, SEATS = 4, needed = () => clamp(G.players.size, 1, SEATS);      // more than four people do not need the bus: the fifth and sixth ride on the roof or the boot
 function deal(seed, whole = false, crew = 1) {                         // crew: how many people it has to have seats for
   const DECK = Object.fromEntries(Object.entries(DEAL).filter(([b]) => seatsOf(b) >= crew));
   const r = rng(seed * 7 + 3), pick = o => { const k = Object.keys(o); let n = r() * sum(o); for (const a of k) if ((n -= o[a]) <= 0) return a; return k[0]; }, one = a => a[Math.floor(r() * a.length)], amid = (a, b) => a + (b - a) * (r() + r()) / 2; for (let i = 0; i < 9; i++) r(); let d = null;
@@ -524,14 +524,14 @@ function build(d, pos, yaw, fuel, missing = d.missing) {
 }
 let first = null;
 function starter(fitted = false) {                                       // fitted: the loose wheel had already been put on
-  const d = deal(G.seed, false, clamp(G.players.size, 1, 6)), c = CARS[d.body], r = d.rng, hw = c.W / 2, z = 7, x = G.roadX(z) + (G.roadW ? G.roadW / 2 : 3.5) + 1 + hw - G.origin.x, lz = z - G.origin.z, gy = (a, b) => G.height(a + G.origin.x, b + G.origin.z), zs = c.axles.map(a => a[1]); let y = -1e9; for (const a of [-1, 1]) for (const b of zs) y = Math.max(y, gy(x + a * c.track / 2, lz + b));
+  const d = deal(G.seed, false, needed()), c = CARS[d.body], r = d.rng, hw = c.W / 2, z = 7, x = G.roadX(z) + (G.roadW ? G.roadW / 2 : 3.5) + 1 + hw - G.origin.x, lz = z - G.origin.z, gy = (a, b) => G.height(a + G.origin.x, b + G.origin.z), zs = c.axles.map(a => a[1]); let y = -1e9; for (const a of [-1, 1]) for (const b of zs) y = Math.max(y, gy(x + a * c.track / 2, lz + b));
   const l = d.km * 12, can = Math.min(11, l * .6), tank = Math.min(l - can, c.tank * .7), e = build(d, [x, y, lz], (r() - .5) * .25, tank, fitted ? d.missing : [...d.missing, d.off]); e.state.starter = true; const bits = []; first = { e, bits, x: x + G.origin.x, z }; const at = (dx, dz, h) => { const a = x + dx, b = lz + dz; return [a, gy(a, b) + h, b]; }, W1 = WHEELS[d.parts[d.off]].round;
   if (!fitted) bits.push(spawn(d.parts[d.off], { pos: at(-hw - .75, c.slots[d.off].at[2], W1.w / 2 + .06), rot: q1.setFromAxisAngle(Z, PI / 2).toArray(), state: { hp: .5 + r() * .3, dirt: .5 } })); bits.push(spawn('fuelCan', { pos: at(-hw - .5, -.4, .22), state: { tank: { cap: 12, mix: mixed(d, can) } } })); if (d.E.oil || d.E.premix) bits.push(spawn('oilTin', { pos: at(-hw - .4, -.9, .14), state: { tank: { cap: 2, mix: { [d.E.oil || 'oilThin']: 1.4 } } } })); bits.push(spawn('towrope', { pos: at(-hw - .55, -1.4, .14) })); return e;
 }
-// Friends usually arrive when the first car is already there. As long as it has not left its place, it makes way for one that everybody fits into.
+// Friends usually arrive when the first car is already there. As long as it has not left its place, it makes way for one with more seats, up to four.
 let crowd = false; on('join', () => { crowd = true; });
 function enough() {
-  crowd = false; const f = first, e = f?.e; if (!e || e.gone || !e.body || seatsOf(e.state.body) >= Math.min(6, G.players.size)) return; if (Math.hypot(e.p.x + G.origin.x - f.x, e.p.z + G.origin.z - f.z) > 5 || (e.rt.v || 0) > .5) return;
+  crowd = false; const f = first, e = f?.e; if (!e || e.gone || !e.body || seatsOf(e.state.body) >= needed()) return; if (Math.hypot(e.p.x + G.origin.x - f.x, e.p.z + G.origin.z - f.z) > 5 || (e.rt.v || 0) > .5) return;
   const c = CARS[e.state.body], fitted = Object.keys(c.slots).every(k => !k.startsWith('wheel') || e.rt.slots[k]); for (const p of G.players.values()) if (p.seat?.to === e.id) stand(p);
   for (const k of [...G.ents.values()]) if (k.mount?.to === e.id && inBoot(k)) unmount(k, [0, 1, 0]); for (const b of f.bits) if (!b.gone && !(b.mount && b.mount.to !== e.id)) { const p = G.players.get(b.holder); if (p) drop(p); remove(b); } const at = e.p.clone(); remove(e); const n = starter(fitted);
   const hw = CARS[n.state.body].W / 2, hl = CARS[n.state.body].L / 2; for (const p of G.players.values()) if (!p.seat && Math.abs(p.pos.x - n.p.x) < hw + .35 && Math.abs(p.pos.z - n.p.z) < hl + .4) { p.pos.x = n.p.x - hw - .7; p.pos.y += .15; }      // nobody is left standing inside it

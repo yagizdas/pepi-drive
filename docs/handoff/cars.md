@@ -22,7 +22,7 @@
 ## Pileups (2026-12-24, later)
 - The cost was drawing, not physics: bent sheets were cut anew for every dent. carwreck.js now has a purse of 4.5 ms per frame (`PURSE`), nearest first. softcar.js: at most 2-3 cars crumple at once, metal that has crumpled for long needs a harder hit (`hot`), steps adapt to the measured cost. core.js: no catch-up ticks after 22 ms, only the 70 hardest contacts are felt.
 - Measured with a processor slowed 4x (test/shot.mjs SLOW=4), three cars colliding: 2.2 -> 17.8 frames/s, worst frame 669 -> 124 ms.
-- First car: `deal(seed, whole, crew)` only draws bodies with enough seats. When somebody joins and the first car still stands where it was dealt, `enough()` in vehicles.js swaps it for one that fits everybody. A driven car and a saved trip keep theirs. Check: `SEED=3 node test/net/crew.mjs <out>`.
+- First car: `deal(seed, whole, crew)` only draws bodies with enough seats, four at most (user, 2026-12-25: five or six people do not need the bus). When somebody joins and the first car still stands where it was dealt, `enough()` in vehicles.js swaps it for one with enough of them. A driven car and a saved trip keep theirs. Check: `SEED=3 node test/net/crew.mjs <out>`.
 ## Later (2026-12-25)
 - Lamps: brake, tail and front lamps, cabin lamp on L (`state.dome`); horn is N. V is the view from outside (`mods/chase.js`, `G.chase`), the gear stick bottom left is `mods/shifter.js` (driver only, a gate that is built from the number of gears), numbers on the speed dial come from `figures()` in art/cars.js.
 - `whyNot` / `state.why` in vehicles.js and `whyLine` in words.js: why the engine did not start.
@@ -34,3 +34,5 @@
 - Tying (lash.js): only a rope ties. T held about a second ties a loose thing that lies on a car, again unties it and gives the rope back; a crash over 6 m/s breaks every rope. Without a rope things only lie in the car.
 - Continuous collision is on only while something really flies (`swift()` in core.js); it cut the step of a scraping car short and tore ropes off.
 - Checks: outside, ropes, vessels, hop in test/vehicles, six players in test/net/crew.mjs.
+
+**People weigh nothing** (user, 2026-12-25): `weigh()` always counts one driver of 80 kg, whoever sits in the car, and people on the roof do not press on it. Leaning out still tips the car.
