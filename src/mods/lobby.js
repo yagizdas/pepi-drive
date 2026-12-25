@@ -6,7 +6,7 @@ import { makePerson } from '../art/people.js';
 import { kit, clamp, damp, hash, vnoise, smooth, PI } from '../lib.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), camera = new T.PerspectiveCamera(34, 1, .05, 1500), at = V(0, 1.2, 6), eye = V(0, 1.4, 0), mouse = { x: 0, y: 0 }; let scene = null, on = false, near = false, car = null, carOf = 0, t = 0, seek = 0, lamp = null; const crew = new Map();
-const SPOT = [[-1.15, 5.2, -.12], [-.1, 6.9, .1], [-2.5, 6.1, -.2], [.75, 8.2, .16]];                     // you, then your friends; screen left is +x
+const SPOT = [[-1.15, 5.2, -.12], [-.1, 6.9, .1], [-2.5, 6.1, -.2], [.75, 8.2, .16], [-.85, 8.3, .02], [1.75, 9.7, .2]];                     // you, then your friends; screen left is +x
 const hill = (x, z) => { const r = Math.abs(x - 6); return vnoise(x * .013 + 9, z * .009, 4) * 26 * smooth(26, 150, r) + (vnoise(x * .16, z * .16, 7) - .5) * .5 * smooth(4, 12, r); };
 function build() {
   scene = new T.Scene(); scene.fog = new T.Fog('#dd8f56', 40, 620);
