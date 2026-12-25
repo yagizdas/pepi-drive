@@ -259,14 +259,13 @@ export function reception(r) {                                         // 0.35 b
   const e = r.mount && get(r.mount.to); let best = .35; if (e && mounted(e, 'wire')?.kind === 'bentWire') best = .6;
   for (const p of G.players.values()) { const w = get(p.held); if (w?.kind !== 'bentWire') continue; const in0 = p.seat && p.seat.to === e?.id; if (!in0 && (!p.pos || p.pos.distanceTo(e ? e.p : r.p) > 4)) continue; if (in0) { const s = seatOf(p, e); if (!s.roof && outward(p, s) < .3) { best = Math.max(best, .45); continue; } } const at = Math.atan2(p.dir.x, p.dir.z); best = Math.max(best, .35 + .65 * Math.max(0, Math.cos(angle(at, sweet(r))))); } return best;
 }
-let ears = null, pip = 0;                                              // the one radio I hear; sound.js sings it through G.radio
+let ears = null;                                                       // the one radio I hear; sound.js sings it through G.radio
 function listen(p, dt) {
   let r = null, bd = 45 * 45; for (const e of G.ents.values()) if (e.kind === 'tinRadio' && e.state.on) { const at = e.mount ? get(e.mount.to)?.p : e.p, l = at ? at.distanceToSquared(p.pos) : 1e9; if (l < bd) { bd = l; r = e; } }
   ears = r; const S = G.signal ||= { on: false, reception: .35, q: 0, music: false, pos: V() }, R = G.radio; S.on = !!r; if (R) { R.on = S.on; R.at = r; R.pos = r ? S.pos : null; } if (!r) { S.q = 0; S.music = false; return; }
-  S.reception = damp(S.reception, reception(r), 5, dt); r.mesh.getWorldPosition(S.pos); if (R) { R.tune = r.state.dial / 100; R.volume = r.state.vol; R.antenna = clamp((S.reception - .35) / .65); S.q = R.signal ?? 0; } else S.q = S.reception * Math.exp(-(((r.state.dial - 24) / 1.7) ** 2));
-  S.music = S.q > .6 && r.state.dial < 86; if (S.q > .2 && r.state.dial > 88 && r.state.dial < 95 && (pip -= dt) < 0) { const n = armAhead(p); pip = n && n.d < 1000 ? 2.2 : 4.4; if (n) for (let i = 0; i < (n.side > 0 ? 1 : 2); i++) setTimeout(() => G.sfx.play('beep', S.pos, r.state.vol * S.q, 1.5), i * 170); }     // the exchange also says where the next arm waits: one pip left, two pips right, faster when close
+  S.reception = damp(S.reception, reception(r), 5, dt); r.mesh.getWorldPosition(S.pos); if (R) { R.tune = r.state.dial / 100; R.volume = r.state.vol; S.q = R.signal ?? 0; } else S.q = S.reception * Math.exp(-(((r.state.dial - 24) / 1.7) ** 2));
+  S.music = S.q > .6;
 }
-function armAhead(p) { let best = null; for (const e of G.ents.values()) if (e.kind === 'handArm' && !e.state.got && !e.state.broke) { const d = e.p.z - p.pos.z; if (d > 0 && (!best || d < best.d)) best = { d, side: e.p.x > p.pos.x ? 1 : -1 }; } if (!best && nextArm) { const d = nextArm - p.pos.z - G.origin.z; if (d > 0 && d < 2600) best = { d, side: nextSide }; } return best; }
 
 /* ================= from here on: only this player's own hands and eyes ================= */
 const menu = [], eaten = new Set(); let hudBase = null, bar = 0;             // eaten: keys this file already answered this frame, so player.js does not answer them again

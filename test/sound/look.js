@@ -5,4 +5,3 @@ function draw(rows, W = 600) { g.fillStyle = '#111'; g.fillRect(0, 0, 1280, 720)
 const buf = async k => [k, (await S.cook(k)).buf.getChannelData(0)];
 const E = Object.keys(S.engines); draw(await Promise.all(E.map(k => buf('@' + k + '.lo.on')))); await shot('eng_lo_on'); draw(await Promise.all(E.map(k => buf('@' + k + '.lo.off')))); await shot('eng_lo_off'); draw(await Promise.all(E.map(k => buf('@' + k + '.hi.on')))); await shot('eng_hi_on');
 draw(await Promise.all(['zombie_groan', 'crash_big', 'yawn', 'fart', 'robot_talk', 'thunder', 'door_close', 'snore'].map(buf))); await shot('shots');
-const rad = []; for (const st of X.STATIONS) { const c = new OfflineAudioContext(1, SR * 16, SR), o = X.cone(c); o.out.connect(c.destination); for (let b = 0; b * st.bar < 16; b++) X.writeBar(st, c, o.inn, b * st.bar, b + 8); rad.push([st.name + ' ' + JSON.stringify([st.song.key, st.song.chords]), (await c.startRendering()).getChannelData(0)]); } draw(rad); await shot('radio');

@@ -17,18 +17,10 @@ export function hand(pose = 'grip', side = 1) { const m = new T.Mesh(posed(side,
 export function strap() { const K = kit(); K.tube([[-.17, .07, .012], [-.05, -.02, .022], [.02, -.16, .03], [.05, -.34, -.12]], .012, p => (p.y * 60 | 0) % 3 ? C.web : C.web2, 18, 5); K.tube([[.17, .06, .012], [.08, -.04, .026], [.02, -.17, .034], [.05, -.34, -.12]], .012, p => (p.y * 60 | 0) % 3 ? C.web : C.web2, 18, 5); K.box(.055, .07, .03, C.red, .02, -.16, .04, 0, 0, .2); K.box(.07, .012, .04, C.steel, .03, -.12, .055, .4, 0, .2); for (const s of [-1, 1]) K.torus(.022, .009, C.web2, s * .17, .065, .004, 0, PI / 2, 0, 8); return ghost(K.mesh('matte', false)); }
 export function brick() { const K = kit(); K.box(.1, .066, .2, p => vnoise(p.x * 40, p.z * 40 + p.y * 30, 3) > .72 ? '#8e4029' : C.brick, 0, 0, 0); for (const z of [-.055, 0, .055]) K.cyl(.016, .016, .068, '#5e2b1c', 0, 0, z, 0, 0, 0, 8); return ghost(K.mesh('matte', false)); }
 
-/* ---------- radio: a lunch tin with a sock for a speaker. dial() turns, needle slides over pictures ---------- */
-const glyphs = {                                                         // drawn on the lit strip where the stations are; the far end is left blank on purpose
-  10: (x, c) => { x.lineWidth = 3; for (const k of [0, 7, 14]) { x.beginPath(); x.moveTo(c - 13, 12 + k); x.bezierCurveTo(c - 4, 5 + k, c + 4, 19 + k, c + 13, 12 + k); x.stroke(); } },
-  24: (x, c) => { x.beginPath(); x.arc(c, 20, 8, 0, TAU); x.lineWidth = 6; x.stroke(); for (let i = 0; i < 8; i++) { x.save(); x.translate(c, 20); x.rotate(i * PI / 4); x.fillRect(-2.5, -15, 5, 5); x.restore(); } },
-  38: (x, c) => { [18, 24, 29, 24, 18].forEach((h, i) => x.fillRect(c - 13 + i * 5.6, 34 - h, 4, h)); },
-  52: (x, c) => { x.beginPath(); x.arc(c, 20, 13, .6, 5.1); x.arc(c + 6, 15, 10.500, 4.6, 1.1, true); x.fill(); },
-  66: (x, c) => { x.beginPath(); x.moveTo(c - 14, 17); x.lineTo(c + 3, 17); x.lineTo(c + 13, 8); x.lineTo(c + 13, 32); x.lineTo(c + 3, 23); x.lineTo(c - 14, 23); x.fill(); x.lineWidth = 3; x.strokeRect(c - 8, 17, 8, 12); },
-  80: (x, c) => { for (const [i, j] of [[0, 0], [1, 1], [2, 1], [3, 0], [1, 2], [2, 2], [0, 2], [3, 2], [0, 3], [3, 3], [1, 0], [2, 0]]) x.fillRect(c - 12 + i * 6, 8 + j * 6.500, 5.500, 6); },
-  92: (x, c) => { for (const [k, s] of [[-6, 1], [6, -1]]) { x.beginPath(); x.moveTo(c + k, 20 - s * 14); x.lineTo(c + k - 6, 20 - s * 4); x.lineTo(c + k + 6, 20 - s * 4); x.fill(); x.fillRect(c + k - 2, s > 0 ? 16 : 6, 4, 17); } },
-};
+/* ---------- radio: a lunch tin with a sock for a speaker. dial() turns, needle slides over the names of the stations ---------- */
 let dialTex;
-function dialFace() { if (dialTex) return dialTex; const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f7c35c'; x.fillRect(0, 0, 512, 64); x.fillStyle = x.strokeStyle = '#4b2410'; x.lineWidth = 4; for (let i = 0; i <= 50; i++) x.fillRect(16 + i * 9.600 - 1, 64 - (i % 5 ? 10 : 18), i % 5 ? 2 : 4, 18); for (const k in glyphs) glyphs[k](x, 16 + k * 4.8); dialTex = new T.CanvasTexture(c); dialTex.colorSpace = T.SRGBColorSpace; return dialTex; }
+function dialFace() { if (dialTex) return dialTex; const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f7c35c'; x.fillRect(0, 0, 512, 64); x.fillStyle = x.strokeStyle = '#4b2410'; x.lineWidth = 4; for (let i = 0; i <= 50; i++) x.fillRect(16 + i * 9.600 - 1, 64 - (i % 5 ? 10 : 18), i % 5 ? 2 : 4, 18); x.font = '800 30px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; ['KRAL', 'SÜPER', 'JOY'].forEach((n, i) => { x.fillText(n, 16 + 80 + i * 160, 24); if (i) x.fillRect(16 + i * 160 - 2, 6, 4, 58); });      // the three stations of mods/sound.js
+   dialTex = new T.CanvasTexture(c); dialTex.colorSpace = T.SRGBColorSpace; return dialTex; }
 export function radio() {
   const g = new T.Group(), K = kit(), M = kit();
   K.box(.25, .098, .1, p => p.y > .044 ? C.tin2 : vnoise(p.x * 26, p.y * 30 + p.z * 9, 5) > .74 ? C.rust : C.tin, 0, 0, -.05); K.box(.256, .012, .106, C.tin2, 0, .03, -.05);
