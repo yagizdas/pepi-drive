@@ -45,3 +45,7 @@ This writes `index.html`. Open it in Chrome.
 ## Before merging
 
 The GitHub build only proves that the page builds; it does not play the game. Run the checks named under "Check before every release" in `docs/handoff/README.md` first. The Windows program loads the published page, so it only needs a new release when something in `app/` changes.
+
+## Copyright
+
+© 2026 yagizdas. All rights reserved. You're welcome to read the code and suggest changes, but don't republish or sell the game or its parts without permission. Third-party parts keep their own licences. By contributing, you allow your changes to be used in the game, including in paid versions.
