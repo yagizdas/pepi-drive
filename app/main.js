@@ -48,8 +48,6 @@ function make() {
 app.whenReady().then(() => {
   const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
   s.protocol.handle('https', async r => isRadio(r.url) && r.method === 'GET' ? radio(r) : mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing but the game and its radio is ever loaded; meeting friends uses sockets, which do not pass here
-  make(); renew();
+  make();
 });
-// The program itself: a newer one among the releases on GitHub is fetched while you play and put in when you quit. If any of it fails, the old one goes on.
-function renew() { if (!app.isPackaged || process.platform !== 'win32' || process.env.PEPI_NET === 'off') return; try { const { autoUpdater: u } = require('electron-updater'); u.disableDifferentialDownload = true; u.on('error', () => {}); setTimeout(() => u.checkForUpdates().then(r => r?.downloadPromise).catch(() => {}), 15000); } catch { /* still plays */ } }
 app.on('before-quit', () => session.defaultSession.flushStorageData()); app.on('window-all-closed', () => app.quit());
