@@ -30,8 +30,8 @@ export function radio() {
   const lit = new T.Mesh(new T.PlaneGeometry(.128, .02), new T.MeshBasicMaterial({ map: dialFace(), toneMapped: false })), rim = kit(); lit.position.set(.045, .009, .0015); rim.box(.136, .003, .008, C.ink, .045, .0205, .001); rim.box(.136, .003, .008, C.ink, .045, -.0025, .001); g.add(lit, rim.mesh('matte', false));
   const N = kit(); N.box(.0022, .022, .002, '#e2331c', 0, 0, 0); const needle = N.mesh('glow', false); needle.position.set(0, .009, .004); g.add(needle);
   const cap = (r, h, c, teeth) => { const k = kit(); k.cyl(r * .86, r, h, c, 0, 0, h / 2, PI / 2, 0, 0, teeth); for (let i = 0; i < teeth; i++) { const a = i / teeth * TAU; k.box(r * .2, r * .2, h * .7, c, Math.cos(a) * r, Math.sin(a) * r, h * .35, 0, 0, a); } k.box(r * .18, r * .75, .003, C.cream, 0, r * .4, h + .001); return k.mesh('metal', false); };   // bottle caps
-  const dial = cap(.021, .014, C.red, 14), vol = cap(.014, .012, C.copper, 11); dial.position.set(.088, -.026, .001); vol.position.set(.02, -.026, .001); g.add(dial, vol);
-  g.traverse(o => { if (o.isMesh) o.userData.zone = 'radio'; }); return Object.assign(g, { ui: { lit, needle, dial, vol } });
+  const dial = cap(.021, .014, C.red, 14), vol = cap(.017, .012, C.copper, 11); dial.position.set(.088, -.026, .001); vol.position.set(.02, -.026, .001); g.add(dial, vol);
+  g.traverse(o => { if (o.isMesh) o.userData.zone = 'radio'; }); vol.traverse(o => { o.userData.zone = 'volume'; }); return Object.assign(g, { ui: { lit, needle, dial, vol } });
 }
 export const dialX = v => lerp(-.0600, .0600, clamp(v / 100)) + .045;
 

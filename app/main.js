@@ -30,6 +30,9 @@ async function newest() {
 async function page() { const n = newest().catch(() => null), first = await Promise.race([n, new Promise(r => setTimeout(r, WAIT, 'late'))]); return first && first !== 'late' ? first : old(); }
 
 const mayLoad = u => { try { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith('/pepi-drive'); } catch { return false; } };
+// the car radio: only the houses the stations of src/mods/sound.js send from, only to listen. Passed on as it comes in, it never ends
+const RADIO = ['radyotvonline.net', 'streamtheworld.com'], isRadio = u => { try { const x = new URL(u); return x.protocol === 'https:' && RADIO.some(h => x.hostname.endsWith('.' + h)); } catch { return false; } };
+async function radio(r) { try { const a = await net.fetch(r.url, { bypassCustomProtocolHandlers: true, cache: 'no-store', credentials: 'omit', signal: r.signal }), h = new Headers({ 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store' }); if (a.headers.get('content-type')) h.set('content-type', a.headers.get('content-type')); return new Response(a.body, { status: a.status, headers: h }); } catch { return new Response('', { status: 502 }); } }
 function make() {
   let at = {}; try { at = JSON.parse(read(look())) || {}; } catch { /* first start */ }
   const area = screen.getPrimaryDisplay().workAreaSize; win = new BrowserWindow({ width: Math.min(1600, Math.round(area.width * .85)), height: Math.min(900, Math.round(area.height * .85)), minWidth: 640, minHeight: 400, show: false, fullscreen: at.full !== false, backgroundColor: '#1d1714', title: 'PEPI: Drive', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
@@ -44,7 +47,9 @@ function make() {
 }
 app.whenReady().then(() => {
   const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
-  s.protocol.handle('https', async r => mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing else is ever loaded; meeting friends uses sockets, which do not pass here
-  make();
+  s.protocol.handle('https', async r => isRadio(r.url) && r.method === 'GET' ? radio(r) : mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing but the game and its radio is ever loaded; meeting friends uses sockets, which do not pass here
+  make(); renew();
 });
+// The program itself: a newer one among the releases on GitHub is fetched while you play and put in when you quit. If any of it fails, the old one goes on.
+function renew() { if (!app.isPackaged || process.platform !== 'win32' || process.env.PEPI_NET === 'off') return; try { const { autoUpdater: u } = require('electron-updater'); u.disableDifferentialDownload = true; u.on('error', () => {}); setTimeout(() => u.checkForUpdates().then(r => r?.downloadPromise).catch(() => {}), 15000); } catch { /* still plays */ } }
 app.on('before-quit', () => session.defaultSession.flushStorageData()); app.on('window-all-closed', () => app.quit());

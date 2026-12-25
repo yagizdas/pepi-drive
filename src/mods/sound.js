@@ -577,7 +577,7 @@ function radio(dt) {
   let at = null, e = null; if (RD.on) { e = RD.at != null ? (typeof RD.at === 'object' ? RD.at : get(RD.at)) : cab.e || get(radioLast); if (typeof RD.pos === 'function') at = RD.pos(); else if (RD.pos) at = RD.pos; else if (e) at = w2.set(0, .55, .75).applyQuaternion(e.mesh.quaternion).add(e.mesh.position); if (e) radioLast = e.id; }
   if (!at) { if (box?.out.gain.last > 0) setP(box.out.gain, 0, live.currentTime, .05); RD.signal = 0; RD.station = null; RD.live = ''; want = null; leave(); return; } if (!box) setup();
   const t = live.currentTime, st = LIVE[min(LIVE.length - 1, floor(clamp(RD.tune) * LIVE.length))], loud = clamp(RD.volume); if (st !== want) { want = st; wantFor = 0; } wantFor += dt;
-  if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
+  if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.on && !cur.el.paused) cur.quiet = 0; else if ((cur.quiet = (cur.quiet || 0) + dt) > 8) { cur.quiet = 0; cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
   RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; setP(cur.g.gain, cur.on ? 1 : 0, t, .1);
   const h = hear(at, 2.2), mine = own(at) > 0; setP(box.out.gain, (mine ? 1 : h.a) * loud * .975 * (G.paused ? 0 : vol), t, .06); setP(box.dim.frequency, mine ? 20000 : clamp(h.f, 300, 20000), t, .06);
   if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, .1 + loud * .5, e || 'radio'); }

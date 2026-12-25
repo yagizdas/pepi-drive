@@ -282,6 +282,9 @@ const circle = j => { const l = Math.hypot(input.dx, input.dy); if (l < 1.5) ret
 const JOBS = {
   // the mouse writes, the arm obeys: pour hand and hose finger share the same shaky plane
   hand(j, p, e, k = .0006) { const cx = Math.sin(p.yaw), cz = Math.cos(p.yaw); a.set(-cz, 0, cx); j.o.addScaledVector(a, input.dx * k); j.o.y -= input.dy * k * .9; if (j.o.length() > .3) j.o.setLength(.3); },
+  volume(j, p, e, dt) {                                                 // the small knob: to the right or up is louder
+    const s = j.r.state; if (!input.held('Mouse0') || j.r.gone) { if (!j.r.gone && j.sent !== undefined) act(j.r, 'vol', { v: s.vol }); return false; } s.vol = clamp(s.vol + (input.dx - input.dy) * .0025); j.sent ??= s.vol; if (Math.abs(s.vol - j.sent) > .02 && (j.wait = (j.wait || 0) - dt) <= 0) { j.wait = .08; j.sent = s.vol; act(j.r, 'vol', { v: +s.vol.toFixed(3) }); } return true;
+  },
   dial(j, p, e, dt) { if (!input.held('Mouse0') || j.r.gone) return false; j.r.state.dial = clamp(j.r.state.dial + input.dx * .055 - input.dy * .055, 0, 100); if (Math.abs(j.r.state.dial - (j.sent ?? -9)) > .3 && (j.wait = (j.wait || 0) - dt) <= 0) { j.wait = .08; j.sent = j.r.state.dial; act(j.r, 'tune', { d: +j.sent.toFixed(2) }); } if (Math.abs(j.r.state.dial - (j.click ?? j.r.state.dial)) > 2) { G.sfx.play('click', p.eye, .25, 1.2); j.click = j.r.state.dial; } j.click ??= j.r.state.dial; return true; },
   belt(j, p, e) { turnHead(p, .6); const t = G.players.get(j.id); if (!input.held('KeyE') || t?.seat?.to !== e.id) { ask(e, 'unbelt'); return false; } return true; },
   fix(j, p, e, dt) {
@@ -304,7 +307,7 @@ const JOBS = {
 function collect(p, e) {
   if (G.chase && !seatOf(p, e)?.roof) return; const L = p.look, s = seatOf(p, e), F = fit(e), z = L?.zone, held = get(p.held), out = outward(p, s), ours = !L?.e || L.e === e || L.e.mount?.to === e.id, driver = p.seat.i === 0; if (!s) return; fitGlass(e, F); const kind = L?.e?.kind, out3 = out > .5 || s.roof;
   if (s.roof) { if (!held) offer('KeyE', 'stamp', () => { ask(e, 'stamp'); me.kick = .25; }); if (s.z === 'roof' && p.pitch > .55 && !G.chase) offer('KeyF', 'seat', () => ask(e, 'getin'), 0, 'Get in'); else offer('KeyF', 'seat', () => G.host ? stand(p) : emit('ask', { id: 'stand' }), 0, 'Get off'); if (!held && !me.gripping && !zone(e, s.z)?.wall && rt(e).kmh > 4) offer('Mouse0', 'hand', () => {}, 1e6, 'Hold on'); }
-  if (kind === 'tinRadio' && L.e.mount) { offer('KeyE', 'radio', () => act(L.e, 'power')); if (!held) { offer('Mouse0', 'turn', () => start('dial', { r: L.e })); if (input.wheel) act(L.e, 'vol', { v: L.e.state.vol - input.wheel * .1 }); } }
+  if (kind === 'tinRadio' && L.e.mount) { offer('KeyE', 'radio', () => act(L.e, 'power'), 0, L.e.state.on ? 'Radio off' : 'Radio on'); if (!held) { if (z === 'volume') offer('Mouse0', 'turn', () => start('volume', { r: L.e }), 0, `Volume ${Math.round(L.e.state.vol * 100)}%`); else offer('Mouse0', 'turn', () => start('dial', { r: L.e }), 0, 'Change station' + (G.radio?.at === L.e && G.radio.live ? `: ${G.radio.live}` : '')); if (input.wheel) act(L.e, 'vol', { v: L.e.state.vol - input.wheel * .1 }); } }
   if (held?.kind === 'bentWire' && !out3 && ours && !mounted(e, 'wire')) offer('KeyE', 'wire', () => ask(e, 'wedge')); if (held?.kind === 'tinRadio' && !mounted(e, 'radio')) offer('KeyE', 'radio', () => ask(e, 'bolt'));
   if (!held && L?.e?.mount?.to === e.id && (L.e.mount.slot === 'wire' || L.e.mount.slot === 'hook')) offer('KeyE', 'hand', () => ask(e, 'unwedge', { slot: L.e.mount.slot }), 0, 'Take it off');
   if (!s.roof && driver && z !== 'key' && look3(p, e, F.steer).off < .17 && kind !== 'tinRadio' && (e.state.on || e.state.strap)) offer('KeyE', 'strap', () => ask(e, 'strap'), e.state.strap ? .01 : .6, e.state.strap ? 'Untie the wheel' : 'Tie the wheel straight');
@@ -423,6 +426,7 @@ const MATF = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, tr
 function myHands(p, e, s, f, dt) {
   const t = G.time, tired = smooth(.3, 0, me.arms) * .012, out = outward(p, s), side = Math.sign(p.lean) || 1, j = me.job, sh = V((Math.random() - .5) * tired * 2, (Math.random() - .5) * tired, (Math.random() - .5) * tired * 2), g = e.mesh, r = rt(e);
   if (j?.k === 'fix') { const at = V().copy(f.fix), on = j.type === 'hose' ? a.set(j.o.x, -.072 + j.o.y, -.078) : j.type === 'cable' ? a.set(.02, .0, -.05) : a.set(-Math.sin(m0(e)) * .072, Math.cos(m0(e)) * .072, -.1); at.add(on); if (j.type === 'hose') at.y += .02; glove('R', j.type === 'hose' ? 'point' : 'grip', g, at.add(b.set(0, -.02, -.1)), gaze(V(0, .15, 1), UP, q)); return; }
+  if (j?.k === 'volume') { glove('R', 'grip', j.r.mesh, V(.02, -.03, .15), Q().setFromAxisAngle(a.set(0, 0, 1), 1 - j.r.state.vol * 2)); return; }
   if (j?.k === 'dial') { const m = j.r.mesh; glove('R', 'grip', m, V(.09, -.03, .15), Q().setFromAxisAngle(a.set(0, 0, 1), -j.r.state.dial * .05)); return; }
   if (j?.k === 'pour') { if (!e.state.cap) glove('R', 'grip', g, V().copy(f.filler).addScaledVector(f.fn, .15), gaze(V().copy(f.fn).negate(), V(0, Math.cos(j.cap * 5), Math.sin(j.cap * 5)), q)); }
   if (me.open > 0) { a.copy(p.dir).multiplyScalar(.95).add(p.eye); glove('R', 'open', G.scene, a.clone(), Q().copy(p.camq).multiply(q2.setFromEuler(eu.set(.55, 0, -.3)))); }

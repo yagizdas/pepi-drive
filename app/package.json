@@ -1,7 +1,7 @@
 {
   "name": "pepi-drive",
   "productName": "PEPI Drive",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PEPI: Drive",
   "author": "PEPI Drive",
   "private": true,
@@ -13,5 +13,8 @@
   "devDependencies": {
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

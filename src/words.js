@@ -58,7 +58,7 @@ export function about(e, zone) {                                       // { name
   if (/^wheel/.test(e.kind)) return { name: `${WHEELS[e.kind]?.name || 'Spare'} wheel`, line: s.flat ? 'Flat' : '' };
   if (e.kind === 'place_thing') { const n = LOGIC[s.t]; if (s.t === 'pump' && sum(s.tank) > .05) return { name: `Old ${LIQUID[main(s.tank)]} pump`, line: 'Free' }; return n ? Array.isArray(n) ? { name: n[0], line: n[1] } : { name: n, line: '' } : null; }
   if (/^sag_/.test(e.kind)) return null; if (/^scrap_/.test(e.kind)) return { name: 'Scrap armour', line: '' }; if (/^limb/.test(e.kind)) return { name: 'Body', line: '' };
-  if (e.kind === 'tinRadio') return { name: 'Radio', line: s.on && G.radio?.at === e && G.radio.live || '' };
+  if (e.kind === 'tinRadio') return { name: 'Radio', line: s.on && G.radio?.at === e ? `${G.radio.live}, volume ${Math.round(s.vol * 100)}%` : '' };
   if (e.kind === 'dose') return { name: 'Serum machine', line: s.left ? `Wakes one dead person. ${G.cargo.doseCost(e)} tokens` : 'Empty. Filled again in a while' };
   if (e.kind === 'nozzle') return { name: `${cap(LIQUID[s.k] || 'pump')} nozzle`, line: USE[s.k] || '' };
   const n = N[e.kind]; if (!n) return null; let [name, line] = Array.isArray(n) ? n : [n, '']; if (e.mount?.slot) { const p = placeOf(e.mount.slot); if (p) name = cap(p) + ' ' + name.toLowerCase(); }
