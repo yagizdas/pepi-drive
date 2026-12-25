@@ -1,5 +1,5 @@
 # cars: handoff (Version 3, physics pass)
-**Files**: mods/vehicles.js (car, engine, hands, first car), src/carwreck.js (crashes, dents, glass, hanging parts, hinges, wheels, being run over), src/lash.js (straps, tape, tow rope), cardata.js, art/cars.js (all nine bodies have a shell now). carwreck and lash are only imported by vehicles.js.
+**Files**: mods/vehicles.js (car, engine, hands, first car), src/carwreck.js (crashes, dents, glass, hanging parts, hinges, wheels, being run over), src/lash.js (straps, tape, tow rope), cardata.js, art/cars.js (all eleven bodies have a shell). carwreck and lash are only imported by vehicles.js.
 **How a hard crash works (src/softcar.js)**: a car is a rigid body until its shell is about to enter something solid (wall, pole, another car, the ground from above) at more than `START` = 2.3 m/s. Then it is a cage of about 200-500 nodes and 1500-3000 beams until that is over (at most 110 steps).
 - `crashStep` (fixed, order 92) runs 8 or 12 small steps ahead of the solver. The solver skips that pair (`G.hooks`, passed to `phys.step`). `back` gives the cabin's motion to the rigid body, `crashAfter` (after) reports the damage, `parting` eases the car out before the solver gets the pair back.
 - Beams work like friction: they can only slow down what their ends do to each other, up to their strength. So nothing here can add energy. Above the strength the beam keeps its new length.
@@ -36,3 +36,14 @@
 - Checks: outside, ropes, vessels, hop in test/vehicles, six players in test/net/crew.mjs.
 
 **People weigh nothing** (user, 2026-12-25): `weigh()` always counts one driver of 80 kg, whoever sits in the car, and people on the roof do not press on it. Leaning out still tips the car.
+
+## Newer cars and parts, by distance (user, 2026-12-25: "more cars that is not starters and unlocked throughout the journey, also better engines, maybe getting more modern")
+- **One rule**: `from` in cardata.js (cars, engines, batteries, wheels, gearboxes) is the first kilometre where a thing exists. Nothing with `from` is ever dealt on a first car or a free car. There is no unlock menu: things are found, and only last for the trip.
+- Round one: `nettle` (6 km, 4 seats, all wheels pull), `tusker` (12 km, 5 seats, big boot); engines `engineTurbo` 6, `engineSix` 12, `engineTwin` 20, `engineBlown` 24; `wheelGravel` 5, `batteryVault` 9, `twinClutch` 10, `wheelTrail` 11.
+- Round two (agreed, not built): armoured truck from 20 km (4 seats, slow, thirsty, shrugs off raiders and crashes), electric saloon from 28 km (5 seats), prototype from 38 km (2 seats, fastest, fragile, no room).
+- **Where they come from**: `leave` in places.js. The first one of each new car is certain (`G.save.met`): on a side road at once, on the main road `LATE` km later; `standNew` puts one in front of a house that has no car of its own. At most one per place. It always lacks a battery or a wheel, one in four the engine too. `better` = an old wreck with a newer engine, gearbox or battery in it. Loot (items.js) and the depot shop (cargo.js, `stockList(r, km)`) follow `from`, too; prices are `price` in cardata.js.
+- `thirst` (engineTwin): takes battery charge per kW besides its acid. Empty means a tenth of the power until the alternator has caught up, never a dead stop.
+- A car with an upright tailgate: `estate` (pillars, side windows) and `gate` (the lid) in art/cars.js. `flares` = wide arches, `spots` = extra lamps that light with the headlights.
+- Measured flat out: nettle 0-100 in 13 s, top 127; tusker 15 s, 112; shiv with engineBlown and twinClutch 5 s, 181 (the only way to 180).
+- **Lids fell off parked cars** (also in older versions): the engine sometimes refuses to let a car sleep, `carStep` then woke only the car, and everything on a joint fell through it. It now wakes all that hangs on it.
+- Checks: `lids`, `look10 <out>`, `newer` (PART1=0..2 for a third), `newer2`, `boots <out>` in test/vehicles; `QUERY='?seed=5' sh test/places/run.sh test/places/newcars.js <out>`; `node test/shot.mjs test/cargo/newer.js <out>`.

@@ -13,6 +13,8 @@
 /* ---------- engines ----------
    size: 1..3, fits a bay of the same class or bigger. torque Nm at the crank, curve: [[rpm / max, share of torque], ...]
    fuel: how well each liquid burns 0..1 (missing: poison). oil: what the sump wants (premix: no sump, that share of oil belongs in the fuel).
+   from: the first kilometre where it exists (cars, engines, batteries, wheels and gearboxes; the further out, the newer things are). Such things are never on the first car.
+   thirst: battery charge per kW and second, on top of what is in the tank. price: coins at a depot.
    heat: how much it leans on the radiator (0 = air cooled). sip: litres per kWh-ish, eats: oil it burns. voice: sound character. */
 export const ENGINES = {
   engineSputnip: { name: 'Sputnip', size: 1, weight: 34, box: [.42, .40, .40], torque: 52, idle: 900, max: 5600, inertia: .07, curve: [[0, .35], [.2, .55], [.45, .8], [.7, 1], [.88, .85], [1, .5]], fuel: { petrol: 1, oilThin: .75 }, oil: 'oilThin', premix: .035, oilCap: 0, heat: .25, sip: .55, eats: 0, smoke: .35, voice: { name: 'engine_twostroke', pitch: 1.5, rough: .7 }, look: 'two finned pots like stacked biscuits, one crooked carburettor' },
@@ -23,6 +25,11 @@ export const ENGINES = {
   engineHum: { name: 'Hum', size: 2, weight: 72, box: [.46, .42, .52], torque: 205, idle: 0, max: 9000, inertia: .05, curve: [[0, 1], [.3, 1], [.5, .72], [.75, .46], [1, .26]], fuel: { acid: 1 }, oil: null, oilCap: 0, heat: .4, sip: .24, eats: 0, smoke: 0, electric: true, voice: { name: 'engine_electric', pitch: 1.3, rough: 0 }, look: 'a smooth drum in a cage: a flow cell that drinks battery acid' },
   engineWhirl: { name: 'Whirl', size: 2, weight: 80, box: [.46, .46, .46], torque: 126, idle: 1000, max: 8600, inertia: .08, curve: [[0, .25], [.2, .48], [.45, .8], [.75, 1], [.93, .92], [1, .6]], fuel: { petrol: 1 }, oil: 'oilThin', oilCap: 3.5, heat: 1.5, sip: .58, eats: .3, smoke: .06, voice: { name: 'engine_rotary', pitch: 1.7, rough: .15 }, look: 'a stack of rounded-triangle plates with a red-hot pipe' },
   engineLawnlord: { name: 'Lawnlord', size: 1, weight: 24, box: [.40, .36, .42], torque: 31, idle: 1100, max: 4000, inertia: .06, curve: [[0, .6], [.3, .9], [.55, 1], [.8, .85], [1, .5]], fuel: { petrol: 1, bio: .8, diesel: .65 }, oil: 'oilThin', oilCap: 1, heat: 0, sip: .5, eats: .03, smoke: .1, pull: true, voice: { name: 'engine_mower', pitch: 1.15, rough: .9 }, look: 'one pot, a pull cord and grass in the fins' },
+  // the newer ones
+  engineTurbo: { name: 'Turbo Four', from: 6, price: 42, size: 2, weight: 112, box: [.54, .54, .62], torque: 232, idle: 850, max: 6600, inertia: .15, curve: [[0, .3], [.2, .5], [.36, .94], [.5, 1], [.72, .96], [.9, .8], [1, .5]], fuel: { petrol: 1 }, oil: 'oilThin', oilCap: 4, heat: 1.75, sip: .36, eats: .04, smoke: .02, voice: { name: 'engine_four', pitch: 1.12, rough: .2 }, look: 'four in a row with a blue lid and a snail that glows' },
+  engineSix: { name: 'Modern Six', from: 12, price: 56, size: 3, weight: 152, box: [.70, .54, .70], torque: 338, idle: 700, max: 6400, inertia: .22, curve: [[0, .55], [.18, .82], [.38, .97], [.6, 1], [.8, .92], [1, .6]], fuel: { petrol: 1, bio: .3 }, oil: 'oilThin', oilCap: 5, heat: 1, sip: .31, eats: .01, smoke: .01, voice: { name: 'engine_eight', pitch: .84, rough: .15 }, look: 'six in a V under one smooth black cover' },
+  engineTwin: { name: 'Twin Hum', from: 20, price: 72, size: 3, weight: 118, box: [.72, .46, .56], torque: 430, idle: 0, max: 9500, inertia: .08, curve: [[0, 1], [.32, 1], [.5, .76], [.75, .5], [1, .3]], fuel: { acid: 1 }, oil: null, oilCap: 0, heat: .7, sip: .16, eats: 0, smoke: 0, electric: true, thirst: .00006, voice: { name: 'engine_electric', pitch: 1.12, rough: 0 }, look: 'two drums side by side under a finned box, thick orange cables' },
+  engineBlown: { name: 'Blown Eight', from: 24, price: 85, size: 3, weight: 238, box: [.74, .64, .76], torque: 585, idle: 720, max: 6000, inertia: .4, curve: [[0, .62], [.18, .9], [.4, 1], [.7, .97], [.88, .78], [1, .45]], fuel: { petrol: 1 }, oil: 'oilThick', oilCap: 7, heat: 2.15, sip: .6, eats: .06, smoke: .04, voice: { name: 'engine_eight', pitch: .7, rough: .5 }, look: 'eight pots in a wide V, a ribbed blower on top with two open mouths' },
 };
 
 /* ---------- batteries: cap = how much, kick = starting strength, keep = 0..1 how well it holds charge ---------- */
@@ -32,6 +39,7 @@ export const BATTERIES = {
   batteryOxtwin: { name: 'Oxtwin', weight: 29, box: [.44, .24, .22], cap: 2.2, kick: 1.35, keep: .97 },
   batteryPickle: { name: 'Pickle Jars', weight: 11, box: [.34, .22, .20], cap: .7, kick: .8, keep: .55 },
   batterySliver: { name: 'Sliver', weight: 5, box: [.30, .10, .22], cap: 1.3, kick: 1.25, keep: .995 },
+  batteryVault: { name: 'Vault', from: 9, weight: 24, box: [.42, .20, .22], cap: 3.4, kick: 1.5, keep: .99 },
 };
 
 /* ---------- wheels: the contract's `round` numbers, plus loose = how well it copes off the road 0..1 ---------- */
@@ -44,6 +52,8 @@ export const WHEELS = {
   wheelCarter: { name: 'Carter', weight: 19, round: { r: .37, w: .08, grip: .5, bounce: .02, lumps: .09, hp: 1, loose: .4 }, look: 'wooden spokes and an iron hoop' },
   wheelGrubber: { name: 'Grubber', weight: 34, round: { r: .47, w: .30, grip: .86, bounce: .16, lumps: .04, hp: 1, loose: 1 }, look: 'farm lugs in a chevron' },
   wheelHalo: { name: 'Halo', weight: 13, round: { r: .33, w: .18, grip: .98, bounce: .04, lumps: 0, hp: 1, loose: .35 }, look: 'closed smooth disc with one glowing arc' },
+  wheelGravel: { name: 'Gravel', from: 5, weight: 15, round: { r: .33, w: .20, grip: 1.03, bounce: .06, lumps: .01, hp: 1, loose: .92 }, look: 'white rally rim, eight spokes, small blocks' },
+  wheelTrail: { name: 'Trail', from: 11, weight: 26, round: { r: .41, w: .27, grip: .98, bounce: .09, lumps: .015, hp: 1, loose: 1 }, look: 'tall blocks on a black star rim' },
 };
 
 /* ---------- gearboxes: overall ratios, crank turns per wheel turn. shift: seconds without drive ---------- */
@@ -56,6 +66,7 @@ export const GEARBOXES = {
   crawler: { name: 'Molasses', weight: 52, ratios: [52, 28, 15.6], reverse: 46, shift: .6, clunk: .9, look: 'a fat drum that has never hurried' },
   direct: { name: 'Straight Answer', weight: 11, ratios: [8.6], reverse: 8.6, shift: 0, clunk: 0, look: 'a smooth plug, no choices' },
   belt: { name: 'Rubber Rumour', weight: 14, ratios: [19, 13, 9, 7, 5.6], reverse: 18, shift: .08, clunk: 0, look: 'two cones and a belt in a cage' },
+  twinClutch: { name: 'Quickstep', from: 10, weight: 26, ratios: [13.2, 8.4, 5.9, 4.5, 3.5, 2.8], reverse: 12.5, shift: .03, clunk: .03, rare: true, look: 'a smooth grey shell with two drums side by side' },
 };
 
 /* ---------- bodies ---------- */
@@ -199,6 +210,29 @@ export const CARS = {
     seats: [['seatL', 0, 1.12, -.10], ['seatR', -.56, .98, -.62]], sit: [[0, 1.80, .02], [-.56, 1.56, -.50]], bed: { y: .96, z0: -1.75, z1: -.85, w: 1.30, wall: .14 },
     bumperY: .66, lamp: [.36, 1.22, 1.76], exhaust: [.42, 1.62, .86], stack: true, fillers: { fuel: { at: [.62, .98, -.48], n: [.5, 1, 0] }, oil: { at: [.18, 1.30, 1.16], n: [0, 1, 0] }, cool: { at: [0, 1.27, 1.68], n: [0, 1, 0] } },
     extra: [{ size: [.9, .34, 1.3], at: [0, .72, 1.12] }], dash: { at: [0, 1.30, .50], tilt: .5, dials: ['speed', 'fuel', 'temp'], w: .42 }, helm: { at: [0, 1.28, .34], tilt: 1.0, r: .20, kind: 'thick' }, lever: [.30, 1.0, .20], tank: 60, oil: 6, cool: 9,
+  }),
+  // ---- newer cars: nobody starts with one of these, they stand somewhere down the road ----
+  // 10. A hatchback that was built for a stage nobody timed. Light, eager on dirt, all four wheels pull.
+  nettle: car('nettle', {
+    name: 'Nettle', from: 6, era: 'modern', look: 'a short upright hatchback with wide dark arches, two stripes, a wing over the rear window and four round eyes', paint: '#d94f2b', wall: -1.07,
+    L: 3.9, W: 1.76, H: 1.48, clear: .22, belt: .90, cabin: [-1.05, 1.08], hoodY: .90, tailY: .90, rake: [.08, .50], tuck: .20, track: 1.52, wheelR: .33, axles: [['F', 1.27], ['B', -1.23]], wheel: 'wheelGravel', boot: 'none',
+    mass: 860, com: [0, .50, .02], drive: 'FB', steer: .66, travel: .18, hz: 1.95, damp: .40, brake: 17500, drag: .74, side: 4.4, box: 'fiveSpeed',
+    dial: 200, engine: { at: [0, .47, 1.40], size: 2, stock: 'engineTurbo' }, battery: [.52, .58, 1.56], stockBattery: 'batterySliver', radiator: [0, .53, 1.78], alternator: [-.44, .52, 1.36],
+    hood: { at: [0, .92, 1.47], size: [1.40, .04, .74], hinge: { at: [0, 0, -.37], axis: 'x', angle: -1.1 } }, trunk: { at: [0, .985, -1.90], size: [1.46, .83, .06], hinge: { at: [0, .415, 0], axis: 'x', angle: 1.35 } },
+    doors: [[-.02, .98], [-.93, -.04]], seats: [['seatL', .39, .61, .14], ['seatR', -.39, .61, .14], ['seatBL', .39, .61, -.68], ['seatBR', -.39, .61, -.68]], seatSize: [.50, .76, .54], sit: [[.39, 1.19, .28], [-.39, 1.19, .28], [.39, 1.18, -.54], [-.39, 1.18, -.54]],
+    bumperY: .42, lamp: [.60, .68, 1.90], exhaust: [-.50, .23, -1.56], fillers: { fuel: { at: [.86, .78, -1.30], n: [1, .3, 0] }, oil: { at: [.16, .71, 1.38], n: [0, 1, 0] }, cool: { at: [-.20, .78, 1.72], n: [0, 1, 0] } },
+    dash: { at: [.39, .95, .89], tilt: .32, dials: ['speed', 'rpm', 'temp', 'fuel'], w: .50, style: 'slab' }, helm: { at: [.39, .90, .61], tilt: .5, r: .18, kind: 'thick' }, lever: [0, .72, .56], tank: 48, oil: 4, cool: 8,
+  }),
+  // 11. A tall box on long legs. Five seats, a boot like a shed, and it does not care where the road is.
+  tusker: car('tusker', {
+    name: 'Tusker', from: 12, era: 'modern', look: 'a tall square wagon on big wheels, flat bonnet, a pipe to breathe through and four lamps on the roof', paint: '#5f6f4a', wall: -1.17,
+    L: 4.7, W: 1.96, H: 2.00, clear: .38, belt: 1.20, cabin: [-1.15, 1.02], hoodY: 1.18, tailY: 1.18, rake: [.08, .32], tuck: .16, track: 1.68, wheelR: .41, axles: [['F', 1.52], ['B', -1.44]], wheel: 'wheelTrail', boot: 'none',
+    mass: 1580, com: [0, .60, .04], drive: 'FB', steer: .54, travel: .26, hz: 1.55, damp: .36, brake: 22500, drag: 1.4, side: 6.8, box: 'haulFive',
+    engine: { at: [0, .82, 1.62], size: 3, stock: 'engineSix' }, battery: [.64, .92, 1.28], stockBattery: 'batteryOxtwin', radiator: [0, .86, 2.18], alternator: [-.42, .94, 1.94],
+    hood: { at: [0, 1.21, 1.67], size: [1.54, .05, 1.22], hinge: { at: [0, 0, -.61], axis: 'x', angle: -1.0 } }, trunk: { at: [0, 1.36, -2.31], size: [1.62, 1.12, .06], hinge: { at: [0, .56, 0], axis: 'x', angle: 1.4 } },
+    doors: [[-.02, .93], [-1.02, -.04]], seats: [['seatL', .46, .92, .10], ['seatR', -.46, .92, .10], ['seatBL', .56, .92, -.76], ['seatBR', -.56, .92, -.76], ['seatBM', 0, .92, -.76]], seatSize: [.52, .85, .52], sit: [[.46, 1.60, .24], [-.46, 1.60, .24], [.56, 1.58, -.62], [-.56, 1.58, -.62], [0, 1.58, -.62]],
+    bumperY: .62, lamp: [.70, .92, 2.34], exhaust: [-.62, .38, -1.90], fillers: { fuel: { at: [.96, 1.02, -1.80], n: [1, .3, 0] }, oil: { at: [.18, 1.12, 1.58], n: [0, 1, 0] }, cool: { at: [0, 1.11, 2.14], n: [0, 1, 0] } },
+    dash: { at: [.46, 1.25, .84], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.46, 1.18, .58], tilt: .6, r: .20, kind: 'thick' }, lever: [0, .98, .52], tank: 85, oil: 7, cool: 12,
   }),
 };
 export const BODY_IDS = Object.keys(CARS);
