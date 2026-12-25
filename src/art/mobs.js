@@ -2,7 +2,7 @@
 // draw call per creature type: all skeletons of the whole herd live in a single small texture that the vertex shader reads.
 import * as T from 'three'; import { dressHerd } from '../look.js'; import { corpse, CORPSE_RIG, skitter, heaver, limpet, pilfer, napper, trundle } from './corpse.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { kit, PI, TAU, clamp, lerp, smooth, fbm } from '../lib.js';
+import { kit, PI, TAU, clamp, lerp, smooth, fbm } from '../lib.js'; import { weld } from '../quick.js';
 
 export const HIPS = 0, CHEST = 1, HEAD = 2, JAW = 3, ARML = 4, HANDL = 5, ARMR = 6, HANDR = 7, LEGL = 8, FOOTL = 9, LEGR = 10, FOOTR = 11, EXTRA = 12, ALT = 13, BONES = 14, ROWS = 64;
 const PARENT = [-1, HIPS, CHEST, HEAD, CHEST, ARML, CHEST, ARMR, HIPS, LEGL, HIPS, LEGR, CHEST, -1];
@@ -97,8 +97,8 @@ export class Herd {
   constructor(scene) {
     this.data = new Float32Array(BONES * 3 * ROWS * 4); this.tex = new T.DataTexture(this.data, BONES * 3, ROWS, T.RGBAFormat, T.FloatType); uBones.value = this.tex; this.kinds = {}; this.scrap = {}; this.fit = {}; const mat = herdMaterial(), depth = shadowMaterial(T.MeshDepthMaterial, 'sagdepth'), dist = shadowMaterial(T.MeshDistanceMaterial, 'sagdist');
     for (const k of KINDS) {
-      const src = creature(SCULPT[k]), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
-      const mesh = new T.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, n: 0, tris: src.attributes.position.count / 3 };
+      const src = weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
+      const mesh = new T.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, n: 0, tris: (src.index || src.attributes.position).count / 3 };
       const R = RIG[k], f = this.fit[k] = {}; for (const slot of ['head', 'chest']) { const [at, dim, tilt] = R[slot]; f[slot] = new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...tilt)), new T.Vector3(...dim)); } const [at, dim] = R.foot; f.footL = new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion(), new T.Vector3(...dim)); f.footR = new T.Matrix4().compose(new T.Vector3(-at[0], at[1], at[2]), new T.Quaternion(), new T.Vector3(...dim));
     }
     for (const slot of ['head', 'chest', 'foot']) for (let t = 1; t < 5; t++) { const im = new T.InstancedMesh(piece(slot, t), scrapMat, ROWS * (slot === 'foot' ? 2 : 1)); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false; im.raycast = () => {}; scene.add(im); this.scrap[slot + t] = im; }

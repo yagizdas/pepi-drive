@@ -3,8 +3,9 @@
 import * as T from 'three';
 import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg';
 export const GRIT = true;
-// The game keeps a dozen lamps (headlights, torches, muzzle flash) in every shader, because adding one later would mean building all shaders again. Unlit or out of reach they now cost next to nothing.
-T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/(get(?:Point|Spot)LightInfo\([\s\S]*?)(RE_Direct\( directLight)/g, '$1if ( directLight.visible ) $2');
+// The game keeps a dozen lamps (headlights, torches, muzzle flash) in every shader, because adding one later would mean building all shaders again. Unlit ones are skipped whole (a fifth of the graphics time), those out of reach nearly so.
+T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/(get(?:Point|Spot)LightInfo\( (\w+),[\s\S]*?)(RE_Direct\( directLight[^;]*;)/g, 'if ( $2.color != vec3( 0.0 ) ) { $1if ( directLight.visible ) $3 }')
+  .replace(/(getDirectionalLightInfo\([^;]*;)([\s\S]*?RE_Direct\( directLight[^;]*;)/, '$1 if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {$2 }');            // turned away from the sun: neither its light nor its shadow is worked out, both would come to nothing
 const src = { earth, pebble, ripple, road, stain, weave, skin, steel, chips, rusty, rust }, tx = {};
 export const tex = n => { if (!tx[n]) { const t = tx[n] = new T.TextureLoader().load(src[n]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; } return tx[n]; };       // raw numbers: the shaders below decide what they mean
 export const texU = (...l) => Object.fromEntries(l.map(n => ['t_' + n, { value: tex(n) }]));

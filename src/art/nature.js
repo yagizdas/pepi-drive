@@ -2,7 +2,7 @@
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
 import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL } from '../look.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js';
+import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js'; import { weld } from '../quick.js';
 
 const { sin, cos, abs, hypot, floor, min, max } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), C = c => new T.Color(c);
 export const raw = h => new T.Color().setHex(parseInt(h.slice(1), 16), T.LinearSRGBColorSpace);      // sky and fog are mixed as the eye sees them, after tone mapping
@@ -292,7 +292,7 @@ flask: ['solid', k => {
   plank: ['solid', k => k.box(7, .32, 3.94, (p, n) => mixc('#6d665c', '#a39a8a', .35 + n.y * .3 + v3(p.x * 2, p.y, p.z * 2) * .3), 0, -.16, 0)], halfplank: ['solid', k => { k.box(3.4, .32, 3.94, (p, n) => mixc('#6d665c', '#a39a8a', .35 + n.y * .3 + v3(p.x * 2, p.y, p.z * 2) * .3), 0, -.16, 0); for (const z of [-1.2, -.3, .7, 1.4]) k.cyl(.02, .02, .7, '#8a4a2c', 1.9, -.15, z, 0, 0, PI / 2 + z * .2, 4); }],
   trestle: ['solid', k => { for (const x of [-2.8, 2.8]) k.box(.5, 9, .5, rise('#4c453d', '#968c7c', 9, -9), x, -4.8, 0); k.box(7, .5, .7, '#7f7668', 0, -.62, 0); k.box(.2, 7.6, .2, '#6a4a36', 0, -4.6, 0, 0, 0, .75); }], kerb: ['solid', k => { k.box(.2, .3, 3.9, '#8f8574', 0, .13, 0); for (const z of [-1.6, 1.6]) k.box(.1, .9, .1, '#6a4a36', 0, .5, z); k.box(.07, .07, 3.96, '#8a5a3e', 0, .92, 0); }],
 };
-const made = {}; export const shape = n => made[n] ||= (() => { const k = kit(), [mat, f] = SHAPES[n]; f(k); const g = k.geo(); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
+const made = {}; export const shape = n => made[n] ||= (() => { const k = kit(), [mat, f] = SHAPES[n]; f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
 
 /* ---------- the sign shop: one sheet with every board in it ---------- */
 const SIGNS = {

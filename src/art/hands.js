@@ -3,7 +3,7 @@
 // Hand space: palm looks down -y, fingers point +z, the thumb of the right hand is at +x (the left one is a mirror). Origin: middle of the palm.
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { kit, MAT, clamp, lerp, smooth, vnoise } from '../lib.js';
+import { kit, MAT, clamp, lerp, smooth, vnoise } from '../lib.js'; import { weld } from '../quick.js';
 
 export const SEG = [.036, .028, .023], ARMB = 16, WRIST = 17, TONE = '#c98d68';      // finger bones: 1..12 four fingers of three, 13..15 the thumb, 16 the sleeve, 17 the wrist
 const FIN = [[.034, .95, 1], [.0115, 1.06, 1.03], [-.0115, 1, .98], [-.034, .82, .86]], THUMB = [.036, .031, .024], T0 = [.04, -.008, -.024], CLOTH = '#5f5b47', RIB = '#4a4738', CUFF = .058;
@@ -75,7 +75,7 @@ function body(s, bones, cell, sleeve = true) {
   FIN.forEach(([, k, w], f) => nail(f * 3 + 3, SEG[2] * k - .003, RF[3] * w, 0)); nail(15, THUMB[2] - .003, RT[3], 0);
   if (sleeve) put(ARMB, k => { const seg = cell > .003 ? 12 : 26; const g = new T.CylinderGeometry(.052, .041, 1, seg, 40, true), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, z), e = smooth(.5, .42, y), f = 1 + e * (Math.sin(y * 46 + Math.sin(a) * 2.2 + Math.cos(a * 2) * 1.3) * .045 + (vnoise(Math.cos(a) * 3 + 9, y * 11 + Math.sin(a) * 3, 6) - .5) * .12); P.setX(i, x * f); P.setZ(i, z * f); } g.computeVertexNormals(); k.add(g, p => { const f = vnoise(Math.atan2(p.x, p.z) * 5, p.y * 14, 3); return f > .62 ? '#69654f' : f < .3 ? '#565240' : CLOTH; }, 0, 0, -.5, -Math.PI / 2); });
   if (sleeve) put(WRIST, k => { const seg = cell > .003 ? 12 : 30, z = -CUFF; k.add(new T.CylinderGeometry(.0405, .0385, .03, seg, 1, true), p => Math.sin(Math.atan2(p.x, p.z) * 30) > .2 ? RIB : CLOTH, 0, 0, z - .008, -Math.PI / 2); k.torus(.0375, .0032, RIB, 0, 0, z + .007, 0, 0, 0, seg); });
-  return mergeGeometries(list);
+  return weld(mergeGeometries(list));
 }
 const inv = new T.Quaternion(), dir = new T.Vector3(), Z = new T.Vector3(0, 0, -1);
 const bendTo = (B, s, bend) => { for (let i = 0; i < 12; i++) B[i + 1].rotation.x = bend[i]; for (let f = 0; f < 4; f++) B[f * 3 + 1].rotation.y = (1.2 - f) * bend[15] * s; B[13].rotation.set(bend[12] * .55, .85 * s - bend[12] * .7 * s, bend[12] * -.9 * s, 'YXZ'); B[14].rotation.y = -bend[13] * s; B[15].rotation.y = -bend[14] * s; };

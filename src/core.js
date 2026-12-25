@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { present, sizeFor, GRIT } from './look.js';
 import R from '@dimforge/rapier3d-compat';
+import './quick.js';
 import { clamp } from './lib.js';
 
 export const STEP = 1 / 60, REBASE = 1024;

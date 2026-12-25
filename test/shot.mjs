@@ -5,7 +5,7 @@ const root = new URL('..', import.meta.url).pathname, script = readFileSync(proc
 execFileSync('node', [join(root, 'build.mjs'), page0], { env: { ...process.env, TEST: '1' }, stdio: 'inherit' });
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 240000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720', `--user-data-dir=${join(dir, 'profile')}`] }); let bad = 0;
 try {
-  const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('console', m => { const t = m.type(); if (t === 'error') bad++; console.log(`[${t}]`, m.text()); }); p.on('pageerror', e => { bad++; console.log('[pageerror]', e.stack || e.message); });
+  const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720, deviceScaleFactor: +(process.env.DPR || 1) }); p.on('console', m => { const t = m.type(); if (t === 'error') bad++; console.log(`[${t}]`, m.text()); }); p.on('pageerror', e => { bad++; console.log('[pageerror]', e.stack || e.message); });
   await p.exposeFunction('__shot', async n => { const f = join(out, n + '.png'); await p.screenshot({ path: f }); console.log('shot', f); });
   await p.goto(pathToFileURL(page0).href + (process.env.QUERY || '?seed=7')); await p.waitForFunction('window.PEPI?.ready', { timeout: 60000 });
   if (process.env.SLOW) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW });   // SLOW=4: as if the computer were four times slower
