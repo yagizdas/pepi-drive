@@ -7,5 +7,6 @@
 - Fists: `pockets.js`. Triggers: `guns.js` (early clicks kept .22 s, a hair's breadth past a zombie counts, `G.marks` = extra things that can be hit, e.g. a driver behind glass).
 - `src/mods/gorilla.js`, `src/art/ape.js`: sits by the road, warns once, charges, rides on the roof and tears parts off. Eats what a player drops or throws; bananas calm it longest. Braking and swerving shake it off.
 - `src/mods/rivals.js`, `src/art/raider.js`: an ordinary car whose `G.driver` is a small brain: chase, level, ram, steal the best thing off the roof or out of the boot, away. Shoot the driver or wreck the car: it is yours. Sitting down in seat 0 throws the driver out.
-- `src/mods/surprises.js` (`G.surprises.start('gorilla' | 'rival' | 'horde' | 'drop' | 'wheels')`): one every 2.3 to 3.9 km, never the same twice in a row, not near stops or the machine. Tests: set `G.surprises.off = true`.
+- `src/mods/surprises.js` (`G.surprises.start('gorilla' | 'rival' | 'horde' | 'drop' | 'wheels')`): one every 3.5 to 6 km, the first after 3.6 km, each kind from its own distance on (`from`), never the same twice in a row, not near stops or the machine. Tests: set `G.surprises.off = true`.
 - Checks: `node test/net/fight.mjs <out>`.
+- Creatures are introduced one at a time (`CURVE` in mobs.js), because the user met ten kinds in ten minutes: dawdler from the start, napper 4.5 km, pilfer 9, skitter 14, limpet 21, trundle 29, heaver 38. Surprises follow the same idea: drop 3, wheels 6, horde 8, rival 11, gorilla 18.

@@ -91,7 +91,7 @@ const slabs = f => f.slabs ||= (() => { const r = rng(seedOf(f.z, 31)), km = abs
 /* =====================================================================================================================
    THE GROUND: height lattice per chunk. zones: 0 along the road, 1 right side, 2 left side
    ===================================================================================================================== */
-const U0 = [-14, -11, -8.8, -7, -5.6, -4.6, -3.9, -3.5, -3, -2.5, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 3.9, 4.6, 5.6, 7, 8.8, 11, 14], U2 = [14, 17, 20.5, 25, 30, 36, 43, 51, 61, 73, 88, 106, 128, 155, 190, 235, 295, 380, 480, 590, FAR], U1 = U2.map(u => -u).reverse(), COLS = [U0, U1, U2], NC = COLS.map(u => u.length);
+const U0 = [-14, -11, -8.8, -7, -5.6, -4.6, -3.9, -3.5, -3, -2.5, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 3.9, 4.6, 5.6, 7, 8.8, 11, 14], U2 = [14, 17, 20.5, 25, 30, 36, 43, 51, 61, 73, 88, 106, 128, 155, 188, 224, 262, 302, 344, 388, 440, 510, 600, FAR], U1 = U2.map(u => -u).reverse(), COLS = [U0, U1, U2], NC = COLS.map(u => u.length);
 const sm = smooth, terrace = t => { const q = clamp(t) * 4, i = floor(q); return (i + sm(.5, 1, q - i)) / 4; };
 const SHAPE = {
   scrub: (x, z, d) => (vn(x / 90, z / 90, 1) - .36) * 9 * sm(14, 95, d) + (d < 60 ? (vn(x / 17, z / 17, 2) - .4) * 1.1 * sm(8, 20, d) : 0) + sm(.60, .66, vn(x / 210, z / 260, 3)) * 30 * sm(165, 230, d),
@@ -105,25 +105,31 @@ const SHAPE = {
   glass: (x, z, d) => { const n = 1 - abs(vn(x / 88 + z / 260, z / 70 + x / 300, 18) * 2 - 1); return n * n * 17 * sm(12, 58, d) + (d < 60 ? vn(x / 13, z / 20, 19) * .9 * sm(5.5, 14, d) : 0); },
 }, shapes = IDS.map(id => SHAPE[id]);
 
-/* ---------- side roads: a gravel track that leaves the road, wanders off beside it and comes back. One possible per 4096 m, so nothing ever has to look further than its own cell ---------- */
-const TRAIL = 4096, CLEAR = 62, HALFT = 2.7, trails = new Map();          // CLEAR: closer to the road than this it is still a junction, where nobody builds
-const offAt = (t, z) => z <= t.z0 || z >= t.z1 ? 0 : t.D * ease((z - t.z0) / t.R) * ease((t.z1 - z) / t.R) * (1 + .2 * spline(z, 190, 82)), trailX = (t, z) => G.roadX(z) + t.side * offAt(t, z), slopeT = (t, z) => trailX(t, z + .5) - trailX(t, z - .5);
+/* ---------- side roads: a gravel track that leaves the road at an angle and heads out into the land. Some swing back to the road, some just stop. One possible per 4096 m, so nothing ever has to look further than its own cell ---------- */
+const TRAIL = 4096, CLEAR = 62, HALFT = 2.7, BOW = 95, END = 46, trails = new Map();          // CLEAR: closer to the road than this it is still a junction, where nobody builds. BOW: metres it takes to turn away. END: how far past a dead end the ground still belongs to it
+const away = (q, s) => q <= 0 ? 0 : q < BOW ? s * BOW * (q / BOW) ** 3 * (1 - q / BOW / 2) : s * (q - BOW / 2), lower = (a, b, k) => min(a, b) - max(k - abs(a - b), 0) ** 3 / (6 * k * k);      // turns off, then runs straight out; and the lower of two such lines, with the corner rounded
+const last = (t, z) => t.end ? min(z, t.z1) : z;                       // behind a dead end everything stays as it is at its last metre
+const offAt = (t, z) => { z = last(t, z); if (z <= t.z0 || !t.end && z >= t.z1) return 0; let o = away(z - t.z0, t.s0); if (!t.end) o = lower(o, away(t.z1 - z, t.s1), 80); o = lower(o, t.D, 90); return max(0, o + smooth(60, 190, o) * (spline(z, 170, 82) * 38 + spline(z, 64, 83) * 7)); }, trailX = (t, z) => G.roadX(last(t, z)) + t.side * offAt(t, z), slopeT = (t, z) => { if (t.end) z = min(z, t.z1 - .5); return trailX(t, z + .5) - trailX(t, z - .5); };
 function trailOf(c) {
   let t = trails.get(c); if (t !== undefined) return t; t = null; if (c >= 0) { const r = rng(seedOf(c, 81)), want = c < 2 ? 1 : r();
-    if (c < 2 || want < .85) for (let n = 0; n < 40 && !t; n++) { const D = 105 + r() * 75, R0 = D * 1.8, long = r() < (n < 14 ? .4 : .1), len = 2 * R0 + (long ? 1100 + r() * 1100 : 300 + r() * 500), z0 = c * TRAIL + 40 + r() * (TRAIL - 80 - len), q = { c, z0, z1: z0 + len, D, R: R0, side: r() < .5 ? -1 : 1, long }; if (z0 < 1700) continue; let ok = true;
+    const dead = r() < .5; if (c < 2 || want < .8) for (let n = 0; n < 60 && !t; n++) { const far = 170 + r() * 220, s0 = .85 + r() * .65, s1 = .85 + r() * .65, on = r() < .4 ? 60 + r() * 180 : 0, len = far / s0 + BOW / 2 + on + (dead ? 0 : far / s1 + BOW / 2), z0 = c * TRAIL + 40 + r() * (TRAIL - 90 - END - len), q = { c, z0, z1: z0 + len, D: dead && !on ? far + 200 : far, s0, s1, side: r() < .5 ? -1 : 1, end: dead }; if (z0 < 1700) continue; let ok = true, h0 = null;
+      for (let z = q.z0 + 8; ok && z < q.z1; z += 16) { const s = slopeT(q, z), h = atan(s); if (abs(s) > 1.9 || offAt(q, z) > 440 || h0 !== null && abs(h - h0) > .4) ok = false; h0 = h; }
       for (let z = q.z0 - 40; ok && z < q.z1 + 40; z += 16) { const o = offAt(q, z), g = feat(z), b = bendOf(floor(z / BEND)); if (g?.t === 'bridge' && abs(z - g.z) < g.hw + 16 && o < 98 || o < CLEAR && b && z > b.z0 - 10 && z < b.end + 10) ok = false; } if (ok) t = q; } }
   trails.set(c, t); return t;
 }
-const trailAt = z => { const t = trailOf(floor(z / TRAIL)); return t && z > t.z0 && z < t.z1 ? t : null; };
-// its own heights every 8 m: the land as it lies, smoothed, and never steeper than a tired car can climb
+const trailAt = z => { const t = trailOf(floor(z / TRAIL)); return t && z > t.z0 && z < t.z1 + (t.end ? END : 0) ? t : null; };
+// its own heights every 8 m: the land as it lies, smoothed, level where something stands beside it (G.stands), and never steeper than a tired car can climb
 function trailY(t, z) {
-  if (!t.y) { const n = floor((t.z1 - t.z0) / 8) + 2, zs = Array.from({ length: n }, (_, i) => t.z0 + i * 8), y = zs.map(q => { const o = offAt(t, q), w = smooth(10, 26, o); let h = natural(trailX(t, q), q); const m = mixAt(q); if (B[m.a].id === 'marsh' || B[m.b].id === 'marsh') h = max(h, WATER + .7); return lerp(roadY(q) - .1, h, w); }), near = zs.map(q => offAt(t, q) < 10), st = zs.map(q => 8 * sqrt(1 + slopeT(t, q) ** 2) * .12);
-    const soft = k => { for (let p = 0; p < k; p++) for (let i = 1, a = y[0]; i < n - 1; i++) { const b = y[i]; if (!near[i]) y[i] = (a + b * 2 + y[i + 1]) / 4; a = b; } }; soft(30); for (let i = 1; i < n; i++) if (!near[i]) y[i] = clamp(y[i], y[i - 1] - st[i], y[i - 1] + st[i]); for (let i = n - 2; i > 0; i--) if (!near[i]) y[i] = clamp(y[i], y[i + 1] - st[i], y[i + 1] + st[i]); soft(8); t.y = y; }
+  if (!t.y) { const n = floor((t.z1 - t.z0) / 8) + 2, zs = Array.from({ length: n }, (_, i) => t.z0 + i * 8), y = zs.map(q => { const o = offAt(t, q), w = smooth(10, 26, o); let h = natural(trailX(t, q), q); const m = mixAt(q); if (B[m.a].id === 'marsh' || B[m.b].id === 'marsh') h = max(h, WATER + .7); return lerp(roadY(q) - .1, h, w); }), near = zs.map(q => offAt(t, q) < 10), st = zs.map(q => 8 * sqrt(1 + slopeT(t, q) ** 2) * .085);
+    const soft = k => { for (let p = 0; p < k; p++) for (let i = 1, a = y[0]; i < n - 1; i++) { const b = y[i]; if (!near[i]) y[i] = (a + b * 2 + y[i + 1]) / 4; a = b; } }; soft(30); const on = G.stands?.(t) || []; for (let k = on.length ? 7 : 1; k--;) {      // level, then not too steep, and again, until both are true
+      for (const [z, r] of on) { let h = 0, m = 0; for (let i = 0; i < n; i++) if (abs(zs[i] - z) < r + 45) { h += y[i]; m++; } h /= m || 1; for (let i = 0; i < n; i++) if (!near[i]) y[i] = lerp(h, y[i], smooth(r + 45, r + 115, abs(zs[i] - z))); }
+      for (let i = 1; i < n; i++) if (!near[i]) y[i] = clamp(y[i], y[i - 1] - st[i], y[i - 1] + st[i]); for (let i = n - 2; i > 0; i--) if (!near[i]) y[i] = clamp(y[i], y[i + 1] - st[i], y[i + 1] + st[i]); }
+    soft(8); t.y = y; }
   const q = clamp((z - t.z0) / 8, 0, t.y.length - 1.001), i = floor(q); return lerp(t.y[i], t.y[i + 1], q - i);
 }
-const trailGap = (x, z) => { const t = trailAt(z); if (!t) return 1e9; const s = slopeT(t, z); return abs(x - trailX(t, z)) / sqrt(1 + s * s); };
+const trailGap = (x, z) => { const t = trailAt(z); if (!t) return 1e9; const s = slopeT(t, z), g = abs(x - trailX(t, z)) / sqrt(1 + s * s); if (!t.end || z < t.z1 - 20) return g; const e = hypot(x - trailX(t, t.z1), z - t.z1); return min(z > t.z1 ? e : g, max(0, e - 7)); };      // a dead end is wide enough to turn round in
 const fields = new Map();
-const ctxOf = z => { const m = mixAt(z, { a: 0, b: 0, k: 0 }), dx = slopeX(z), f = feat(z), t = trailAt(z), ts = t ? slopeT(t, z) : 0; return { t, tx: t ? trailX(t, z) : 0, ts: sqrt(1 + ts * ts), z, m, k: smooth(0, 1, m.k), rx: G.roadX(z), s: sqrt(1 + dx * dx), yr: roadY(z, m), yf: baseY(z, m), wear: wearOf(z, m), f }; };
+const ctxOf = z => { const m = mixAt(z, { a: 0, b: 0, k: 0 }), dx = slopeX(z), f = feat(z), t = trailAt(z), sl = t ? slopeT(t, z) : 0; return { t, tx: t ? trailX(t, z) : 0, sl, ts: sqrt(1 + sl * sl), z, m, k: smooth(0, 1, m.k), rx: G.roadX(z), s: sqrt(1 + dx * dx), yr: roadY(z, m), yf: baseY(z, m), wear: wearOf(z, m), f }; };
 function holesOf(i) {
   const z0 = i * CH, r = rng(seedOf(i, 41)), out = [], w = wearOf(z0 + 64, mixAt(z0 + 64)), n = floor(w * w * 9 + r() * w * 3.5);
   if (abs(z0 + 64) < 200) return out; for (let j = 0; j < n; j++) { const z = z0 + 6 + r() * (CH - 12), c = feat(z), big = r() < .16; if (c?.t === 'bridge' && abs(z - c.z) < c.hw + 5) continue; if (r() > wearOf(z, mixAt(z)) * 1.6) continue; out.push(big ? { z, u: r() < .5 ? -1.75 : 1.75, r: .95 + r() * .5, w: 1.6, d: .1 + r() * .05 } : { z, u: (r() - .5) * 6, r: .36 + r() * r() * .75, w: 1, d: .055 + r() * .085 }); } return out;
@@ -158,7 +164,7 @@ const holeAt = (u, z, hs) => { let m = 0; for (const h of hs) { const a = hypot(
 function land(x, z, u, c, cell, useFlat) {                             // height next to the road
   const d = abs(u), m = c.m; let rel = shapes[m.a](x, z, d, u); if (m.k > 0) rel = lerp(rel, shapes[m.b](x, z, d, u), c.k);
   let y = lerp(c.yr, c.yf, sm(16, 105, d)) - .06 - .22 * sm(4.3, 6.2, d) * sm(11, 7, d) + rel + (d < 40 ? (vn(x / 2.7, z / 2.7, 20) - .5) * .2 * sm(4.2, 8, d) : 0) + sm(520, FAR, d) ** 2 * (34 + 40 * vn(x / 120, z / 120, 21)); y -= gapOf(z, d, c.f);
-  if (useFlat && c.t) { const q = abs(x - c.tx) / c.ts, r = 3.6 + cell * .7, w = (1 - sm(r, r + 12 + cell, q)) * sm(4.4, 8, d); if (w > 0) y = lerp(y, trailY(c.t, z), w); }
+  if (useFlat && c.t) { const q = abs(x - c.tx) / c.ts, r = 3.6 + cell * .7, w = (1 - sm(r, r + 12 + cell, q)) * sm(4.4, 8, d) * (c.t.end ? 1 - sm(12, END, z - c.t.z1) : 1); if (w > 0) y = lerp(y, trailY(c.t, last(c.t, z) + clamp((x - c.tx) * c.sl / (c.ts * c.ts), -40, 40)), w); }      // level across the track, whichever way it runs
   if (useFlat) for (const f of flats.get(floor(z / CH)) || flats.get(floor(z / CH) - 1) || []) { const q = hypot(x - f.x, z - f.z), r = f.r + cell, w = (1 - sm(r, r + (f.soft ?? max(7, f.r * .7)), q)) * sm(4.4, 8, d); if (w > 0) y = lerp(y, f.y, w); }
   return y;
 }
@@ -241,7 +247,7 @@ function* build(c) {
 // the track itself is a strip laid on the ground: the lattice out there is far too coarse to paint wheel marks on
 function track(f) {
   const t = G.road.trails(f.z0, f.z0 + CH)[0]; if (!t) return null; const P = [], Q = [], K = [], I = [], us = [-1, -.55, 0, .55, 1]; let rows = 0;
-  for (let q = 0; q <= CH; q += 2) { const z = f.z0 + q, o = offAt(t, z); if (o < 1.2) { rows = 0; continue; } const s = slopeT(t, z), l = sqrt(1 + s * s), X = trailX(t, z), m = mixAt(z), a = smooth(1.2, 5, o); col.copy(B[m.a].c1).lerp(B[m.a].c2, .4); if (m.k > 0) { col.r = lerp(col.r, B[m.b].c1.r, m.k); col.g = lerp(col.g, B[m.b].c1.g, m.k); col.b = lerp(col.b, B[m.b].c1.b, m.k); } t.v0 ??= 0;
+  for (let q = 0; q <= CH; q += 2) { const z = f.z0 + q, o = t.end && z > t.z1 + 2 ? 0 : offAt(t, z); if (o < 1.2) { rows = 0; continue; } const s = slopeT(t, z), l = sqrt(1 + s * s), X = trailX(t, z), m = mixAt(z), a = smooth(1.2, 5, o) * (t.end ? smooth(t.z1 + 1, t.z1 - 14, z) : 1); col.copy(B[m.a].c1).lerp(B[m.a].c2, .4); if (m.k > 0) { col.r = lerp(col.r, B[m.b].c1.r, m.k); col.g = lerp(col.g, B[m.b].c1.g, m.k); col.b = lerp(col.b, B[m.b].c1.b, m.k); } t.v0 ??= 0;
     for (const u of us) { const x = X + u * HALFT / l, zz = z - u * HALFT * s / l; P.push(x, lookup(x, zz) + (abs(edgeOf(x, zz)) < 4 ? .03 : .055), zz - f.z0); Q.push((u + 1) / 2, (z - t.z0) * l / 5.4); K.push(col.r, col.g, col.b, a * (abs(edgeOf(x, zz)) < 3.7 ? 0 : 1)); }
     if (rows++) { const n = P.length / 3 - 10; for (let i = 0; i < 4; i++) I.push(n + i, n + i + 5, n + i + 1, n + i + 1, n + i + 5, n + i + 6); } }
   if (!I.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(Q, 2)); g.setAttribute('color', new T.Float32BufferAttribute(K, 4)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const w = new T.Mesh(g, M.track); w.receiveShadow = true; w.renderOrder = 1; w.userData.ghost = w.userData.own = true; return w;

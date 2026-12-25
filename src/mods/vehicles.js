@@ -233,6 +233,7 @@ define('car', {
     if (id === 'belt' && inside) { s.buckled = { ...s.buckled }; if (s.buckled[p.id]) delete s.buckled[p.id]; else s.buckled[p.id] = 1; G.sfx.play(s.buckled[p.id] ? 'belt_click' : 'belt_off', e.p, .6); touch(e); }
     if (id === 'horn' && inside) { s.horn = !!arg; if (arg) habit(e, 'horn'); touch(e); }
     if (id === 'lights' && inside) { s.lights = !s.lights; G.sfx.play('switch', e.p, .4); habit(e, 'lights'); touch(e); }
+    if (id === 'wipe' && driver) { s.wipe = !s.wipe; G.sfx.play('switch', e.p, .4, .9); touch(e); }
     if (id === 'dome' && inside) { s.dome = !s.dome; G.sfx.play('switch', e.p, .4, 1.15); touch(e); }
     if (id === 'shift' && driver) { const n = boxOf(e).ratios.length; if (s.auto) { s.auto = false; s.gear = Math.max(1, s.gear); } else s.gear = clamp(s.gear + arg, -1, n); r.gearT = boxOf(e).shift * .7; G.sfx.play('gear', e.p, .5, .8 + s.gear * .06); touch(e); }
     if (id === 'auto' && driver) { s.auto = true; G.sfx.play('gear', e.p, .5, .7); touch(e); }
@@ -242,7 +243,7 @@ define('car', {
 });
 const NOBOX = { ratios: [0], reverse: 0, shift: 0, clunk: 0, none: true }, boxOf = e => e.rt.slots.gearbox?.def.gearbox || NOBOX;
 const wake = e => { if (e.rt) e.rt.idle = 0; e.body?.wakeUp(); }, hungOn = e => { const c = e?.state.hang && !e.mount && !LASH.isLash(e.state.hang.slot) && get(e.state.hang.to); return c?.rt?.hung ? c : null; };
-on('hang', (e, to, slot) => { const r = to.rt; if (!r?.hung || !slot || LASH.isLash(slot)) return; r.hung[slot] = e; e.limbo = null; loose.delete(e); r.dirty = r.undressed = true; e.scr = 0; wake(to); });
+on('hang', (e, to, slot) => { if (to.rt && LASH.isLash(slot)) { wake(to); e.body?.wakeUp(); } const r = to.rt; if (!r?.hung || !slot || LASH.isLash(slot)) return; r.hung[slot] = e; e.limbo = null; loose.delete(e); r.dirty = r.undressed = true; e.scr = 0; wake(to); });
 const unhung = torn => (e, to, slot) => { const r = to?.rt; if (!r?.hung || r.hung[slot] !== e) return; delete r.hung[slot]; if (e.gone || e.mount) return; setGroups(e, GROUPS.full); limbo(e, to); if (torn) { delete e.state.how; e.state.bust = 0; G.sfx.play('part_rip', e.p, .9, 1.2 - e.def.mass / 80); emit('noise', e.p, .5, null); } };
 on('unhang', unhung(false)); on('tear', unhung(true));
 on('tug', (e, p, f) => {                                               // a long hard pull works an old handbrake loose, as long as nobody sits in there
@@ -591,7 +592,7 @@ const me = { tapE: 0, tapOn: null, pushing: null, pushT: 0, crank: null, horn: n
 function hands() {
   const p = G.me; if (!p || input.owner) { if (me.tilt) { act(me.tilt, 'tilt', false); me.tilt = null; } return; } const car = p.seat && get(p.seat.to), mineCar = car?.def.parts ? car : null, driving = mineCar && p.seat.i === 0, L = p.look, held = p.held && get(p.held);
   if (driving) { if (input.pressed('KeyE')) { act(mineCar, 'key', true); me.crank = mineCar; } if (!held && input.wheel) act(mineCar, 'shift', input.wheel > 0 ? -1 : 1); if (input.pressed('Mouse1')) act(mineCar, 'auto'); } if (me.crank && (!driving || !input.held('KeyE'))) { if (!me.crank.gone) act(me.crank, 'key', false); me.crank = null; }
-  if (driving) { if (input.pressed('KeyN')) { act(mineCar, 'horn', true); me.horn = mineCar; } if (input.pressed('KeyB')) act(mineCar, 'lights'); } if (me.horn && (!driving || !input.held('KeyN'))) { if (!me.horn.gone) act(me.horn, 'horn', false); me.horn = null; }
+  if (driving) { if (input.pressed('KeyN')) { act(mineCar, 'horn', true); me.horn = mineCar; } if (input.pressed('KeyB')) act(mineCar, 'lights'); if (input.pressed('KeyP')) act(mineCar, 'wipe'); } if (me.horn && (!driving || !input.held('KeyN'))) { if (!me.horn.gone) act(me.horn, 'horn', false); me.horn = null; }
   if (input.pressed('KeyE')) { me.tapE = G.time; me.tapOn = L?.e; } if (input.released('KeyE') && G.time - me.tapE < .28 && me.tapOn && me.tapOn === L?.e && (carOf(L.e) || hungOn(L.e) && !L.e.state.bust) && OPENS.has(L.e.kind) && !driving) act(L.e, 'open'); if (mineCar && input.pressed('KeyL')) act(mineCar, 'dome'); if (mineCar && input.pressed('KeyT')) act(mineCar, 'belt');
   const up = !p.seat && !held && input.held('KeyE') && L?.e && hungOn(L.e) && (L.e.state.bust || !OPENS.has(L.e.kind)) ? L.e : !p.seat && !held && input.held('KeyE') && me.lift && !me.lift.gone && me.lift.p.distanceTo(p.eye) < 3 && hungOn(me.lift) ? me.lift : null; if (up && (me.lift !== up || G.time - me.liftT > .15)) { me.lift = up; me.liftT = G.time; act(up, 'lift', true); } if (!up && me.lift) { if (!me.lift.gone) act(me.lift, 'lift', false); me.lift = null; }
   const target = !p.seat && !held && input.held('KeyE') && L?.e ? L.e.def.parts && !['drain', 'capOil', 'capCool'].includes(L.zone) ? L.e : flipped(carOf(L.e) || L.e) && !L.e.def.round ? carOf(L.e) : null : null; if (target && (me.pushing !== target || G.time - me.pushT > .2)) { me.pushing = target; me.pushT = G.time; act(target, 'push', [p.dir.x, 0, p.dir.z]); } if (!target && me.pushing) { if (!me.pushing.gone) act(me.pushing, 'push', false); me.pushing = null; }

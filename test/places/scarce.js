@@ -1,8 +1,8 @@
 // What a careful traveller finds in 60 km: fuel, batteries, serum, for three seeds; and how close the tank comes to empty. Everything is really spawned by the places, then counted.
 // KIT=../vehicles/_kit.js QUERY='?seed=7' sh test/places/run.sh test/places/scarce.js out
 const res = {}, sum = m => Object.values(m || {}).reduce((a, b) => a + b, 0), Q = new URLSearchParams(location.search); G.edge = { z: 1e9, speed: 0, past: z => z - 1e9 }; calm = true;
-{ const z = straight(1500, 1200); await goTo(z); const c = carAt('mallow', z, -2, { wear: .1, fuel: 40 }); c.keep = true; await run(1); await start(c); each = () => { lane(c, -2)(); press('KeyW', kmh(c) < 70); }; await run(12); const f0 = sum(c.state.tank.mix), k0 = c.state.km; await run(45); res.use = J((f0 - sum(c.state.tank.mix)) / (c.state.km - k0)); loose(); res.tank = c.state.tank.cap; me.seat && P.stand(me); P.remove(c); }
-const use = res.use, FUEL = ['petrol', 'diesel', 'bio'];
+{ const z = straight(300, 1200, 1300); await goTo(z); const c = carAt('mallow', z, -2, { wear: .1, fuel: 40 }); c.keep = true; await run(1); await start(c); each = () => { lane(c, -2)(); press('KeyW', kmh(c) < 70); }; await run(12); const f0 = sum(c.state.tank.mix), k0 = c.state.km; await run(45); res.use = J((f0 - sum(c.state.tank.mix)) / (c.state.km - k0)); loose(); res.tank = c.state.tank.cap; me.seat && P.stand(me); P.remove(c); }
+const use = +Q.get('use') || res.use, FUEL = ['petrol', 'diesel', 'bio'];
 for (const seed of [7, 21, 99]) {
   G.seed = seed; if (G.save) G.save.serum = undefined; const list = G.places.plan(0, 60000).filter(p => p.type !== 'depot' && p.kind !== 'depot'), rows = [], tot = { petrol: 0, diesel: 0, bio: 0, bat: 0, dead: 0, serum: [], tyres: 0, parts: 0, food: 0, drink: 0 }; let last = 0; const dry = [];
   for (const p of list) {

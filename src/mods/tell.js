@@ -9,7 +9,7 @@ import { keyName } from '../hud.js';
 
 const el = (tag, id) => { const n = document.createElement(tag); n.id = id; n.hidden = true; return n; }, box = document.createElement('div'); box.id = 'tell'; const coach = el('div', 'coach'), held = el('div', 'held'), toast = el('p', 'toast'), bench = el('div', 'step'), mark = el('div', 'mark'); box.append(mark, coach, held, toast, bench); document.body.append(box);
 const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), key = k => `<kbd>${esc(keyName(k))}</kbd>`, put = (n, html) => { if (n.html !== html) { n.html = html; if (html) n.innerHTML = html; } n.hidden = !html; };
-const v = new T.Vector3(), a = new T.Vector3(), q = new T.Quaternion(); let next = 0, target = null, toastT = 0, drove = false, dark = false, began = false, wasOn = false, was = null, since = 0, shownKeys = 0;
+const v = new T.Vector3(), a = new T.Vector3(), q = new T.Quaternion(); let next = 0, target = null, toastT = 0, drove = false, dark = false, dirty = false, began = false, wasOn = false, was = null, since = 0, shownKeys = 0;
 const duo = (k, t) => `<span style="white-space:nowrap;margin:0 .35em">${key(k)} ${t}</span>`;
 G.tell = (html, s = 9) => { put(toast, html); toast.style.opacity = 1; toastT = s; };
 
@@ -41,7 +41,7 @@ function think(p) {
 system({ name: 'tell', order: 4, frame(dt) {
   const p = G.me, on1 = G.hud?.words !== false && !!p && !G.view; box.style.display = on1 ? '' : 'none'; if (!on1) { if (G.hud) G.hud.top = null; return; } if (toastT > 0 && document.body.classList.contains('playing') && (toastT -= dt) <= .5) { toast.style.opacity = 0; if (toastT <= 0) toast.hidden = true; }
   if (document.body.classList.contains('playing') && !began && !p.dead) { began = true; if (!(G.host && G.keep?.found) && !(G.origin.z > 200)) G.tell('Get this car running, then follow the road.<br>Far ahead a huge machine is building it. Catch it.', 11); }
-  const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(`${duo('KeyB', 'Headlights')} ${duo('KeyL', 'Light inside')}`, 8); }
+  const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(`${duo('KeyB', 'Headlights')} ${duo('KeyL', 'Light inside')}`, 8); } if (running && !dirty && (c.state.screen?.d || 0) > .4 && !c.state.wipe) { dirty = true; G.tell(duo('KeyP', 'Wipers'), 8); }
   if (G.time - next > .15 || G.time < next) { next = G.time; think(p); }
 } });
 system({ name: 'tell.mark', order: 95, frame() {

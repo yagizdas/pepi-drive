@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { G, STEP, on, emit, get, touch, mount, unmount, spawn, remove, act } from './core.js';
 import { strapGeo } from './art/robots.js';
-import { drop } from './player.js';
+import { drop, inBoot } from './player.js';
 import { hang, unhang } from './bonds.js';
 import { clamp } from './lib.js';
 
@@ -35,19 +35,26 @@ const near = (car, p) => { for (const r of ropes) { const t = r.state.tie; if (!
 export const ropeAct = (car, L) => { const r = L?.p && near(car, L.p); return r ? [{ id: 'untie', arg: r.id, icon: 'open', hold: .6 }] : []; };
 export const ropeDo = id => { const r = get(id); if (r) untie(r); };
 // what the held thing can do while you look at something: tie a load down, or hook up a car
-const canLash = (e, h, boardOf) => e && e !== h && e.body && !e.mount && !e.hang && !e.holder && !e.def.parts && !e.def.fixed && !e.def.tags.includes('mob') && e.def.mass < 700 && boardOf(e);
+const canLash = (e, h, boardOf) => e && e !== h && (e.body && !e.mount || inBoot(e)) && !e.hang && !isRope(e) && !e.holder && !e.def.parts && !e.def.fixed && !e.def.tags.includes('mob') && e.def.mass < 700 && (inBoot(e) ? get(e.mount.to) : boardOf(e));
+const held = e => inBoot(e) && G.boot.room(get(e.mount.to)?.state.body)?.load?.solid;                               // nothing falls out of there, and there is no room for a rope
 let loadOf = () => null;                                               // the car a loose thing lies on
+// what the eye means: the thing itself, or, when it only hits the car around it, the load closest to where one looks
+function aimed(p, L) {
+  const e = L?.e; if (e && !e.def.parts && !(e.mount && !inBoot(e)) && (tied(e) || loadOf(e))) return e; const c = e?.def.parts ? e : e?.mount && get(e.mount.to); if (!c?.def.parts) return null; let best = null, bd = .55;
+  for (const o of G.ents.values()) { if (o === e || !o.body && !inBoot(o) || o.p.distanceToSquared(c.p) > 25) continue; o.mesh.getWorldPosition(a).sub(p.eye); const t = a.dot(p.dir); if (t < .2 || t > 3.6) continue; const off = a.addScaledVector(p.dir, -t).length(); if (off < bd && (tied(o) || loadOf(o))) { bd = off; best = o; } } return best;
+}
+const tied = e => !!(e.state.lash || e.state.strap);
 (G.handy ||= []).push((p, L, held, list) => {
-  const e = L?.e; if (!e || p.seat || p.dead || list.some(a => a.key === 'KeyT')) return; if (e.state.lash || e.state.strap) return void list.push({ key: 'KeyT', icon: 'rope', text: 'Untie', hold: .5, id: 'untieLoad', e, run: () => act(G.pockets.bag(p), 'untieLoad', e.id) });
-  if (held && !isRope(held) || !ropeOf(p) || !loadOf(e)) return; list.push({ key: 'KeyT', icon: 'rope', text: 'Tie down', hold: .7, id: 'tieLoad', e, run: () => act(G.pockets.bag(p), 'tieLoad', e.id) });
+  if (p.seat || p.dead || list.some(a => a.key === 'KeyT') || held && !isRope(held)) return; const e = aimed(p, L); if (!e) return; if (tied(e)) return void list.push({ key: 'KeyT', icon: 'rope', text: 'Untie', hold: .5, id: 'untieLoad', e, run: () => act(G.pockets.bag(p), 'untieLoad', e.id) });
+  if (!ropeOf(p)) { if (!e.mount) list.push({ key: 'KeyT', icon: 'rope', text: 'Tie down (needs a rope)', id: 'noRope', e, run: () => G.tell?.('You need a rope for that.', 3) }); return; } list.push({ key: 'KeyT', icon: 'rope', text: 'Tie down', hold: .7, id: 'tieLoad', e, run: () => act(G.pockets.bag(p), 'tieLoad', e.id) });
 });
 on('ready', () => {
   const near = (p, id) => { const e = Number.isInteger(id) && get(id); return e && !p.dead && e.p.distanceTo(p.eye) < 5 ? e : null; };
-  G.bagActs.tieLoad = (p, id) => { const e = near(p, id), to = e && e !== ropeOf(p) && loadOf(e); if (!to || !ropeOf(p) || !lash(e, to, 'rope')) return; delete e.state.tore; useRope(p); G.sfx.play('rope_tie', e.p, .8); };
+  G.bagActs.tieLoad = (p, id) => { const e = near(p, id), to = e && e !== ropeOf(p) && loadOf(e); if (!to || !ropeOf(p)) return; if (e.mount) unmount(e, [0, 0, 0]); if (!lash(e, to, 'rope')) return; delete e.state.tore; useRope(p); G.sfx.play('rope_tie', e.p, .8); };
   G.bagActs.untieLoad = (p, id) => { const e = near(p, id); if (e && (e.state.lash || e.state.strap)) unlash(e); };
 });
 export function teachRope(def, boardOf) {
-  loadOf = e => canLash(e, null, boardOf); const uses = def.uses, act = def.act;
+  loadOf = e => !held(e) && canLash(e, null, boardOf); const uses = def.uses, act = def.act;
   def.uses = (h, p, L) => { const l = uses ? [...(uses(h, p, L) || [])] : [], e = L?.e; if (e?.rt && L.p && e.id !== h.state.tie?.a[0]) l.push({ id: 'hook', arg: [e.id, ...inCar(e, L.p)], icon: 'turn', hold: .5 }); return l; };
   def.act = (h, id, p, arg) => {
     if (id === 'hook') { const e = get(arg?.[0]); if (!e?.rt) return; const t = h.state.tie; G.sfx.play('rope_tie', e.p, .7); if (!t) { h.state.tie = { a: arg }; touch(h); return; } const A = get(t.a[0]); if (!A || A === e) return; const len = clamp(out(A, t.a.slice(1), a).distanceTo(out(e, arg.slice(1), b)) + .25, 3, 9); h.state.tie = { a: t.a, b: arg, len }; if (p?.held === h.id) drop(p); mount(h, A, 'rope' + h.id, t.a.slice(1)); touch(h); return; }
@@ -56,6 +63,7 @@ export function teachRope(def, boardOf) {
 }
 export function lashStep() {
   for (const e of queue) { queue.delete(e); if (e.gone) continue; const to = get(e.mount?.to ?? e.state.hang?.to); if (e.mount) unmount(e); delete e.state.hang; if (to?.body && !e.hang) lash(e, to, e.state.lash || 'strap'); else { e.state.lash = 0; e.state.strap = 0; } }
+  for (const e of lashed) { const c = e.hang?.to; if (c?.body && e.body && c.body.isSleeping() !== e.body.isSleeping()) { if (c.rt) c.rt.idle = 0; c.body.wakeUp(); e.body.wakeUp(); } }      // the joint holds only while both ends are awake, or both at rest: whoever stirs wakes the other
   for (const e of [...lashed]) if (e.gone || !e.hang) lashed.delete(e); else if (!e.state.strap && !e.state.lash) unlash(e); else if (e.hang.t > .3 && e.hang.load > e.tied) { e.hang.hp -= ((e.hang.load / e.tied - 1) * .6 + .15) * .4; if (e.hang.hp <= 0) unhang(e, true); }   // own count: two crates strapped side by side lean on each other, and that is not a crash
   for (const r of ropes) { const t = r.state.tie; if (!t) { if (r.joint) cut(r); continue; } const A = get(t.a[0]), B = t.b && get(t.b[0]); if (!A?.body || t.b && !B?.body) { untie(r); continue; }
     if (!t.b) { if (out(A, t.a.slice(1), a).distanceTo(r.p) > 9) { r.state.tie = null; touch(r); } continue; }
@@ -79,4 +87,4 @@ export function ropeFrame() {
     for (let i = 1; i <= 10; i++) { const k = i / 10; n.lerpVectors(a, b, k); n.y -= sag * 4 * k * (1 - k) * .6; const gy = G.height ? G.height(n.x + G.origin.x, n.z + G.origin.z) + .02 : 0; if (n.y < gy) n.y = gy; d.copy(n).sub(p); s.y = d.length() || .001; q.setFromUnitVectors(UP, d.normalize()); m.compose(c.copy(p).add(n).multiplyScalar(.5), q, s); r.line.setMatrixAt(i - 1, m); p.copy(n); } r.line.instanceMatrix.needsUpdate = true; }
 }
 on('remove', e => { if (e.line) { e.line.removeFromParent(); e.line.dispose(); e.line = null; } });
-G.lash = { lash, unlash, untie, ropes, lashed, ropeOf, useRope, freeRope };
+G.lash = { aims: (p, L) => isRope(get(p.held)) && !!aimed(p, L), lash, unlash, untie, ropes, lashed, ropeOf, useRope, freeRope };

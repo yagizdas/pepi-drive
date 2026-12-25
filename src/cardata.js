@@ -123,7 +123,7 @@ export const CARS = {
   }),
   // 3. A clean modern cube that drinks battery acid. Heavy in the floor, silent, quick off the line, sulks in sand.
   wattle: car('wattle', {
-    name: 'Wattle', era: 'modern', look: 'a smooth upright cube with softened corners, blank face, one light strip slot, deep glass', paint: '#d8dde0',
+    name: 'Wattle', era: 'modern', look: 'a smooth upright cube with softened corners, blank face, one light strip slot, deep glass', paint: '#d8dde0', wall: -1.12,      // wall: the back of the rear seats is solid, the boot ends there
     L: 3.8, W: 1.74, H: 1.60, clear: .17, belt: .92, cabin: [-1.10, 1.20], hoodY: .92, tailY: .92, rake: [.08, .42], tuck: .16, track: 1.52, wheelR: .33, axles: [['F', 1.28], ['B', -1.24]], wheel: 'wheelHalo', boot: 'none',
     mass: 1080, com: [0, .60, -.02], drive: 'F', steer: .64, travel: .12, hz: 1.7, damp: .36, brake: 15500, drag: .98, side: 5.2, box: 'direct',
     engine: { at: [0, .46, 1.42], size: 2, stock: 'engineHum' }, battery: [.52, .60, 1.56], stockBattery: 'batterySliver', radiator: [0, .52, 1.78], alternator: [-.44, .52, 1.38],

@@ -6,7 +6,7 @@ import { kit, group, hash } from '../lib.js';
 import { PLACES, about } from '../words.js';
 
 const bridges = (a, b) => { const l = [], seen = new Set(); for (let z = a - 60; z < b + 60; z += 60) { const f = G.road?.feature?.(z); if (f?.t === 'bridge' && !seen.has(f)) { seen.add(f); if (f.z >= a && f.z < b && f.z > 2500 && f.D > 1.8 && hash(Math.round(f.z), G.seed, 402) < .65) l.push(f); } } return l; };
-const takes = p => p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < .3 && p.z > 2500), home = p => Math.round(p.home ?? p.z);
+const takes = p => p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < .4 && p.z > 2500), home = p => Math.round(p.home ?? p.z);
 // every address between a and b: { k: 'p', id, z, name, side, turn }
 function drops(a, b) {
   const l = []; for (const p of G.places?.plan(a, b) || []) if (takes(p)) l.push({ k: 'p', id: p.id, z: home(p), name: PLACES[p.type], side: p.on ? p.on.side : p.side, ...(p.on ? { turn: Math.round(p.on.z0) } : {}) });
@@ -30,6 +30,9 @@ function pay(e, g) {
 const faces = new Map(), face = (lines, left) => { const key = lines.join('|') + left; if (!faces.has(key)) faces.set(key, board(640, 384, x => { x.fillStyle = '#2f4a3c'; x.fillRect(0, 0, 640, 384); x.strokeStyle = x.fillStyle = '#eadfc2'; x.lineWidth = 9; x.strokeRect(14, 14, 612, 356); x.save(); if (left) { x.translate(640, 0); x.scale(-1, 1); } x.beginPath(); x.moveTo(596, 192); x.lineTo(512, 108); x.lineTo(512, 164); x.lineTo(446, 164); x.lineTo(446, 220); x.lineTo(512, 220); x.lineTo(512, 276); x.fill(); x.restore(); x.textBaseline = 'middle'; x.textAlign = 'left'; const n = lines.length, h = n > 2 ? 92 : 112, px = n > 2 ? 78 : 92; lines.forEach((t, i) => { x.font = `900 ${px}px ${F}`; x.fillText(t.toUpperCase(), left ? 214 : 44, 196 + (i - (n - 1) / 2) * h, 384); }); })); return faces.get(key); };
 define('forksign', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: { l: [], left: 0 }, shape: [{ t: 'box', w: .14, h: 2, d: .14, at: [-1, 1, 0] }, { t: 'box', w: .14, h: 2, d: .14, at: [1, 1, 0] }, { t: 'box', w: 3, h: 1.8, d: .1, at: [0, 2.6, 0] }],
   model(e) { const k = kit().cyl(.06, .07, 3.4, '#6d6a62', -1, 1.7, .06).cyl(.06, .07, 3.4, '#6d6a62', 1, 1.7, .06).box(3.06, 1.86, .05, '#241f1b', 0, 2.6, .01).mesh('metal'), m = new T.Mesh(new T.PlaneGeometry(3, 1.8), face(e.state.l, e.state.left)); m.position.set(0, 2.6, -.03); m.rotation.y = Math.PI; return group(k, m); } });
+// nobody says where the others go: a leaning post and a board with an arrow, no words
+define('forkpost', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: { l: [], left: 0 }, shape: [{ t: 'box', w: .16, h: 2, d: .16, at: [0, 1, 0] }],
+  model(e) { const s = e.state.left ? 1 : -1, k = kit().box(.13, 2.1, .13, '#6b5a45', 0, 1.02, 0, .05, 0, .07), y = 1.72; k.box(1.15, .3, .045, '#8c7658', s * .22, y, -.09, 0, 0, s * -.05); for (const r of [1, -1]) k.box(.34, .08, .02, '#2c241c', s * .56, y - .02 + r * .055, -.12, 0, 0, s * r * -.7); k.box(.62, .07, .02, '#2c241c', s * .2, y, -.12, 0, 0, s * -.05); return group(k.mesh('matte')); } });
 
 /* ---------- putting them there ---------- */
 const up = new Map(), yawQ = a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)];
@@ -37,13 +40,13 @@ function plan(a, b) {
   const W = (G.roadW || 8) / 2, out = [], put = (key, z, x, y, yaw, kind, state) => out.push({ key, z, f: () => spawn(kind, { pos: [x - G.origin.x, y ?? G.height(x, z), z - G.origin.z], rot: yawQ(yaw), state }) });
   for (const p of G.places?.plan(a, b) || []) if (takes(p) && p.road !== undefined) { const X = p.on ? z => G.road.trailX(p.on, z) : G.roadX, s = hash(p.seed, 403) < .5 ? 8 : -8, z = p.road + s, h = Math.atan2(X(z + 5) - X(z - 5), 10), o = p.side * ((p.on ? 2.7 : W) + 2.7); put('d' + p.id, z - Math.sin(h) * o, X(z) + Math.cos(h) * o, undefined, h + (p.side > 0 ? -1 : 1) * Math.PI / 2, 'dropspot', { id: p.id }); }
   for (const f of bridges(a, b)) { const s = hash(Math.round(f.z), 7) < .5 ? 1 : -1, x = G.roadX(f.z) + s * 7.5; put('u' + Math.round(f.z), f.z, x, undefined, -s * Math.PI / 2, 'dropspot', { id: 'under' + Math.round(f.z) }); }
-  for (const t of G.road?.trails?.(a, b + 60) || []) { const z = t.z0 - 32; if (z < a || z >= b) continue; const l = G.places.plan(t.z0, t.z1).filter(p => p.on === t && p.kind !== 'event').map(p => p.kind === 'depot' ? 'Depot ' + p.n : PLACES[p.type]); if (!l.length) continue; const h = Math.atan2(G.roadX(z + 5) - G.roadX(z - 5), 10), o = t.side * (W + 2.6); put('f' + t.c, z - Math.sin(h) * o, G.roadX(z) + Math.cos(h) * o, undefined, h, 'forksign', { l: l.slice(0, 3), left: t.side > 0 ? 1 : 0 }); }
+  for (const t of G.road?.trails?.(a, b + 60) || []) { const z = t.z0 - 32; if (z < a || z >= b) continue; const l = G.places.plan(t.z0, t.z1).filter(p => p.on === t && (p.kind === 'depot' || p.drop)).map(p => p.kind === 'depot' ? 'Depot ' + p.n : PLACES[p.type]); const h = Math.atan2(G.roadX(z + 5) - G.roadX(z - 5), 10), o = t.side * (W + 2.6); put('f' + t.c, z - Math.sin(h) * o, G.roadX(z) + Math.cos(h) * o, undefined, h, l.length ? 'forksign' : 'forkpost', { l: l.slice(0, 3), left: t.side > 0 ? 1 : 0 }); }
   return out;
 }
 const made = z => !G.edge?.past || G.edge.past(z + 10) <= 0;
 let next = 0, first = true;
 function tend() {
-  if (first) { first = false; for (const e of [...G.ents.values()]) if (e.kind === 'dropspot' || e.kind === 'forksign') remove(e); }      // from a saved game: they are put up again
+  if (first) { first = false; for (const e of [...G.ents.values()]) if (e.kind === 'dropspot' || e.kind === 'forksign' || e.kind === 'forkpost') remove(e); }      // from a saved game: they are put up again
   const zs = [...G.players.values()].map(p => p.pos.z + G.origin.z), want = new Map(); if (!zs.length) return; for (const z of zs) for (const o of plan(z - 260, z + 620)) want.set(o.key, o);
   for (const [k, o] of want) if (!up.has(k) && made(o.z)) { const e = o.f(); e.mesh.userData.absZ = o.z; up.set(k, e); } for (const [k, e] of up) if (e.gone) up.delete(k); else if (!want.has(k) && zs.every(z => Math.abs(e.p.z + G.origin.z - z) > 700)) { remove(e); up.delete(k); }
   for (const e of up.values()) if (e.kind === 'dropspot') for (const g of G.ents.values()) { if (!g.def.goods || g.state.addr?.id !== e.state.id || g.holder || g.mount || g.hang || !g.body || Math.hypot(g.p.x - e.p.x, g.p.z - e.p.z) > 1.75 || Math.abs(g.p.y - e.p.y) > 1.6) continue; const v = g.body.linvel(); if (Math.hypot(v.x, v.y, v.z) < .4) { pay(e, g); break; } }

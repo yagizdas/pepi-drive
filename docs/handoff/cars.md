@@ -28,6 +28,9 @@
 - `whyNot` / `state.why` in vehicles.js and `whyLine` in words.js: why the engine did not start.
 - Seats outside (roof, bonnet, boot, bed): `zone / perchAt / board` in passengers.js. A lid moved by hand never hurts (`calmCar` in death.js).
 - Standing cars used to hop 10 to 34 cm: a body was put to sleep while a lid still moved on its joint. `sleepAll` puts everything to sleep together. Check: test/vehicles/hop.js.
+- Wipers: P (`state.wipe`), passengers.js `wiping()`. The film of dirt is the windscreen's own geometry, two upright blades clear one half each. The old string is gone. Check: test/passengers/wipers.js.
+- A resting car must not sleep while a tied load is awake (lash.js `lashStep`, vehicles.js on 'hang'), or the joint does not hold and the rope breaks by itself; the same the other way round. Check: test/vehicles/tie.js, ropesleep.js. With the rope in the hand T means tie, not "put in boot", and looking near the load is enough (`aimed`).
+- Boots (`room` in boot.js): a boot must not reach into anything solid of the car, or "Put in boot" squeezes and breaks things. `wall` in cardata.js ends it at a bulkhead (wattle). The boots in the nose (pip, shiv) lie inside one solid hull: `load.solid`, things are held there at once, no rope, and `lift` brings them straight to the hand.
 - Tying (lash.js): only a rope ties. T held about a second ties a loose thing that lies on a car, again unties it and gives the rope back; a crash over 6 m/s breaks every rope. Without a rope things only lie in the car.
 - Continuous collision is on only while something really flies (`swift()` in core.js); it cut the step of a scraping car short and tore ropes off.
 - Checks: outside, ropes, vessels, hop in test/vehicles, six players in test/net/crew.mjs.

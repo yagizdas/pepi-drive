@@ -350,9 +350,9 @@ const SCARCE = /^(can:(petrol|diesel|bio|oil)|battery|brimcan)/, all = f => Obje
 const own = tag => all(d => d.mine && d.tags.includes(tag)), POOL = { food: () => own('food'), boost: () => own('boost'), drink: () => own('drink').filter(k => !G.defs[k].cap), toy: () => own('toy'), melee: () => own('melee'), tool: () => own('tool').filter(k => !G.defs[k].tags.includes('body')), junk: () => own('junk').filter(k => !ODD.has(k) && !G.defs[k].dims && !G.defs[k].round), round: () => Object.keys(ROUND).filter(k => k !== 'silverplatter'),
   tyre: () => all(d => d.round && !d.mine && d.tags.includes('part')), battery: () => all(d => !d.mine && (d.slot === 'battery' || /batter/i.test(d.kind))), part: () => all(d => !d.mine && !d.round && d.tags.includes('part') && d.mass <= 60) }, pools0 = {};
 const poolOf = k => pools0[k] ||= POOL[k]();
-export function scarcity(km = far()) { return clamp(1 / (1 + km / 14), .2, 1); }
+export function scarcity(km = far()) { return clamp(1 / (1 + km / 24), .3, 1); }
 // The serum keeps its own books: nothing for the first few kilometres after the last one, then ever more likely. About one per ten kilometres, sooner while a friend lies in the back.
-const SERUM = { rare: .5, kitchen: .05, workshop: .05, depot: .05, garage: .035, roadside: .022, junk: .012, fuel: .02 };
+const SERUM = { rare: .8, kitchen: .12, workshop: .12, depot: .1, garage: .09, roadside: .05, junk: .03, fuel: .05 };
 function serumDue(table, z, r = Math.random) {
   if (!G.host || !SERUM[table] || !(z > 0)) return false; const S = G.save ||= {}, km = (z - (S.serum ?? 1500)) / 1000; let dead = 0; for (const p of G.players.values()) if (p.dead) dead = 1;
   const due = smooth(dead ? 1.5 : 4, dead ? 7 : 13, km); if (!(due > 0) || r() > SERUM[table] * due * (dead ? 2 : 1)) return false; S.serum = z; return true;
