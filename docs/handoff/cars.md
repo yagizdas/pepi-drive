@@ -24,7 +24,7 @@
 - Measured with a processor slowed 4x (test/shot.mjs SLOW=4), three cars colliding: 2.2 -> 17.8 frames/s, worst frame 669 -> 124 ms.
 - First car: `deal(seed, whole, crew)` only draws bodies with enough seats. When somebody joins and the first car still stands where it was dealt, `enough()` in vehicles.js swaps it for one that fits everybody. A driven car and a saved trip keep theirs. Check: `SEED=3 node test/net/crew.mjs <out>`.
 ## Later (2026-12-25)
-- Lamps: brake, tail and front lamps, cabin lamp on L (`state.dome`); horn is N. V is the view from outside (`mods/chase.js`, `G.chase`), the gear display is `mods/shifter.js` (driver only), numbers on the speed dial come from `figures()` in art/cars.js.
+- Lamps: brake, tail and front lamps, cabin lamp on L (`state.dome`); horn is N. V is the view from outside (`mods/chase.js`, `G.chase`), the gear stick bottom left is `mods/shifter.js` (driver only, a gate that is built from the number of gears), numbers on the speed dial come from `figures()` in art/cars.js.
 - `whyNot` / `state.why` in vehicles.js and `whyLine` in words.js: why the engine did not start.
 - Seats outside (roof, bonnet, boot, bed): `zone / perchAt / board` in passengers.js. A lid moved by hand never hurts (`calmCar` in death.js).
 - Standing cars used to hop 10 to 34 cm: a body was put to sleep while a lid still moved on its joint. `sleepAll` puts everything to sleep together. Check: test/vehicles/hop.js.

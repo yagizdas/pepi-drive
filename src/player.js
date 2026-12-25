@@ -26,7 +26,7 @@ export function stand(p) {
 
 /* ---------- hands ---------- */
 export const inBoot = e => !!e.mount?.slot?.startsWith('boot:');              // laid in a car's boot or bed (boot.js): bolted down for the drive, still free to take
-export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb');
+export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb') && !e.state?.offer;      // what is for sale is bought first
 export function grab(p, e) { if (p.dead || p.held || !canGrab(e)) return false; if (e.mount) unmount(e); p.held = e.id; p.grip.at = null; e.holder = p.id; p.grip.dist = e.def.hold ?? 1.25; p.grip.q.copy(p.camq || q.identity()).invert().multiply(e.q); if (e.def.pose) p.grip.q.setFromEuler(new T.Euler(...e.def.pose)); touch(e); emit('grab', p, e); return true; }
 export function drop(p, vel = 0) { const e = get(p.held); p.held = null; if (!e) return null; e.holder = null; if (vel && e.body) { const l = e.body.linvel(), k = vel / Math.max(1, Math.sqrt(e.def.mass)); e.body.setLinvel({ x: l.x + p.dir.x * k, y: l.y + p.dir.y * k + k * .12, z: l.z + p.dir.z * k }, true); e.thrown = p.id; } touch(e); emit(vel ? 'throw' : 'drop', p, e); return e; }
 // Arms are not cranes: at most `arm` newtons and `twist` newton metres, so things lag, sag, bump, and stop against whatever is stronger.
@@ -45,7 +45,7 @@ function pull(p) {                                                    // held th
 /* ---------- tugging: whatever is too heavy, bolted on or hinged is pulled at the very point the hand took hold of ----------
    p.tug = { e, root, at (local to root), d, f }. Emits tug(e, p, force N, dir) every step, so owners can open, bend or tear what is pulled. */
 export const MIGHT = 1800; const tp = V(), tv = V(), rootOf = e => { let o = e; while (o?.mount) o = get(o.mount.to); return o; };
-export const canTug = e => { const r = e && rootOf(e); return !!(r?.body && !r.def.fixed && !is(e, 'notug') && !r.holder); };
+export const canTug = e => { const r = e && rootOf(e); return !!(r?.body && !r.def.fixed && !is(e, 'notug') && !r.holder && !e.state?.offer); };
 export function tug(p, e, point) { const r = e && rootOf(e); if (p.dead || p.held || !canTug(e) || p.seat?.to === r.id && e === r) return false; const b = r.body, t = b.translation(), o = b.rotation(); v.set(point.x - t.x, point.y - t.y, point.z - t.z).applyQuaternion(q.set(-o.x, -o.y, -o.z, o.w)); if (p.eye.distanceTo(point) > REACH + 1) return false; p.tug = { e, root: r, at: v.toArray(), d: Math.max(.5, p.eye.distanceTo(point)), f: 0 }; b.wakeUp(); emit('tugged', p, e); return true; }
 export function letGo(p) { if (p.tug) { const e = p.tug.e; p.tug = null; emit('letgo', p, e); } }
 function haul(p) {

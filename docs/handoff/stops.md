@@ -23,3 +23,12 @@
 ## The depot is one building now (2026-12-24, later)
 - `robots.js`: `layoutOf(n, lay)` decides which wing is where (`mirror`), the rooms, colours and roof things; `station()` draws, `stationShapes()` collides. `lay` is in the state of the depot and says which machines stand there; 0 (old saves) gives the plain order. Crane, shelf, belt and hatch never move, the robots drive by those numbers.
 - Lofty: closing the hand used to count as a knock (slip ignored for .5 s), and he tries goods three times.
+
+## Cargo with addresses, side roads (2026-12-25)
+- Every cargo entity has `state.addr = { k: 'd' depot | 'p' drop-off, id, z, name, side, turn }`, given by the host on spawn (`address` in cargo.js). How many depots away: `hops` of the kind. `fare(g, nice, mood)` is the pay at the address (distance, state; drop-offs +25 %). Pay at the wrong depot: refused; address already passed: 35 %.
+- Depots sell: `state.offer` + `state.price` (35 % of the pay), E buys (`buy`), nothing for sale can be picked up. `state.bought` = depot number: the crane loads it when a car is parked. The lever is gone. `shelf(r)`: one cheap thing, then mostly `tier` 1 and 2.
+- Kinds: the first 15 in cargo.js, 8 stranger ones in wares.js + art/wares.js (bell, jelly, storm, egg, watcher, mirror, lead, rockets). `tier` 0 lies around, 1 and 2 are mostly bought.
+- Found cargo: `freight(p)` in places.js (half of the houses, all houses on side roads, few events).
+- errands.js: drop-off plates (30 % of the houses, half of those on side roads, under 65 % of the bridges), signs in front of side roads, the list top left. Things over 60 kg only go to depots, because nobody can lay them on a plate.
+- Side roads: `trailOf` in world.js, at most one per 4096 m, from the seed; `G.road.trails(a, b)`, `trailX`, `trailY`. The land is flattened along it, nothing grows on it. `along(t)` in places.js puts one or two houses and odd things on it; 40 % of the later depots move onto one if it is near. `p.on` is the side road of a place.
+- Checks: `sh test/places/run.sh test/cargo/addresses.js|errands.js|sidecargo.js <out>`, `test/world/sideroads.js`, `node test/vehicles/run.mjs sideroad <out>`, `node test/net/errands.mjs <out>`, `node test/shot.mjs test/cargo/wares.js <out>`.

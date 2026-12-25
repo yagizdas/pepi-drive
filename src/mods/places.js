@@ -1,7 +1,7 @@
 // Where there is something beside the road, and how long there is nothing. Everything here follows from the seed alone; what players changed is kept in G.save.places.
 //   G.places   { PACE, plan(z0, z1) => what stands there, values() => what is loaded now (absolute x, z), free(z0, z1) => nobody's ground, show(type, z, side) for tests }
 import * as T from 'three';
-import { G, STEP, LAYER, layers, system, define, spawn, remove, get, on, emit, touch, is } from '../core.js';
+import { G, STEP, LAYER, layers, system, define, spawn, remove, ray, get, on, emit, touch, is } from '../core.js';
 import { input } from '../input.js';
 import * as P from '../player.js';
 import { clamp, lerp, damp, rng, hash, pick, weighted, PI, TAU } from '../lib.js';
@@ -16,6 +16,7 @@ export const PACE = {
   depot: { first: [1, 1.5], every: [5, 8.2] },                          // the first one follows the first place, then one roughly this often; always one at the far end of a long nothing
   fuel: { tank: 20, sure: 12.5, also: .42, free: 7 },                  // km on a normal tank; never further than this between two sure sources (depots want money); how often a place has fuel without having to; after this long without a free drop the next place has some
   events: { gap: [.55, 1.7], clear: .32 },                             // roadside things between places, and how much room places want around them
+  side: { depot: .4 },                                                 // how often a depot stands on a side road, if one is near
   see: { detail: 330, furnish: 150, loot: 80, forget: 430 },           // metres: silhouette until detail, then doors and machines, then things on shelves
 };
 
@@ -31,29 +32,38 @@ function* planner(seed) {
   for (;;) {
     const N = PACE.nothing; let gap, long = false;
     if (!n) gap = between(r, PACE.first); else if (n === 1) gap = between(r, PACE.depot.first); else { const roll = weighted(r, Object.fromEntries(PACE.gaps.map((g, i) => [i, g[0]]))), g = PACE.gaps[roll]; gap = between(r, [g[1], g[2]]); const may = z > N.after && z - lastNothing >= N.every && had; if (may && r() < N.chance) { gap = between(r, [N.from, N.to]); long = true; } else if (sinceFuel + gap > PACE.fuel.sure) gap = Math.max(PACE.gaps[0][1], PACE.fuel.sure - sinceFuel); }
-    const depot = n === 1 || long || n > 1 && z + gap - lastDepot >= wait, must = !n || !had || long || depot; let fuel = must || r() < PACE.fuel.also; const z1 = calm(z + gap, depot ? 34 : 20), type = depot ? 'depot' : n ? draw(A.BUILDINGS, bag, recent, 5) : (recent.push('filling'), 'filling'); gap = z1 - z; if (!depot) { if (fuel || z1 - free > PACE.fuel.free) { fuel = true; free = z1; } } if (depot) { lastDepot = z1; wait = between(r, PACE.depot.every); }
+    const depot = n === 1 || long || n > 1 && z + gap - lastDepot >= wait, must = !n || !had || long || depot; let fuel = must || r() < PACE.fuel.also, z1 = calm(z + gap, depot ? 34 : 20), type = depot ? 'depot' : n ? draw(A.BUILDINGS, bag, recent, 5) : (recent.push('filling'), 'filling'); gap = z1 - z; let way = null; if (!depot) { if (fuel || z1 - free > PACE.fuel.free) { fuel = true; free = z1; } } if (depot && k > 2 && !long && r() < PACE.side.depot) { way = G.road?.trails?.((z1 - 1.3) * 1000, (z1 + 1.3) * 1000).find(t => (t.z0 + t.z1) / 2000 > z + 1.2) || null; if (way) { z1 = (way.z0 + way.z1) / 2000; gap = z1 - z; } } if (depot) { lastDepot = z1; wait = between(r, PACE.depot.every); }
     if (long) { lastNothing = z; yield event('nothing', z + PACE.warn, { next: Math.round(gap - PACE.warn) }); yield event('ended', z1 - PACE.ended); }
     else for (let e = z + (n ? PACE.events.clear : .3) + r() * .5; e < z1 - PACE.events.clear; e += between(r, PACE.events.gap)) yield event(draw(A.EVENTS, ebag, erecent, 8), calm(e, 12, .12));
-    yield { id: depot ? 'k' + k : 'b' + n, n: depot ? k++ : 0, type, def: depot ? DEPOT : A.BUILDINGS[type], z: z1 * 1000, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind: depot ? 'depot' : 'building', fuel: fuel ? 1 : 0, gap, long }; n++; sinceFuel = fuel ? 0 : sinceFuel + gap; had = fuel; z = z1;
+    yield { id: depot ? 'k' + k : 'b' + n, n: depot ? k++ : 0, type, def: depot ? DEPOT : A.BUILDINGS[type], z: z1 * 1000, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind: depot ? 'depot' : 'building', fuel: fuel ? 1 : 0, gap, long, on: way }; n++; sinceFuel = fuel ? 0 : sinceFuel + gap; had = fuel; z = z1;
   }
 }
 const upto = z => { if (!gen || gen.seed !== G.seed) { gen = planner(G.seed); gen.seed = G.seed; plan.length = 0; } while (!plan.length || plan.at(-1).z < z) plan.push(gen.next().value); return plan; };
-const within = (z0, z1) => upto(z1 + 9000).filter(p => p.z >= z0 && p.z < z1);
+// what stands on the side roads: always something worth the detour in the middle, a few odd things on the way there and back. Made from the seed, one road at a time
+const SIDE = ['pileup', 'satellite', 'picnic', 'bigchair', 'lounge', 'piano', 'tyres', 'queue', 'ladder', 'buried', 'phone', 'vending', 'doorfence'], HOUSES = Object.keys(A.BUILDINGS).filter(k => k !== 'filling' && k !== 'busstop'), sides = [];
+function along(t) {
+  if (t.seed === G.seed && t.spots) return t.spots; t.seed = G.seed; const r = rng(Math.floor(hash(t.z0, G.seed, 5521) * 4294967295)), deps = upto(t.z1 + 9000).filter(p => p.on === t), a = t.z0 + t.R * .8, b = t.z1 - t.R * .8, l = t.spots = []; let m = 0;
+  const add = (kind, type, z, more) => { if (z < a || z > b || deps.some(p => Math.abs(p.z - z) < 85) || l.some(p => Math.abs(p.z - z) < 60)) return; const def = (kind === 'event' ? A.EVENTS : A.BUILDINGS)[type]; l.push({ id: 's' + t.c + '.' + m++, n: 0, type, def, z, side: r() < .5 ? 1 : -1, seed: Math.floor(r() * 1e9), kind, fuel: 0, gap: 0, on: t, ...more }); };
+  for (const q of t.long ? [.3, .72] : [.5]) add('building', pick(r, HOUSES), lerp(a, b, q + (r() - .5) * .08), { fuel: r() < .5 ? 1 : 0, treat: 1, drop: r() < .55 ? 1 : 0 });
+  for (let z = a + r() * 60; z < b; z += 130 + r() * 170) add('event', pick(r, SIDE), z); for (const p of l) sides.push(p); return l;
+}
+const within = (z0, z1) => { const l = upto(z1 + 9000).filter(p => p.z >= z0 && p.z < z1); for (const t of G.road?.trails?.(z0 - 60, z1 + 60) || []) for (const p of along(t)) if (p.z >= z0 && p.z < z1) l.push(p); return l; };
 
 /* ---------- where exactly: on the flattest bit nearby, facing the road ---------- */
 const width = () => G.roadW || 8;
+const wayX = p => p.on ? z => G.road.trailX(p.on, z) : z => G.roadX(z);
 function settle(p) {
-  if (p.yaw !== undefined) return p; const d = p.def, w = width(), X = z => G.roadX(z), H = z => G.height(X(z), z); let best = 1e9, z = p.z; p.home = p.z;
+  if (p.yaw !== undefined) return p; const d = p.def, w = p.on ? 5.4 : width(), X = wayX(p), H = p.on ? z => G.road.trailY(p.on, z) : z => G.height(X(z), z); let best = 1e9, z = p.z; p.home = p.z;
   if (d === DEPOT) { const a = Math.atan2(X(z + 14) - X(z - 14), 28), o = (w / 2 + 14.1) * p.side; p.x = X(z) + Math.cos(a) * o; p.yaw = a; p.y = H(z); p.flat = { x: p.x, z: z - Math.sin(a) * o, r: d.r, y: p.y }; return p; }
   for (const o of [0, 14, -14, 28, -28, 42, -42]) { const q = p.z + o, s = Math.abs(H(q + 14) - H(q - 14)) + Math.abs(H(q + 7) - H(q - 7)) + Math.abs(X(q + 24) + X(q - 24) - 2 * X(q)) * .5 + Math.abs(o) * .004; if (s < best) { best = s; z = q; } }
   const a = Math.atan2(X(z + 6) - X(z - 6), 12), s = p.side, off = d.off; p.road = z; p.x = X(z) + Math.cos(a) * off * s; p.z = z - Math.sin(a) * off * s; p.yaw = a - s * PI / 2; p.y = d.r ? H(z) : G.height(p.x, p.z); p.sin = Math.sin(p.yaw); p.cos = Math.cos(p.yaw);
   if (d.r) { const c = off ? off - w / 2 - d.r + 2 : -5; p.flat = { x: p.x + c * p.sin, z: p.z + c * p.cos, r: d.r, y: p.y }; } return p;
 }
 const world = (p, x, z) => [p.x + x * p.cos + z * p.sin, p.z - x * p.sin + z * p.cos];
-const context = p => ({ off: p.def.off, roadW: width(), flow: p.side, fuel: p.fuel, km: p.z / 1000, next: p.next || 0, sand: G.sand?.(p.z) || undefined, ground: (x, z) => { const [X, Z] = world(p, x, z); return G.height(X, Z) - p.y; }, road: x => { const Z = p.road + x * p.side, X = G.roadX(Z); return (X - p.x) * p.sin + (Z - p.z) * p.cos; } });
+const context = p => ({ off: p.def.off, roadW: p.on ? 5.4 : width(), flow: p.side, fuel: p.fuel, km: p.z / 1000, next: p.next || 0, sand: G.sand?.(p.z) || undefined, ground: (x, z) => { const [X, Z] = world(p, x, z); return G.height(X, Z) - p.y; }, road: x => { const Z = p.road + x * p.side, X = wayX(p)(Z); return (X - p.x) * p.sin + (Z - p.z) * p.cos; } });
 // Level ground belongs to us, not to the chunk that happened to be announced first: what is pushed while a chunk is announced would vanish together with that chunk.
 let announcing = false; const level = (z0, z1) => { const f = G.flat ||= []; for (const p of within(z0, z1)) { settle(p); if (p.flat && !f.includes(p.flat)) { f.push(p.flat); p.lent = announcing; } } };
-function ground() { let lo = 1e12, hi = -1e12; for (const o of G.players.values()) { const z = o.pos.z + G.origin.z; lo = Math.min(lo, z); hi = Math.max(hi, z); } if (lo > hi) return; level(lo - 1500, hi + 2700); const f = G.flat; for (const p of plan) if (p.flat && p.yaw !== undefined) { if (p.lent) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); f.push(p.flat = { ...p.flat }); p.lent = false; } else if (p.z < lo - 2200 || p.z > hi + 4200) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); } } }
+function ground() { let lo = 1e12, hi = -1e12; for (const o of G.players.values()) { const z = o.pos.z + G.origin.z; lo = Math.min(lo, z); hi = Math.max(hi, z); } if (lo > hi) return; level(lo - 1500, hi + 2700); const f = G.flat; for (const l of [plan, sides]) for (const p of l) if (p.flat && p.yaw !== undefined) { if (p.lent) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); f.push(p.flat = { ...p.flat }); p.lent = false; } else if (p.z < lo - 2200 || p.z > hi + 4200) { const i = f.indexOf(p.flat); if (i >= 0) f.splice(i, 1); } } }
 
 /* ---------- loading and unloading ---------- */
 const live = new Map(), doors = new Set(), things = new Set(), v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion(), q2 = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), rec = id => { const s = (G.save ||= {}).places ||= {}; return s[id] ||= {}; }, seen = id => G.save?.places?.[id], out = (id, key) => { const r = rec(id); if (!(r.o ||= []).includes(key)) r.o.push(key); }, isOut = (id, key) => !!seen(id)?.o?.includes(key), back = (id, key) => { const r = seen(id); if (r?.o) r.o = r.o.filter(k => k !== key); };
@@ -119,7 +129,12 @@ function leave(want, p, i) {
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), xyz = v => ({ x: v.x, y: v.y, z: v.z });
 function tight(e) { for (let i = 0; i < e.body.numColliders(); i++) { const c = e.body.collider(i); let bad = false; const at = c.translation(); G.phys.intersectionsWithShape(at, c.rotation(), c.shape, o => { const x = c.contactCollider(o, 0); if (x && x.distance < -.025) { bad = true; return false; } return true; }, undefined, undefined, undefined, e.body, o => !o.isSensor()); if (bad) return true; } for (const f of G.ents.values()) { if (f === e || f.kind !== 'furn' || !f.body || f.p.distanceToSquared(e.p) > 6) continue; for (let i = 0; i < e.body.numColliders(); i++) for (let j = 0; j < f.body.numColliders(); j++) { const x = e.body.collider(i).contactCollider(f.body.collider(j), 0); if (x && x.distance < -.025) return true; } } return false; }
 function fits(e, front) { if (!e.body || e.def.fixed) return; const p0 = e.p.clone(), q0 = e.q.clone(), put = (x, r) => { e.body.setTranslation(xyz(x), true); e.body.setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }, true); G.phys.propagateModifiedBodyPositionsToColliders(); e.p.copy(x); e.q.copy(r); return !tight(e); }; if (put(p0, q0)) return; const up = V(0, .22, 0); if (front) { if (put(front.clone().add(V(0, .4, 0)), q0)) return; } if (put(p0.clone().add(up), q0)) return; if (put(p0, q0.clone().multiply(new T.Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2)))) return; put(front ? front.clone().add(V(0, .9, 0)) : p0, q0); }
-function stock(p) { p.stage = 3; if (!G.host || !G.loot) return; p.b.spots.forEach((d, i) => { const key = 'l' + i; if (isOut(p.id, key)) return; const got = lay(d.table, local(p, d.p), d.seed); for (const e of got) fits(e, d.front && local(p, d.front)); if (got.length) { out(p.id, key); for (const e of got) tag(e, p.id, key); } }); }
+// Cargo somebody left standing in front: every other house has some, the ones on a side road always and often the better kind.
+function freight(p) {
+  const key = 'cargo'; if (!G.cargo?.draw || isOut(p.id, key)) return; const r = rng(p.seed + 4711), odds = p.kind === 'building' ? p.treat ? 1 : .5 : p.on ? .3 : .1; if (r() > odds) return; const q = r(), rich = p.treat ? .4 : .06, id = G.cargo.draw(r, q < rich * .3 ? 2 : q < rich ? 1 : 0), h = G.cargo.GOODS[id].size[1], c = context(p), edge = x => c.road(x) - c.roadW / 2;
+  for (let i = 0; i < 16; i++) { const x = (r() - .5) * Math.min(14, 6 + i), z = edge(x) - 1.6 - r() * 5 - i * .15, u = local(p, [x, 0, z]).clone(); u.y += 1.6; const hit = ray(u, { x: 0, y: -1, z: 0 }, 2.6, LAYER.GROUND); if (!hit || hit.n.y < .95) continue; const e = spawn('cargo_' + id, { pos: [u.x, hit.p.y + h / 2 + .03, u.z], rot: [0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2)] }); G.phys.propagateModifiedBodyPositionsToColliders(); if (tight(e)) { remove(e); continue; } out(p.id, key); tag(e, p.id, key); return; }
+}
+function stock(p) { p.stage = 3; if (!G.host || !G.loot) return; freight(p); p.b.spots.forEach((d, i) => { const key = 'l' + i; if (isOut(p.id, key)) return; const got = lay(d.table, local(p, d.p), d.seed); for (const e of got) fits(e, d.front && local(p, d.front)); if (got.length) { out(p.id, key); for (const e of got) tag(e, p.id, key); } }); }
 // water that somebody let run: into whatever stands under it, or away
 on('tap', (m, o, by) => { const t = m?.state.tank; if (!t || !G.host || fluidTotal(t) < .01) return; let to = null, bd = .75; front(m, 0, .35, .42); for (const e of G.ents.values()) if (e !== m && e.state?.tank && !e.def.fixed && !e.mount) { const d = e.p.distanceTo(front(m, 0, .4, .3)); if (d < bd + (e.def.parts ? 1.6 : 0)) { bd = d; to = e; } } const n = .55 * o * STEP, got = to ? pour(t, to.state.tank, n) || 0 : 0; m.ran = (m.ran || 0) + n; if (got < n * .5) for (const k in t.mix) t.mix[k] *= Math.max(0, 1 - n / fluidTotal(t)); if (m.ran > .3) { m.ran = 0; sfx('glug', m.p, .35, 1.1); if (to && got > 0) touch(to); else emit('splash', front(m, 0, .02, .5), Object.keys(t.mix)[0], .3); keep(m); } });
 const lies = p => { for (const e of p.ents) if (!e.gone && e.state.loose && e.state.k && !e.mount && !e.holder) { q.copy(q2.setFromAxisAngle(UP, -p.yaw)).multiply(e.q); v.copy(e.p).sub(p.root.position).applyAxisAngle(UP, -p.yaw); (((rec(p.id).s ||= {})[e.state.k]) ||= {}).lies = [...v.toArray(), ...q.toArray()].map(x => Math.round(x * 100) / 100); } };
