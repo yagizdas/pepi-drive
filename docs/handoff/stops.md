@@ -41,4 +41,4 @@
 
 ## Live radio (2026-12-25)
 - `LIVE` in src/mods/sound.js: Kral FM at 17 on the dial, Süper FM at 31, JoyTürk at 45, streamed from the stations. Nothing is loaded before somebody tunes in, it stops when they turn away, and a lost stream is called again after 5 s. The invented stations are unchanged. A new one needs https and CORS. Kral FM is HLS: fine in Chrome and Safari, browsers without HLS only hear static there.
-- In your own car the live stations play untouched and in stereo (`near`), from outside through the car like any other sound (`away`). The invented stations keep the small paper speaker.
+- All stations play plain and in stereo wherever you are, only softer (and a little darker) from outside the car: no cone, no panning. Live ones (`box.pure`) also skip the compressor on `master`, so `vol` is applied by hand there. Storms and the aerial only weaken the invented stations. The paper cone (`cone`) is left for the static between stations.
