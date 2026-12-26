@@ -9,7 +9,7 @@ const packed = path.join(__dirname, 'game', 'index.html'), dir = () => path.join
 const whole = b => b.length > 1e6 && b.length < 6e7 && b.subarray(0, 4096).includes('<title>PEPI: Drive') && b.subarray(-64).includes('</html>');      // not a login page of some hotel, and not half a file
 const read = f => { try { return fs.readFileSync(f); } catch { return null; } };
 
-if (process.env.PEPI_DATA) app.setPath('userData', process.env.PEPI_DATA);        // for the tests
+if (process.env.PEPI_DATA) app.setPath('userData', process.env.PEPI_DATA);        // for the tests, like PEPI_NET and PEPI_FROM
 app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');   // whoever hosts keeps the world running behind other windows
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -17,16 +17,23 @@ let win = null, from = '';
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 function old() { const b = read(kept()); if (b && whole(b)) { from = 'kept'; return b; } from = 'packed'; return read(packed); }
-async function newest() {
+// Which version a page is; what the menu shows about the one on its way: { v, at: percent } while it loads, { v, ready } when it is on this computer, null when there is no telling
+const number = b => +(b?.subarray(0, 4096).toString().match(/name="version" content="(\d+)"/)?.[1] || 0); let coming = null, state = null; const report = o => { state = o; win?.webContents.send('game', o); };
+const newest = () => coming ||= fetchPage().then(b => { report({ v: number(b), ready: true }); return b; }, e => { report(state?.ready ? state : null); throw e; }).finally(() => { coming = null; });      // never two downloads of the same thing at once
+async function fetchPage() {
   if (process.env.PEPI_NET === 'off') throw new Error('test');
   const have = read(kept()), t = have && whole(have) ? read(tag())?.toString() : null;
-  const r = await net.fetch(HOME, { bypassCustomProtocolHandlers: true, cache: 'no-store', headers: t ? { 'If-None-Match': t } : {} });
+  const stop = new AbortController(); let quiet = 0; const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 30000); }; alive(); try {      // half a minute without a byte: give up, try again later
+  const r = await net.fetch(process.env.PEPI_FROM || HOME, { bypassCustomProtocolHandlers: true, cache: 'no-store', signal: stop.signal, headers: t ? { 'If-None-Match': t } : {} });
   if (r.status === 304 && have) { from = 'same'; return have; } if (!r.ok) throw new Error('status ' + r.status);
-  const b = Buffer.from(await r.arrayBuffer()); if (!whole(b)) throw new Error('not the game');
+  const size = (have || read(packed))?.length || 16e6, bits = []; let got = 0, v = 0, last = -1;      // how big it is unpacked nobody says beforehand; about as big as the one before
+  for await (const c of r.body) { alive(); bits.push(Buffer.from(c)); got += c.length; v ||= number(bits.length > 1 ? Buffer.concat(bits.slice(0, 4)) : bits[0]); const at = Math.min(99, Math.floor(got / size * 100)); if (v && at > last) { last = at; report({ v, at }); } }
+  const b = Buffer.concat(bits); if (!whole(b)) throw new Error('not the game');
   try { fs.mkdirSync(dir(), { recursive: true }); fs.rmSync(tag(), { force: true }); fs.writeFileSync(kept() + '.new', b); fs.renameSync(kept() + '.new', kept()); if (r.headers.get('etag')) fs.writeFileSync(tag(), r.headers.get('etag')); } catch { /* full disk: it still plays */ }
-  from = 'new'; return b;
+  from = 'new'; return b; } finally { clearTimeout(quiet); }
 }
-// A slow line does not hold up the start: after WAIT the old one is played, and the download goes on for the next time.
+function watch() { newest().then(() => 300000, () => 30000).then(ms => setTimeout(watch, ms)); }      // while the game is open: is there a newer one? With nothing new this costs a few bytes
+// A slow line does not hold up the start: after WAIT the old one is played, and the download goes on, and the menu offers it as soon as it is there.
 async function page() { const n = newest().catch(() => null), first = await Promise.race([n, new Promise(r => setTimeout(r, WAIT, 'late'))]); return first && first !== 'late' ? first : old(); }
 
 const mayLoad = u => { try { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith('/pepi-drive'); } catch { return false; } };
@@ -48,7 +55,7 @@ function make() {
 app.whenReady().then(() => {
   const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
   s.protocol.handle('https', async r => isRadio(r.url) && r.method === 'GET' ? radio(r) : mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing but the game and its radio is ever loaded; meeting friends uses sockets, which do not pass here
-  renew(); make();
+  ipcMain.handle('game', () => state); renew(); make(); setTimeout(watch, 8000);
 });
 // The program itself: a newer one among the releases on GitHub is fetched while you play. The menu says so and offers to restart; else it is put in when you quit. If any of it fails, the old one goes on.
 let fresh = null, updater = null; const tell = o => { fresh = o; win?.webContents.send('update', o); };

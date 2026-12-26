@@ -26,7 +26,7 @@ jobs:
           retention-days: 14
       - name: Collect the site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: mkdir site && cp index.html docs/CREDITS.md site/
+        run: mkdir site && cp index.html docs/CREDITS.md site/ && git rev-list --count HEAD > site/version.txt # open pages ask this small file whether there is a newer version
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
