@@ -12,7 +12,7 @@ const val = v => ({ value: v });
 export const U = {
   uTime: val(0), uTop: val(C('#4a82a8')), uMid: val(C('#9fbccb')), uHor: val(C('#e6c79a')), uGlow: val(C('#000')), uSun: val(V(0, 1, 0)), uMoon: val(V(0, -1, 0)), uDisc: val(1), uNight: val(0),
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
-  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uN: val(null), uTilt: val(0),
+  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
   uOn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
 };
@@ -51,7 +51,9 @@ const POPV = 'varying float vPs;varying vec3 vLp;', POP = `vLp=position;vPs=1e3;
   ap=modelMatrix*ap;vPs=uBeat-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*14.;float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);}
 `, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
-const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uFlash,uNight;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n';
+// Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
+const PUFF = 'float puff(vec2 q,float up,float l){float b=textureLod(uN,q/6.,l).r*.70-(.90-uFair*.52+up);return b<-.30?0.:smoothstep(0.,.20,b+textureLod(uN,q/1.5,l+2.).r*.30);}\n', SHADE = 'if(uShade>.01){float cs=1.-uShade*smoothstep(-.04,.24,textureLod(uN,((vWp.xz+uSun.xz/max(uSun.y,.25)*900.)/900.+uDrift)/6.,3.).r*.70+.15-(.90-uFair*.52));reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}\n';
+const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uFlash,uNight,uFair,uShade;uniform vec2 uDrift;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n' + PUFF;
 const FOG = (mirage = '', stage = '') => `
   #ifdef USE_FOG
   vec3 fd=vWp-cameraPosition;float fl=length(fd);fd/=fl;float ff=smoothstep(uFogD.x,uFogD.y,fl);
@@ -64,7 +66,7 @@ const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', em
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, groundU); const im = inst ? '\n#ifdef USE_INSTANCING\n' + WP('instanceMatrix*') + '\n#else\n' + WP('') + '\n#endif\n' : WP('');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + groundDecl + FOGF + BAND + (inst ? POPV : '') + decl).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <fog_fragment>', FOG(mirage, inst ? POPF(pop) : stage));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + groundDecl + FOGF + BAND + (inst ? POPV : '') + decl).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHADE).replace('#include <fog_fragment>', FOG(mirage, inst ? POPF(pop) : stage));
     if (spec) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength=' + spec + ';'); if (norm) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', norm); if (emis) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', emis);
   }; mat.customProgramCacheKey = () => 'world' + key; return mat;
 };
@@ -149,7 +151,8 @@ export const M = {
 export const popDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); popDepth.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + BAND + POPV).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POP); }; popDepth.customProgramCacheKey = () => 'worlddepth';
 
 /* ---------- the sky: gradient, sun, moon, stars, clouds, far silhouettes ---------- */
-const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,uFarCol,uGround;uniform vec4 uFar;uniform float uTime,uDisc,uNight,uCloud,uFlash,uLin,uSkyOn,uBeat,uHit,uMurk;uniform vec3 uVoid,uLattice,uChalk,uHaze;uniform vec2 uFogD;uniform sampler2D uN;varying vec3 vD;
+const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,uFarCol,uGround;uniform vec4 uFar;uniform float uTime,uDisc,uNight,uCloud,uFlash,uLin,uSkyOn,uBeat,uHit,uMurk,uFair;uniform vec2 uDrift;uniform vec3 uVoid,uLattice,uChalk,uHaze;uniform vec2 uFogD;uniform sampler2D uN;varying vec3 vD;
+  ${PUFF}
   float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float ridge(float a,float row,float f){float n=textureLod(uN,vec2(a*f,row),0.).r*.7+textureLod(uN,vec2(a*f*4.,row+.3),0.).r*.3;float q=floor(n*5.)/5.+smoothstep(.75,1.,fract(n*5.))*.2;float j=1.-abs(n*2.-1.);return mix(mix(n,j,uFar.z),q,uFar.y);}
   void main(){vec3 v=normalize(vD);float y=v.y,h=max(y,0.);
@@ -159,6 +162,11 @@ const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,
     c+=uNight*smoothstep(.0,.4,y)*vec3(.045,.04,.07)*smoothstep(.45,.8,texture2D(uN,vec2(dot(v,vec3(.7,.2,.7))*.5,dot(v,vec3(-.5,.8,.3))*.5)).r)*smoothstep(.45,.0,abs(dot(v,normalize(vec3(-.6,.45,.4)))));
     float md=dot(v,uMoon);if(md>.99){vec3 mt=normalize(cross(vec3(0.,1.,0.),uMoon)),mb=cross(uMoon,mt);vec2 q=vec2(dot(v,mt),dot(v,mb))/.036;float r=length(q);float dk=smoothstep(.45,.62,texture2D(uN,q*.13+.4).r);float lit=smoothstep(-.25,.35,q.x*.55+sqrt(max(0.,1.-r*r))*.8);c=mix(c,vec3(.96,.95,.88)*(1.-.28*dk)*(.12+.88*lit),smoothstep(1.,.93,r)*uNight);}c+=uNight*vec3(.16,.19,.26)*pow(max(md,0.),90.);
     c+=uGlow*pow(sd,6.);c+=uDisc*(vec3(1.,.93,.78)*smoothstep(.99955,.9998,sd)*1.4+vec3(.5,.4,.25)*pow(sd,260.));
+    if(uFair>.01&&y>.0){float hz=smoothstep(.012,.13,y);vec2 a=v.xz/(h+.07),o=cameraPosition.xz/900.+uDrift,sx=uSun.xz/max(length(uSun.xz),.01);
+      vec2 w=a*.55+uTime*vec2(.002,.0008);float ci=smoothstep(.50,.95,texture2D(uN,vec2(dot(w,vec2(.8,.6))*.035,dot(w,vec2(-.6,.8))*.15)).r*.75+texture2D(uN,w*.21).r*.3)*smoothstep(.02,.25,y);c=mix(c,uCloudLit+uGlow*pow(sd,4.)*.5,ci*.42);       // high thin streaks
+      float left=1.,tk=min(.22,.62/length(a)),jit=h21(mod(gl_FragCoord.xy,97.))-.5,l=max(0.,log2(.11/pow(h+.07,1.5)));vec3 sum=vec3(0.);for(int i=0;i<6;i++){float t=max(0.,(float(i)+jit)*.19);vec2 g=a*(1.+t*tk)+o;float d=puff(g,t*t*.16,l);if(d<.004)continue;if(left<.06)break;       // six slices, flat dark bottom first, round lit top last; the jitter turns their edges into grain
+        float li=clamp(.25+.75*t+(d-puff(g+sx*.16,t*t*.16,l+1.))*.55,0.,1.);vec3 k=mix(uCloudDark,uCloudLit,li)+uGlow*pow(sd,4.)*(1.-d*.6)*.9;sum+=left*d*.56*k;left*=1.-d*.56;}
+      c=mix(c,sum+c*left,hz);}
     vec2 q=v.xz/(h+.13);float n=texture2D(uN,q*.031+vec2(uTime*.0011,uTime*.0004)).r*.62+texture2D(uN,q*.11+vec2(uTime*.0019,0.)).r*.38;
     float cl=smoothstep(.86-uCloud*.8,1.12-uCloud*.72,n)*smoothstep(.015,.16,h);vec3 cc=mix(uCloudLit,uCloudDark,smoothstep(.45,1.,n*.6+uCloud*.45));cc+=uGlow*pow(sd,3.)*.8;cc+=uFlash*vec3(.55,.6,.8)*smoothstep(.3,.7,texture2D(uN,q*.05+.3).r);c=mix(c,cc,cl*.92);
     c+=uFlash*.12*vec3(.8,.85,1.);
@@ -180,16 +188,24 @@ export function makeSky() {
 }
 
 /* ---------- weather you can see coming: a curtain around the horizon ---------- */
-export function makeFront() {
-  const g = new T.CylinderGeometry(1, 1, 1, 64, 1, true, -1.25, 2.5).translate(0, .5, 0), u = { ...U, uA: val(0), uCol: val(C('#a87a4a')), uKind: val(new T.Vector4()), uD: val(1000) };      // uKind: billow, shafts, flicker, seed
-  const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, fog: false, toneMapped: false, uniforms: u, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float uA,uTime,uD,uFlash;uniform vec3 uCol,uHor;uniform vec4 uKind;uniform sampler2D uN;varying vec2 vU;
-    void main(){float x=vU.x*2.5,y=vU.y;float e=smoothstep(0.,.22,vU.x)*smoothstep(1.,.78,vU.x);
-      float n=texture2D(uN,vec2(x*.55+uKind.w,y*.42-uTime*.007*uKind.x)).r,m=texture2D(uN,vec2(x*1.9-uTime*.004,y*1.3-uTime*.018*uKind.x)).r;
-      float top=.55+.42*texture2D(uN,vec2(x*.33+uKind.w,.5)).r;float bil=smoothstep(top+.12,top-.28,y+(m-.5)*.34+(n-.5)*.3);
-      float sh=texture2D(uN,vec2(x*3.3+y*.35-uTime*.002,.13)).r*.6+texture2D(uN,vec2(x*9.+y*.8,.71)).g*.4;float rn=smoothstep(.25,.7,sh)*smoothstep(1.,.55,y)*.8+smoothstep(.45,.85,y+(m-.5)*.3)*smoothstep(1.,.8,y+(n-.5)*.25);
-      float a=mix(bil,rn,uKind.y);vec3 c=uCol*(.62+.75*mix(m,n,.5))*(1.-.25*y*uKind.y);c+=uCol*.35*uKind.x*smoothstep(.5,.8,m)*y;c+=uKind.z*uFlash*vec3(.8,.85,1.)*smoothstep(.35,.7,n);
-      float far=smoothstep(350.,1500.,uD);c=mix(c,uHor,far*.38);gl_FragColor=vec4(c,a*e*uA*(1.-far*.25));}` })); m.frustumCulled = false; m.renderOrder = 5; m.userData.ghost = true; m.visible = false; return m;
+export function makeFront() {                                              // measured in metres, so it grows the way a real one does while it comes closer. Its foot melts into the haze, its top into the clouds
+  const g = new T.CylinderGeometry(1, 1, 1, 64, 1, true, -1.5, 3).translate(0, .5, 0), u = { ...U, uA: val(0), uCol: val(C('#a87a4a')), uKind: val(new T.Vector4()), uD: val(1000), uH: val(230), uFoot: val(0) };      // uKind: billow, shafts, flicker, seed. uH: how high the clouds hang. uFoot: where the ground is
+  const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, fog: false, toneMapped: false, uniforms: u, vertexShader: 'varying vec2 vU;varying vec3 vP;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float uA,uTime,uD,uFlash,uH,uFoot;uniform vec3 uCol,uHor,uGlow,uSun,uCloudLit;uniform vec4 uKind;uniform sampler2D uN;varying vec2 vU;varying vec3 vP;
+    void main(){float hm=vP.y-uFoot,y=hm/uH;vec2 p=vec2((vU.x-.5)*3.*uD,hm)/(.32+.68*uD/1500.);p.x+=uKind.w*900.;
+      float n=texture2D(uN,vec2(p.x+uTime*3.,p.y*1.5-uTime*2.*uKind.x)/1500.).r,m=texture2D(uN,vec2(p.x-uTime*4.,p.y*1.4-uTime*7.*uKind.x)/420.).r,b=n*.65+m*.35;
+      float e=smoothstep(0.,.30,vU.x+(n-.5)*.16)*smoothstep(1.,.70,vU.x+(n-.5)*.16);
+      // dust: a wall that rolls, thick at the foot and torn at the top
+      float wall=smoothstep(1.55,.75,y-(b-.5)*1.7),roll=smoothstep(.25,.8,m*.6+n*.4);
+      // rain: a dark ceiling, and wide soft veils that hang out of it, a little slanted
+      float x=p.x+p.y*.22,veil=texture2D(uN,vec2(x/1300.,.37+p.y/9000.)).r*.62+texture2D(uN,vec2(x/330.,.11+p.y/5000.)).r*.38,fine=texture2D(uN,vec2(x/210.,p.y/2600.)).g;
+      float roof=smoothstep(.55,1.15,y+(b-.5)*.9)*smoothstep(2.9,1.3,y-(b-.5)*2.2),rain=(.34+.66*smoothstep(.25,.72,veil))*(.90+.10*fine)*smoothstep(1.35,.9,y);
+      float a=mix(wall*.96,max(roof*.94,rain*.86),uKind.y);
+      vec3 d=(vP-cameraPosition);float sd=max(dot(normalize(d),uSun),0.);vec3 haze=uHor+uGlow*pow(sd,6.);
+      vec3 c=uCol*mix(.80+.42*roll+.18*y,.86+.30*(b-.4),uKind.y);c=mix(c,uCloudLit,smoothstep(1.2,2.6,y+(b-.5)*1.6)*.7*uKind.y);
+      c+=uKind.z*uFlash*vec3(.8,.85,1.)*smoothstep(.35,.7,n);
+      float far=smoothstep(150.,1500.,uD);c=mix(c,haze,clamp(far*.40+smoothstep(.50,.0,y)*mix(.28,.42,far),0.,.92));
+      gl_FragColor=vec4(c,a*e*uA*smoothstep(-2.,mix(9.,30.,far),hm));}` })); m.frustumCulled = false; m.renderOrder = 5; m.userData.ghost = true; m.visible = false; return m;
 }
 /* ---------- things that fall or blow: one mesh for drops and flakes, one for dust and mist ---------- */
 export function makeFall(max, soft) {

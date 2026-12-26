@@ -13,3 +13,9 @@
 - *Tried, no gain on the M4, taken out*: skipping photo reads of near-zero weight, skipping the sand under the asphalt, drawing the ground last, a smaller format for the contact shadows, corner sharing for car parts (1 %). Glass drawn once instead of twice gains .1 ms of processor time but changes a few pixels.
 - *What is left while driving*: ground about a third, the two last passes a fifth, windows an eighth, receiving shadows an eighth.
 - *Measuring*: `test/places/bench.js` (one scene at a time, nothing else running). Single runs differ by 10 % because the chip changes its clock; compare two versions inside one page, in turns, and look at the ratio.
+
+## Clouds and weather far away (26 December 2026)
+- **Clouds** (`puff` in `src/art/nature.js`): one map of fair weather clouds 900 m up. The sky draws it in six slices (dark flat bottom, lit round top); everything lit by the sun gets its moving shade from the same map (`SHADE`; cars and people do not). `uDrift` starts over every 6 units, so anything that uses it must repeat after 6. How many there are changes every few minutes, from the clock and the seed: the same for everybody.
+- **Before weather arrives** the sky closes slowly (`coming` in `weather()`), the light goes down with it and the fair clouds get fewer.
+- **The front** (`makeFront`): everything in it is measured in metres, so it grows while it comes closer. The foot fades into the haze, the top into clouds. No thin stripes: rain far away is a soft veil.
+- **Cost**: about 0.4 ms a frame at 1200 lines on the Mac it was made on. Reading the noise with `textureLod` instead of `texture2D` is what made it cheap (it was 1.5 ms).
