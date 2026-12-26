@@ -47,7 +47,7 @@ const apply = (s, t) => { for (const [i, v] of parse(t)) out(s, i, v); };
 function look(f) {                                                     // the very geometry that stood there, seen from the middle of the fragment
   const l = f.geo?.(); if (!l?.length) return null; const g = new T.Group(), i = new T.Group(); q.copy(f.q).invert(); i.quaternion.copy(q); i.position.copy(f.p).negate().applyQuaternion(q); for (const [geo, mat, sh = true] of l) { const m = new T.Mesh(geo, mat); m.castShadow = sh; m.receiveShadow = true; i.add(m); } g.add(i); return g;
 }
-const glassy = new T.MeshStandardMaterial({ color: '#cfe6e2', transparent: true, opacity: .5, roughness: .1, side: T.DoubleSide, depthWrite: false });
+const glassy = new T.MeshStandardMaterial({ forceSinglePass: true, color: '#cfe6e2', transparent: true, opacity: .5, roughness: .1, side: T.DoubleSide, depthWrite: false });
 const plank = (w, h, d, c, ci, jag, seed) => { const k = kit(), col = new T.Color(c || '#8d6440'), t = .8 + hash(seed, 3) * .35; col.multiplyScalar(t); const inn = ci ? new T.Color(ci).multiplyScalar(t) : col.clone().multiplyScalar(.8), raw = new T.Color('#c39a68'); const dir = d <= w ? 2 : 0;
   k.box(w, h, d, (p, m) => (dir ? m.z : m.x) < -.5 ? inn : Math.abs(m.y) > .5 ? raw : col); if (jag) for (const s of jag === 2 ? [1, -1] : [jag > 0 ? 1 : -1]) for (let i = 0; i < 3; i++) { const l = .06 + hash(seed, i, s) * .16; k.box(w * .28, l, d * .7, raw, (i - 1) * w * .32, s * (h / 2 + l / 2 - .01), 0, 0, 0, (hash(seed, i, 7) - .5) * .3); } return k.mesh('matte'); };
 const rub = define('rubble', { mass: 8, nosave: true, tags: ['junk'], feel: 260, drag: .08, spin: .5, ccd: true, state: { s: '', i: -1, w: .3, h: 1, d: .05, c: 0, ci: 0, kg: 5, k: 'wood', j: 0 },

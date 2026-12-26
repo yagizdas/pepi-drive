@@ -110,7 +110,7 @@ function pick(p, e, any) {
   const i = aim >= 0 ? aim : any ? near : -1; return i < 0 ? null : [e, i];
 }
 
-// Actions: def.actions(e, player, held) => [{ id, key: 'KeyE', icon: 'hand', hold: seconds }]; carried out by def.act on the host.
+// Actions: def.actions(e, player, held) => [{ id, key: 'KeyE', icon: 'hand', hold: seconds, tap: { id } }]; carried out by def.act on the host.
 let holding = null;
 function hands(p) {
   const L = p.look, held = get(p.held), list = []; const add = (e, src) => { for (const a of src || []) if (!list.some(b => b.key === (a.key || 'KeyE'))) list.push({ key: 'KeyE', ...a, e }); };
@@ -119,7 +119,7 @@ function hands(p) {
   for (const f of G.handy || []) f(p, L, held, list);                                            // pockets, boots, fists: [{ key, icon, text, run or e + id }]
   const full = G.shoulder?.(p, L); if (full) list.splice(0, 99, ...full);                       // somebody lies over your shoulder: no hands for anything else
   const fire = a => { if (a.id === 'sit') { if (G.host) sit(p, a.e, a.arg); else emit('ask', { e: a.e.id, id: 'sit', arg: a.arg }); } else if (a.run) a.run(); else act(a.e, a.id, a.arg); };
-  let bar = 0; for (const a of list) { if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) holding = null; } else if (input.pressed(a.key)) fire(a); }
+  let bar = 0; for (const a of list) { if (a.shown) continue; if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) { const t = a.tap && !holding.done && G.time - holding.t < .3; holding = null; if (t) fire({ e: a.e, ...a.tap }); } } else if (input.pressed(a.key)) fire(a); }      // tap: what the same key does when it is let go at once
   const lmb = list.some(a => a.key === 'Mouse0'), rmb = list.some(a => a.key === 'Mouse2');
   if (full) return G.hud.hint(list, bar, false);
   if (p.held) { if (input.pressed('Mouse2') && !rmb) G.host ? drop(p, 14) : emit('ask', { id: 'throw' }); else if (input.pressed('KeyG') && !held?.def.melee || (input.pressed('Mouse0') && !lmb && !held?.def.uses)) G.host ? drop(p) : emit('ask', { id: 'drop' }); }

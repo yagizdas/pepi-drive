@@ -23,10 +23,10 @@ define('roulette', { ...fixed, model: () => A.roulette(), shape: [box(3.2, .85, 
     for (const k in u.pads) { const hot = !on && s.n && !s.go && A.POCKETS[s.r] === k; u.pads[k].position.y = .872 + (hot && G.time * 3 % 1 < .5 ? .004 : 0); }
   } });
 
-/* ---------- the ambulance by the road: the van itself, and in it a stretcher that works twice for nothing ---------- */
-define('rescuevan', { ...fixed, model: () => A.ambulance(), shape: () => A.vanShape(), state: { left: 2 },
+/* ---------- the ambulance by the road: the van itself, and in it a stretcher that works once, for nothing ---------- */
+define('rescuevan', { ...fixed, model: () => A.ambulance(), shape: () => A.vanShape(), state: { left: 1 },
   spawned(e) { if (G.host) e.later = true; }, removed(e) { const b = e.bed; if (b && !b.gone) remove(b); },
-  step(e) { if (e.later) { e.later = false; const [x, z] = A.VAN.bed, b = e.bed = spawn('medbed', { pos: at(e, x, A.VAN.floor, z).toArray(), rot: e.q.toArray(), state: { left: e.state.left } }); b.nosave = true; b.mesh.userData.absZ = e.mesh.userData.absZ; } if (e.bed && !e.bed.gone && e.bed.state.left !== e.state.left) { e.state.left = e.bed.state.left; touch(e); } }, view() {} });
+  step(e) { if (e.later) { e.later = false; const [x, z] = A.VAN.bed, b = e.bed = spawn('medbed', { pos: at(e, x, A.VAN.floor, z).toArray(), rot: e.q.toArray(), state: { left: Math.min(1, e.state.left) } }); b.nosave = true; b.mesh.userData.absZ = e.mesh.userData.absZ; } if (e.bed && !e.bed.gone && e.bed.state.left !== e.state.left) { e.state.left = e.bed.state.left; touch(e); } }, view() {} });
 
 /* ---------- whole again: the car that stands in the bay ---------- */
 export const FIX = 35; const cars = new Set(); on('spawn', e => { if (e.def.parts) cars.add(e); }); on('remove', e => cars.delete(e));

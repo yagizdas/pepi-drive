@@ -45,7 +45,7 @@
 
 ## Ambulance and shop (user, 2026-12-26)
 - **Ambulance**: `VAN` in art/robots.js holds its measures; the drawing (`ambulance`) and its walls (`vanWalls`) both use them. It is a hollow box with a floor and a step, one walks in at the back. The serum machine stands beside the open back, not in the doorway.
-- `medbed` (cargo.js) is the stretcher inside: heals to 100 for 4, or wakes a dead friend for 12 (`CARE`), wherever the body was left. `G.death.raise(p, at, foot, yaw)` lays the body on it, then stands it on the free floor, with full health. Cheaper than the serum (20), which can be taken along.
+- `medbed` (cargo.js) is the stretcher inside: heals to 100 for 4, or wakes a dead friend for 12 (`CARE`), wherever the body was left. `G.death.raise(p, at, foot, yaw)` lays the body on it, then stands it on the free floor, with full health. Cheaper than the serum (20), which can be taken along. **Every stretcher works once** (user, 26 December 2026), then it gives way: `state.broken` holds the seconds until it collapses, `userData.collapse` in `robots.js` draws it; saved with the place.
 - **Shop**: the machine used to keep one in six things until somebody hit it, which looked like a bug and is gone; a thing still stuck in an older trip comes out by itself. `clearOf` measures what is sold and sets it down in front of the machine whatever its size, and two things bought quickly both come (`e.out`).
 - Pace: the user found the car between depots 2 and 3 fast and called the pacing good. Leave `from`, loot and the machine's 45 km/h as they are.
 - Checks: `sh test/places/run.sh test/cargo/ambulance.js <out>`, `sh test/places/run.sh test/cargo/shopout.js <out>`.

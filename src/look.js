@@ -109,6 +109,8 @@ let rt = null, at = null, quad, touch, grit, qs, qc, u;
 let edge = 2;                                                                    // how often edges are sampled: 4 costs 5 ms a picture on an M4, 2 next to nothing
 export function sizeFor(renderer, h, lines = 1200) { edge = lines > 1200 ? 4 : 2; renderer.setPixelRatio(Math.min(devicePixelRatio, lines / h)); }                  // lines: how many the picture is drawn with (menu: Picture); the screen stretches it to fit
 const sz = new T.Vector2();
+// What f prepares is meant for the big picture: shaders depend on what they are drawn into.
+export function asPicture(r, f) { if (GRIT && !rt) return false; const w = r.getRenderTarget(); if (GRIT) r.setRenderTarget(rt); try { f(); } finally { r.setRenderTarget(w); } return true; }
 export function present(r, scene, camera) {
   if (!GRIT) return r.render(scene, camera); r.getDrawingBufferSize(sz);
   if (!rt) { u = { tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 }, uHush: hush }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }

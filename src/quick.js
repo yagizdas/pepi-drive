@@ -1,6 +1,10 @@
 // Speed only: nothing in here may change a picture or a result.
 import * as T from 'three';
 
+/* ---------- a colour written as text is read once, not for every corner that wears it ---------- */
+const words = new Map(), read = T.Color.prototype.setStyle;
+T.Color.prototype.setStyle = function (s, space) { if (space !== undefined && space !== T.SRGBColorSpace) return read.call(this, s, space); let c = words.get(s); if (!c) { read.call(this, s, space); if (words.size > 6000) words.clear(); words.set(s, [this.r, this.g, this.b]); return this; } this.r = c[0]; this.g = c[1]; this.b = c[2]; return this; };
+
 /* ---------- aiming: the eye's ray is tested against whole cars every frame. Boxes around every few triangles leave out those it cannot touch ---------- */
 const RUN = 24, known = new WeakMap(), slow = T.Mesh.prototype._computeIntersections;
 function boxes(g, pos, idx) {

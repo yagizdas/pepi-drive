@@ -2,16 +2,17 @@
 //   SIZE[name] => [w, h, d]     origin in the middle of the foot
 //   put(group, name, matrices, room)     as many of them as there are matrices, in one mesh, moved into place for good. room: { open, base } the daylight of the building it stands in (art/buildings.js), or nothing outside. Returns a way to forget it
 //   DAY                         the piece of shader both use: only doors, windows and lamps light a room
+import { G } from '../core.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import data from './models.json';
 
 export const SIZE = Object.fromEntries(Object.entries(data).map(([k, d]) => [k, d.size])), DAY = `#include <lights_fragment_end>
       { float day=uBase; for(int i=0;i<8;i++){vec3 q=vPl-uOpen[i].xyz;day+=uOpen[i].w/(2.4+dot(q,q)*1.5);} day=min(day,1.); reflectedLight.indirectDiffuse*=day; reflectedLight.indirectSpecular*=day; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.86,.68)*max(0.,uBase-.035)*.9; }`;
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), cache = {};
+const bytes = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i); return a; }, scaled = (l, k) => { const a = new Float32Array(l.length); for (let i = 0; i < a.length; i++) a[i] = l[i] * k; return a; }, cache = {};
 async function picture(b64) { const b = await createImageBitmap(new Blob([bytes(b64)], { type: 'image/webp' }), { colorSpaceConversion: 'none' }), t = new T.Texture(b); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; return t; }
 async function part(p, q) {
-  const raw = await new Response(new Blob([bytes(p.d)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), n = p.n; let o = 0; const take = (A, k) => { const a = new A(raw.slice(o, o + k * A.BYTES_PER_ELEMENT)); o += k * A.BYTES_PER_ELEMENT; return a; }, U = take(Float32Array, n * 2), X = take(Uint16Array, p.i), P = Float32Array.from(take(Int16Array, n * 3), v => v * q), N = Float32Array.from(take(Int8Array, n * 3), v => v / 127);
+  const raw = await new Response(new Blob([bytes(p.d)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), n = p.n; let o = 0; const take = (A, k) => { const a = new A(raw.slice(o, o + k * A.BYTES_PER_ELEMENT)); o += k * A.BYTES_PER_ELEMENT; return a; }, U = take(Float32Array, n * 2), X = take(Uint16Array, p.i), P = scaled(take(Int16Array, n * 3), q), N = scaled(take(Int8Array, n * 3), 1 / 127);
   const g = new T.BufferGeometry(); for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new T.BufferAttribute(a, s)); g.setIndex(new T.BufferAttribute(X, 1)); return { g, map: p.tex ? await picture(p.tex) : null, glass: p.glass };
 }
 export const load = name => cache[name] ||= Promise.all(data[name].parts.map(p => part(p, data[name].q)));
@@ -20,5 +21,5 @@ function paint(p, room) {
   m.onBeforeCompile = s => { s.uniforms.uOpen = room.open; s.uniforms.uBase = room.base; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uOpen[8];uniform float uBase;varying vec3 vPl;').replace('#include <lights_fragment_end>', DAY); }; m.customProgramCacheKey = () => 'modelIn'; return m;
 }
 export function put(group, name, at, room) {
-  let gone = false; const junk = []; load(name).then(l => { if (gone) return; for (const p of l) { const g = mergeGeometries(at.map(x => p.g.clone().applyMatrix4(x))), m = paint(p, room), o = new T.Mesh(g, m); o.castShadow = !p.glass; o.receiveShadow = true; o.matrixAutoUpdate = false; group.add(o); junk.push(g, m); } }).catch(e => console.error('[model]', name, e)); return () => { gone = true; for (const j of junk) j.dispose(); };
+  let gone = false; const junk = []; load(name).then(l => { if (gone) return; for (const p of l) { const g = mergeGeometries(at.map(x => p.g.clone().applyMatrix4(x))), m = paint(p, room), o = new T.Mesh(g, m); o.castShadow = !p.glass; o.receiveShadow = true; o.matrixAutoUpdate = false; group.add(o); G.newcomer?.(o); junk.push(g, m); } }).catch(e => console.error('[model]', name, e)); return () => { gone = true; for (const j of junk) j.dispose(); };
 }

@@ -56,7 +56,8 @@ place('garage', { skin: 'tin', r: 20, off: 21 }, b => {
 place('clinic', { r: 16, off: 18 }, b => {
   const W = 13.4, D = 8.2, zf = -3, zc = zf - D / 2, H = 3.1, g = '#4f8f73', w = '#e4e0d2'; apron(b, 18, zf, '#55514d'); b.base = .34;
   b.room({ z: zc, w: W, d: D, h: H, c: w, ci: '#c9d3c6', fl: '#b9c0b4', fl2: '#8fa598', cl: '#d5d6cb', top: '#6b716c', lip: .5, lipC: g, holes: { f: [{ x: -1.1, w: 1.1, h: 2.3, door: 'glass', c: g }, { x: -4.2, w: 2.6, h: 1.4, y: .95, glass: true }, { x: 3.4, w: 4.2, h: 1.2, y: 1.15, glass: true }], r: [{ x: -.5, w: 2, h: 1, y: 1.3, glass: true }], b: [{ x: -5.5, door: 'metal', c: g }] } });
-  b.box(W + .04, .34, .03, g, 0, F + .5, zf + .01); b.block(2.8, .16, 1.7, g, -1.1, F + 2.6, zf + .85, { big: true }); for (const s of [-1, 1]) b.block(.1, 2.7, .1, w, -1.1 + s * 1.25, 0, zf + 1.6);
+  for (const [l, r] of [[-W / 2 - .02, -1.1 - .64], [-1.1 + .64, W / 2 + .02]]) b.box(r - l, .34, .03, g, (l + r) / 2, F + .5, zf + .01);      // the band leaves the door free
+   b.block(2.8, .16, 1.7, g, -1.1, F + 2.6, zf + .85, { big: true }); for (const s of [-1, 1]) b.block(.1, 2.7, .1, w, -1.1 + s * 1.25, 0, zf + 1.6);
   b.sign('HOSPITAL', 4.6, .92, 2.6, F + H + .5, zf + .32, { bg: g, fg: '#f4f1e4', lit: true, board: w }); cross(b, -1.1, F + H + .42, zf + .42, 1.15, '#ff6b5a'); mast(b, 8, 6.2, 5.2, (q, W, H) => { q.fillStyle = '#f1eee0'; q.fillRect(0, 0, W, H); q.fillStyle = '#c4342b'; q.fillRect(W * .41, H * .12, W * .18, H * .76); q.fillRect(W * .12, H * .41, W * .76, H * .18); }, 1.7, 1.7, { box: g, lit: true });
   b.lamp(8, 5.4, 5, { mode: 'dusk', color: '#ffe9d6', power: 22, far: 15 }); b.lamp(-1.1, F + 2.4, zf + 1, { mode: 'dusk', color: '#eaffea', power: 18, far: 11 }); b.lamp(3.6, F + 2.7, zc - .4, { color: '#f1fff0', power: 28, far: 11 }); b.lamp(-3.6, F + 2.7, zc, { color: '#f6fff0', power: 20, far: 10 });
   b.in(() => {

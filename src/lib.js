@@ -21,7 +21,7 @@ const std = o => new T.MeshStandardMaterial({ vertexColors: true, ...o });
 export const MAT = {
   matte: std({ roughness: .92, metalness: 0 }), skin: std({ roughness: .62, metalness: 0 }), paint: std({ roughness: .38, metalness: .25 }), metal: std({ roughness: .45, metalness: .75 }), enamel: std({ roughness: .5, metalness: .15 }),
   rubber: std({ roughness: .98, metalness: 0 }), flat: std({ roughness: .9, metalness: 0, flatShading: true }),
-  glass: std({ roughness: .08, metalness: .1, transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide }),
+  glass: std({ roughness: .08, metalness: .1, transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }),      // one pass: with two, three.js sets the material up anew for every pane, every picture
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 };
 
@@ -31,10 +31,16 @@ for (const k in MAT) dress(MAT[k], k);
    const k = kit(); k.box(1,.2,.5,'#c33', 0,.1,0); k.cyl(.1,.1,.4,'#222', ...); const mesh = k.mesh('paint');
    Every call: sizes, colour (string or (point, normal) => colour), x, y, z, rx, ry, rz. Metres, y up, +z forward. */
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color(), _n = new T.Vector3();
-export function dye(g, c) {
-  if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); if (!g.attributes.normal) g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3), fn = typeof c === 'function'; if (!fn) _c.set(c);
-  for (let i = 0; i < p.count; i++) { if (fn) _c.set(c(_p.fromBufferAttribute(p, i), _n.fromBufferAttribute(n, i))); _c.toArray(a, i * 3); }
+export function dye(g, c) {                                           // the busiest function while a place is being built: plain loops, and every corner is asked once, in the old order
+  const ix = g.index?.array, P = g.attributes.position.array; if (!g.attributes.normal && !ix) g.computeVertexNormals(); const N = g.attributes.normal?.array;
+  if (g.attributes.position.itemSize !== 3 || g.attributes.position.isInterleavedBufferAttribute || !N || Object.keys(g.attributes).some(k => k !== 'position' && k !== 'normal' && k !== 'uv')) { if (ix) g = g.toNonIndexed(); g.deleteAttribute('uv'); if (!g.attributes.normal) g.computeVertexNormals(); return paint(g, g.attributes.position.array, g.attributes.normal.array, c); }
+  if (!ix) { g.deleteAttribute('uv'); return paint(g, P, N, c); }
+  const n = ix.length, p = new Float32Array(n * 3), q = new Float32Array(n * 3); for (let i = 0, o = 0; i < n; i++, o += 3) { const k = ix[i] * 3; p[o] = P[k]; p[o + 1] = P[k + 1]; p[o + 2] = P[k + 2]; q[o] = N[k]; q[o + 1] = N[k + 1]; q[o + 2] = N[k + 2]; }
+  const f = new T.BufferGeometry(); f.setAttribute('position', new T.BufferAttribute(p, 3)); f.setAttribute('normal', new T.BufferAttribute(q, 3)); return paint(f, p, q, c);
+}
+function paint(g, P, N, c) {
+  const a = new Float32Array(P.length); if (typeof c !== 'function') { _c.set(c); const { r, g: h, b } = _c; for (let i = 0; i < a.length; i += 3) { a[i] = r; a[i + 1] = h; a[i + 2] = b; } }
+  else for (let i = 0; i < a.length; i += 3) { _p.set(P[i], P[i + 1], P[i + 2]); _n.set(N[i], N[i + 1], N[i + 2]); _c.set(c(_p, _n)); a[i] = _c.r; a[i + 1] = _c.g; a[i + 2] = _c.b; }
   g.setAttribute('color', new T.BufferAttribute(a, 3)); return g;
 }
 export function kit() {

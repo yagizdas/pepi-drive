@@ -492,13 +492,15 @@ on('splash', (p, kind, l) => { if (mine || !G.host || !p || !(l > 0) || !LIQUID[
 
 /* ================= spawning a whole car ================= */
 // G.spawnCar('pip', { pos: [x, y, z], yaw, paint, wear 0..1, missing: ['doorL'], parts: { engine: 'engineQuartet' }, fuel: litres | {mix}, oil, cool, charge, state })
-G.spawnCar = (body, o = {}) => {
+G.spawnCar = (body, o) => { const l = G.buildCar(body, o); let r; do r = l.next(); while (!r.done); return r.value; };
+// The same a part at a time (slow: true), for a car that comes into being far away. Until it is whole it hangs still.
+G.buildCar = function* (body, o = {}) {
   const c = CARS[body], r = o.rng || rand, w = o.wear ?? .2, paint = o.paint || c.paint, q = q1.setFromAxisAngle(Y, o.yaw || 0).toArray(), [x, y, z] = o.pos || [0, 0, 0], E = ENGINES[o.parts?.engine === undefined ? c.engine.stock : o.parts.engine], kind = E ? Object.keys(E.fuel).sort((a, b) => E.fuel[b] - E.fuel[a])[0] : 'petrol', mixOf = (v, k) => typeof v === 'object' && v ? { ...v } : v > 0 ? { [k]: v } : {};
   const fuel = mixOf(o.fuel ?? c.tank * .4, kind); if (E?.premix && typeof o.fuel !== 'object' && fuel.petrol) { fuel.oilThin = fuel.petrol * E.premix * 1.3; }
-  const e = spawn('car', { pos: [x, y + .04, z], rot: q, state: { body, paint, tank: { cap: c.tank, mix: fuel }, oil: { cap: c.oil, mix: E?.oil ? mixOf(o.oil ?? E.oilCap * (.95 - w * .4), E.oil) : {} }, cool: { cap: c.cool, mix: mixOf(o.cool ?? { coolant: c.cool * (.95 - w * .4) / 2, water: c.cool * (.95 - w * .4) / 2 }, 'coolant') }, dirt: clamp(.05 + w * .8), rust: clamp(w * .7), temp: G.weather?.temp ?? 20, habits: dealHabits(r), ...o.state } });
+  const e = spawn('car', { pos: [x, y + .04, z], rot: q, state: { body, paint, tank: { cap: c.tank, mix: fuel }, oil: { cap: c.oil, mix: E?.oil ? mixOf(o.oil ?? E.oilCap * (.95 - w * .4), E.oil) : {} }, cool: { cap: c.cool, mix: mixOf(o.cool ?? { coolant: c.cool * (.95 - w * .4) / 2, water: c.cool * (.95 - w * .4) / 2 }, 'coolant') }, dirt: clamp(.05 + w * .8), rust: clamp(w * .7), temp: G.weather?.temp ?? 20, habits: dealHabits(r), ...o.state } }); if (o.slow) e.body?.setEnabled(false); yield;
   for (const s in c.slots) { const S = c.slots[s]; if (o.missing?.includes(s) || S.fits === 'roofload' || S.fits === 'bedload') continue; let k = o.parts?.[s]; if (k === null) continue; k ??= s === 'engine' ? c.engine.stock : s === 'battery' ? c.stockBattery : s === 'gearbox' ? c.box : s.startsWith('wheel') ? c.wheel : S.fits; if (!G.defs[k]) continue;
     const odd = PANEL[k] && r() < w * .22, st = { hp: clamp(1 - w * (.2 + r() * .5), .1, 1), dirt: clamp(w * .8), rust: clamp(w * (.4 + r() * .6)), ...(PANEL[k] ? { body, slot: s, paint: odd ? PAINTS[Math.floor(r() * PAINTS.length)] : paint } : {}), ...(ENGINES[k] ? { wear: clamp(w * .5) } : {}), ...(BATTERIES[k] ? { charge: o.charge ?? clamp(.95 - w * .45) } : {}) };
-    const P = spawn(k, { pos: [x, y + 2, z], state: st }); assembling = true; try { fit(P, e, s); } finally { assembling = false; } if (e.rt.wheels[s]) e.rt.wheels[s].grow = 1; } weigh(e); return e;
+    const P = spawn(k, { pos: [x, y + 2, z], state: st }); assembling = true; try { fit(P, e, s); } finally { assembling = false; } if (e.rt.wheels[s]) e.rt.wheels[s].grow = 1; yield; } if (o.slow) e.body?.setEnabled(true); weigh(e); return e;
 };
 G.partKinds = { engine: Object.keys(ENGINES), battery: Object.keys(BATTERIES), gearbox: Object.keys(GEARBOXES), wheel: Object.keys(WHEELS), panel: Object.keys(PANEL), can: ['fuelCan', 'oilTin', 'waterJug'] };
 G.wreck = { dangle: W.dangle, ajar: W.ajar, tear: W.tear, shove: W.shove, openness: W.openness, hurtWheel: W.hurtWheel, smashGlass: W.smashGlass, dent: W.dent, undent: W.undent, shift: W.shift };

@@ -2,7 +2,7 @@
 // Local frame of a place: origin on the ground, +z looks at the road, +x is to the right when you stand on the road and look at it. y is always the BOTTOM of a part.
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SIZE, DAY, put } from './models.js';
+import { SIZE, DAY, put, load } from './models.js';
 import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js';
 
 export const F = .12;                                                  // floor height above the ground
@@ -168,10 +168,12 @@ function belong(b) {
   for (const k in b.kits) if (k !== 'pave') for (const g of b.kits[k]) if (g.fr === undefined) { g.boundingBox || g.computeBoundingBox(); g.fr = near(g.boundingBox.getCenter(c)); }
   for (const s of b.signs) s.fr = near(c.set(0, s.h / 2, 0).applyMatrix4(s.m), .4);
 }
+// The slow parts of realise() ahead of time, a piece at a time.
+export function* prepare(b) { belong(b); yield; for (const m of new Set(b.models.map(m => m.name))) { load(m); yield; } if (b.sheet === undefined) b.sheet = atlas(b.signs); yield; for (const k in b.kits) { if (!b.merged?.[k]) (b.merged ||= {})[k] = mergeGeometries(b.kits[k]); yield; } }
 export function realise(b) {                                          // meshes to hang in the scene, and a way to forget them
   belong(b); const g = new T.Group(), junk = [], ranges = [], keep = o => (junk.push(o), o); let lit = null; const inside = keep(grimy(true)); b.opens.sort((a, c) => c[3] - a[3]).slice(0, 8).forEach((o, i) => inside.userData.open.value[i].set(...o)); inside.userData.base.value = b.base; const kinds = {}; for (const m of b.models) (kinds[m.name + (m.in ? 1 : 0)] ||= []).push(m); const forget = Object.values(kinds).map(l => put(g, l[0].name, l.map(m => m.m), l[0].in && inside.userData));
-  for (const k in b.kits) { const m = new T.Mesh(keep(mergeGeometries(b.kits[k])), k === 'in' ? inside : mats[k]); { let at = 0; for (const s of b.kits[k]) { const n = s.attributes.position.count; if (s.fr >= 0) (ranges[s.fr] ||= []).push([m, at, n, s]); at += n; } } m.castShadow = k !== 'glass' && k !== 'glow' && k !== 'pave'; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; g.add(m); }
-  const a = atlas(b.signs); if (a) { keep(a.tex); const by = {}; if (a.dull) g.add(by.dull = Object.assign(new T.Mesh(keep(a.dull), keep(new T.MeshStandardMaterial({ map: a.tex, roughness: .85 }))), { receiveShadow: true })); if (a.lit) { lit = keep(new T.MeshBasicMaterial({ map: a.tex, toneMapped: false })); g.add(by.lit = new T.Mesh(keep(a.lit), lit)); } const n = { dull: 0, lit: 0 }; for (const s of b.signs) { const k = s.lit ? 'lit' : 'dull', at = n[k]; n[k] += 4; if (s.fr >= 0) (ranges[s.fr] ||= []).push([by[k], at, 4, null]); } }
+  for (const k in b.kits) { const m = new T.Mesh(keep(b.merged?.[k] || mergeGeometries(b.kits[k])), k === 'in' ? inside : mats[k]); { let at = 0; for (const s of b.kits[k]) { const n = s.attributes.position.count; if (s.fr >= 0) (ranges[s.fr] ||= []).push([m, at, n, s]); at += n; } } m.castShadow = k !== 'glass' && k !== 'glow' && k !== 'pave'; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; g.add(m); }
+  b.merged = null; const a = b.sheet === undefined ? atlas(b.signs) : b.sheet; b.sheet = undefined; if (a) { keep(a.tex); const by = {}; if (a.dull) g.add(by.dull = Object.assign(new T.Mesh(keep(a.dull), keep(new T.MeshStandardMaterial({ map: a.tex, roughness: .85 }))), { receiveShadow: true })); if (a.lit) { lit = keep(new T.MeshBasicMaterial({ map: a.tex, toneMapped: false })); g.add(by.lit = new T.Mesh(keep(a.lit), lit)); } const n = { dull: 0, lit: 0 }; for (const s of b.signs) { const k = s.lit ? 'lit' : 'dull', at = n[k]; n[k] += 4; if (s.fr >= 0) (ranges[s.fr] ||= []).push([by[k], at, 4, null]); } }
   for (const l of b.lamps) if (l.bulb) { l.mesh = new T.Mesh(BULB, keep(new T.MeshBasicMaterial({ color: l.color, toneMapped: false }))); l.mesh.scale.setScalar(l.bulb); l.mesh.position.set(...l.p); g.add(l.mesh); }
   return { group: g, lit, ranges, inside, forget: () => { g.removeFromParent(); junk.forEach(j => j.dispose()); forget.forEach(f => f()); } };
 }

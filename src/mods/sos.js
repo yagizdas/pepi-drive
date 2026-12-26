@@ -1,4 +1,4 @@
-// The bomb button (user, 2026-12-26). Every car carries the bomb that is meant for the machine, with a red button in the roof under a glass lid: E opens the glass, only then E held down presses it. For when there is no fuel and nobody:
+// The bomb button (user, 2026-12-26). Every car carries the bomb that is meant for the machine, with a red button in the roof under a glass lid: E opens the glass, then E held down presses it and a tap closes the glass again. For when there is no fuel and nobody:
 //   more than half of the living have to press it, three seconds of beeping, then either the bomb goes off and the trip is over for everybody, or a flare goes up from the car and a plane drops supplies ten seconds later.
 //   Every call of a trip is more dangerous than the one before, whichever car it comes from (RISK, user's numbers).
 //   Next to the machine there is no chance in it: the bomb jumps onto the machine, fifteen seconds to get away, and the machine is gone for good (G.edge.destroy). That car has no bomb any more: from then on its button only calls supplies.
@@ -22,16 +22,16 @@ function press(c, what) {
 const votes = c => Object.entries(c.state.votes || {}).filter(([id, t]) => G.time - t < TIME.vote && G.players.get(id) && !G.players.get(id).dead).map(x => x[0]), need = () => Math.floor([...G.players.values()].filter(p => !p.dead).length / 2) + 1;
 function vote(c, p) { if (busy(c)) return; const l = votes(c), v = {}; for (const id of l) if (id !== p.id) v[id] = c.state.votes[id]; if (!l.includes(p.id)) v[p.id] = +G.time.toFixed(1); c.state.votes = v; touch(c); if (votes(c).length >= need()) press(c); }
 // the glass: open for ten seconds, and for as long as somebody's press counts
-const open = c => (c.state.sosLid || 0) > G.time || votes(c).length > 0, lift = c => { c.state.sosLid = +(G.time + TIME.lid).toFixed(1); touch(c); }; let armed = false;
+const open = c => (c.state.sosLid || 0) > G.time || votes(c).length > 0, lift = (c, up = true) => { c.state.sosLid = up ? +(G.time + TIME.lid).toFixed(1) : 0; touch(c); }; let armed = false;
 const strike = () => { const M = machine(); if (!M) return false; spawn('sos', { pos: M.p.toArray(), state: { m: 'end', car: 0, t0: G.time - TIME.think - TIME.run + 5, a: 0 } }); return true; };      // developer mode: the bomb is on the machine already, five seconds left
 G.sos = { press, strike, vote, votes, need, risk, RISK, TIME };
-on('ready', () => { const d = G.defs.car, act0 = d?.act; if (d) d.act = (e, id, p, arg) => id === 'sos' ? p && !p.dead && p.seat?.to === e.id && open(e) && vote(e, p) : id === 'sosLid' ? p && !p.dead && p.seat?.to === e.id && lift(e) : act0?.(e, id, p, arg); });
+on('ready', () => { const d = G.defs.car, act0 = d?.act; if (d) d.act = (e, id, p, arg) => id === 'sos' ? p && !p.dead && p.seat?.to === e.id && open(e) && vote(e, p) : id === 'sosLid' ? p && !p.dead && p.seat?.to === e.id && lift(e) : id === 'sosShut' ? p && !p.dead && p.seat?.to === e.id && !votes(e).length && lift(e, false) : act0?.(e, id, p, arg); });
 // from every seat, also the back ones: whoever looks at it can press it
 const aims = (p, c) => { if (!c.sos) return false; c.sos.getWorldPosition(v).sub(p.eye); const d = v.length(); return d < 7 && v.dot(p.dir) / d > Math.cos(Math.max(.035, Math.atan(.075 / d))); };
 (G.handy ||= []).push((p, L, held, list) => {
   const c = p.seat && get(p.seat.to); if (held || !c?.def.parts || busy(c) || !(L?.zone === 'sos' && L.e === c) && !(p.seat.i > 0 && aims(p, c))) return; for (let i = list.length; i--;) if (list[i].key === 'KeyE') list.splice(i, 1);
   if (!open(c)) { armed = false; list.push({ key: 'KeyE', icon: 'open', text: 'Open the glass', e: c, id: 'sosLid' }); return; } if (!input.held('KeyE')) armed = true; if (!armed) return;      // let go of the key first: one long press must not do both
-  const l = votes(c), n = need(), mine = l.includes(p.id); list.push({ key: 'KeyE', icon: 'hand', hold: 1.1, text: (mine ? 'Take it back' : atMachine(c) ? 'Blow up the machine' : 'Press the bomb button') + (n > 1 ? ` (${l.length} of ${n})` : ''), e: c, id: 'sos' });
+  const l = votes(c), n = need(), mine = l.includes(p.id); if (!l.length) list.push({ key: 'KeyE', icon: 'open', text: 'Close the glass', e: c, shown: 1 }); list.push({ ...(l.length ? {} : { tap: { id: 'sosShut' } }), key: 'KeyE', icon: 'hand', hold: 1.1, text: (mine ? 'Take it back' : atMachine(c) ? 'Blow up the machine' : 'Press the bomb button') + (n > 1 ? ` (${l.length} of ${n})` : ''), e: c, id: 'sos' });
 });
 
 /* ---------- what the host does ---------- */

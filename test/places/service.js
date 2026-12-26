@@ -25,6 +25,6 @@ if (window.PART === 1) {
   // the wash
   const w = Wa.p, wy = 2 * Math.atan2(Wa.q.y, Wa.q.w); c2.state.dirt = .9; c2.body.setTranslation({ x: w.x, y: w.y + .15, z: w.z }, true); c2.body.setRotation({ x: 0, y: Math.sin(wy / 2), z: 0, w: Math.cos(wy / 2) }, true); steps(60); act(Wa, 'pay'); run(5); look(q, [-9, 2.4, 9], [-1.5, 1.2, 5.3]); await wait(400); await shot('washing'); eyes(); run(6); ok('washed', c2.state.dirt < .15, c2.state.dirt);
   const had = new Set(G.ents.keys()); act(Ty, 'roll'); steps(150); ok('a wheel', [...G.ents.values()].some(o => !had.has(o.id) && o.def.round)); const s = P.spawn('wrench', { pos: [B.p.x, B.p.y + .6, B.p.z] }), b3 = G.bank; run(2); ok('scrap is bought', s.gone && G.bank > b3, [s.gone, G.bank - b3]);
-  q = await there('ambulance'); const v = find(q, 'rescuevan')[0]; steps(5); const m = v?.bed; ok('stretcher in the van', m && m.state.left === 2, m?.state); G.me.hp = 30; const b4 = G.bank; act(m, 'heal'); ok('heals for nothing', G.me.hp === 100 && G.bank === b4); look(q, [-6.2, 2, 4.4], [0, 1.2, 4.6]); await wait(300); await shot('van'); eyes();
+  q = await there('ambulance'); const v = find(q, 'rescuevan')[0]; steps(5); const m = v?.bed; ok('stretcher in the van', m && m.state.left === 1, m?.state); G.me.hp = 30; const b4 = G.bank; act(m, 'heal'); ok('heals for nothing', G.me.hp === 100 && G.bank === b4); G.me.hp = 30; act(m, 'heal'); ok('only once', G.me.hp === 30 && !m.def.actions(m, G.me).length); look(q, [-6.2, 2, 4.4], [0, 1.2, 4.6]); await wait(300); await shot('van'); eyes();
 }
 return res;
