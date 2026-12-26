@@ -1,12 +1,12 @@
 // How the game looks: photographs laid over every model from three sides (they have no uv), rust and dust in the paint, one last pass over the finished picture, riveted instruments.
 // The pictures in src/tex are cut from CC0 materials (docs/CREDITS.md). Turn GRIT off to see the plain colours underneath.
 import * as T from 'three';
-import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg';
+import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg'; import peel from './tex/peel.jpg'; import burnt from './tex/burnt.jpg'; import corru from './tex/corru.jpg';
 export const GRIT = true;
 // The game keeps a dozen lamps (headlights, torches, muzzle flash) in every shader, because adding one later would mean building all shaders again. Unlit ones are skipped whole (a fifth of the graphics time), those out of reach nearly so.
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/(get(?:Point|Spot)LightInfo\( (\w+),[\s\S]*?)(RE_Direct\( directLight[^;]*;)/g, 'if ( $2.color != vec3( 0.0 ) ) { $1if ( directLight.visible ) $3 }')
   .replace(/(getDirectionalLightInfo\([^;]*;)([\s\S]*?RE_Direct\( directLight[^;]*;)/, '$1 if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {$2 }');            // turned away from the sun: neither its light nor its shadow is worked out, both would come to nothing
-const src = { earth, pebble, ripple, road, stain, weave, skin, steel, chips, rusty, rust }, tx = {};
+const src = { earth, pebble, ripple, road, stain, weave, skin, steel, chips, rusty, rust, peel, burnt, corru }, tx = {};
 export const tex = n => { if (!tx[n]) { const t = tx[n] = new T.TextureLoader().load(src[n]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; } return tx[n]; };       // raw numbers: the shaders below decide what they mean
 export const texU = (...l) => Object.fromEntries(l.map(n => ['t_' + n, { value: tex(n) }]));
 const decl = l => l.map(n => `uniform sampler2D t_${n};`).join('');
@@ -40,12 +40,20 @@ KIND.pave = [['stain', 'road', 'earth'], `vec3 st=dt(tri(t_stain,.21)),gr=dt(tri
 // small things: the same dirt, finer, and wood that looks like it was once a tree
 KIND.prop = [['stain', 'skin', 'steel'], `vec3 b=diffuseColor.rgb,st=dt(tri(t_stain,3.1)),gr=dt(vec3(texture2D(t_skin,vec2(vOP.x*9.+vOP.y*7.,vOP.z*1.1)).g)),me=dt(tri(t_steel,2.6));float wood=smoothstep(.02,.10,b.r-b.g)*smoothstep(.0,.05,b.g-b.b)*step(b.r,.62);b=mix(vec3(lm(b)),b,.84)*.92;diffuseColor.rgb=b*mix(vec3(1.),st,.75)*mix(mix(vec3(1.),me,.45),gr*gr*vec3(.80,.74,.70),wood);`];
 KIND.flat = KIND.matte;
+// something as big as a house block: plates with seams, peeled paint, burnt rust, water running down for years. Pure yellow (no blue at all) becomes a black and yellow slant
+KIND.hull = [['peel', 'burnt', 'corru', 'stain'], `float sd=1.-tw.y,u=abs(vON.x)>abs(vON.z)?vOP.z:vOP.x;vec3 b=diffuseColor.rgb;float hz=step(vColor.b,.002)*step(.3,vColor.r);b=mix(b,vec3(.05,.046,.04),hz);hz*=sd;
+    b=mix(b,mix(vec3(.022,.020,.018),vec3(.36,.225,.06),smoothstep(.47,.53,fract((u+vOP.y)*.36+.001*vOP.x))),hz);
+    vec2 pc=vec2(u/2.6,vOP.y/6.2);pc.y+=.37*fract(sin(floor(pc.x*.5)*41.3)*97.);vec2 pf=abs(fract(pc)-.5),pw=vec2(2.6,6.2);float hh=fract(sin(dot(floor(pc),vec2(12.99,78.23)))*43758.5),seam=max(smoothstep(.07,.02,(.5-pf.x)*pw.x),smoothstep(.07,.02,(.5-pf.y)*pw.y))*sd,rib=step(.80,hh)*(1.-hz)*sd;vec2 rv=fract(vec2(u,vOP.y)/.42)-.5;float fw=fwidth(vOP.y)+fwidth(u),riv=smoothstep(.15,.10,length(rv))*max(step((.5-pf.x)*pw.x,.24),step((.5-pf.y)*pw.y,.24))*sd*(1.-hz)*smoothstep(.10,.03,fw);
+    float big=lm(tri(t_stain,.031)),mid=lm(tri(t_stain,.12)),run=smoothstep(.40,.74,texture2D(t_stain,vec2(u*.21,vOP.y*.022)).g)*sd;vec3 pe=tri(t_peel,.23),pf2=tri(t_peel,.71),bu=cl(tri(t_burnt,.24));float co=texture2D(t_corru,vec2(u*.30,vOP.y*.10)).g;
+    b*=(.80+.36*hh)*mix(1.,.45+1.1*co,rib);b*=mix(vec3(1.),mix(vec3(.80,.94,1.02),vec3(1.10,1.0,.86),fract(hh*7.3)),.8);float bare=smoothstep(.34,.20,mix(lm(pe),lm(tri(t_peel,.057)),.45)*.75+mix(.33,lm(pf2),smoothstep(.09,.02,fw))*.25+(big-.5)*.35);b*=mix(vec3(1.),dt(pf2),.7*smoothstep(.09,.02,fw));vec3 ru=mix(bu,bu.rrr*vec3(.54,.46,.40),.74);b=mix(b,ru*.72,bare*.82);
+    b=mix(b,vec3(.030,.024,.020),run*.62);b=mix(b,ru*.6,smoothstep(.45,.75,mid)*.4);b*=mix(1.,.36,seam*smoothstep(.5,.06,fw));b*=1.+riv*.55;b=mix(b,vec3(.085,.066,.050)*(.6+mid),smoothstep(26.,0.,vOP.y)*.42);diffuseColor.rgb=b*mix(.62,1.05,big)*mix(.34,1.,smoothstep(-.7,.25,vON.y));`];
 export function dress(m, kind) {
   if (!GRIT || !KIND[kind] || m.userData.look) return m; m.userData.look = kind; const [names, code] = KIND[kind], u = texU(...names), was = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = function (s, r) { was.call(this, s, r); Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vOP,vON;varying float vSk;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position;vON=normal;vSk=0.;\n#ifdef USE_SKINNING\nvSk=skinIndex.x>15.5?2.:1.;\n#endif'); s.fragmentShader = 'varying float vSk;' + decl(names) + GL + TRI + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{tw=pow(abs(normalize(vON)),vec3(5.));tw/=tw.x+tw.y+tw.z;${code}}`); };
   m.customProgramCacheKey = function () { return 'grit' + kind + (was === T.Material.prototype.onBeforeCompile ? '' : key.call(this)); };
   m.clone = function () { const c = T.Material.prototype.clone.call(this); delete c.userData.look; return dress(c, kind); }; return m;
 }
+export const hull = m => dress(m, 'hull');
 export const herdGLSL = `float isSkin=step(.5,vMtl);vec3 cw=dt(tri(t_weave,5.5)),sw=dt(tri(t_skin,2.4)),st2=dt(tri(t_stain,1.7));vec3 cc=diffuseColor.rgb*cw*st2,ss=diffuseColor.rgb*mix(vec3(1.),sw,1.)*st2*dt(tri(t_stain,4.6));diffuseColor.rgb=vMtl>2.5?diffuseColor.rgb*st2*1.1:vMtl>1.5?diffuseColor.rgb*mix(cl(tri(t_rusty,1.3))*2.6,vec3(lm(cl(tri(t_rusty,1.3))))*2.4,.25):mix(cc,ss,isSkin);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.21,.12)*st2,.45*smoothstep(.75,.0,vOP.y));`;
 export function dressHerd(s) { if (!GRIT) return; Object.assign(s.uniforms, texU('weave', 'skin', 'stain', 'rusty')); s.vertexShader = 'attribute float mtl;varying float vMtl;varying vec3 vOP,vON;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvOP=position;vON=normal;vMtl=mtl;'); s.fragmentShader = 'varying float vMtl;' + decl(['weave', 'skin', 'stain', 'rusty']) + GL + TRI + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{tw=pow(abs(normalize(vON)),vec3(5.));tw/=tw.x+tw.y+tw.z;if(vLum<.1){${herdGLSL}}}`); }
 
@@ -83,12 +91,13 @@ const TOUCHF = HEAD + `
   void main(){vec2 uv=mid(vUv);float z=zz(uv),k=0.;
     if(z<60.){vec3 p=pos(uv),n=normalize(cross(dFdx(p),dFdy(p)));vec2 g=mod(floor(gl_FragCoord.xy),4.);float o=0.,R=clamp(.38/(z*uTan),.004,.10),a=(g.x+g.y*4.)/16.*6.283;for(int i=0;i<12;i++){float t=(float(i)+.5)/12.,an=a+float(i)*2.4;vec2 q=mid(uv+vec2(cos(an)/uAsp,sin(an))*R*t);vec3 d=pos(q)-p;float l=length(d);o+=max(dot(d,n)/(l+.001)-.12,0.)*smoothstep(.75,.15,l);}k=clamp(o/12.*1.6,0.,.55)*smoothstep(60.,25.,z);}
     gl_FragColor=vec4(k,z,0.,1.);}`;
-const GRITF = 'uniform sampler2D tA;' + HEAD + `
+export const hush = { value: 0 };                                       // 1: no desert dust in the air and on the horizon. The unmade world is black
+const GRITF = 'uniform sampler2D tA;uniform float uHush;' + HEAD + `
   void main(){vec2 uv=vUv;vec3 c=texture2D(tC,uv).rgb;float z=zz(uv);bool sky=z>uFar*.9;
     if(z<60.){vec2 s=vec2(textureSize(tA,0)),a=floor(uv*s-1.5)+.5;float o=0.,k=0.;for(int i=0;i<16;i++){vec2 t=texture2D(tA,(a+vec2(float(i%4),float(i/4)))/s).rg;float w=max(1.-abs(t.g-z)/(z*.06),0.)+1e-4;o+=t.r*w;k+=w;}c*=1.-o/k;}
     vec3 bl=textureLod(tC,uv,3.).rgb*.45+textureLod(tC,uv,4.).rgb*.35+textureLod(tC,uv,5.).rgb*.3;float bk=smoothstep(.50,.95,lm(bl));
-    float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24);
-    if(sky){float h=uv.y;c=mix(c,vec3(lm(c))*vec3(1.03,1.0,.94),.24);c=mix(c,dust*1.05,smoothstep(.85,.50,h)*.30);}
+    float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24*(1.-uHush));
+    if(sky){float h=uv.y;c=mix(c,vec3(lm(c))*vec3(1.03,1.0,.94),.24);c=mix(c,mix(dust*1.05,vec3(.12,.17,.27),uHush),smoothstep(.85,.42,h)*.30);}
     c+=bl*bk*.10;
     float l=lm(c);c=mix(vec3(l),c,.92);c.b=min(c.b,mix(c.b,max(c.r,c.g)*1.02,.8));c=mix(c,c*c*(3.-2.*c),.38);l=lm(c);
     c*=mix(vec3(1.0,.985,.93),vec3(1.03,1.0,.94),smoothstep(.10,.62,l));c+=vec3(.018,.020,.016)*(1.-l);
@@ -101,7 +110,7 @@ export function sizeFor(renderer, h, lines = 1200) { edge = lines > 1200 ? 4 : 2
 const sz = new T.Vector2();
 export function present(r, scene, camera) {
   if (!GRIT) return r.render(scene, camera); r.getDrawingBufferSize(sz);
-  if (!rt) { u = { tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 } }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
+  if (!rt) { u = { tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 }, uHush: hush }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
   if (!rt || rt.width !== sz.x || rt.height !== sz.y || rt.samples !== edge) { rt?.dispose(); at?.dispose(); at = new T.WebGLRenderTarget(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2), { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); rt = new T.WebGLRenderTarget(sz.x, sz.y, { samples: edge, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthTexture: new T.DepthTexture(sz.x, sz.y, T.UnsignedIntType) }); rt.isXRRenderTarget = true; rt.texture.colorSpace = T.SRGBColorSpace; rt.texture.internalFormat = 'RGBA8'; u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tA.value = at.texture; u.uPx.value.set(1 / sz.x, 1 / sz.y); }
   r.setRenderTarget(rt); r.render(scene, camera); u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTan.value = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uAsp.value = camera.aspect; u.uT.value = performance.now() / 1000; quad.material = touch; r.setRenderTarget(at); r.render(qs, qc); quad.material = grit; r.setRenderTarget(null); r.render(qs, qc);
 }

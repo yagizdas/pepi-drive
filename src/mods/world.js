@@ -146,7 +146,7 @@ function field(i) {
     const eL = lerp(a.X[q * a.nc + a.nc - 1], a.X[(q + 1) * a.nc + a.nc - 1], t) - (c.rx - NEAR * c.s), eR = lerp(b.X[q * b.nc], b.X[(q + 1) * b.nc], t) - (c.rx + NEAR * c.s); for (let j = 0; j < n.nc; j++) { const u = n.us[j], w = clamp((abs(u) - 5) / (NEAR - 5)); n.X[r * n.nc + j] = c.rx + u * c.s + (u < 0 ? eL : eR) * w; } }
   fields.set(i, f); if (fields.size > 64) for (const [k, o] of fields) { if (!chunks.has(k) && abs(k - i) > 3) { fields.delete(k); if (fields.size < 48) break; } } return f;
 }
-/* ---------- level ground asked for by others: G.flat.push({ x, z, r, y, soft }) in absolute metres ---------- */
+/* ---------- level ground asked for by others: G.flat.push({ x, z, r, y, soft }) in absolute metres. With sink: level across, but it climbs with the road, that much below it ---------- */
 G.flat = []; let flatRef = G.flat, flatN = 0, flatLast = null, flats = new Map();
 const flatReach = f => f.r + (f.soft ?? max(7, f.r * .7)) + 30;
 function syncFlats() {
@@ -165,12 +165,12 @@ function land(x, z, u, c, cell, useFlat) {                             // height
   const d = abs(u), m = c.m; let rel = shapes[m.a](x, z, d, u); if (m.k > 0) rel = lerp(rel, shapes[m.b](x, z, d, u), c.k);
   let y = lerp(c.yr, c.yf, sm(16, 105, d)) - .06 - .22 * sm(4.3, 6.2, d) * sm(11, 7, d) + rel + (d < 40 ? (vn(x / 2.7, z / 2.7, 20) - .5) * .2 * sm(4.2, 8, d) : 0) + sm(520, FAR, d) ** 2 * (34 + 40 * vn(x / 120, z / 120, 21)); y -= gapOf(z, d, c.f);
   if (useFlat && c.t) { const q = abs(x - c.tx) / c.ts, r = 3.6 + cell * .7, w = (1 - sm(r, r + 12 + cell, q)) * sm(4.4, 8, d) * (c.t.end ? 1 - sm(12, END, z - c.t.z1) : 1); if (w > 0) y = lerp(y, trailY(c.t, last(c.t, z) + clamp((x - c.tx) * c.sl / (c.ts * c.ts), -40, 40)), w); }      // level across the track, whichever way it runs
-  if (useFlat) for (const f of flats.get(floor(z / CH)) || flats.get(floor(z / CH) - 1) || []) { const q = hypot(x - f.x, z - f.z), r = f.r + cell, w = (1 - sm(r, r + (f.soft ?? max(7, f.r * .7)), q)) * sm(4.4, 8, d); if (w > 0) y = lerp(y, f.y, w); }
-  return y;
+  let top = 1e9; if (useFlat) for (const f of flats.get(floor(z / CH)) || flats.get(floor(z / CH) - 1) || []) { const q = hypot(x - f.x, z - f.z), r = f.r + cell, w = (1 - sm(r, r + (f.soft ?? max(7, f.r * .7)), q)) * sm(4.4, 8, d); if (f.sink !== undefined && q < r) top = c.yr - f.sink; if (w > 0) y = lerp(y, f.sink === undefined ? f.y : c.yr - f.sink, w); }
+  return min(y, top);
 }
 function ground(x, z, u, c, f, cell) {
   const d = abs(u); if (d > 3.95) return land(x, z, u, c, cell, true); let y = c.yr - d * .012 - (d > 3.6 ? .055 : 0);
-  const swept = c.f?.t === 'bridge' ? sm(.5, 6, abs(z - c.f.z) - c.f.hw) : 1; y -= holeAt(u, z, f.holes) * swept; y += (vn(x / 1.7, z / 2.3, 23) - .5) * .05 * c.wear * swept; const cv = coverOf(u, z, c.m) * swept; y += sm(.5, .95, cv) * (.05 + .14 * vn(u / 2, z / 5, 24)); if (c.f?.t === 'rough') y += sin(z * TAU / 2.2) * .032 * sm(0, .3, wide(z, c.f)); return y - gapOf(z, d, c.f);
+  const swept = c.f?.t === 'bridge' ? sm(.5, 6, abs(z - c.f.z) - c.f.hw) : 1; y -= holeAt(u, z, f.holes) * swept; y += (vn(x / 1.7, z / 2.3, 23) - .5) * .05 * c.wear * swept; const cv = coverOf(u, z, c.m) * swept; y += sm(.5, .95, cv) * (.05 + .14 * vn(u / 2, z / 5, 24)); if (c.f?.t === 'rough') y += sin(z * TAU / 2.2) * .032 * sm(0, .3, wide(z, c.f)); if (flats.get(f.i)?.some(o => o.sink !== undefined && hypot(x - o.x, z - o.z) < o.r)) y = min(y, c.yr); return y - gapOf(z, d, c.f);
 }
 function vh(f, t, r, c) {                                              // one vertex, worked out once
   const q = f.z[t], n = r * q.nc + c; let h = q.H[n]; if (h === h) return h;
@@ -389,8 +389,9 @@ function weeds(dt) {
 
 /* ---------- light and colour ---------- */
 const Q = Object.fromEntries(Object.entries({ nTop: '#070a1a', nMid: '#0f1830', nHor: '#1e2b45', dTop: '#35426f', dMid: '#b06a72', dHor: '#f2a262', grey: '#8a9197', greyD: '#5d666d', dust: '#b98350', dustT: '#8d6544', fog: '#b9bfbc', white: '#d7dee4' }).map(([k, h]) => [k, raw(h)])), cT = new T.Color(), cM = new T.Color(), cH = new T.Color(), cF = new T.Color(), tmp = new T.Color(), WARM = new T.Color('#ff9550'), NOON = new T.Color('#fff0d6'), MOON = new T.Color('#a4b8ff'), lum = c => c.r * .3 + c.g * .59 + c.b * .11;
+let sunk = 0; const dusk0 = d => { const n = G.nightfall || 0; if (n <= 0) { sunk = 0; return d; } sunk ||= d > .1 && d < .42 ? -1 : 1; return (lerp(d > .9 && sunk < 0 ? d - 1 : d < .1 && sunk > 0 ? d + 1 : d, sunk < 0 ? -.02 : .98, n) + 1) % 1; };      // G.nightfall 0..1: only the picture turns to night (the ending), by the shorter way; the clock runs on
 function paintSky(dt) {
-  const z = G.camera.position.z + G.origin.z, m = mixAt(z), k = smooth(0, 1, m.k), a = B[m.a], b = B[m.b], d = G.day, ang = d > .22 && d < .8 ? (d - .22) / .58 * PI : PI + (((d - .8 + 1) % 1) / .42) * PI;
+  const z = G.camera.position.z + G.origin.z, m = mixAt(z), k = smooth(0, 1, m.k), a = B[m.a], b = B[m.b], d = dusk0(G.day), ang = d > .22 && d < .8 ? (d - .22) / .58 * PI : PI + (((d - .8 + 1) % 1) / .42) * PI;
   sunDir.set(cos(ang), sin(ang) * .98, -.52 * cos(ang) - .3 * max(0, sin(ang))).normalize(); moonDir.set(-cos(ang) * .8, max(.05, -sin(ang)) * .8 + .1, .55).normalize(); const e = sunDir.y, day = smooth(-.07, .2, e), dusk = smooth(-.2, -.01, e) * (1 - smooth(.05, .36, e)), night = 1 - smooth(-.22, -.02, e);
   const over = clamp(W.cloud * 1.25 - .3), dst = smooth(0, .9, W.dust), fg = clamp(W.fog * 1.3), sn = clamp(W.snow + W.hail * .4);
   const mixin = (o, key, n, q) => { o.copy(a[key]).lerp(b[key], k).multiplyScalar(lerp(.10, 1, day)).lerp(q, dusk * .82).lerp(n, night * .93); }; mixin(cT, 'top', Q.nTop, Q.dTop); mixin(cM, 'mid', Q.nMid, Q.dMid); mixin(cH, 'hor', Q.nHor, Q.dHor);
