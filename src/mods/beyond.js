@@ -56,7 +56,7 @@ function lay(z0 = st()?.z0) {                                                   
 }
 const onRoad = (q, side = 0, up = 0) => { const z = zOf(q), a = Math.atan2(G.roadX(z + 2) - G.roadX(z - 2), 4), x = G.roadX(z) + side * cos(a); return [x - G.origin.x, roadY(z) + up, z - side * sin(a) - G.origin.z]; };
 
-const LIFT = 52, HOLD = 5.5; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
+const LIFT = 62, HOLD = 5.5; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
 define('lastmachine', { fixed: true, nosave: true, beyond: true, mass: 1, tags: ['nograb', 'notug'], layer: LAYER.GROUND, shape: A.M2.shape, model: () => A.machineModel(), seats: () => { const l = lift(); return [{ at: [A.M2.seat[0], A.M2.seat[1] + l, A.M2.seat[2]], out: l > .3 ? [0, A.M2.seat[1] + l + .3, A.M2.seat[2] - 1] : A.M2.out }]; },
   spawned(e) { machine = e; }, removed(e) { if (machine === e) machine = null; } });
 define('oddpatch', { fixed: true, nosave: true, beyond: true, tags: ['nograb', 'notug'], state: { j: 0 }, layer: LAYER.GROUND, hits: LAYER.SENSOR, shape: e => [{ t: 'cyl', r: [2.4, 1.6, 1.5][e.state.j], h: .1, at: [0, .02, 0] }], model: e => { const m = A.momentModel(e.state.j); if (e.state.j === 1) m.userData.item = null; return m; },
@@ -65,6 +65,12 @@ on('sit', (p, e) => { if (G.host && e === machine && st() && !st().wake) { st().
 on('stand', (p, e) => { if (G.host && e === machine && st()?.wake && !ended && !p.dead) back = [p, e]; });      // nobody gets off a machine that is rising
 function finish(j, e) { const s = st(); if (!s || s.done[j]) return; s.done[j] = 1; S().done[j] = 1; touch(book); }
 const patches = [null, null, null];
+/* the way there: nine gates over the last six hundred metres. Only something to look at */
+const WAY = 9; let way = null; function gates() {
+  if (!machine) { if (way) { for (const w of way) G.scene.remove(w.m); way = null; } return; }
+  way ||= Array.from({ length: WAY }, (_, i) => { const m = A.gateModel(i / (WAY - 1), i), q = PLAN.core - 640 + i * 66, a = onRoad(q - 4), b = onRoad(q + 4), z = zOf(q); G.scene.add(m); return { m, z, x: G.roadX(z), y: roadY(z), q: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(b[0] - a[0], b[2] - a[2])) }; });
+  for (const w of way) { const x = w.x - G.origin.x, z = w.z - G.origin.z; w.m.position.set(x, w.y, z); w.m.quaternion.copy(w.q); w.m.userData.bent = true; A.bendMesh(w.m, x, w.y, z, w.q); }
+}
 function furnish() {                                                   // host: only while somebody is near
   const s = st(); if (s?.z0 == null) return; let best = 1e9; for (const p of G.players.values()) best = min(best, abs(absZ(p.pos) - zOf(PLAN.core)));
   if (best < 1500 && !machine) { const [x, y, z] = onRoad(PLAN.core), a = onRoad(PLAN.core - 25), b = onRoad(PLAN.core + 45), h = Math.atan2(b[0] - a[0], b[2] - a[2]) / 2; spawn('lastmachine', { pos: [x, max(y, onRoad(PLAN.core - 21)[1]), z], rot: [0, sin(h), 0, Math.cos(h)] }).keep = true; } else if (best > 1900 && machine && !s.wake) remove(machine);
@@ -140,7 +146,7 @@ G.beyond = { k: 0, depth: 0, q: -1e6, curl: 0, get book() { return st(); }, zOf,
 G.beyond.open = () => { const s = st(); if (s && !s.wake && (s.z0 == null || G.edge.z > s.z0 + 5 || s.z0 > G.edge.z + LATE + 5)) begin(); return !!s; };      // developer mode: the coil lies where the edge is now, also if nobody has crossed it yet
 function picture(dt) {
   const p = G.me, s = st(); if (!p || !s) return; hold(dt); const z = absZ(G.camera.position), depth = G.edge ? G.edge.past(z) : -1e5, q = qOf(z), t = s.wake ? max(0, G.time - s.wake) : 0; B.uT.value = G.time % 3600;
-  const k = smooth(80, 900, depth), curl = depth > 0 ? smooth(...PLAN.curl, q) : 0, inK = depth > 0 || t ? smooth(-1500, -500, q) : 0; Object.assign(G.beyond, { k, depth, q, curl }); G.nightfall = dustless.value = k; if (!machine) G.spareLamp = null;      // it is always night out there, whatever the clock says
+  const k = smooth(80, 900, depth), curl = depth > 0 ? smooth(...PLAN.curl, q) : 0, inK = depth > 0 || t ? smooth(-1500, -500, q) : 0; Object.assign(G.beyond, { k, depth, q, curl }); gates(); G.nightfall = dustless.value = k; if (!machine) G.spareLamp = null;      // it is always night out there, whatever the clock says
   show.sky.visible = k > .01; show.roll.visible = inK > .01; show.marks.mesh.visible = curl > .3; B.uK.value = k; B.uRoll.value = inK; if (show.sky.visible) show.sky.position.copy(G.camera.position);
   lattice ||= { l: U.uLattice.value.clone(), v: U.uVoid.value.clone(), c: U.uChalk.value.clone() }; U.uLattice.value.copy(lattice.l).lerp(lattice.v, smooth(.15, .8, curl) * .93);
   mute.small = 1 - smooth(-1500, -500, q); mute.big = lerp(1, .18, smooth(-500, 700, q)); const air = lerp(1, .55, smooth(300, 1500, q)); if (G.sfx.volume) { if (abs(air - mute.air) > .01) { oldVol ??= G.sfx.volume(); mute.air = air; G.sfx.volume(oldVol * air); } if (air === 1) oldVol = null; }

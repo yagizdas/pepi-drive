@@ -29,7 +29,7 @@ export function moan(m, t, dt, end = 0) {
   drone[0].set({ vol: near * lerp(1, 1.7, smooth(70, 380, d)) * (1 + .15 * foot) * (1 + .15 * up), pitch: .86 + .16 * up + .012 * sin(G.time * .37) }); drone[1].set({ vol: near * lerp(.6, 1, foot) * (1 + .3 * up), pitch: .8 + .3 * up + .015 * sin(G.time * .23 + 2) });
 
   if (hit) {
-    const p = at(m, hit * 11.2, 3, -13.4); later('machine_ram', p, 1.2 - .4 * up, .94 - .06 * up); if (random() < .6 - .3 * up) later('machine_steam', at(m, hit * 11.2, 9, -16), .8, .85 + random() * .2, .9); knock = smooth(150, 14, p.distanceTo(c)); side = hit;
+    const p = at(m, hit * 13.7, 3, -12.6); later('machine_ram', p, 1.2 - .4 * up, .94 - .06 * up); if (random() < .6 - .3 * up) later('machine_steam', at(m, hit * 13.7, 9, -16), .8, .85 + random() * .2, .9); knock = smooth(150, 14, p.distanceTo(c)); side = hit;
     if (d < 90) for (let i = 0; i < 5; i++) G.breaks?.mist(v.set((random() - .5) * 26, 11.4, -16 + random() * 24).applyQuaternion(m.q).add(m.p), DUST, 2, .5, .16, null, 2.4, 1.6); if (d < 60) G.breaks?.mist(p.clone().setY(m.p.y + .4), DUST, 9, 3.4, .32);
   }
   if ((groan -= dt) < 0) { groan = lerp(12 + random() * 18, 6 + random() * 8, up); later('machine_groan', at(m, (random() - .5) * 50, 20 + random() * 40, random() * 30), .8 + random() * .5 + .3 * up, .62 + random() * .3); }      // so much steel cannot stand still quietly
