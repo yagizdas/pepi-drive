@@ -19,7 +19,7 @@ export const fbm = (x, y, s = 0, oct = 4) => { let v = 0, a = .5; for (let o = 0
 /* ---------- materials: few and shared, colour comes from the vertices ---------- */
 const std = o => new T.MeshStandardMaterial({ vertexColors: true, ...o });
 export const MAT = {
-  matte: std({ roughness: .92, metalness: 0 }), skin: std({ roughness: .62, metalness: 0 }), paint: std({ roughness: .38, metalness: .25 }), metal: std({ roughness: .45, metalness: .75 }),
+  matte: std({ roughness: .92, metalness: 0 }), skin: std({ roughness: .62, metalness: 0 }), paint: std({ roughness: .38, metalness: .25 }), metal: std({ roughness: .45, metalness: .75 }), enamel: std({ roughness: .5, metalness: .15 }),
   rubber: std({ roughness: .98, metalness: 0 }), flat: std({ roughness: .9, metalness: 0, flatShading: true }),
   glass: std({ roughness: .08, metalness: .1, transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide }),
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),

@@ -1,6 +1,6 @@
 # Recordings in PEPI: Drive
 
-Every recording in `src/tapes.json` comes from FSD50K (Fonseca, Favory, Pons, Font, Serra: "FSD50K: an Open Dataset of Human-Labeled Sound Events", 2022), a set of clips first uploaded to Freesound. Only clips whose own licence is CC0 1.0 (public domain, https://creativecommons.org/publicdomain/zero/1.0/) were used. CC0 asks for no credit; the makers get it anyway. Thank you.
+Every recording in `src/tapes.json`, apart from the casino chips further down, comes from FSD50K (Fonseca, Favory, Pons, Font, Serra: "FSD50K: an Open Dataset of Human-Labeled Sound Events", 2022), a set of clips first uploaded to Freesound. Only clips whose own licence is CC0 1.0 (public domain, https://creativecommons.org/publicdomain/zero/1.0/) were used. CC0 asks for no credit; the makers get it anyway. Thank you.
 
 The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each other, and packed as MP3.
 
@@ -398,3 +398,37 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 
 ## Surface pictures (src/tex)
 Cut down and adjusted from CC0 materials by ambientCG (ambientcg.com): Ground031, Ground097, Ground105, Asphalt031, Concrete034, Fabric061, Wood057, Metal021, Metal022, PaintedMetal012, Rust009.
+
+## Casino sounds
+`chips_lay`, `chips_win` and `ball_drop` are cut from "Casino Audio" by Kenney (kenney.nl), CC0 1.0.
+
+## Furniture and tools (src/art/models.json)
+Made smaller by `tools/props.mjs` from CC0 1.0 models by Poly Haven (polyhaven.com).
+
+| Model | Title | Made by |
+|---|---|---|
+| [CashRegister_01](https://polyhaven.com/a/CashRegister_01) | Cash Register 01 | Joe Seabuhr |
+| [WetFloorSign_01](https://polyhaven.com/a/WetFloorSign_01) | Wet Floor Sign 01 | Fran Calvente |
+| [bar_chair_round_01](https://polyhaven.com/a/bar_chair_round_01) | Bar Chair Round 01 | Dairon Sanchez |
+| [dartboard](https://polyhaven.com/a/dartboard) | Dartboard | Satyaki Mandal |
+| [drawer_cabinet](https://polyhaven.com/a/drawer_cabinet) | Drawer Cabinet | Ulan Cabanilla |
+| [drill_press_01](https://polyhaven.com/a/drill_press_01) | Drill Press 01 | Viktor |
+| [exterior_aircon_unit](https://polyhaven.com/a/exterior_aircon_unit) | Exterior Aircon Unit | Monsta3D |
+| [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01) | Fancy Picture Frame 01 | Rob Tuytel, Rico Cilliers |
+| [hanging_industrial_lamp](https://polyhaven.com/a/hanging_industrial_lamp) | Hanging Industrial Lamp | Kuutti Siitonen |
+| [lantern_chandelier_01](https://polyhaven.com/a/lantern_chandelier_01) | Lantern Chandelier 01 | Kirill Sannikov |
+| [medical_box](https://polyhaven.com/a/medical_box) | Medical Box | Ulan Cabanilla |
+| [metal_stool_02](https://polyhaven.com/a/metal_stool_02) | Metal Stool 02 | Ulan Cabanilla |
+| [metal_tool_chest](https://polyhaven.com/a/metal_tool_chest) | Metal Tool Chest | Yann Kervran, John Hutcheson |
+| [old_tyre](https://polyhaven.com/a/old_tyre) | Old Tyre | MP |
+| [plastic_monobloc_chair_01](https://polyhaven.com/a/plastic_monobloc_chair_01) | Plastic Monobloc Chair 01 | Kuutti Siitonen |
+| [portable_welding_cart](https://polyhaven.com/a/portable_welding_cart) | Portable Welding Cart | Georgii Gorbunov |
+| [round_wooden_table_02](https://polyhaven.com/a/round_wooden_table_02) | Round Wooden Table 02 | Ulan Cabanilla |
+| [rusted_wheel_rim_01](https://polyhaven.com/a/rusted_wheel_rim_01) | Rusted Wheel Rim 01 | John Hutcheson |
+| [sofa_03](https://polyhaven.com/a/sofa_03) | Sofa 03 | Fran Calvente |
+| [spray_paint_bottles](https://polyhaven.com/a/spray_paint_bottles) | Spray Paint Bottles | James Ray Cock |
+| [tool_cart](https://polyhaven.com/a/tool_cart) | Tool Cart | Savva Zakharov |
+| [vintage_crutches_01](https://polyhaven.com/a/vintage_crutches_01) | Vintage Crutches 01 | James Ray Cock |
+| [wall_clock](https://polyhaven.com/a/wall_clock) | Wall Clock | PierreB3D |
+| [wheelchair_01](https://polyhaven.com/a/wheelchair_01) | Wheelchair 01 | Garreth Dean |
+| [wine_bottles_01](https://polyhaven.com/a/wine_bottles_01) | Wine Bottles 01 | Rico Cilliers, Jurita Burger |

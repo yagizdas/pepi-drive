@@ -41,3 +41,14 @@ Read docs/CONTRACT.md (Version 3 wins), then the note of each area in this folde
 - **At the machine** (car within 70 m): no chance in it. The bomb jumps onto the machine (outcome `end`), 15 s to get away, dead only within 42 m. `G.edge.destroy()` (goal.js) removes the machine for good: the edge stands still, `G.edge.dead` is synced and saved, the road behind it (beyond.js) stays open to the last machine. That car's bomb is used up (`state.bombed`): its button then only calls supplies.
 - An earlier version the same day had a horde as a third outcome and a bomb one could run from; the user replaced it.
 - To try one: developer mode has a button for each. Tests: `test/sos/`, `test/net/sos.mjs`, `test/net/end.mjs`; `test/sos/end.js` needs `QUERY='?seed=7&edge=21&km=20.9'`.
+
+## Places that do something for you (user, 2026-12-26: "the depot may be divided", casino, car parts, hospital, ambulance)
+The depot keeps fuel and liquids, cargo, the sell box, the serum machine and a small shop (`RACK.depot` in cargo.js: rope, patch kit, water, petrol, oil, torch, food). Everything else moved into houses of its own.
+- **Where**: `src/art/services.js` draws them, `serve(i)` in `src/mods/places.js` places them: about one every 2.5 km (`PACE.serve`), first car parts, hospital, casino, ambulance, then shuffled in groups of four. They are a stream of their own and not in `BUILDINGS`: a new kind in that bag would change the road of every saved trip.
+- **Casino**: four slot machines and roulette (`TABLE` in `src/mods/stops.js`: chip 10, red and black pay 2x, green 14x, 15 pockets, 6 s to bet). **Car parts**: a wall of parts and a wall of tools and paint (`RACK.parts`, `RACK.tools`), repair of the car in the bay (`FIX`, 35; keeps fuel, paint and whatever was missing), wash, tyre machine, sell box. **Hospital**: two beds (`CARE`: heal 4, wake a friend 12) and a serum machine. **Ambulance by the road**: heals for nothing, wakes two dead friends for nothing, then it is used up.
+- **Machines in houses**: `b.serve(kind, x, y, z, state)` in a build function; the host spawns them, `sold()` remembers stock and uses. They are never saved as things of their own.
+- **Realistic furniture**: `b.model(name, …)`, from `src/art/models.json` (packed by `tools/props.mjs`, Poly Haven). `b.base` is how light a room is without daylight.
+- `enamel` in look.js: painted machines that keep their own colour (`paint` ignores it, it is for cars).
+- A collision box in front of a button hides the button from the eye: keep it lower or further back than what is to be aimed at.
+- Depots in trips from before still have their ambulance (`lay.van` missing means yes).
+- Tests: `test/places/stops.js` (pictures), `test/places/service.js` (`window.PART` 1 or 2: uses and aims at everything), `test/cargo/ambulance.js`, `node test/net/stops.mjs`.

@@ -17,6 +17,9 @@ const KIND = {
   paint: [['chips', 'rusty', 'rust', 'stain'], `vec3 ch=tri(t_chips,.72),pc=diffuse*mix(vec3(1.),vec3(lm(vColor.rgb)/.75),.35);float bare=smoothstep(.62,.40,lm(ch))+smoothstep(.52,.30,lm(vColor.rgb)/max(lm(vec3(1.)),.01))*.55;float wash=lm(tri(t_stain,.55)),low=smoothstep(.75,.25,vOP.y);
     bare=clamp(max(bare,smoothstep(.62,.95,lm(tri(t_rusty,.31).rgb*vec3(2.2,.6,.2))*1.6+low*.35)),0.,1.);vec3 ru=cl(tri(t_rusty,1.1))*.9;ru=mix(ru,cl(tri(t_rust,.8))*.7,.5);
     vec3 p=pc*dt(vec3(wash))*mix(.72,1.12,lm(ch));p=mix(p,vec3(.30,.215,.125)*dt(vec3(wash)),low*.62+.10);diffuseColor.rgb=mix(p,ru,bare);`],
+  // painted sheet metal that keeps its own colour (paint is for cars: there the colour is the material's)
+  enamel: [['chips', 'rusty', 'stain'], `vec3 ch=tri(t_chips,.72);float wash=lm(tri(t_stain,.55)),low=smoothstep(.5,.0,vOP.y),bare=clamp(smoothstep(.50,.34,lm(ch))+low*smoothstep(.3,.6,wash)*.5,0.,1.);
+    vec3 p=diffuseColor.rgb*dt(vec3(wash))*mix(.82,1.12,lm(ch));p=mix(p,vec3(.24,.18,.115)*dt(vec3(wash)),low*.4+.05);diffuseColor.rgb=mix(p,cl(tri(t_rusty,1.1))*.8,bare);`],
   metal: [['steel', 'rusty'], `vec3 s=tri(t_steel,1.6);vec3 rr=cl(tri(t_rusty,1.3));float k=smoothstep(.10,.34,rr.r-rr.b);diffuseColor.rgb=mix(diffuseColor.rgb*dt(s)*.62,rr*.8,k*.62);`],
   scrap: [['steel', 'rusty', 'rust'], `vec3 rr=cl(tri(t_rusty,1.05)),q=mix(rr*1.5,cl(tri(t_rust,.9))*1.3,.35)*1.6;float pa=smoothstep(.40,.62,tri(t_rust,.31).g*1.6);q=mix(vec3(lm(q)),q,.62)*mix(vec3(.92,.90,.86),vec3(1.02,.90,.76),pa);diffuseColor.rgb*=q;`],
   matte: [['stain', 'weave'], `vec3 g=dt(tri(t_stain,1.3));float f=lm(dt(tri(t_weave,3.)));diffuseColor.rgb*=mix(vec3(1.),g,.9)*mix(1.,f,.35)*.86;`],

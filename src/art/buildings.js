@@ -2,24 +2,24 @@
 // Local frame of a place: origin on the ground, +z looks at the road, +x is to the right when you stand on the road and look at it. y is always the BOTTOM of a part.
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SIZE, DAY, put } from './models.js';
 import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js';
 
 export const F = .12;                                                  // floor height above the ground
-const C = { cream: '#e9d9b6', white: '#e8e0cf', mustard: '#d59a2f', terra: '#bd5b39', teal: '#4b8d88', pink: '#d69787', mint: '#9dbd9f', sky: '#87adb8', wood: '#8d6440', dark: '#33302e', steel: '#8b8f90', concrete: '#a29b8e', rust: '#8b4a2c', asphalt: '#4a4746', red: '#b8382b', soil: '#5b4030' };
+export const C = { cream: '#e9d9b6', white: '#e8e0cf', mustard: '#d59a2f', terra: '#bd5b39', teal: '#4b8d88', pink: '#d69787', mint: '#9dbd9f', sky: '#87adb8', wood: '#8d6440', dark: '#33302e', steel: '#8b8f90', concrete: '#a29b8e', rust: '#8b4a2c', asphalt: '#4a4746', red: '#b8382b', soil: '#5b4030' };
 
 /* ---------- materials: vertex colours, dirt from a noise shader (no textures), interiors that only daylight from doors and windows can reach ---------- */
 const NOISE = `float pH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float pN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(pH(i),pH(i+vec3(1,0,0)),f.x),mix(pH(i+vec3(0,1,0)),pH(i+vec3(1,1,0)),f.x),f.y),mix(mix(pH(i+vec3(0,0,1)),pH(i+vec3(1,0,1)),f.x),mix(pH(i+vec3(0,1,1)),pH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 varying vec3 vPl;varying vec3 vPn;`;
 function grimy(inside, o = {}) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93, metalness: 0, ...o }); m.userData.open = { value: Array.from({ length: 8 }, () => new T.Vector4(0, -99, 0, 0)) };
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93, metalness: 0, ...o }); m.userData.base = { value: .035 }; m.userData.open = { value: Array.from({ length: 8 }, () => new T.Vector4(0, -99, 0, 0)) };
   m.onBeforeCompile = s => {
-    s.uniforms.uOpen = m.userData.open; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl;varying vec3 vPn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl=position;vPn=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uOpen[8];\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+    s.uniforms.uOpen = m.userData.open; s.uniforms.uBase = m.userData.base; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl;varying vec3 vPn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl=position;vPn=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uOpen[8];uniform float uBase;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
       { float a=pN(vPl*vec3(1.3,.9,1.3)),b=pN(vPl*vec3(5.,.7,5.)),c=pN(vPl*19.); float d=.72+.26*a+.16*b*(1.-abs(vPn.y))+.13*c; diffuseColor.rgb*=d;
         ${inside ? '' : 'float dust=smoothstep(.45,.95,vPn.y)*.45+smoothstep(.9,.0,vPl.y)*.3*a; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.4,.25),dust*(.5+.5*c));'} }`);
-    if (inside) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float day=.035; for(int i=0;i<8;i++){vec3 q=vPl-uOpen[i].xyz;day+=uOpen[i].w/(2.4+dot(q,q)*1.5);} day=min(day,1.); reflectedLight.indirectDiffuse*=day; reflectedLight.indirectSpecular*=day; }`);
+    if (inside) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', DAY);
   }; m.customProgramCacheKey = () => inside ? 'placeIn' : 'placeOut'; return m;
 }
 const OUT = dress(grimy(false), 'wall'), METAL = dress(grimy(false, { roughness: .5, metalness: .55 }), 'metal'), PAVE = dress(grimy(false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), 'pave');
@@ -30,7 +30,7 @@ const mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), dim = (c, k) =>
 const fade = (c, h, lo = .74) => { const a = dim(c, lo), b = new T.Color(c); return p => p.y < h * .5 ? a : b; };           // darker feet, lighter heads
 export function plot(seed, ctx = {}) {
   const r = rng(seed), S = [new T.Matrix4()], kits = {}, m4 = new T.Matrix4(), _p = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler(), _s = new T.Vector3(1, 1, 1);
-  const b = { r, seed, ctx: { ground: () => 0, road: () => 0, fuel: 1, km: 0, next: 5, sand: '#b98d5c', ...ctx }, mat: 'out', kits, solids: [], doors: [], spots: [], lamps: [], ladders: [], things: [], props: [], seats: [], cars: [], opens: [], signs: [], gates: [], big: [] };
+  const b = { r, seed, ctx: { ground: () => 0, road: () => 0, fuel: 1, km: 0, next: 5, sand: '#b98d5c', ...ctx }, mat: 'out', kits, solids: [], doors: [], spots: [], lamps: [], ladders: [], things: [], props: [], seats: [], cars: [], opens: [], signs: [], gates: [], big: [], models: [], serves: [], base: .035 };
   const at = (x, y, z, o = {}) => m4.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), _s.set(1, 1, 1)).premultiply(S.at(-1));
   const spot = (x, y, z, o) => { at(x, y, z, o).decompose(_p, _q, _s); return { p: _p.toArray(), q: _q.toArray() }; };
   b.spot = spot; b.chance = k => r() < k; b.pick = l => pick(r, l); b.jit = (n = 1) => (r() - .5) * 2 * n;
@@ -58,6 +58,9 @@ export function plot(seed, ctx = {}) {
   b.thing = (t, x, y, z, state = {}, o = {}) => { b.things.push({ t, state, ...spot(x, y, z, o) }); return b; };
   // what a hand can move: mods/handles.js. up() is false in the house where the floor is the ceiling: nothing may hang there
   b.rigs = []; b.up = () => at(0, 0, 0).elements[5] > .9; b.rig = (t, x, y, z, { ry, ...state } = {}) => { b.rigs.push({ t, state, ...spot(x, y, z, { ry }) }); return b; };
+  // a realistic piece from models.json, with a plain box around it to bump into (solid: false for what hangs or lies around); and a machine that people use: an entity of its own, made by the host
+  b.model = (name, x, y, z, o = {}) => { const [w, h, d] = SIZE[name], k = o.s || 1; b.models.push({ name, m: at(x, y, z, o).clone().scale(new T.Vector3(k, k, k)), in: b.mat === 'in' }); if (o.solid !== false) b.solid(w * k * .94, h * k * .97, d * k * .94, x, y, z, { k: 'steel', c: '#6b655c', ...o }); return b; };
+  b.serve = (kind, x, y, z, state = {}, o = {}) => { b.serves.push({ kind, state, ...spot(x, y, z, o) }); return b; };
   b.prop = (t, x, y, z, o = {}) => { b.props.push({ t, state: o.state || {}, ...spot(x, y, z, o) }); return b; };
   b.seat = (t, x, y, z, o = {}) => { b.seats.push({ t, ...spot(x, y, z, o) }); return b; };
   b.car = (x, z, ry, wreck = .7, o = {}) => { b.cars.push({ wreck, body: 'any', ...o, ...spot(x, o.y || 0, z, { ry }) }); return b; };
@@ -166,11 +169,11 @@ function belong(b) {
   for (const s of b.signs) s.fr = near(c.set(0, s.h / 2, 0).applyMatrix4(s.m), .4);
 }
 export function realise(b) {                                          // meshes to hang in the scene, and a way to forget them
-  belong(b); const g = new T.Group(), junk = [], ranges = [], keep = o => (junk.push(o), o); let lit = null; const inside = keep(grimy(true)); b.opens.sort((a, c) => c[3] - a[3]).slice(0, 8).forEach((o, i) => inside.userData.open.value[i].set(...o));
+  belong(b); const g = new T.Group(), junk = [], ranges = [], keep = o => (junk.push(o), o); let lit = null; const inside = keep(grimy(true)); b.opens.sort((a, c) => c[3] - a[3]).slice(0, 8).forEach((o, i) => inside.userData.open.value[i].set(...o)); inside.userData.base.value = b.base; const kinds = {}; for (const m of b.models) (kinds[m.name + (m.in ? 1 : 0)] ||= []).push(m); const forget = Object.values(kinds).map(l => put(g, l[0].name, l.map(m => m.m), l[0].in && inside.userData));
   for (const k in b.kits) { const m = new T.Mesh(keep(mergeGeometries(b.kits[k])), k === 'in' ? inside : mats[k]); { let at = 0; for (const s of b.kits[k]) { const n = s.attributes.position.count; if (s.fr >= 0) (ranges[s.fr] ||= []).push([m, at, n, s]); at += n; } } m.castShadow = k !== 'glass' && k !== 'glow' && k !== 'pave'; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; g.add(m); }
   const a = atlas(b.signs); if (a) { keep(a.tex); const by = {}; if (a.dull) g.add(by.dull = Object.assign(new T.Mesh(keep(a.dull), keep(new T.MeshStandardMaterial({ map: a.tex, roughness: .85 }))), { receiveShadow: true })); if (a.lit) { lit = keep(new T.MeshBasicMaterial({ map: a.tex, toneMapped: false })); g.add(by.lit = new T.Mesh(keep(a.lit), lit)); } const n = { dull: 0, lit: 0 }; for (const s of b.signs) { const k = s.lit ? 'lit' : 'dull', at = n[k]; n[k] += 4; if (s.fr >= 0) (ranges[s.fr] ||= []).push([by[k], at, 4, null]); } }
   for (const l of b.lamps) if (l.bulb) { l.mesh = new T.Mesh(BULB, keep(new T.MeshBasicMaterial({ color: l.color, toneMapped: false }))); l.mesh.scale.setScalar(l.bulb); l.mesh.position.set(...l.p); g.add(l.mesh); }
-  return { group: g, lit, ranges, inside, forget: () => { g.removeFromParent(); junk.forEach(j => j.dispose()); } };
+  return { group: g, lit, ranges, inside, forget: () => { g.removeFromParent(); junk.forEach(j => j.dispose()); forget.forEach(f => f()); } };
 }
 // The same place in six handfuls (floor, walls, roof, and the rest in three) for when it is only just being built. Kits stay as they are.
 export function pieces(b) {
@@ -186,8 +189,8 @@ export const silhouette = b => { if (!b.big.length) return new T.Mesh(); const m
 export const BUILDINGS = {}, EVENTS = {};
 const place = (id, o, build) => { BUILDINGS[id] = { id, r: 15, off: 17, w: 1, ...o, build: o.skin ? b => { b.skin = o.skin; build(b); } : build }; };
 const drape = (b, w, z0, z1, c, x) => { const n = Math.max(1, Math.round(w)), m = Math.max(1, Math.round((z1 - z0) / .8)), g = new T.PlaneGeometry(w, z1 - z0, n, m).rotateX(-PI / 2).translate(x, 0, (z0 + z1) / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-.6, b.ctx.ground(p.getX(i), p.getZ(i))) + .045); g.computeVertexNormals(); return b.add(g, c, 0, 0, 0, { m: 'pave' }); };
-const apron = (b, w, z0, c = C.asphalt, x = 0) => { const z1 = b.ctx.off - b.ctx.roadW / 2 + .6; drape(b, w, z0, z1, c, x); for (let i = 0; i < 5; i++) { const X = x + b.jit(w * .4), Z = lerp(z0 + 1, z1 - 3, b.r()); b.pave(.5 + b.r(), .6 + b.r() * 1.6, dim(c, .85 + b.r() * .2), X, Z, { ry: b.r() * 3 }); } };
-const mast = (b, x, z, h, text, w, sh, o = {}) => { b.block(.28, h, .28, C.steel, x, 0, z); if (o.legs) b.block(.28, h, .28, C.steel, x + o.legs, 0, z); b.group(x + (o.legs || 0) / 2, h, z, o.ry ?? PI / 2, () => { b.block(w + .2, sh + .2, .3, o.box || C.terra, 0, 0, 0, { big: true }); for (const s of [0, PI]) b.sign(text, w, sh, 0, .1, 0, { ry: s, ...o }); b.signs.slice(-2).forEach(q => q.m.multiply(new T.Matrix4().makeTranslation(0, 0, .13))); }); };
+export const apron = (b, w, z0, c = C.asphalt, x = 0) => { const z1 = b.ctx.off - b.ctx.roadW / 2 + .6; drape(b, w, z0, z1, c, x); for (let i = 0; i < 5; i++) { const X = x + b.jit(w * .4), Z = lerp(z0 + 1, z1 - 3, b.r()); b.pave(.5 + b.r(), .6 + b.r() * 1.6, dim(c, .85 + b.r() * .2), X, Z, { ry: b.r() * 3 }); } };
+export const mast = (b, x, z, h, text, w, sh, o = {}) => { b.block(.28, h, .28, C.steel, x, 0, z); if (o.legs) b.block(.28, h, .28, C.steel, x + o.legs, 0, z); b.group(x + (o.legs || 0) / 2, h, z, o.ry ?? PI / 2, () => { b.block(w + .2, sh + .2, .3, o.box || C.terra, 0, 0, 0, { big: true }); for (const s of [0, PI]) b.sign(text, w, sh, 0, .1, 0, { ry: s, ...o }); b.signs.slice(-2).forEach(q => q.m.multiply(new T.Matrix4().makeTranslation(0, 0, .13))); }); };
 const tally = n => (g, w, h) => { g.strokeStyle = '#4b3b2f'; g.lineWidth = Math.max(1.5, h / 70); let i = 0; for (let y = h * .08; y < h * .92; y += h / 9) for (let x = w * .05; x < w * .9 && i < n; x += w / 13, i++) { for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + k * w / 80, y); g.lineTo(x + k * w / 80 + 1, y + h / 13); g.stroke(); } g.beginPath(); g.moveTo(x - 2, y + h / 15); g.lineTo(x + w / 20, y + h / 60); g.stroke(); } };
 
 place('filling', { skin: 'tin', w: 3, fuel: true, r: 17, off: 18 }, b => {
@@ -539,7 +542,7 @@ export function wreckModel(seed) {                                     // for wh
 }
 
 /* ---------- a plank by the road, early enough to brake for ---------- */
-const HAIL = { workshop: 'WORKSHOP', kitchen: 'KITCHEN', radio: 'RADIO', watertower: 'WATER', greenhouse: 'GREENHOUSE', observatory: 'OBSERVATORY', museum: 'PETROL\nMUSEUM', upsidedown: 'HOUSE', doorpark: 'DOORS', laundry: 'LAUNDRY', manuals: 'LIBRARY', roundshop: 'TYRES', lighthouse: 'LIGHTHOUSE', vault: 'BANK', testcentre: 'DRIVING\nTESTS', bunker: 'BUNKER', resthome: 'REST HOME', motel: 'MOTEL', drivein: 'DRIVE-IN' };
+const HAIL = { workshop: 'WORKSHOP', kitchen: 'KITCHEN', radio: 'RADIO', watertower: 'WATER', greenhouse: 'GREENHOUSE', observatory: 'OBSERVATORY', museum: 'PETROL\nMUSEUM', upsidedown: 'HOUSE', doorpark: 'DOORS', laundry: 'LAUNDRY', manuals: 'LIBRARY', roundshop: 'TYRES', lighthouse: 'LIGHTHOUSE', vault: 'BANK', testcentre: 'DRIVING\nTESTS', bunker: 'BUNKER', resthome: 'REST HOME', motel: 'MOTEL', drivein: 'DRIVE-IN', casino: 'CASINO', clinic: 'HOSPITAL', garage: 'CAR PARTS\nAND REPAIR' };
 export function hail(b, id) {
   const t = HAIL[id]; if (!t) return; const f = b.ctx.flow, x = -34 * f, d = b.ctx.roadW / 2 + 2.1, z = b.ctx.road(x) - d, [bg, fg] = b.pick([[C.cream, C.dark], [C.mustard, C.dark], [C.terra, C.cream], [C.teal, C.white]]);
   b.group(x, b.ctx.ground(x, z), z, -f * PI / 2, () => { for (const s of [-.62, .62]) b.block(.1, 1.95, .08, C.wood, s, -.4, -.06, { rz: s * .04 }); b.group(0, 0, 0, 0, () => { b.sign(t, 1.7, .72, 0, .95, 0, { bg, fg, board: bg }); b.sign(f > 0 ? '\u2190' : '\u2192', .62, .3, -f * .45, .6, .01, { bg, fg, board: bg }); }, { rz: id === 'upsidedown' ? .06 : b.jit(.03) }); });
