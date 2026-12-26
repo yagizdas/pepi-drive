@@ -1,6 +1,6 @@
 # PEPI: Drive
 
-A first-person road trip in the browser. Get a worn-out car running, follow an endless deserted road, and catch the huge machine that is building it.
+A first-person road trip in the browser. Get a worn-out car running, follow an endless deserted road, and find out where it goes.
 
 **Play: https://yagizdas.github.io/pepi-drive/**
 
