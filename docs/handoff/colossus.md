@@ -9,4 +9,6 @@
 - **Old tests**: test/goal/jump.js, pass.js, paver-look.js and far.js look at the old small machine (its arm, its stampers) and no longer fit.
 - **Arms** (user: "like on the old machine, tied to the making"): two arms with three lamps each and the lantern on its jib swing to a new row at every thump (`G.goal.beat`: step, since, work), laid back along the hull while it hurries. The light follows them (`G.colossus.lampAt`).
 - **Sounds, second round**: the user asked for the creaks of a video whose licence is not given, so they are not copied. `colossus_creak` and `colossus_settle` are made from CC0 shipyard recordings already in the game (`feed` in sound.js, `huge` in bigsound.js: slowed down, an octave below added, a very large hall). One every 15 to 32 s (`GAP`), silence between. The horn is a clean fog horn with separate echoes, no distortion.
+- **Floor and ladders**: every deck is a plate as large as what you can stand on; railings are open where a ladder comes up, and nothing is put near a ladder. If a deck changes, change `DECKS0` only.
+- **Evening**: from 3000 m to 900 m the picture turns to late dusk (`evening` in world.js, `LATE`/`EARLY`), whatever the clock says, and back slowly when it is gone.
 - **Air**: from 2600 m the air around it gets a little darker and thicker (`murk` in world.js), gone once it is destroyed.

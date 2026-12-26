@@ -20,8 +20,8 @@ export const LOOKS = [
   { name: 'The Eclipse', body: 'curled', rim: .9, sharp: 9, tint: '#efe6d6', sun: [0, 55, 90], ring: [0, 51, 8, 47, 19], glow: .55, haze: 1 },
   { name: 'Sleeper and eclipse', body: 'sleeper', rim: .5, sharp: 9, tint: '#e9e2d6', sun: [0, 44, 95], ring: [0, 40, 78, 58, 0], glow: .95, fog: 1, haze: 1, eyes: 1 },
   { name: 'The Hole', body: 'sleeper', rim: .5, sharp: 13, tint: '#b9cbe0', sun: [0, 60, 140], hole: 1, haze: 1 },
-  { name: 'The Long Body', body: 'sleeper', rim: .10, sharp: 5, tint: '#a9a49a', sun: [0, 70, 150], fog: .5, ribs: 1, haze: .5, eyes: 1 }];
-const MEMO = 'pepi-drive.machine'; export const look = { n: 2 }; try { const n = parseInt(localStorage.getItem(MEMO)); if (LOOKS[n]) look.n = n; } catch { /* private window */ }
+  { name: 'The Long Body', body: 'sleeper', rim: .2, sharp: 5, tint: '#a9a49a', sun: [0, 70, 150], fog: .5, ribs: 1, haze: .5, eyes: 1 }];
+const MEMO = 'pepi-drive.machine2'; export const look = { n: 4 }; try { const n = parseInt(localStorage.getItem(MEMO)); if (LOOKS[n]) look.n = n; } catch { /* private window */ }
 export const choose = n => { look.n = n; try { localStorage.setItem(MEMO, n); } catch { /* private window */ } };
 
 /* ---------- its skin: black. What there is to see is light from behind on its edges, broken where it is worn, and the little the lamp reaches ---------- */
@@ -57,6 +57,12 @@ function form(nu, nv, f, soft = 0) {
 function limb(pts, r, nu = 60, nv = 16, flat = 1) {                      // along a curve, as thick as r(u) says
   const c = new T.CatmullRomCurve3(pts.map(p => V(...p))), fr = c.computeFrenetFrames(nu), p = V(); return form(nu, nv, (u, v) => { const i = Math.round(u * nu), a = v * TAU, k = r(u, v); c.getPointAt(u, p); p.addScaledVector(fr.normals[i], cos(a) * k).addScaledVector(fr.binormals[i], sin(a) * k * flat); return p.toArray(); });
 }
+/* a limb that moves: its middle line is given anew for every picture. draw(points, r): r(i, a) is how thick it is at ring i, a the angle round it (PI / 2: up). It lies more or less along z */
+export function rope(nu, nv, m) {
+  const N = (nu + 1) * nv, P = new Float32Array(N * 3), R = new Float32Array(N * 3), I = []; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const o = i * nv + j, b = i * nv + (j + 1) % nv; I.push(o, o + nv, b, b, o + nv, b + nv); }
+  const g = new T.BufferGeometry(), t = V(), s = V(), u = V(), p = new T.BufferAttribute(P, 3).setUsage(T.DynamicDrawUsage), n = new T.BufferAttribute(R, 3).setUsage(T.DynamicDrawUsage); g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('soft', new T.BufferAttribute(new Float32Array(N), 1)); g.setIndex(I); const o = new T.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {};
+  const A = Array.from({ length: nv }, (_, j) => [cos(j / nv * TAU), sin(j / nv * TAU), j / nv * TAU]); return { m: o, draw(L, r) { let k = 0; for (let i = 0; i <= nu; i++) { const c = L[i]; t.subVectors(L[min(nu, i + 1)], L[max(0, i - 1)]).normalize(); s.set(1, 0, 0).addScaledVector(t, -t.x).normalize(); u.crossVectors(t, s); for (const [x, y, a] of A) { const q = r(i, a); for (const e of ['x', 'y', 'z']) { const d = s[e] * x + u[e] * y; R[k] = d; P[k++] = c[e] + d * q; } } } p.needsUpdate = n.needsUpdate = true; } };
+}
 const ridge = (x, w = .5) => pow(abs(cos(x * PI)), 1 / w), se = (c, e) => sign(c) * pow(abs(c), e), cap = u => sqrt(max(0, 1 - (1 - min(1, u)) ** 2));      // ridge: one soft rib at every whole number
 
 // the foot: it stands on both lines and the road goes in underneath. A thick lip round the opening, pleats down the sides
@@ -70,14 +76,15 @@ const ear = (s, x, y, z) => form(24, 16, (u, v) => { const a = v * TAU, k = pow(
 /* the sleeper: a shell wound like the road it lies on, two arms folded with the elbows up over its back, a head laid down on the rolled up road */
 function sleeper(m) {
   const g = new T.Group(), put = (geo, to = g) => { const o = new T.Mesh(geo, m); to.add(o); return o; }, turns = 2.35, K = .085, C = [22, 10.5];
-  put(form(420, 48, (u, v) => { const ph = (u - 1) * turns * TAU, s = exp(K * ph), b = v * TAU, rib = 1 + .045 * ridge(ph / TAU * 34, .7) + .012 * sin(ph * 3.1 + 1), h = 11.4 * s * rib, w = 21.6 * pow(s, .8) * rib * (u > .97 ? cap((1 - u) / .03) * .4 + .6 : 1), rho = 17.2 * s, r = rho + se(cos(b), .86) * h, a = ph - 1.05; return [se(sin(b), .92) * w, C[0] + r * sin(-a + PI) , C[1] + r * cos(-a + PI) * -1]; }, u => .9 * smooth(.3, .8, u)));
+  const shell = put(form(420, 48, (u, v) => { const ph = (u - 1) * turns * TAU, s = exp(K * ph), b = v * TAU, rib = 1 + .045 * ridge(ph / TAU * 34, .7) + .012 * sin(ph * 3.1 + 1), h = 11.4 * s * rib, w = 21.6 * pow(s, .8) * rib * (u > .97 ? cap((1 - u) / .03) * .4 + .6 : 1), rho = 17.2 * s, r = rho + se(cos(b), .86) * h, a = ph - 1.05; return [se(sin(b), .92) * w, C[0] + r * sin(-a + PI) , C[1] + r * cos(-a + PI) * -1]; }, u => .9 * smooth(.3, .8, u)));
   put(foot(-16.5, 60, 23.2, 17)); g.add(dark(-13.6, 18.6, 15));
-  const neck = put(limb([[0, 20, 30], [0, 31, 42], [0, 37, 54], [0, 35, 64]], u => 9.5 - 3.4 * u + .35 * ridge(u * 9), 60, 24, .8));
+  const neck = rope(60, 24, m); neck.pts = [V(0, 20, 30), V(0, 31, 42), V(0, 37, 54), V(0, 35, 64)]; neck.way = new T.CatmullRomCurve3(neck.pts); neck.line = Array.from({ length: 61 }, () => V()); g.add(neck.m);
   const head = new T.Group(); put(form(40, 32, (u, v) => { const a = v * TAU, k = pow(sin(PI * clamp(u * .97 + .015)), .55), z = -9 + u * 21; return [cos(a) * k * (10.4 - 2.6 * u), sin(a) * k * (sin(a) > 0 ? 6.6 : 4.2) - 2.2 * u, z]; }), head);
-  for (const s of [-1, 1]) put(ear(s, 5.6, 3.2, -3), head); head.position.set(0, 36, 66); g.add(head);
+  const ears = [-1, 1].map(s => { const e = put(ear(s, 5.6, 3.2, -3).translate(-s * 5.6, -3.2, 3), head); e.position.set(s * 5.6, 3.2, -3); return e; }); head.position.set(0, 36, 66); head.rotation.order = 'YXZ'; g.add(head);
+  const lids = [-1, 1].map(s => { const e = new T.Mesh(new T.PlaneGeometry(3.6, 2.5), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, fog: false, uniforms: { uO: val(0), uS: val(.1) }, vertexShader: 'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uO,uS;varying vec2 p;void main(){float h=(1.-p.x*p.x)*(p.y>0.?.40:.52)*uO,a=smoothstep(h,h*.72,abs(p.y))*step(.001,uO),r=length(p*vec2(1.,.8));vec3 c=mix(vec3(.95,.72,.36),vec3(.34,.13,.03),smoothstep(.05,.8,r))*(1.-.94*smoothstep(uS*1.25,uS*.8,abs(p.x)*(1.+p.y*p.y)));gl_FragColor=vec4(c*a*.5,1.);}' })); e.position.set(s * 4.5, 1.3, 9.9); e.rotation.set(-.18, s * .42, s * .20, 'YXZ'); e.renderOrder = 7; e.raycast = () => {}; head.add(e); return e; });      // only when it looks at you, a few seconds, do you see its eyes
   const arms = [-1, 1].map(s => { const a = new T.Group(), bone = u => lerp(3.1, 1.05, pow(u, .6)) * (1 + .55 * exp(-(((u - .37) / .05) ** 2))) + .22 * ridge(u * 22, .6); a.position.set(s * 17.5, 22, -3); put(limb([[0, 0, 0], [s * 5.4, 12, -3], [s * 8.4, 24, -1.5], [s * 7.6, 31, 4], [s * 6.4, 28, 13], [s * 6, 13, 37], [s * 2, 2.6, 56]], bone, 130, 14), a); for (let f = 0; f < 4; f++) put(limb([[s * 2, 2.6, 56], [s * (.5 - f * 2.1), 5.2 - f * .3, 61 + f], [s * (-1 - f * 2.4), 3.4, 68 + f]], u => lerp(.95, .28, u), 16, 8), a); g.add(a); return a; });
   const eyes = new T.Group(); for (const s of [-1, 1]) { const len = 260, c = new T.Mesh(new T.ConeGeometry(34, len, 32, 1, true).translate(0, -len / 2, 0), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false, uniforms: { uO: val(0) }, vertexShader: `varying float h;varying vec3 n,e;void main(){h=-position.y/${len}.;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}`, fragmentShader: 'uniform float uO;varying float h;varying vec3 n,e;void main(){float a=pow(abs(dot(normalize(n),normalize(e))),1.8)*pow(1.-h,1.5)*smoothstep(0.,.05,h)*uO;gl_FragColor=vec4(vec3(1.,.86,.62)*a,1.);}' })); c.rotation.x = -PI / 2; c.rotation.z = s * .05; c.position.set(s * 3.4, 0, 10); c.renderOrder = 6; eyes.add(c); } head.add(eyes);      // what its eyes throw on the roads. The eyes themselves you never see
-  return { g, head, arms, neck, eyes };
+  return { g, head, arms, neck, eyes, shell, ears, lids };
 }
 /* curled up: one body all the way round, thick at the back, the tail laid over itself, two ears in the outline. The seat rises into the middle */
 function curled(m) {
@@ -98,11 +105,13 @@ function corona(L) {
       c*=uO*(.80+.20*uBreath)*(1.-.92*uWake)*smoothstep(${(S / 2).toFixed(0)}.,${(S * .22).toFixed(0)}.,r)*smoothstep(-2.,${r0 ? '26.' : '14.'},p.y+${y.toFixed(1)});gl_FragColor=vec4(sqrt(c+1e-6)*smoothstep(0.,.02,max(c.r,c.b)),1.);}` })); m.position.set(x, y, z); m.renderOrder = sky ? -8 : -5; m.raycast = () => {}; g.add(m); } return g;
 }
 
-/* the long body: ribs over the road, small and thin at the far end, a house high where the shell begins. n 0..1 */
+/* the long body: ribs over the road, small and thin at the far end, a house high where the shell begins. One spine and two sinews hold them together, all the way from the tip of the tail. n: 0 the first rib, 1 the last, below 0 the tail. mods/beyond.js moves it */
+export const tall = n => n < 0 ? 9 * pow(1 + n, 1.3) + .2 : lerp(9, 37, pow(n, 1.25)), thick = n => n < 0 ? .55 * pow(1 + n, .7) + .1 : lerp(.55, 1.75, n);
+export const hoop = (n, a, o) => { const H = tall(n), W = n < 0 ? 21.5 * pow(1 + n, 1.6) : lerp(21.5, 25, n); return o.set(se(cos(a), .8) * W * (1 + .06 * sin(a * 2)), pow(max(0, sin(a)), .8) * H - (sin(a) < 0 ? 1.5 : 0), sin(a) * H * -.16); };
 export function rib(n, j) {
-  const g = new T.Group(), m = skin(look.n), H = lerp(9, 37, pow(n, 1.25)), W = lerp(21.5, 25, n), th = lerp(.55, 1.75, n), lean = (hash(j, 3) - .5) * .08; g.add(new T.Mesh(limb(Array.from({ length: 11 }, (_, i) => { const a = lerp(-.05, 1.05, i / 10) * PI; return [se(cos(a), .8) * W * (1 + .06 * sin(a * 2)), pow(max(0, sin(a)), .8) * H - (sin(a) < 0 ? 1.5 : 0), sin(a) * H * -.16 + cos(a) * H * lean]; }), u => th * (.45 + .75 * sin(u * PI)) + .1 * ridge(u * 26), 80, 10), m));
-  g.add(new T.Mesh(limb([[0, H + th * .2, -H * .16 + 12.4], [0, H + th * .9, -H * .16 + 1], [0, H + th * .5, -H * .16 - 12]], u => th * (.55 + 1.15 * exp(-(((u - .5) / .17) ** 2))), 40, 12), m)); return g;
+  const g = new T.Group(), H = tall(n), th = thick(n), lean = (hash(j, 3) - .5) * .08, p = V(); g.add(new T.Mesh(limb(Array.from({ length: 11 }, (_, i) => { const a = lerp(-.05, 1.05, i / 10) * PI; hoop(n, a, p); p.z += cos(a) * H * lean; return p.toArray(); }), u => th * (.45 + .75 * sin(u * PI) + .5 * exp(-(((u - .5) / .05) ** 2))) + .1 * ridge(u * 26), 80, 10), skin(look.n))); return g;
 }
+export const cord = (nu, nv) => rope(nu, nv, skin(look.n));
 
 /* ---------- all of it ---------- */
 const IRON = '#23262a', DARKC = '#17191c', matte = k => { const m = k.mesh('matte'), c = m.material = m.material.clone(); c.fog = false; return m; };
@@ -121,12 +130,20 @@ export function machineModel() {
 }
 
 /* ---------- it breathes. Slowly, a long time in and a longer time out; faster once somebody sits ---------- */
-export const BREATH = 9.5;
+export const BREATH = 9.5, LOOKS_AT = { to: [12.5, 19], back: [25.5, 32] };      // seconds since it woke: the head comes round, and goes back
 export const run = (rig, clock, t, dt) => {
   if (rig.look !== look.n) rig.wear(); const w = smooth(0, 12, t), b = rig.body, L = LOOKS[rig.look], was = rig.phase; rig.phase = (rig.phase + dt * (1 + w * .8) / BREATH) % 1; const p = rig.phase, air = p < .38 ? smooth(0, .38, p) : 1 - smooth(.42, .95, p), out = was < .42 && p >= .42;
   rig.air = air; now.uBreath.value = air; now.uWake.value = smooth(8, 24, t); rig.root.updateWorldMatrix(true, false); now.uSun.value.set(...L.sun).applyMatrix4(rig.root.matrixWorld); now.uLampAt.value.set(...LAMP).applyMatrix4(rig.root.matrixWorld);
   const up = smooth(9, 19, t), twitch = (i, s) => pow(max(0, sin(clock * .31 + i * 2.1)), 40) * sin(clock * 11) * .02 * s; b.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (-.012 * air - .05 * up) + twitch(i, 1); a.rotation.x = -.008 * air; });
-  if (b.eyes) { b.head.position.y = 36 + air * .7 + up * 15; b.head.rotation.x = -.05 * air - .12 * up; b.head.rotation.y = .16 * up * sin(clock * .23); b.neck.scale.y = 1 + .30 * up; b.neck.position.y = -8 * up; b.eyes.visible = L.eyes && up > .01; if (b.eyes.visible) b.eyes.children.forEach(c => { c.material.uniforms.uO.value = .34 * smooth(11, 16, t); }); } else b.head.rotation.x = .04 * air + .05 * up;
+  if (b.eyes) {
+    /* awake it turns its head, looks at whoever sits up there for some seconds, tilts it, and turns back to the road. The neck follows the head, never the other way round */
+    const see = smooth(...LOOKS_AT.to, t) * (1 - smooth(...LOOKS_AT.back, t)), sw = sin(PI * see), live = lerp(.45, 1, w), ix = (.9 * sin(clock * .13) + .45 * sin(clock * .31 + 1)) * live, hx = lerp(ix, 8, see) + 14 * sw, hy = lerp(36 + air * .7 + up * 15 + .35 * sin(clock * .19) * live, 62 + air * .6, see) + 4 * sw, hz = lerp(66, 37, see) + .5 * sin(clock * .17) * live, H = b.head;
+    const sx = -hx, sy = M2.seat[1] + .7 + rig.lift.position.y - hy, sz = M2.seat[2] - hz, aim = (Math.atan2(sx, sz) + TAU) % TAU, yaw = lerp(.16 * up * sin(clock * .23) + .035 * sin(clock * .11), aim, clamp(see * 1.06)), pitch = lerp(-.05 * air - .12 * up, -Math.atan2(sy, Math.hypot(sx, sz)), see), tilt = see * .20 * smooth(LOOKS_AT.to[1] + .8, LOOKS_AT.to[1] + 3, t);
+    H.position.set(hx, hy, hz); H.rotation.set(pitch, yaw, tilt + (.03 * sin(clock * .21) * live - .10 * sw)); const fx = sin(yaw), fz = cos(yaw), [, p1, p2, p3] = b.neck.pts; p1.set(ix * .3 + see + 5 * sw, lerp(31 + 6 * up, 44, see) + 3 * sw, lerp(42, 53, see)); p2.set(hx - fx * 12, hy + 1, hz - fz * 12); p3.set(hx - fx * 2.5, hy - 1, hz - fz * 2.5); b.neck.line.forEach((o, i) => b.neck.way.getPoint(i / 60, o)); b.neck.draw(b.neck.line, (i, a) => (9.5 - 3.4 * i / 60 + .35 * ridge(i / 60 * 9 - clock * .02)) * (1 - .2 * abs(sin(a))));
+    b.shell.rotation.set(0, .014 * sin(clock * .165), .012 * sin(clock * .127 + 1)); b.arms.forEach((a, i) => { a.rotation.x += .010 * sin(clock * .21 + i * 1.9); a.rotation.y = .008 * sin(clock * .16 + i * 2.6); }); b.ears.forEach((e, i) => { e.rotation.x = .28 * see + .05 * sin(clock * .27 + i); e.rotation.z = (i ? -1 : 1) * .22 * pow(max(0, sin(clock * .43 + i * 1.7)), 60); });
+    const blink = 1 - exp(-(((t - LOOKS_AT.to[1] - 4.1) / .16) ** 2)), open = smooth(LOOKS_AT.to[1] - 2.6, LOOKS_AT.to[1] + .6, t) * (1 - smooth(LOOKS_AT.back[0] + 1, LOOKS_AT.back[0] + 3, t)) * blink; b.lids.forEach(e => { e.visible = open > .01; e.material.uniforms.uO.value = open; e.material.uniforms.uS.value = lerp(.30, .10, smooth(LOOKS_AT.to[1] - 1, LOOKS_AT.to[1] + 2.5, t)); });
+    const lit = .34 * smooth(LOOKS_AT.back[0] + 3, LOOKS_AT.back[1] + 2, t); b.eyes.visible = L.eyes && lit > .001; if (b.eyes.visible) b.eyes.children.forEach(c => { c.material.uniforms.uO.value = lit; });
+  } else b.head.rotation.x = .04 * air + .05 * up;
   for (const m of rig.fog) { const i = m.userData.i, a = (clock * .006 + hash(i, 1)) % 1, s = i % 2 ? 1 : -1, x = s * lerp(30, 74, hash(i, 2)) + (a - .5) * 34, z = -34 + hash(i, 4) * 66; m.position.set(x, 1.5 + 3.2 * hash(i, 5), z); m.scale.set(46 + 30 * hash(i, 6), 9 + 8 * hash(i, 7), 1); m.material.opacity = sin(a * PI) * .30 * m.userData.k * (.8 + .2 * air); } return out;
 };
 
