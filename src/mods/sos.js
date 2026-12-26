@@ -1,7 +1,8 @@
 // The bomb button (user, 2026-12-26). Every car carries the bomb that is meant for the machine, with a red button under a glass lid. For when there is no fuel and nobody:
-//   more than half of the living have to press it, three seconds of beeping, then 50 % the bomb goes off and the trip is over for everybody, 50 % a flare goes up from the car and a plane drops supplies ten seconds later.
+//   more than half of the living have to press it, three seconds of beeping, then either the bomb goes off and the trip is over for everybody, or a flare goes up from the car and a plane drops supplies ten seconds later.
+//   Every call of a trip is more dangerous than the one before, whichever car it comes from (RISK, user's numbers).
 //   Next to the machine there is no chance in it: the bomb jumps onto the machine, fifteen seconds to get away, and the machine is gone for good (G.edge.destroy). That car has no bomb any more: from then on its button only calls supplies.
-//   G.sos   { press(car, what), vote(car, player), ODDS, TIME }     The host decides; everything seen and heard hangs on one entity (`sos`), so friends get the same.
+//   G.sos   { press(car, what), vote(car, player), risk(), RISK, TIME }     The host decides; everything seen and heard hangs on one entity (`sos`), so friends get the same.
 import * as T from 'three';
 import { G, STEP, LAYER, define, spawn, remove, unmount, touch, get, on, emit, act, is, system } from '../core.js';
 import { clamp, damp, smooth, PI, TAU } from '../lib.js';
@@ -9,16 +10,17 @@ import { stand } from '../player.js';
 import { bestFuel } from '../words.js';
 import * as A from '../art/nuke.js';
 
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), ODDS = { drop: .5, bomb: .5 }, TIME = { think: 3, drop: 10, vote: 30, run: 15 }, BIG = 1.7, WAVE = 95 * BIG, ground = (x, z) => G.height(x + G.origin.x, z + G.origin.z), snd = (n, p, vol = 1, pitch = 1) => G.sfx.play(n, p, vol, pitch), rnd = (a, b) => a + Math.random() * (b - a);
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), RISK = [.5, .75, .9, 1], TIME = { think: 3, drop: 10, vote: 30, run: 15 }, BIG = 1.7, WAVE = 95 * BIG, ground = (x, z) => G.height(x + G.origin.x, z + G.origin.z), snd = (n, p, vol = 1, pitch = 1) => G.sfx.play(n, p, vol, pitch), rnd = (a, b) => a + Math.random() * (b - a);
 const aim = new T.Raycaster(); aim.far = 1; const calls = new Set(), cars = new Set(), busy = c => [...calls].some(e => e.state.car === c.id && !e.state.over);
 const machine = () => G.edge?.dead ? null : G.goal?.paver, atMachine = c => { const m = machine(); return !!m && !c.state.bombed && c.p.distanceTo(m.p) < 70; };
+const risk = () => RISK[Math.min(RISK.length - 1, G.save?.calls || 0)];
 function press(c, what) {
-  if (!G.host || busy(c)) return null; let r = Math.random(), m = what || (atMachine(c) ? 'end' : c.state.bombed ? 'drop' : ''); if (!m) for (const k in ODDS) if ((r -= ODDS[k]) <= 0) { m = k; break; } c.state.votes = null; touch(c); return spawn('sos', { pos: c.p.toArray(), state: { m: m || 'bomb', car: c.id, t0: G.time, a: Math.random() * TAU } });
+  if (!G.host || busy(c)) return null; let m = what || (atMachine(c) ? 'end' : c.state.bombed ? 'drop' : ''); if (!m) { m = Math.random() < risk() ? 'bomb' : 'drop'; const s = G.save ||= {}; s.calls = (s.calls || 0) + 1; } c.state.votes = null; touch(c); return spawn('sos', { pos: c.p.toArray(), state: { m, car: c.id, t0: G.time, a: Math.random() * TAU } });
 }
 // a press counts for half a minute, pressing again takes it back. The dead have no say
 const votes = c => Object.entries(c.state.votes || {}).filter(([id, t]) => G.time - t < TIME.vote && G.players.get(id) && !G.players.get(id).dead).map(x => x[0]), need = () => Math.floor([...G.players.values()].filter(p => !p.dead).length / 2) + 1;
 function vote(c, p) { if (busy(c)) return; const l = votes(c), v = {}; for (const id of l) if (id !== p.id) v[id] = c.state.votes[id]; if (!l.includes(p.id)) v[p.id] = +G.time.toFixed(1); c.state.votes = v; touch(c); if (votes(c).length >= need()) press(c); }
-G.sos = { press, vote, votes, need, ODDS, TIME };
+G.sos = { press, vote, votes, need, risk, RISK, TIME };
 on('ready', () => { const d = G.defs.car, act0 = d?.act; if (d) d.act = (e, id, p, arg) => id === 'sos' ? p && !p.dead && p.seat?.to === e.id && vote(e, p) : act0?.(e, id, p, arg); });
 // from every seat, also the back ones: whoever looks at it can press it
 const aims = (p, c) => { if (!c.sos) return false; c.sos.getWorldPosition(v).sub(p.eye); const d = v.length(); return d < 7 && v.dot(p.dir) / d > Math.cos(Math.max(.035, Math.atan(.075 / d))); };
