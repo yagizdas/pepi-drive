@@ -1,0 +1,37 @@
+// The last machine as you hear and feel it: asleep. A hum in the ground that comes and goes with its breath, a long sigh, now and then a groan. Nothing louder. What it looks like: src/art/sleeper.js.
+// Its recordings have a file of their own (src/machine-tapes.json, CC0, see docs/CREDITS.md) and are played by sound.js like all others.
+import * as T from 'three';
+import { G, system } from '../core.js';
+import { smooth, lerp, clamp } from '../lib.js';
+import TAPES from '../tapes.json'; import OWN from '../machine-tapes.json';
+import { run } from '../art/beyond.js';
+Object.assign(TAPES, OWN);
+
+const { sin, exp, random } = Math, v = new T.Vector3(), w = new T.Vector3();
+// single sounds: loudness, metres at which it is still full, versions, seconds, what stands in for it if the recording fails. Loops: the same without versions
+const SHOTS = { machine_steam: [.12, 40, 1, 2.3, 'steam_puff'], machine_groan: [.17, 60, 3, 4.1, 'metal_groan'] }, LOOPS = { machine_hum: [.2, 60, 8, 'hum'] };
+let known = false; function learn() {
+  const X = G.sfx?.studio; if (known || !X) return known; known = true;
+  for (const [k, [loud, reach, n, len, like]] of Object.entries(SHOTS)) { X.SHOT[k] = { len, loud, reach, n, make: () => X.SHOT[like].make() }; G.sfx.names.push(k); }
+  for (const [k, [loud, reach, len, like]] of Object.entries(LOOPS)) { X.TRACK[k] = { len, loud, make: () => X.TRACK[like].make() }; X.LOOP[k] = { reach, parts: [k], mix(s, g, r) { g[0] = 1; r[0] = s.pitch; return 18000; } }; G.sfx.loops.push(k); } return true;
+}
+
+let drone = null, seen = 0, groan = 14, soon = [];
+const quiet = () => { if (drone) for (const l of drone) l.stop(); drone = null; soon = []; };
+const at = (m, x, y, z) => new T.Vector3(x, y, z).applyQuaternion(m.q).add(m.p);
+function later(name, p, vol, pitch, wait = 0) { soon.push({ name, p, vol, pitch, left: wait + p.distanceTo(G.camera.position) / 340 }); }        // sound is slow: from far away you see it move before you hear it
+
+/* once per picture. t: seconds since it woke (0: asleep), end: 1 once everything has gone black */
+export function moan(m, t, dt, end = 0) {
+  const c = G.camera.position, d = Math.hypot(c.x - m.p.x, c.z - m.p.z), rig = m.mesh.userData.rig, out = run(rig, G.time, t, dt), near = smooth(520, 410, d) * (1 - end), foot = smooth(110, 18, d), up = smooth(1, 12, t); seen = performance.now();
+  if (near <= 0) { if (drone) quiet(); return; } if (!learn()) return; if (G.paused) return;
+  if (!drone) { const low = () => m.gone ? w.copy(c) : v.copy(m.p).setY(clamp(c.y, m.p.y + 2, m.p.y + 45)); drone = [G.sfx.loop('machine_hum', low, { deep: true })]; for (const k in SHOTS) G.sfx.cook(k); }
+  drone[0].set({ vol: near * lerp(1, 1.5, smooth(70, 380, d)) * (.55 + .55 * rig.air) * (1 + .3 * up), pitch: .70 + .07 * rig.air + .16 * up });       // the hum is its breath
+
+  if (out) { later('machine_steam', at(m, 0, 16, -16), .55 + .35 * foot + .3 * up, .40 + .06 * up); later('machine_steam', at(m, 0, 30, 40), .4, .31, .35); }      // out: a long low sigh, from the opening and from far in front
+  if ((groan -= dt) < 0) { groan = lerp(24 + random() * 26, 9 + random() * 9, up); later('machine_groan', at(m, (random() - .5) * 36, 20 + random() * 25, random() * 30), .4 + random() * .3 + .4 * up, .48 + random() * .16); }      // now and then it moves in its sleep
+  if (soon.length) soon = soon.filter(o => (o.left -= dt) > 0 || (G.sfx.play(o.name, o.p, o.vol * near, o.pitch), false));
+
+  const a = foot * foot * .0009 * (.4 + rig.air) * (1 + up); c.y += sin(G.time * 27) * a; c.x += sin(G.time * 19 + 1) * a * .5;       // you feel it in the ground, hardly
+}
+system({ name: 'lastmachine', order: 61, init: learn, frame() { if (drone && performance.now() - seen > 400) quiet(); } });       // the machine itself is gone

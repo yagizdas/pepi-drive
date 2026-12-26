@@ -6,7 +6,9 @@ import { sit } from '../player.js';
 import { input } from '../input.js';
 import { SCAR } from '../art/hands.js';
 import { clamp, lerp, smooth, damp, rng, hash, kit, group, PI, TAU } from '../lib.js';
+import { hush as dustless } from '../look.js';
 import * as A from '../art/beyond.js';
+import { moan } from './lastmachine.js';                                // what you hear and feel of it
 import { U } from '../art/nature.js';
 
 const { abs, min, max, floor, round, sin, cos, sqrt } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), B = A.B, v = V(), w = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion();
@@ -49,12 +51,12 @@ let texKey = ''; const tripKey = () => { const s = st(); return s.z0 + '/' + (s.
 let laid = null; const lids = [];
 function lay(z0 = st()?.z0) {                                                       // the same on every machine, worked out from z0 alone
   if (z0 == null || laid === z0) return; laid = z0; const zOf = q => z0 + PLAN.start + q; for (const b of lids.splice(0)) G.phys.removeRigidBody(b); if (G.flat) for (let i = G.flat.length - 1; i >= 0; i--) if (G.flat[i].roll) G.flat.splice(i, 1);
-  for (let q = -60; q <= PLAN.core + 140; q += 22) { const z = zOf(q); G.flat?.push({ x: G.roadX(z), z, r: q > PLAN.core - 80 ? 46 : 21, y: roadY(z) - .04, soft: 16, roll: true }); }
+  for (let q = -60; q <= PLAN.core + 140; q += 22) { const z = zOf(q); G.flat?.push({ x: G.roadX(z), z, r: q > PLAN.core - 80 ? 46 : 25, y: roadY(z) - .04, sink: .04, soft: 16, roll: true }); }
   const seen = new Set(); for (let q = 0; q <= PLAN.core + 100; q += 128) { const f = G.road?.feature?.(zOf(q)); if (f?.t !== 'bridge' || seen.has(f)) continue; seen.add(f); for (let z = f.z - f.hw - 1; z < f.z + f.hw + 1; z += 4) { const y = roadY(z + 2), dy = roadY(z + 4) - roadY(z), dx = G.roadX(z + 4) - G.roadX(z), b = G.phys.createRigidBody(G.R.RigidBodyDesc.fixed().setTranslation(G.roadX(z + 2) - G.origin.x, y - .27, z + 2 - G.origin.z)); q0.setFromEuler(new T.Euler(-Math.atan2(dy, 4), Math.atan2(dx, 4), 0, 'YXZ')); b.setRotation(q0, false); G.phys.createCollider(G.R.ColliderDesc.cuboid(13, .25, 2.05).setFriction(.8).setCollisionGroups(((LAYER.GROUND << 16) | 0xffff) >>> 0), b); lids.push(b); } }
 }
 const onRoad = (q, side = 0, up = 0) => { const z = zOf(q), a = Math.atan2(G.roadX(z + 2) - G.roadX(z - 2), 4), x = G.roadX(z) + side * cos(a); return [x - G.origin.x, roadY(z) + up, z - side * sin(a) - G.origin.z]; };
 
-const LIFT = 41, HOLD = 5.5; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
+const LIFT = 52, HOLD = 5.5; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
 define('lastmachine', { fixed: true, nosave: true, beyond: true, mass: 1, tags: ['nograb', 'notug'], layer: LAYER.GROUND, shape: A.M2.shape, model: () => A.machineModel(), seats: () => { const l = lift(); return [{ at: [A.M2.seat[0], A.M2.seat[1] + l, A.M2.seat[2]], out: l > .3 ? [0, A.M2.seat[1] + l + .3, A.M2.seat[2] - 1] : A.M2.out }]; },
   spawned(e) { machine = e; }, removed(e) { if (machine === e) machine = null; } });
 define('oddpatch', { fixed: true, nosave: true, beyond: true, tags: ['nograb', 'notug'], state: { j: 0 }, layer: LAYER.GROUND, hits: LAYER.SENSOR, shape: e => [{ t: 'cyl', r: [2.4, 1.6, 1.5][e.state.j], h: .1, at: [0, .02, 0] }], model: e => { const m = A.momentModel(e.state.j); if (e.state.j === 1) m.userData.item = null; return m; },
@@ -63,9 +65,16 @@ on('sit', (p, e) => { if (G.host && e === machine && st() && !st().wake) { st().
 on('stand', (p, e) => { if (G.host && e === machine && st()?.wake && !ended && !p.dead) back = [p, e]; });      // nobody gets off a machine that is rising
 function finish(j, e) { const s = st(); if (!s || s.done[j]) return; s.done[j] = 1; S().done[j] = 1; touch(book); }
 const patches = [null, null, null];
+/* the long body: its ribs stand over the last six hundred metres, if it wears that look. Only something to look at */
+const RIBS = 26; let way = null; const unway = () => { if (way) for (const w of way) { G.scene.remove(w.m); w.m.traverse(o => o.geometry?.dispose()); } way = null; };
+function trail() {
+  if (way && way.n !== A.look.n || !machine) unway(); if (!machine || !A.LOOKS[A.look.n].ribs) return;
+  if (!way) { way = Array.from({ length: RIBS }, (_, i) => { const n = i / (RIBS - 1), q = PLAN.core - 660 + 622 * Math.pow(n, .94), a = onRoad(q - 4), b = onRoad(q + 4), z = zOf(q), m = A.rib(n, i); G.scene.add(m); return { m, z, i, x: G.roadX(z), y: roadY(z), q: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(b[0] - a[0], b[2] - a[2])) }; }); way.n = A.look.n; }
+  for (const w of way) { const x = w.x - G.origin.x, z = w.z - G.origin.z, s = 1 + .035 * sin(G.time * TAU / 9.5 - (RIBS - w.i) * .42); w.m.position.set(x, w.y, z); w.m.quaternion.copy(w.q); w.m.scale.set(1 + (1 - s) * .4, s, 1); w.m.userData.bent = true; A.bendMesh(w.m, x, w.y, z, w.q); }
+}
 function furnish() {                                                   // host: only while somebody is near
   const s = st(); if (s?.z0 == null) return; let best = 1e9; for (const p of G.players.values()) best = min(best, abs(absZ(p.pos) - zOf(PLAN.core)));
-  if (best < 1500 && !machine) { const [x, y, z] = onRoad(PLAN.core); spawn('lastmachine', { pos: [x, y, z] }).keep = true; } else if (best > 1900 && machine && !s.wake) remove(machine);
+  if (best < 1500 && !machine) { const [x, y, z] = onRoad(PLAN.core), a = onRoad(PLAN.core - 25), b = onRoad(PLAN.core + 45), h = Math.atan2(b[0] - a[0], b[2] - a[2]) / 2; spawn('lastmachine', { pos: [x, max(y, onRoad(PLAN.core - 21)[1]), z], rot: [0, sin(h), 0, Math.cos(h)] }).keep = true; } else if (best > 1900 && machine && !s.wake) remove(machine);
   if (best < 900) for (const e of around(v.set(...onRoad(PLAN.core)), 58)) if (!e.def.beyond && !e.def.parts && !e.holder && !is(e, 'car') && !is(e, 'body') && e.def.fixed) remove(e);
   for (let j = 0; j < 3; j++) { const q = A.FIRST + oddAt(j) / A.SCALE, z = zOf(q); let d = 1e9; for (const p of G.players.values()) d = min(d, abs(absZ(p.pos) - z)); if (d < 600 && !patches[j]) patches[j] = spawn('oddpatch', { pos: onRoad(q, [0, -5.6, 5.6][j], .06), state: { j } }), patches[j].keep = true; else if (d > 800 && patches[j]) { remove(patches[j]); patches[j] = null; } }
 }
@@ -104,7 +113,9 @@ on('noise', (p, loud) => { const h = patches[0]; if (G.host && h && loud > .7 &&
 /* =====================================================================================================================
    TIME: outside, minutes in here are hours
    ===================================================================================================================== */
-const begin = () => { const s = st(); s.z0 = S().z0 = round(G.edge.z); S().done = [0, 0, 0]; s.done = [0, 0, 0]; touch(book); lay(); };
+const LATE = 900, level = z => { const c = z + PLAN.start + PLAN.core; let a = 1e9, b = -1e9, side = 0; for (let d = -20; d <= 60; d += 10) { const y = roadY(c + d); a = min(a, y); b = max(b, y); side = max(side, abs(G.roadX(c + d) - G.roadX(c))); } return b - a + side * .2; };      // how much the road climbs and bends under the last machine if the coil is counted from z. It may begin a bit later, so that the machine stands level and straight
+const spot = e => { let z0 = e, best = 1e9; for (let k = 0; k <= LATE; k += 10) { const c = level(e + k) + k / 3000; if (c < best) { best = c; z0 = e + k; } } return z0; };
+const begin = () => { const s = st(); s.z0 = S().z0 = spot(round(G.edge.z)); S().done = [0, 0, 0]; s.done = [0, 0, 0]; touch(book); lay(); };
 on('edgeCross', (p, out) => {
   if (!G.host) return; const s = st(), z = absZ(p.pos); if (!s) return;
   if (out) { if (s.z0 == null || G.edge.z > s.z0 + 3000) begin(); S().inside = 0; s.trip = S().cells.slice(0, CAP); s.ev = S().ev.slice(); touch(book); return; }
@@ -117,7 +128,7 @@ on('edgeCross', (p, out) => {
    Rules of the swell: noise through narrow gates, so it is tyre hum and not an instrument; every nine to fourteen seconds two gates open, a step or a gap apart from the last ones, never the same pair twice; deeper in means more gates and lower ones.
    ===================================================================================================================== */
 const mute = { small: 1, big: 1, air: 1, vol: 1 }; let tone = null; const STEPS = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 9 / 5, 2, 9 / 4, 12 / 5, 8 / 3, 3];
-function hushers() { const f = G.sfx; if (!f.play || f.beyond) return; f.beyond = true; const play = f.play, loop = f.loop, loud = /horn|chime|plop|squish|pop|thunder|land|crash|servo|machine/; f.play = (n, p, vol = 1, pitch = 1) => { const k = loud.test(n) ? 1 : mute.small; if (k > .02) return play.call(f, n, p, vol * k, pitch); }; f.loop = (n, w) => { const l = loop.call(f, n, w), set = l.set?.bind(l); if (!set) return l; l.set = o => set(o.vol === undefined ? o : { ...o, vol: o.vol * (/engine|motor|tyre|tire/.test(n) ? mute.big : /horn/.test(n) ? 1 : mute.small) }); return l; }; }
+function hushers() { const f = G.sfx; if (!f.play || f.beyond) return; f.beyond = true; const play = f.play, loop = f.loop, loud = /horn|chime|plop|squish|pop|thunder|land|crash|servo|machine/; f.play = (n, p, vol = 1, pitch = 1) => { const k = loud.test(n) ? 1 : mute.small; if (k > .02) return play.call(f, n, p, vol * k, pitch); }; f.loop = (n, w, o) => { const l = loop.call(f, n, w), set = l.set?.bind(l); if (!set || o?.deep) return l; l.set = o => set(o.vol === undefined ? o : { ...o, vol: o.vol * (/engine|motor|tyre|tire/.test(n) ? mute.big : /horn/.test(n) ? 1 : mute.small) }); return l; }; }
 function swell(k, high = 0) {
   const c = G.sfx.studio?.context?.(); if (!c || c.state !== 'running') return; if (!tone) { if (k < .02) return; const g = c.createGain(), n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0); let x = 0; for (let i = 0; i < d.length; i++) { x = x * .97 + (Math.random() * 2 - 1) * .3; d[i] = x; } n.buffer = b; n.loop = true; n.start(); g.gain.value = 0; g.connect(c.destination); tone = { g, n, next: 0, root: 58, last: [0, 4], r: rng((G.seed || 1) + 5) }; }
   tone.g.gain.setTargetAtTime(k * (G.sfx.volume?.() ?? .85) * (G.sfx.mix?.().music ?? 1) * .9, c.currentTime, 1.2); if (k < .02 || c.currentTime < tone.next) return; const r = tone.r, len = 9 + r() * 5 - high * 3; tone.next = c.currentTime + len * .62; const many = 2 + floor(k * 2.5 + high * 2), pick = [];
@@ -133,10 +144,10 @@ function curveNow(z) {                                                 // the re
   const s = A.CURVE.step, a = floor(z / 64) * 64 - A.CURVE.n * s / 2; if (a !== curveAt) { curveAt = a; for (let i = 0; i < A.CURVE.n; i++) { const q = a + i * s; curve[i * 4] = G.roadX(q) - G.origin.x; curve[i * 4 + 1] = roadY(q); } B.uCurve.value.needsUpdate = true; } B.uCurveAt.value = a - G.origin.z;
 }
 G.beyond = { k: 0, depth: 0, q: -1e6, curl: 0, get book() { return st(); }, zOf, PLAN, oddAt, art: A };
-G.beyond.open = () => { const s = st(); if (s && !s.wake && (s.z0 == null || abs(s.z0 - G.edge.z) > 5)) begin(); return !!s; };      // developer mode: the coil lies where the edge is now, also if nobody has crossed it yet
+G.beyond.open = () => { const s = st(); if (s && !s.wake && (s.z0 == null || G.edge.z > s.z0 + 5 || s.z0 > G.edge.z + LATE + 5)) begin(); return !!s; };      // developer mode: the coil lies where the edge is now, also if nobody has crossed it yet
 function picture(dt) {
   const p = G.me, s = st(); if (!p || !s) return; hold(dt); const z = absZ(G.camera.position), depth = G.edge ? G.edge.past(z) : -1e5, q = qOf(z), t = s.wake ? max(0, G.time - s.wake) : 0; B.uT.value = G.time % 3600;
-  const k = smooth(80, 900, depth), curl = depth > 0 ? smooth(...PLAN.curl, q) : 0, inK = depth > 0 || t ? smooth(-1500, -500, q) : 0; Object.assign(G.beyond, { k, depth, q, curl });
+  const k = smooth(80, 900, depth), curl = depth > 0 ? smooth(...PLAN.curl, q) : 0, inK = depth > 0 || t ? smooth(-1500, -500, q) : 0; Object.assign(G.beyond, { k, depth, q, curl }); trail(); G.nightfall = k; dustless.value = k * A.LOOKS[A.look.n].haze; if (!machine) G.spareLamp = null;      // it is always night out there, whatever the clock says
   show.sky.visible = k > .01; show.roll.visible = inK > .01; show.marks.mesh.visible = curl > .3; B.uK.value = k; B.uRoll.value = inK; if (show.sky.visible) show.sky.position.copy(G.camera.position);
   lattice ||= { l: U.uLattice.value.clone(), v: U.uVoid.value.clone(), c: U.uChalk.value.clone() }; U.uLattice.value.copy(lattice.l).lerp(lattice.v, smooth(.15, .8, curl) * .93);
   mute.small = 1 - smooth(-1500, -500, q); mute.big = lerp(1, .18, smooth(-500, 700, q)); const air = lerp(1, .55, smooth(300, 1500, q)); if (G.sfx.volume) { if (abs(air - mute.air) > .01) { oldVol ??= G.sfx.volume(); mute.air = air; G.sfx.volume(oldVol * air); } if (air === 1) oldVol = null; }
@@ -148,9 +159,9 @@ function picture(dt) {
 }
 const scroll = { v: 0, q: 0 }; let ended = false;
 function ending(t, dt) {
-  const m = machine; if (!m) return; const g = m.mesh.userData.rig, l = lift(), pulse = .5 + .5 * sin(G.time * .8); g.lift.position.y = l; g.canopy.rotation.x = 1.75 * smooth(4, 6.4, t); g.warm.material.opacity = .45 + .2 * pulse; g.mirror.material.uniforms.uO.value = t ? smooth(12, 30, t) : .25 * smooth(.7, 1, sin(G.time * .23));
-  if (!t) { g.lamps.forEach((h, i) => { h.material.opacity = .08 + .06 * sin(G.time * .6 + i * 1.7); }); return; } if (!m.said) { m.said = 1; horn(m.p.clone().setY(m.p.y + 30), true); } const at = (n, s, name, vol, pitch) => { if (t > s && m.said < n) { m.said = n; say(name, m.p.clone().setY(m.p.y + 20), vol, pitch); } };
-  at(2, 2, 'machine', 1, .5); at(3, 5, 'servo', 1.4, .35); at(4, 6.2, 'winch', 1.2, .5); at(5, 13, 'crash_big', .7, .4); at(6, 17, 'thunder', .8, .6); g.lamps.forEach((h, i) => { h.material.opacity = max(.06 + .05 * sin(G.time * .6 + i * 1.7), smooth(1 + i * .16, 1.5 + i * .16, t) * .95); }); g.lids.forEach((h, i) => { h.rotation.x = PI / 2 - smooth(5 + i * .5, 8 + i * .5, t) * 1.9; }); g.eyes.forEach(e => { e.f.material.opacity = smooth(5.4, 8, t) * .8; }); g.head.rotation.x = lerp(.42, .05, smooth(8, 14, t)); g.drum.rotation.x += dt * .62 * smooth(10, 20, t);
+  const m = machine; if (!m) return; const g = m.mesh.userData.rig, l = lift(), pulse = .5 + .5 * sin(G.time * .8); g.lift.position.y = l; g.canopy.rotation.x = 1.75 * smooth(4, 6.4, t); g.warm.material.opacity = .34 + .1 * pulse; m.mesh.updateWorldMatrix(true, false); g.lift.updateWorldMatrix(false, false); const read = G.spareLamp ||= { p: new T.Vector3(), power: 0, far: 7 }; read.p.set(-.12, 3.0, -20.32).applyMatrix4(g.lift.matrixWorld); read.power = 1.5; moan(m, t, dt, smooth(END - 2.1, END - 1.3, t)); g.mirror.material.uniforms.uO.value = t ? smooth(12, 30, t) : .25 * smooth(.7, 1, sin(G.time * .23));
+  if (!t) return; if (!m.said) { m.said = 1; horn(m.p.clone().setY(m.p.y + 30), true); } const at = (n, s, name, vol, pitch) => { if (t > s && m.said < n) { m.said = n; say(name, m.p.clone().setY(m.p.y + 20), vol, pitch); } };
+  at(2, 2, 'machine', 1, .5); at(3, 5, 'servo', 1.4, .35); at(4, 6.2, 'winch', 1.2, .5); at(5, 13, 'crash_big', .7, .4); at(6, 17, 'thunder', .8, .6); g.drum.rotation.x += dt * .62 * smooth(10, 20, t);
   if (G.me.seat?.to === m.id && t > 9) { const a = .012 * smooth(9, 14, t) * (1 - smooth(18, 24, t) * .7); G.camera.position.x += sin(G.time * 31) * a; G.camera.position.y += sin(G.time * 37) * a; }
   show.car ||= (() => { const c = A.smallCar(); G.scene.add(c); return c; })(); show.car.visible = t > 20; const d = lerp(520, 62, smooth(18, 38, t)) + sin(t * .7) * 4; const M = B.uMid.value; show.car.position.set(M.x + (G.roadX(M.z - d + G.origin.z) - G.origin.x - M.x) * (1 - smooth(60, 420, d)) + 1.6 + sin(t * .31) * .4, M.y + .05 + (B.uCurl.value > .002 ? (d * d) / (2 * B.uR.value) * B.uCurl.value : 0), M.z - d);
   const sitting = G.me.seat?.to === m.id; show.veil.material.color.set(sitting ? '#000000' : '#ffe9c4'); show.veil.material.opacity = sitting ? smooth(END - 2.1, END - 1.3, t) : smooth(END - 7, END - 1.5, t); show.veil.visible = show.veil.material.opacity > 0; show.veil.position.copy(G.camera.position);
@@ -188,4 +199,4 @@ system({ name: 'beyond', order: 60,
   },
   frame(dt) { react(dt); picture(dt); } });
 on('rebase', (dx, dz) => { for (const m of [sky]) if (m.at) { m.at.x -= dx; m.at.z -= dz; } if (dx) curveAt = null; });
-if (__TEST__) { G.beyondTest = { anchor(z) { st().z0 = S().z0 = z; st().trip = S().cells.slice(); st().ev = S().ev.slice(); texKey = ''; touch(book); }, S, show, scroll, mute, tone: () => tone }; }
+if (__TEST__) { G.beyondTest = { anchor(z) { st().z0 = S().z0 = spot(z); st().trip = S().cells.slice(); st().ev = S().ev.slice(); texKey = ''; touch(book); }, S, show, scroll, mute, tone: () => tone }; }

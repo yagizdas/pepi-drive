@@ -92,12 +92,13 @@ const TOUCHF = HEAD + `
   void main(){vec2 uv=mid(vUv);float z=zz(uv),k=0.;
     if(z<60.){vec3 p=pos(uv),n=normalize(cross(dFdx(p),dFdy(p)));vec2 g=mod(floor(gl_FragCoord.xy),4.);float o=0.,R=clamp(.38/(z*uTan),.004,.10),a=(g.x+g.y*4.)/16.*6.283;for(int i=0;i<12;i++){float t=(float(i)+.5)/12.,an=a+float(i)*2.4;vec2 q=mid(uv+vec2(cos(an)/uAsp,sin(an))*R*t);vec3 d=pos(q)-p;float l=length(d);o+=max(dot(d,n)/(l+.001)-.12,0.)*smoothstep(.75,.15,l);}k=clamp(o/12.*1.6,0.,.55)*smoothstep(60.,25.,z);}
     gl_FragColor=vec4(k,z,0.,1.);}`;
-const GRITF = 'uniform sampler2D tA;' + HEAD + `
+export const hush = { value: 0 };                                       // 1: no desert dust in the air and on the horizon. The unmade world is black
+const GRITF = 'uniform sampler2D tA;uniform float uHush;' + HEAD + `
   void main(){vec2 uv=vUv;vec3 c=texture2D(tC,uv).rgb;float z=zz(uv);bool sky=z>uFar*.9;
     if(z<60.){vec2 s=vec2(textureSize(tA,0)),a=floor(uv*s-1.5)+.5;float o=0.,k=0.;for(int i=0;i<16;i++){vec2 t=texture2D(tA,(a+vec2(float(i%4),float(i/4)))/s).rg;float w=max(1.-abs(t.g-z)/(z*.06),0.)+1e-4;o+=t.r*w;k+=w;}c*=1.-o/k;}
     vec3 bl=textureLod(tC,uv,3.).rgb*.45+textureLod(tC,uv,4.).rgb*.35+textureLod(tC,uv,5.).rgb*.3;float bk=smoothstep(.50,.95,lm(bl));
-    float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24);
-    if(sky){float h=uv.y;c=mix(c,vec3(lm(c))*vec3(1.03,1.0,.94),.24);c=mix(c,dust*1.05,smoothstep(.85,.50,h)*.30);}
+    float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24*(1.-uHush));
+    if(sky){float h=uv.y;c=mix(c,vec3(lm(c))*vec3(1.03,1.0,.94),.24);c=mix(c,mix(dust*1.05,vec3(.12,.17,.27),uHush),smoothstep(.85,.42,h)*.30);}
     c+=bl*bk*.10;
     float l=lm(c);c=mix(vec3(l),c,.92);c.b=min(c.b,mix(c.b,max(c.r,c.g)*1.02,.8));c=mix(c,c*c*(3.-2.*c),.38);l=lm(c);
     c*=mix(vec3(1.0,.985,.93),vec3(1.03,1.0,.94),smoothstep(.10,.62,l));c+=vec3(.018,.020,.016)*(1.-l);
@@ -110,7 +111,7 @@ export function sizeFor(renderer, h, lines = 1200) { edge = lines > 1200 ? 4 : 2
 const sz = new T.Vector2();
 export function present(r, scene, camera) {
   if (!GRIT) return r.render(scene, camera); r.getDrawingBufferSize(sz);
-  if (!rt) { u = { tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 } }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
+  if (!rt) { u = { tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 }, uHush: hush }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
   if (!rt || rt.width !== sz.x || rt.height !== sz.y || rt.samples !== edge) { rt?.dispose(); at?.dispose(); at = new T.WebGLRenderTarget(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2), { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); rt = new T.WebGLRenderTarget(sz.x, sz.y, { samples: edge, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthTexture: new T.DepthTexture(sz.x, sz.y, T.UnsignedIntType) }); rt.isXRRenderTarget = true; rt.texture.colorSpace = T.SRGBColorSpace; rt.texture.internalFormat = 'RGBA8'; u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tA.value = at.texture; u.uPx.value.set(1 / sz.x, 1 / sz.y); }
   r.setRenderTarget(rt); r.render(scene, camera); u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTan.value = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uAsp.value = camera.aspect; u.uT.value = performance.now() / 1000; quad.material = touch; r.setRenderTarget(at); r.render(qs, qc); quad.material = grit; r.setRenderTarget(null); r.render(qs, qc);
 }

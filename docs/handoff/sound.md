@@ -8,6 +8,8 @@
 - `cook()` uses the tape if there is one. Loudness and reach still come from the `shot()` or `loop()` line, so change them there.
 - To give a sound a second name, add it to `ALIAS` (single sounds) or `HUMS` (loops). To let two sounds share one tape, add it to the `Object.assign(TAPES, …)` line.
 
+The last machine has its own file, `src/machine-tapes.json`, in the same format. `src/mods/lastmachine.js` adds it to the tapes and decides when each sound is heard; `test/beyond/machine-sound.js` measures it from 400 m to the seat.
+
 ## Engines
 Each engine has a slow and a fast recording that were straightened to one constant speed. `rpm` is that speed, and playback rate is rpm / tape rpm. `four` has a third recording near the top. "Under load" is the same recording pushed harder; "sick" is the same recording with some bangs taken out. The electric motor and the rod knock are synthesised.
 

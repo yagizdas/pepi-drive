@@ -396,8 +396,21 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus | CC0 1.0 | gun_rifle |
 | [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath | CC0 1.0 | gun_pistol |
 
+## The last machine (src/machine-tapes.json)
+From Freesound, cut out of the previews, slowed down and laid over each other. Every clip is CC0 1.0 on its own page.
+
+| Clip | Title | Uploaded by | Licence | Heard as |
+|---|---|---|---|---|
+| [100403](https://freesound.org/s/100403/) | EnginesTurbinesOne.wav | pushkin | CC0 1.0 | machine_hum |
+| [396531](https://freesound.org/s/396531/) | Baltic Shipyard1.wav | FullMetalJedi | CC0 1.0 | machine_groan |
+| [496836](https://freesound.org/s/496836/) | Metallic Groan | hinchinbrook | CC0 1.0 | machine_groan |
+| [504865](https://freesound.org/s/504865/) | air_brakes_loud_fade_out.wav | rabbydaw | CC0 1.0 | machine_steam |
+| [870510](https://freesound.org/s/870510/) | Factory Ambience, Rumble, Machines | CHallSmith | CC0 1.0 | machine_hum |
+| [878048](https://freesound.org/s/878048/) | Long Metal creaking | AyaDrevis | CC0 1.0 | machine_groan |
+
 ## Surface pictures (src/tex)
 Cut down and adjusted from CC0 materials by ambientCG (ambientcg.com): Ground031, Ground097, Ground105, Asphalt031, Concrete034, Fabric061, Wood057, Metal021, Metal022, PaintedMetal012, Rust009.
+
 
 ## Casino sounds
 `chips_lay`, `chips_win` and `ball_drop` are cut from "Casino Audio" by Kenney (kenney.nl), CC0 1.0.
