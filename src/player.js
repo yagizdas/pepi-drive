@@ -86,7 +86,7 @@ system({ name: 'player', order: 10,
   init() { kcc = G.phys.createCharacterController(.02); kcc.enableAutostep(.42, .15, true); kcc.enableSnapToGround(.35); kcc.setMaxSlopeClimbAngle(.95); kcc.setMinSlopeSlideAngle(1.05); kcc.setApplyImpulsesToDynamicBodies(false); G.me = makePlayer('me'); G.me.pos.y = G.height(3, 0) + 1.2; },
   fixed() {
     const p = G.me; if (!p) return; const free = !input.owner; if (p.seat && !get(p.seat.to)) { p.seat = null; p.col.setEnabled(true); }
-    if (!p.seat && !p.dead) walk(p, free ? { f: input.axis('KeyS', 'KeyW'), s: input.axis('KeyA', 'KeyD'), run: input.held('ShiftLeft'), jump: input.held('Space'), crouch: input.held('ControlLeft') || input.held('KeyC') } : { f: 0, s: 0 });
+    if (!p.seat && !p.dead && G.dev?.fly && !p.limp) G.dev.move(p); else if (!p.seat && !p.dead) walk(p, free ? { f: input.axis('KeyS', 'KeyW'), s: input.axis('KeyA', 'KeyD'), run: input.held('ShiftLeft'), jump: input.held('Space'), crouch: input.held('ControlLeft') || input.held('KeyC') } : { f: 0, s: 0 });
     if (G.host) for (const o of G.players.values()) { if (o.held) pull(o); if (o.tug) haul(o); }
   },
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
@@ -128,7 +128,7 @@ function hands(p) {
   if (p.seat && input.pressed('KeyF') && !list.some(a => a.key === 'KeyF')) G.host ? stand(p) : emit('ask', { id: 'stand' });
   G.hud.hint(list, bar, !p.held && (canGrab(L?.e) || canTug(L?.e)));
 }
-on('hurt', (p, n, why) => { if (p.dead) return; p.hp = clamp(p.hp - n, 0, 100); if (p === G.me) G.hud.flash('hurt', n / 40); if (p.hp <= 0 && G.host) die(p, why); });
+on('hurt', (p, n, why) => { if (p.dead || G.dev?.god) return; p.hp = clamp(p.hp - n, 0, 100); if (p === G.me) G.hud.flash('hurt', n / 40); if (p.hp <= 0 && G.host) die(p, why); });
 // Dead means: no walking, no hands, no seat, until emit('revive', p). What is left lying there is made by death.js.
 export function die(p, why = '') { if (p.dead) return; p.lastSeat = p.seat && { ...p.seat }; drop(p); letGo(p); if (p.seat) stand(p); p.hp = 0; p.dead = true; p.col.setEnabled(false); emit('death', p, why); }
 export function revive(p, pos, hp = 45) { if (!p.dead) return; p.dead = false; p.lastSeat = null; p.hp = hp; if (pos) p.pos.copy(pos); p.vel.set(0, 0, 0); p.col.setEnabled(true); p.body.setTranslation(p.pos, true); emit('revive', p); }

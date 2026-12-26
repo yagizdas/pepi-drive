@@ -28,3 +28,16 @@ Read docs/CONTRACT.md (Version 3 wins), then the note of each area in this folde
 **2026-12-25**: combat rebuilt, kick, gorilla, rival cars, road surprises: see fight.md. Old scripts test/items/duel.js, melee.js, melee2.js and test/death/alone.js still use the removed 'wind' command.
 
 **2026-12-25, later**: plain liquid names, water and antifreeze, rare liquids, wire brush, spray paint by hand, no paint booth: see fluids.md.
+
+## Developer mode (user, 2026-12-26: "like a Minecraft game mode 1")
+`src/mods/dev.js`. Settings, Developer: On (remembered on that computer, off for everybody else); then J or the Esc menu opens it. Fly (Space twice), nothing hurts, repair and fill, money, time of day, go to the next place of any kind or any km, bring any car, part, thing or creature. Parts go straight into the car one sits in (`rebuild`: the same car once more, with other parts). Beyond the big machine nothing exists, so going there sends it ahead (`G.edge.push`). Host only. Handy for trying things: `G.dev.go / next / give / car / rebuild` also work from tests. Checks: `node test/shot.mjs test/dev.js <out>`, `node test/devmenu.mjs <out>` (finished file, dressed as the Windows app, also looks for bars beside or under the main buttons).
+
+## Bomb button (user, 2026-12-26: "every car we are in is equipped with a nuclear bomb")
+`src/mods/sos.js`, art in `src/art/nuke.js`. The story: the bomb in the car is meant for the big machine. A red button under a glass lid on the dashboard of every car, meant for when there is no fuel and nowhere to go (the empty-tank hint mentions it), but it always works.
+- **Vote**: more than half of the living have to press (hold E, from any seat; the back seats only need to look at it). A press counts 30 s, pressing again takes it back. Alone, one press is enough.
+- **Then** 3 s of beeping, then `ODDS`: 50 % the bomb, 50 % supplies. One synced entity `sos` per call: the host decides in `step`, everybody draws and hears it in `show`.
+- **Bomb**: the end for everybody. Whoever is outside dies when the wave gets there (`WAVE`, after 3.5 s at the latest). The dead see the cloud from far away (`sosEye`) before the trip ends.
+- **Supplies**: a flare goes up from the car, 10 s later a plane drops a crate with what that car needs (its fuel, its oil, water, food, a radiator or battery if missing).
+- **At the machine** (car within 70 m): no chance in it. The bomb jumps onto the machine (outcome `end`), 15 s to get away, dead only within 42 m. `G.edge.destroy()` (goal.js) removes the machine for good: the edge stands still, `G.edge.dead` is synced and saved, the road behind it (beyond.js) stays open to the last machine. That car's bomb is used up (`state.bombed`): its button then only calls supplies.
+- An earlier version the same day had a horde as a third outcome and a bomb one could run from; the user replaced it.
+- To try one: developer mode has a button for each. Tests: `test/sos/`, `test/net/sos.mjs`, `test/net/end.mjs`; `test/sos/end.js` needs `QUERY='?seed=7&edge=21&km=20.9'`.

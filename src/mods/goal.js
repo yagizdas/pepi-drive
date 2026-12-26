@@ -27,20 +27,24 @@ const keep = () => { if (dirty) { dirty = false; store.write(S()); } }; addEvent
 
 /* ---------- the host's version of the goal, seen by every guest ---------- */
 let book = null, spare = null;
-define('roadbook', { nosave: true, tags: ['nograb'], state: { edge: null, dabZ: 0, reached: false, color: null, prev: null, old: null, friends: [], salvaged: false }, spawned(e) { if (book && book !== e && G.host) remove(book); book = e; }, removed(e) { if (book === e) book = null; } });
-const fresh = () => { const s = S(), t = s.trip || {}; return { edge: t.edge ? { ...t.edge } : null, dabZ: t.dabZ || 0, reached: !!t.reached, color: t.color || null, prev: t.prev || null, old: s.best ? structuredClone(s.best) : null, friends: [], salvaged: !!t.salvaged }; };
+define('roadbook', { nosave: true, tags: ['nograb'], state: { edge: null, dabZ: 0, reached: false, color: null, prev: null, old: null, friends: [], salvaged: false, dead: false }, spawned(e) { if (book && book !== e && G.host) remove(book); book = e; }, removed(e) { if (book === e) book = null; } });
+const fresh = () => { const s = S(), t = s.trip || {}; return { edge: t.edge ? { ...t.edge } : null, dabZ: t.dabZ || 0, reached: !!t.reached, color: t.color || null, prev: t.prev || null, old: s.best ? structuredClone(s.best) : null, friends: [], salvaged: !!t.salvaged, dead: !!t.dead }; };
 const B = () => book?.state || (spare ||= fresh());
 
 /* ---------- the edge: where the made world ends. It never stops. The host moves it, everybody else follows the same numbers ---------- */
 const query = new URLSearchParams(location.search), testEdge = __TEST__ && Number(query.get('edge')) * 1000 || 0;      // ?edge=21 next to ?km=20, tests only
 const E = { z: PACE.start, v: PACE.far / 3.6, near: false, front: PACE.start, a: PACE.start, b: PACE.start, since: 9, step: 0, heard: -1, aim: null, last: null }, KMH = 1 / 3.6;
-G.edge = { get z() { return E.z; }, get speed() { return E.v; }, stopped: false, past: z => z - E.z, get front() { return E.front; }, get work() { return paver ? paver.work || 0 : 0; } };      // front: the same place as it looks, moving in thumps
+G.edge = { get z() { return E.z; }, get speed() { return E.v; }, stopped: false, past: z => z - E.z, get front() { return E.front; }, get work() { return paver ? paver.work || 0 : 0; }, push(z) { E.z = E.front = E.a = E.b = z; E.near = false; if (G.host) B().dead = false; }, get dead() { return !!B().dead; }, destroy };      // front: the same place as it looks, moving in thumps
 const machineZ = () => E.z;
+function destroy() {                                                   // the bomb (sos.js): the machine is gone, the made world ends here from now on and the way behind it stays open
+  if (!G.host || B().dead) return; const b = B(); b.dead = true; E.v = 0; b.edge = { z: +E.z.toFixed(2), v: 0, n: (E.n = (E.n || 0) + 1) }; S().trip = { ...S().trip, edge: b.edge, dead: true }; if (paver) remove(paver); if (book) touch(book); emit('machineGone');
+}
 function runEdge() {
   const b = B(), t = G.time; if (!E.set) { E.set = true; const s = b.edge; if (s) { E.z = s.z; E.v = s.v; } else if (testEdge) E.z = testEdge; E.front = E.a = E.b = E.z; }
   if (!G.host) {                                                       // follow what the host last said, without jumps
     const s = b.edge; if (s && s.n !== E.heard) { E.heard = s.n; E.aim = s.z; E.v = s.v; } if (E.aim !== null) { E.aim += E.v * STEP; E.z = Math.abs(E.aim - E.z) > 40 ? E.aim : damp(E.z + E.v * STEP, E.aim, 2, STEP); } return;
   }
+  if (b.dead) { E.v = 0; E.last = t; if ((E.n = (E.n || 0) + 1) % 120 === 0) { b.edge = { z: +E.z.toFixed(2), v: 0, n: E.n }; S().trip = { ...S().trip, edge: b.edge, dead: true }; if (book) { book.p.copy(G.me.pos); touch(book); } } return; }
   const jump = E.last === null ? 0 : t - E.last - STEP; E.last = t; if (jump > .4) E.z += PACE.far * KMH * jump;
   let d = 1e9, ahead = false; for (const p of G.players.values()) if (!p.dead) { const q = E.z - p.pos.z - G.origin.z; d = Math.min(d, Math.abs(q)); if (q < 0) ahead = true; }
   if (d < PACE.slowTo) E.near = true; else if (d > PACE.quickTo) E.near = false;
@@ -48,7 +52,7 @@ function runEdge() {
   E.v = damp(E.v, want, want < E.v ? .6 : .22, STEP); E.z += E.v * STEP;
   if ((E.n = (E.n || 0) + 1) % 20 === 0) { b.edge = { z: +E.z.toFixed(2), v: +E.v.toFixed(3), n: E.n }; if (book) { book.p.copy(G.me.pos); touch(book); } if (E.n % 60 === 0) S().trip = { edge: b.edge, dabZ: b.dabZ, reached: b.reached, color: b.color, prev: b.prev, salvaged: b.salvaged, gift: !!S().trip?.gift }; }
 }
-on('skip', sec => { if (G.host && sec > 0) E.z += PACE.far * KMH * sec; });
+on('skip', sec => { if (G.host && sec > 0 && !B().dead) E.z += PACE.far * KMH * sec; });
 
 // Everything that world.js bakes into the ground (opacity, smooth) depends on absolute z alone, because guests work it out for themselves. Wet and fresh follow the machine and are looked up when asked; the ground does the same in its shader.
 const behind = k => E.z - k * 1000;
@@ -149,7 +153,7 @@ function pose(e) {                                                     // sits o
 const nearest = (list, p) => { let b = null, d = Infinity; for (const e of list) { const k = e.p.distanceToSquared(p); if (k < d) { d = k; b = e; } } return b && { e: b, d: Math.sqrt(d) }; }, cars = () => [...G.ents.values()].filter(e => is(e, 'car') && !e.mount);
 function runPaver() {                                                  // host and guests run the same clock; the host's version wins
   let far = 1e9; for (const p of G.players.values()) far = Math.min(far, Math.abs(p.pos.z + G.origin.z - E.z));
-  if (G.host) { if (!paver && far < 2350) spawn('paver', { pos: [0, -40, 0], state: { gift: !!S().trip?.gift } }); if (paver && far > 2700) remove(paver); }
+  if (G.host) { if (!paver && far < 2350 && !B().dead) spawn('paver', { pos: [0, -40, 0], state: { gift: !!S().trip?.gift } }); if (paver && far > 2700) remove(paver); }
   E.since += STEP; const f = 1 - clamp(E.since / .5); E.front = lerp(E.a, E.b, 1 - f * f * f); if (!paver || far > 2400 || Math.abs(E.z - E.front) > 70) { E.front = E.a = E.b = E.z; } if (!paver) return;
   const e = paver, s = e.state, H = half(); s.k += STEP; s.hush = Math.max(0, s.hush - STEP); s.blink = Math.max(0, s.blink - STEP); e.speed = E.v; e.dist += E.v * STEP; e.work = clamp(e.work + (E.v < 7 ? 1 : -1) * STEP / 5.5);
   const car = get(s.car), rig = e.mesh.userData.rig;
@@ -249,6 +253,7 @@ const eulerY = m => { eul.setFromQuaternion(m.quaternion); return eul.y; }, nigh
 
 /* ---------- the blink and the smoke, seen from very far away ---------- */
 function horizon(dt) {
+  if (B().dead) { smoke.visible = false; return; }
   const c = G.camera.position, z = machineZ() - G.origin.z, x = roadAt(machineZ()) - G.origin.x, dx = x - c.x, dz = z - c.z, D = Math.hypot(dx, dz), k = (c.z + G.origin.z) / 1000, night = nightK(), storm = clamp((G.weather.dust || 0) + (G.weather.rain || 0) * .7), vis = lerp(1, .28, storm), left = machineZ() / 1000 - k; smoke.visible = false; if (left < -1.2) return;
   const F = 1900, near = D < F, close = 1 / (1 + Math.pow(Math.max(0, left - .5) / 7, 1.3)), extra = near ? 0 : (.0022 + .014 * smooth(.2, .98, close)) * smooth(F, F + 9000, D);   // radians above where it would really be
   const ux = near ? dx : dx / D * F, uz = near ? dz : dz / D * F, gy = near ? ground(roadAt(machineZ()), machineZ()) : lerp(c.y - 1.5, ground(roadAt(c.z + G.origin.z + F), c.z + G.origin.z + F), .5), top = gy + (near ? 6.4 : 6.4 * F / D + extra * F), px = lerp(2, 15, close ** 1.6), blink = Math.pow(Math.max(0, Math.cos(spin)), 9);

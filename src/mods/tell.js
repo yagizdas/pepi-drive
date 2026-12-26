@@ -40,7 +40,7 @@ function think(p) {
 }
 system({ name: 'tell', order: 4, frame(dt) {
   const p = G.me, on1 = G.hud?.words !== false && !!p && !G.view; box.style.display = on1 ? '' : 'none'; if (!on1) { if (G.hud) G.hud.top = null; return; } if (toastT > 0 && document.body.classList.contains('playing') && (toastT -= dt) <= .5) { toast.style.opacity = 0; if (toastT <= 0) toast.hidden = true; }
-  if (document.body.classList.contains('playing') && !began && !p.dead) { began = true; if (!(G.host && G.keep?.found) && !(G.origin.z > 200)) G.tell('Get this car running, then follow the road.<br>Far ahead a huge machine is building it. Catch it.', 11); }
+  if (document.body.classList.contains('playing') && !began && !p.dead) { began = true; if (!(G.host && G.keep?.found) && !(G.origin.z > 200)) G.tell('Get this car running, then follow the road.<br>Far ahead a huge machine is building it. Catch it.<br>This car carries the bomb for it.', 11); }
   const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(`${duo('KeyB', 'Headlights')} ${duo('KeyL', 'Light inside')}`, 8); } if (running && !dirty && (c.state.screen?.d || 0) > .4 && !c.state.wipe) { dirty = true; G.tell(duo('KeyP', 'Wipers'), 8); }
   if (G.time - next > .15 || G.time < next) { next = G.time; think(p); }
 } });

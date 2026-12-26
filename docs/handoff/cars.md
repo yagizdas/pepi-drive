@@ -47,3 +47,7 @@
 - Measured flat out: nettle 0-100 in 13 s, top 127; tusker 15 s, 112; shiv with engineBlown and twinClutch 5 s, 181 (the only way to 180).
 - **Lids fell off parked cars** (also in older versions): the engine sometimes refuses to let a car sleep, `carStep` then woke only the car, and everything on a joint fell through it. It now wakes all that hangs on it.
 - Checks: `lids`, `look10 <out>`, `newer` (PART1=0..2 for a third), `newer2`, `boots <out>` in test/vehicles; `QUERY='?seed=5' sh test/places/run.sh test/places/newcars.js <out>`; `node test/shot.mjs test/cargo/newer.js <out>`.
+
+**Cars run straight** (user, 2026-12-26: "my car is riding towards the right while I sleep"): every first car was dealt a crooked frame (`frame.pull`), up to 12 m to the side in 65 m with hands off. It is no longer used, also in saved trips. Still pulling to a side: a flat or odd front wheel, and what a crash has bent (`askew`). Tying the wheel now ties it straight, not at the angle it had. Check: `node test/vehicles/run.mjs drift <out>`.
+
+**The wheel strap never worked by hand** (found 2026-12-26): in passengers.js a key that was answered is put in `eaten`, which makes `input.held` false for everybody, and the line that lets go of a hold asked just that; every hold restarted each frame. Now "Let the car drive straight on" (E held 0.6 s): only while the driver looks down at the wheel and the car rolls, at any speed (it used to refuse above 47 km/h without a word); steering, gas or brake takes over again. Check: `node test/shot.mjs test/passengers/wheel.js <out>`.

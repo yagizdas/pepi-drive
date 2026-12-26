@@ -1,0 +1,4 @@
+const { G } = P, me = G.me, D = G.dev, T = G.T, o = {}, raf = (n = 60) => new Promise(r => setTimeout(r, n)); D.allow(1); await raf(1500); G.paused = true; G.death.hold = true;
+const look = p => { const e = p.clone().sub(me.eye); me.yaw = Math.atan2(e.x, e.z); me.pitch = -Math.atan2(e.y, Math.hypot(e.x, e.z)); };
+for (const b of Object.keys(G.cars)) { const c = D.car(b); steps(40); P.sit(me, c, 0); me.yaw = 0; me.pitch = .55; steps(2); await raf(150); const q = c.sos.getWorldPosition(new T.Vector3()).sub(me.eye).applyQuaternion(c.q.clone().invert()); me.yaw = Math.atan2(q.x, q.z) * .55; me.pitch = .42; steps(1); await raf(200); await shot('b_' + b); me.yaw = Math.atan2(q.x, q.z); me.pitch = -Math.atan2(q.y, Math.hypot(q.x, q.z)); steps(1); await raf(200); o[b] = [me.look?.zone, (document.getElementById('hints')?.textContent || '').slice(0, 40), q.length().toFixed(2), c.sos.userData.found]; P.stand(me); P.remove(c); steps(2); }
+return o;

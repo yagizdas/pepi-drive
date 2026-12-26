@@ -48,7 +48,7 @@ function clear(d) {                                                   // a limb 
 
 /* ================= knocked over, but alive ================= */
 function limp(p, { vel, spin, why = '' } = {}) {
-  if (!G.host || p.dead) return null; if (p.limp) { const e = body(p); if (e && vel) shove(e, w.set(vel.x, vel.y, vel.z).sub(e.body.linvel())); return e; } if (!p.col) return null;
+  if (!G.host || p.dead || G.dev?.god) return null; if (p.limp) { const e = body(p); if (e && vel) shove(e, w.set(vel.x, vel.y, vel.z).sub(e.body.linvel())); return e; } if (!p.col) return null;
   const car = p.seat && get(p.seat.to), i = p.seat?.i; const seat = car ? { car, i } : {}, l = vel || (car?.body ? car.body.velocityAtPoint(p.pos) : p.vel), e0 = l && { x: l.x, y: l.y, z: l.z }; P.drop(p); P.letGo(p); const e = make(p, { ...seat, vel: e0, spin, limp: 1, why }); if (p.seat) P.stand(p); p.col.setEnabled(false); p.vel.set(0, 0, 0); p.limp = { t: 0, still: 0 }; p.runT = 1e9; emit('limp', p); snd('oof', p.eye, .8, .9 + Math.random() * .2); return e;
 }
 const shove = (e, dv) => { for (const o of parts(e)) if (o?.body) { const m = o.body.mass(); o.body.applyImpulse({ x: dv.x * m, y: dv.y * m, z: dv.z * m }, true); } };
@@ -190,9 +190,15 @@ on('death', (p, why) => {
   p.vel.set(0, 0, 0); p.on = 0; e.state.last = 0; if (pocketed) { if (others(p).length) { const at = parts(e)[1].p; delete G.save.pocket[p.id]; if (G.defs.serum) spawn('serum', { pos: [at.x, at.y + .3, at.z], vel: [e.body.linvel().x, 1.5, e.body.linvel().z] }); } else e.state.last = TUNE.last; } touch(e); D.since = G.time; snd('lifeOut', e.p, .7);
 });
 function rouse(e) { const d = dolls.get(e.id), p = G.players.get(e.state.of); if (!d || !p?.dead || d.wake) return; d.wake = G.time + TUNE.wake; e.state.waking = 1; touch(e); snd('serum', e.p, 1); }
+// On the stretcher of an ambulance, wherever the body was: it lies there for a moment, then stands beside it. at = middle of the stretcher, foot = the free floor, both in the world
+D.raise = (p, at, foot, yaw) => {
+  if (!G.host || !p?.dead) return; let e = body(p); if (e?.state.waking) return; if (e?.state.on) untie(e); if (!e) e = make(p, { why: 'lost' }); const d = dolls.get(e.id); if (!d) return void P.revive(p, foot.clone().setY(foot.y + .86), 100);
+  const rot = new T.Quaternion().setFromAxisAngle(UP, yaw).multiply(LIE); pose(d, kin(at.clone().sub(u.copy(c0).applyQuaternion(rot)), rot, FLAT)); d.foot = [foot.clone(), yaw]; rouse(e);
+};
 function alive(d) {                                                   // the heart argues for a moment, then agrees
   const e = d.e, p = G.players.get(e.state.of), left = d.wake - G.time; if ((d.beat = (d.beat || 0) - STEP) <= 0) { d.beat = lerp(.13, .4, clamp(left / TUNE.wake)); const k = 1.6 * (1.2 - clamp(left / TUNE.wake) * .7); for (const [i, up] of [[1, 1], [4, .8], [6, .8], [8, .6], [10, .6]]) { const o = d.list[i], m = o.body.mass(); o.body.applyImpulse({ x: (Math.random() - .5) * m * k, y: m * k * up, z: (Math.random() - .5) * m * k }, true); } snd('heartKick', e.p, .8, 1.3 - clamp(left / TUNE.wake) * .4); }
-  if (left > 0) return; if (!p?.dead) { d.wake = 0; e.state.waking = 0; return; } if (e.state.on?.by) untie(e); const on = e.state.on, car = on?.seat !== undefined && get(on.car); if (car) { const at = V(...on.at).applyQuaternion(car.q).add(car.p); untie(e); remove(e); P.revive(p, at, TUNE.hp); P.sit(p, car, on.seat); } else { if (on) untie(e); const from = e; p.limp = null; P.revive(p, from.p.clone(), TUNE.hp); getup(p, from); } snd('gasp', p.eye, 1); emit('noise', p.pos.clone(), .4, p);
+  if (d.foot && left < .4) { pose(d, kin(d.foot[0], new T.Quaternion().setFromAxisAngle(UP, d.foot[1]), STAND)); d.foot = null; d.whole = 1; }
+  if (left > 0) return; if (!p?.dead) { d.wake = 0; e.state.waking = 0; return; } if (e.state.on?.by) untie(e); const on = e.state.on, car = on?.seat !== undefined && get(on.car); if (car) { const at = V(...on.at).applyQuaternion(car.q).add(car.p); untie(e); remove(e); P.revive(p, at, TUNE.hp); P.sit(p, car, on.seat); } else { if (on) untie(e); const from = e; p.limp = null; P.revive(p, from.p.clone(), d.whole ? 100 : TUNE.hp); getup(p, from); } snd('gasp', p.eye, 1); emit('noise', p.pos.clone(), .4, p);
 }
 /* a serum fits in the chest pocket: one last chance for whoever travels alone */
 const pocket = p => G.save?.pocket?.[p.id];

@@ -78,6 +78,11 @@ shot('starter_click', .3, .13, 3, () => { [0, .09, .17].forEach(a => { ring(1250
 shot('stall', 1, .22, 6, () => { [0, .1, .23, .4, .62].forEach((a, i) => { tone(86 - i * 8, 40, .13, .9 - i * .12, { at: a }); hiss(500 - i * 60, 200, .1, .5, { at: a }); }); ring(700, 'bar', .1, .2, { at: .7 }); });
 shot('backfire', .7, .42, 18, () => drive(4, () => { tone(150, 38, .22, 1); hiss(1100, 260, .2, 1, { q: .4 }); hiss(300, 120, .5, .3, { at: .06 }); }), 3);
 shot('puncture', 1.6, .38, 14, () => { drive(4, () => { tone(190, 44, .16, 1); hiss(1800, 500, .1, 1, { q: .4 }); }); hiss(4200, 1500, 1.4, .3, { at: .05, q: .8 }); shake(22, .8, () => hiss(700, 300, 1.1, .25, { at: .1, q: 1.4 })); });
+// the emergency button: a beep that means it, a signal rocket, a plane passing over, and the blast itself: a crack, then a long low roll
+shot('alarm', .3, .4, 60, () => { tone(1650, 1650, .2, .7, { type: 'square', s: .06 }); tone(3300, 3300, .2, .2, { s: .06 }); }, 1);
+shot('flare', 3.4, .5, 60, () => { hiss(900, 3800, .25, 1, { q: .6 }); hiss(3200, 1300, 2.2, .7, { q: .7, a: .1 }); tone(700, 1700, 2, .12, { a: .2 }); hiss(1500, 300, .5, 1, { at: 2.3, q: .4 }); tone(170, 60, .4, .8, { at: 2.3 }); }, 1);
+shot('flyover', 10, .4, 60, () => { for (const f of [92, 95, 184]) tone(f * 1.12, f * .86, 9.5, f > 150 ? .25 : .7, { a: 4, type: 'sawtooth' }); hiss(340, 190, 9.5, .6, { q: .5, a: 4 }); }, 1);
+shot('nuke', 11, .8, 700, () => drive(3, () => { hiss(3200, 200, .5, 1, { q: .3 }); tone(62, 17, 5, 1); tone(38, 22, 9, .9, { a: .3 }); hiss(240, 45, 10, 1, { q: .3, type: 'lowpass', a: .1 }); scatter(26, 7, a => hiss(RR(70, 260), 45, .9, RR(.2, .6) * (1 - a * .1), { at: a + .3, q: .5, type: 'lowpass', a: .15 })); }), 1);
 shot('explosion', 3, .55, 40, () => drive(3, () => { tone(80, 20, 1.2, 1); hiss(500, 60, 2.2, 1, { q: .3, type: 'lowpass' }); hiss(2400, 400, .3, .8, { q: .3 }); scatter(16, 1.6, a => hiss(RR(500, 1700), 300, .09, RR(.1, .4), { at: a + .2 })); }));
 shot('fuse', .4, .17, 2, () => { hiss(6200, 3000, .05, .9); tone(120, 60, .1, .5, { type: 'square' }); ring(3200, 'bar', .1, .15, { at: .02 }); });
 shot('horn', .9, .3, 25, () => pass('lowpass', 2600, .7, () => drive(3, () => { tone(392, 389, .7, .4, { type: 'sawtooth', a: .015, s: .08 }); tone(311, 309, .7, .4, { type: 'sawtooth', a: .015, s: .08 }); })), 1);
