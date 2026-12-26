@@ -1,4 +1,4 @@
-// The well: the world after the bomb, stood on end. Nothing is out there but black and pairs of lamps, and the roads you drove hang around you in ribbons with a rim of light. The one in front of you has a broken middle line: that is what you climb. Below, the world is taken apart in squares; above, somebody left the light on.
+// The well: the world after the bomb, stood on end. The land that is not made yet stands around you, black faces with orange edges, and through the missing ones you see pairs of lamps. In front of you stones stick out: that is what you climb. Below, the world is taken apart in squares; above, somebody left the light on.
 import * as T from 'three';
 import { U } from './nature.js';
 import { glove, POSE } from './hands.js';
@@ -12,24 +12,23 @@ function letter(ch) { const c = document.createElement('canvas'); c.width = c.he
 
 export function makeWell(skin) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(84, 1, .03, 160), u = { uN: U.uN, uT: val(0), uVoid: val(-8), uEye: val(V()), uGust: val(0), uOut: val(0) }; scene.background = new T.Color('#010103'); u.uCall = val(0);
-  /* the wall */
-  const g = new T.CylinderGeometry(R, R, TOP + 36, 84, 420, true), P = g.attributes.position; g.translate(0, (TOP + 36) / 2 - 36, 0);
-  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, -z), lane = smooth(.72, 1.1, abs(a)), k = 1 + lane * ((vnoise(sin(a) * 2.2 + 5, y * .9, 4 + cos(a) * 2) - .5) * .26 + (vnoise(sin(a) * 6, y * 3.1, cos(a) * 6) - .5) * .08); P.setX(i, x * k); P.setZ(i, z * k); }
-  const wall = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, side: T.BackSide, vertexShader: 'varying vec3 vP;varying float vA;void main(){vP=position;vA=atan(position.x,-position.z)*1.35;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
-    uniform sampler2D uN;uniform float uT,uVoid,uGust,uOut,uCall;uniform vec3 uEye;varying vec3 vP;varying float vA;
+  /* the wall: the land that is not made yet, stood on end. Black faces, orange edges, here and there one that is missing or already has a colour. In front of you it is flat, there the line hangs */
+  const NA = 26, DY = .47, NY = Math.ceil((TOP + 36) / DY), wr = rng(11), W1 = [], g = new T.BufferGeometry(), wp = [], wb = [], wi = []; for (let i = 0; i <= NY; i++) for (let j = 0; j < NA; j++) { const a0 = (j + (i % 2) * .5) / NA * TAU - PI, out = smooth(.50, .95, abs(a0)), a = a0 + (wr() - .5) * .16 * out, r = R * (1 + out * (.02 + wr() * wr() * .62)), y = i * DY - 36 + (wr() - .5) * .34 * out; W1.push([sin(a) * r, y, -cos(a) * r]); }
+  const tri = (a, b, c) => { const id = wr(); wp.push(...W1[a], ...W1[b], ...W1[c]); wb.push(1, 0, 0, 0, 1, 0, 0, 0, 1); wi.push(id, id, id); };
+  for (let i = 0; i < NY; i++) for (let j = 0; j < NA; j++) { const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; if (i % 2) { tri(a, d, b); tri(a, c, d); } else { tri(a, c, b); tri(b, c, d); } }
+  g.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); g.setAttribute('bary', new T.Float32BufferAttribute(wb, 3)); g.setAttribute('face', new T.Float32BufferAttribute(wi, 1));
+  const wall = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, side: T.DoubleSide, vertexShader: 'attribute vec3 bary;attribute float face;varying vec3 vP,vB;varying float vA,vF;void main(){vP=position;vB=bary;vF=face;vA=atan(position.x,-position.z)*1.35;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
+    uniform sampler2D uN;uniform float uT,uVoid,uGust,uOut,uCall;uniform vec3 uEye;varying vec3 vP,vB;varying float vA,vF;
     float ln(float d,float w){float f=fwidth(d);float W=max(w,f*.75);return smoothstep(W+f,W,abs(d))*min(1.,(w+f*.35)/W);} float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    vec3 land(float i){i=mod(i,7.);return i<1.?vec3(.30,.12,.10):i<2.?vec3(.27,.22,.10):i<3.?vec3(.10,.17,.10):i<4.?vec3(.30,.29,.30):i<5.?vec3(.33,.19,.10):i<6.?vec3(.09,.15,.19):vec3(.22,.16,.13);}
     void main(){float y=vP.y;vec2 g=vec2(vA,y),q=g/.424,c=floor(q),f=fract(q);float h=hash(c),cut=y-(uVoid+h*2.4-.7);if(cut<0.)discard;
-    float n1=texture2D(uN,g/9.).r,n2=texture2D(uN,g/2.3).r,pb=texture2D(uN,g/1.9).b,pu=texture2D(uN,(g+vec2(0.,.02))/1.9).b,gr=texture2D(uN,g/.21).g,cr=1.-smoothstep(0.,.06,texture2D(uN,g/2.9+n2*.03).a);
-    vec3 tar=vec3(.026,.032,.038)*(.6+.8*n1)*(1.+(gr-.5)*.9)*(1.-.6*cr);float a=abs(vA),sd=sign(vA),W0=.96+.05*sin(y*.41);
-    float up=exp(-(${TOP.toFixed(1)}-y)/8.5),d=distance(vP,uEye);vec3 base=tar;float rim=0.,paint=0.;
-    if(a<W0){rim=ln(a-W0+.012,.009);paint=ln(a-.60,.022)*(.35+.65*step(.3,n2));base=mix(base,vec3(.17,.075,.045),ln(a-.33+.03*sin(y*.7),.03)*.6);}                    // the road in front: two pale lines, the tracks somebody left
-    else{float t=(a-W0)/(4.241-W0),k0=t*4.,e=smoothstep(0.,.5,k0)*smoothstep(4.,3.5,k0),w=k0+e*(.24*sin(y*.29+sd*1.7)+.11*sin(y*.71+sd));float k=clamp(floor(w),0.,3.),r=w-k,id=k+sd*7.+20.,gap=.10+.26*smoothstep(.35,.7,texture2D(uN,vec2(id*.37,y/31.)).r);
-      if(r<gap)discard;float m=(r-gap)*.82,wide=(1.-gap)*.82,s=y*.13+id*1.7+n1*.7;rim=max(ln(m-.009,.007),ln(wide-m-.009,.007));float mid=ln(m-wide*.5,wide*.17),dash=ln(m-wide*.5,.017)*step(.42,fract(y*.8+id*.37));      // the others: land on both sides, tar in the middle, dashes
-      base=mix(land(floor(s))*(.2+.5*n2)*(.8+.4*gr)*(1.-.5*cr),tar,mid);paint=dash+ln(fract(s)-.5,.012)*.7;}
-    float side=1.+(pu-pb)*.9;
-    vec3 li=vec3(.92,.97,1.)*(.50/(1.+d*d*.6)+.035)+vec3(1.,.97,.92)*up*1.9*(1.-.6*uGust)*(1.-.6*uCall)+vec3(1.,.22,.10)*exp(-max(0.,y-uVoid)/2.1)*.7;
-    vec3 col=base*li*max(.15,side)*2.1;col+=vec3(.62,.64,.66)*paint*li*.55;col+=vec3(1.,.87,.66)*rim*(.62+.7*up+.2/(1.+d*d*.4))*(1.-.55*uCall);col+=vec3(1.,.87,.66)*.055*exp(-min(a<W0?W0-a:9.,9.)*11.);
+    float side=step(.95,abs(vA));if(side>.5&&vF>.945)discard;
+    float n1=texture2D(uN,g/2.3).r,up=exp(-(${TOP.toFixed(1)}-y)/8.5),d=distance(vP,uEye);vec3 N=normalize(cross(dFdx(vP),dFdy(vP))),E=normalize(uEye-vP);if(dot(N,E)<0.)N=-N;
+    vec3 fw=max(fwidth(vB),1e-4),e=vB/fw;float px=min(min(e.x,e.y),e.z),wide=max(fw.x,max(fw.y,fw.z)),l=mix(1.-smoothstep(.55,1.75,px),.16,smoothstep(.10,.42,wide)),soft=exp(-min(min(vB.x,vB.y),vB.z)*16.);
+    float lam=max(dot(N,E),0.),low=exp(-max(0.,y-uVoid)/2.);
+    vec3 col=vec3(.0045,.0050,.0080)*(.6+.8*n1)+vec3(.80,.88,1.)*.030*lam*lam*(.5+n1)/(1.+d*d*.7)+vec3(.95,.97,1.)*up*(.05+.30*max(N.y,0.)+.10*lam)*(1.-.6*uGust)*(1.-.6*uCall)+vec3(1.,.20,.07)*low*.05;
+    if(side>.5&&vF<.022)col+=vec3(.42,.36,.26)*(.35+.65*n1)*(.10+.5/(1.+d*d*.5)+up);                    // a face that already has its colour
+    float run=pow(.5+.5*sin(y*.55-uT*.8+vF*1.3),6.),lit=.20+.55/(1.+d*d*.30)+.40*run+1.1*low;vec3 lc=mix(vec3(1.,.27,.085),vec3(1.,.74,.48),clamp(up*.8+run*.25,0.,1.));
+    col+=lc*(l*.85+soft*.035)*lit*(1.-.6*uCall)*(1.-.4*uGust);
     float near=smoothstep(3.6,0.,cut),bx=min(min(f.x,1.-f.x),min(f.y,1.-f.y))*.424,lat=ln(bx,.006);col+=vec3(1.,.27,.12)*lat*near*(1.1+.5*sin(uT*3.+h*6.));col=mix(col,vec3(1.,.86,.72)*1.1,smoothstep(.2,.0,cut)*.8);      // the squares: first their lines, then a flash, then nothing
     col*=1.-uOut;gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
@@ -52,8 +51,8 @@ export function makeWell(skin) {
   const MN = 260, mp = new Float32Array(MN * 3), mr = rng(3); for (let i = 0; i < MN; i++) { const a = mr() * TAU, r = Math.sqrt(mr()) * 1.2; mp.set([cos(a) * r, mr() * 9, sin(a) * r], i * 3); } const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.BufferAttribute(mp, 3)); const motes = new T.Points(mg, new T.PointsMaterial({ map: softTex(), color: '#cfd8e2', size: .018, transparent: true, opacity: .4, depthWrite: false, blending: T.AdditiveBlending })); motes.frustumCulled = false; scene.add(motes);
   const puffs = Array.from({ length: 9 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: softTex(), color: i % 2 ? '#4c4d52' : '#38343a', transparent: true, opacity: 0, depthWrite: false })); s.scale.setScalar(1.7); scene.add(s); return s; });
   /* what else lies in the layers: lamps of cars that stayed here, and a few stones that count */
-  const lost = kit(), lr = rng(21); for (let y = 4; y < 38; y += 4.4) { const a = (lr() < .5 ? -1 : 1) * (1.15 + lr() * 1.2), at = b => [sin(a + b) * (R - .05), y + lr() * .5, -cos(a + b) * (R - .05)]; const p0 = at(-.17), p1 = at(.17), red = lr() < .4; for (const p of [p0, p1]) { p[1] = p0[1] + (p === p1 ? .05 : 0); lost.cyl(.075, .085, .1, '#55504a', ...p, PI / 2, 0, 0, 14); const h = halo(red ? '#ff5a34' : '#ffe6b4', .42, .75); h.position.set(p[0] * .93, p[1], p[2] * .93); scene.add(h); } }
-  for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (.95 + lr() * 1.5), y = 1.5 + i * 1.5 + lr(), l = .5 + lr() * .9, w = lr() * .5 - .25, at = (b, r, h) => [sin(a + b) * r, y - h, -cos(a + b) * r], loop = lr() < .4; lost.tube(loop ? [at(0, R + .05, 0), at(.06, R - .16, l * .55), at(.3, R - .2, l * .8), at(.52, R - .14, l * .5), at(.6, R + .05, .1)] : [at(0, R + .05, 0), at(w * .1, R - .14, .06), at(w * .25, R - .2, l * .5), at(w * .3, R - .19, l)], .008 + lr() * .008, ['#2a282a', '#8a4a2a', '#3d4a48'][i % 3], 18, 6); }      // torn cables: they show which way is down
+  const lost = kit(), lr = rng(21); for (let y = 4; y < 38; y += 4.4) { const a = (lr() < .5 ? -1 : 1) * (1.15 + lr() * 1.2), at = b => [sin(a + b) * (R - .05), y + lr() * .5, -cos(a + b) * (R - .05)]; const p0 = at(-.17), p1 = at(.17), red = lr() < .4; for (const p of [p0, p1]) { p[1] = p0[1] + (p === p1 ? .05 : 0); const h = halo(red ? '#ff5a34' : '#ffe6b4', .42, .75); h.position.set(p[0] * .93, p[1], p[2] * .93); scene.add(h); } }
+  for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (.95 + lr() * 1.5), y = 1.5 + i * 1.5 + lr(), l = .5 + lr() * .9, w = lr() * .5 - .25, at = (b, r, h) => [sin(a + b) * r, y - h, -cos(a + b) * r], loop = lr() < .4; lost.tube(loop ? [at(0, R + .7, 0), at(.06, R - .16, l * .55), at(.3, R - .2, l * .8), at(.52, R - .14, l * .5), at(.6, R + .7, .1)] : [at(0, R + .7, 0), at(w * .1, R - .14, .06), at(w * .25, R - .2, l * .5), at(w * .3, R - .19, l)], .008 + lr() * .008, ['#2a282a', '#8a4a2a', '#3d4a48'][i % 3], 18, 6); }      // torn cables: they show which way is down
   scene.add(lost.mesh(smat, false));
   /* letters beside the next hold */
   const mark = { W: letter('W'), A: letter('A'), S: letter('S'), D: letter('D') }, tag = () => { const m = new T.Mesh(new T.PlaneGeometry(.2, .2), new T.MeshBasicMaterial({ map: mark.W, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 4; scene.add(m); return m; }, tags = [tag(), tag(), tag(), tag()], cCream = new T.Color('#fff0cc'), cOr = new T.Color('#ff8a3c'), cDark = new T.Color('#c23c10');

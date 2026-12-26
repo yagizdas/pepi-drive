@@ -3,17 +3,17 @@
 // Metres, y up from the road, +z the way it goes, x = 0 the middle of the road. Nothing passes under it.
 import * as T from 'three';
 import { PI, TAU, clamp, lerp, smooth, hash, kit } from '../lib.js';
-import { rod } from './goal.js';
+import { rod, makeBeam } from './goal.js';
 import { dress, GRIT } from '../look.js';
 
 export const SC = 1.25;                                                // everything below is modelled in units of 1.25 m; what is exported is in metres
 const WHEEL0 = 4.1, TOP0 = 98, DROP = 7;                             // DROP: all but the wheels is drawn this much higher than it stands
 const C = { rust: '#6a4632', deep: '#45302a', brown: '#7a5640', dark: '#241d1b', iron: '#39322f', green: '#3d5642', teal: '#2f7f7b', tealD: '#1f5a5a', cream: '#cdbb93', ox: '#84452f', grey: '#6a6461', black: '#151213' }, HAZ = '#00ffff';      // HAZ is no colour: the shader paints yellow and black stripes there
-export const veil = { value: .9 };                                     // how much of it fog may take: the rest stays, a shape in the haze
+export const veil = { value: .9 };                                     // below 1: the fog treats it in its own way, a black shape in the haze until you are half a kilometre away. 1: a storm swallows it like everything else
 
 let steel = null; const hullMat = () => {
   if (steel) return steel; steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .18 });
-  steel.onBeforeCompile = s => { s.uniforms.uVeil = veil; s.fragmentShader = 'uniform float uVeil;\n' + s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\nfloat fogFactor=min(uVeil,smoothstep(fogNear,fogFar,vFogDepth));gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(vec3(1.),vec3(.40,.35,.33),smoothstep(200.,900.,vFogDepth)*clamp((1.-uVeil)*8.,0.,1.)),fogFactor);\n#endif'); };
+  steel.onBeforeCompile = s => { s.uniforms.uVeil = veil; s.fragmentShader = 'uniform float uVeil;\n' + s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\nfloat own=clamp((1.-uVeil)*8.,0.,1.),far=smoothstep(230.,560.,vFogDepth),fogFactor=mix(smoothstep(fogNear,fogFar,vFogDepth),.30*smoothstep(40.,260.,vFogDepth)+.69*far,own);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(1.,.16,far*own),fogFactor)+sqrt(diffuseColor.rgb)*vec3(1.,.93,.84)*(.46+.24*normal.y)*own*(1.-far);\n#endif'); };
   steel.customProgramCacheKey = () => 'colossus'; return dress(steel, 'hulk');
 };
 /* ---------- where people can stand, and the ladders between ----------
@@ -155,6 +155,21 @@ export function solid() {
   for (const [x, y, z, w, h, d] of bake().boxes) S.push(box(w + .2, h, d + .2, x, y + h / 2, z)); return S;
 }
 export const LEG = { w: 7.6 * SC, h: 9.4 * SC, d: 17.4 * SC };
+/* ---------- search lights: [x, y, z] of each, what it does. 'road' sweeps the land behind it, 'sky' turns, 'you' comes looking for you now and then ---------- */
+export const SEARCH = [[7.2, 76.2, -32.8, 'road'], [-7.2, 76.2, -32.8, 'road'], [0, 99.4, -25.6, 'sky'], [-12.2, 40, -39.2, 'you']].map(big3);
+export function makeSearch() {
+  const o = makeBeam(420, .8, 17, '#ffeccb'), k = kit(); k.cyl(1.15, .85, 1.9, C.iron, 0, 0, -.7, PI / 2, 0, 0, 20).torus(1.15, .12, C.brown, 0, 0, .25, 0, 0, 0, 20).box(.3, 2.2, .5, C.iron, 1.3, -.6, -.4).box(.3, 2.2, .5, C.iron, -1.3, -.6, -.4); const lens = new T.Mesh(new T.CircleGeometry(1.02, 24).translate(0, 0, .28), new T.MeshBasicMaterial({ color: '#fff3d8', toneMapped: false, fog: false, side: T.DoubleSide })); lens.raycast = () => {}; o.add(k.mesh('matte', false), lens); o.frustumCulled = false; return o;
+}
+const N1 = 9; export function makeSpot() {                                // where such a light meets the ground: a grid laid over it
+  const g = new T.PlaneGeometry(2, 2, N1 - 1, N1 - 1), m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { power: { value: 0 } }, vertexShader: 'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float power;varying vec2 p;void main(){float r=length(p);gl_FragColor=vec4(vec3(1.,.90,.72)*power*(smoothstep(1.,.72,r)*.8+.2*smoothstep(1.,0.,r)),1.);}' })); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 6;
+  return { mesh: m, lay(c, dx, dz, r, long, height) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = (i % N1) / (N1 - 1) * 2 - 1, v = 1 - Math.floor(i / N1) / (N1 - 1) * 2, x = c.x + dz * u * r + dx * v * long, z = c.z - dx * u * r + dz * v * long; P.setXYZ(i, x, height(x, z) + .12, z); } P.needsUpdate = true; } };
+}
+/* ---------- black mist that lies round its foot ---------- */
+export function makeMist(n = 22) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#ffffff70'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const map = new T.CanvasTexture(c), G1 = new T.Group();
+  for (let i = 0; i < n; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, fog: false })); s.raycast = () => {}; s.renderOrder = 5; G1.add(s); }
+  return { mesh: G1, tick(t, colour, k) { G1.children.forEach((s, i) => { const a = (t * .008 + hash(i, 1)) % 1, side = i % 2 ? 1 : -1; s.position.set(side * lerp(20, 105, hash(i, 2)) + (a - .5) * 60, 6 + 34 * hash(i, 5), lerp(-190, 30, hash(i, 4))); s.scale.set(130 + 90 * hash(i, 6), 42 + 48 * hash(i, 7), 1); s.material.color.copy(colour); s.material.opacity = Math.sin(a * PI) * .75 * k; }); } };
+}
 /* ---------- sparks: hot rain with a tail, one draw call ---------- */
 export function makeSparks(n = 360) {
   const f = new Float32Array(n * 8), pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); const m = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 8; m.visible = false; let at = 0, live = 0;

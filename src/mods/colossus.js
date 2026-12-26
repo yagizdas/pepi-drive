@@ -82,12 +82,26 @@ function hornClock() {
 }
 
 /* ---------- what you see and hear of it once it is there ---------- */
+/* four lights on moving arms. They swing slowly and heavily, never at once to where they want to look */
+const SL = A.SEARCH.map((s, i) => ({ kind: s[3], from: s, i, to: V(), now: null, beam: null, spot: null, k: 0 })); let mist = null; const dark = new T.Color();
+function searching(e, dt, d, nt, vis) {
+  const t = G.time, on = d < 2600 ? smooth(.25, .7, nt) : 0; e.mesh.getWorldQuaternion(q).invert(); for (const L of SL) {
+    if (!L.beam) { L.beam = A.makeSearch(); if (L.kind !== 'sky') { L.spot = A.makeSpot(); G.scene.add(L.spot.mesh); } } if (L.beam.parent !== e.mesh) { e.mesh.add(L.beam); L.now = null; } L.beam.position.set(L.from[0], L.from[1], L.from[2]); const s = L.i % 2 ? 1 : -1; let hunt = 0;
+    if (L.kind === 'sky') L.to.set(Math.sin(t * .11) * 300, 150 + 60 * Math.sin(t * .07), Math.cos(t * .11) * 300); else L.to.set(s * 55 + Math.sin(t * .13 + L.i * 2.1) * 95, 0, -230 + Math.sin(t * .087 + L.i * 1.3) * 130);
+    if (L.kind === 'you' && d < 520 && d > 70 && G.me && !G.me.dead && (t % 34) > 17) { hunt = 1; local(e, G.me.pos, L.to); L.to.x += Math.sin(t * .9) * 3; L.to.z += Math.sin(t * .7) * 5; }      // for some seconds it has seen you, then it loses you
+    L.now ||= L.to.clone(); L.now.lerp(L.to, 1 - Math.exp(-dt * (hunt ? .9 : .6))); v.copy(L.now).sub(L.beam.position); const far = v.length(); v.divideScalar(far); L.beam.rotation.set(-Math.asin(clamp(v.y, -1, 1)), Math.atan2(v.x, v.z), 0, 'YXZ'); L.beam.material.uniforms.power.value = on * .62 * vis; L.beam.visible = on > .01;
+    at(e, L.from, w); u.copy(G.camera.position).sub(w); const cd = u.length(); u.divideScalar(cd).applyQuaternion(q); const glare = Math.pow(Math.max(0, u.dot(v)), 260); flares.add(w.x, w.y, w.z, '#ffeccb', on * vis * (.55 + 2.4 * glare), 7 + 34 * glare, 5 + 26 * glare);
+    if (L.spot) { const show = on > .01 && d < 700; L.spot.mesh.visible = show; if (show) { w.copy(L.now).applyQuaternion(e.mesh.quaternion).add(e.mesh.position); u.copy(v).applyQuaternion(e.mesh.quaternion); const h = Math.hypot(u.x, u.z) || 1, r = .8 + far * .0386; L.spot.lay(w, u.x / h, u.z / h, r, r / clamp(-u.y, .3, 1), (x, z) => G.height(x + G.origin.x, z + G.origin.z)); L.spot.mesh.material.uniforms.power.value = on * vis * .34 * clamp(1.25 - far / 520, .25, 1); } }
+  }
+  mist ||= A.makeMist(); if (mist.mesh.parent !== e.mesh) e.mesh.add(mist.mesh); mist.mesh.visible = d < 2600; if (mist.mesh.visible) mist.tick(t, dark.copy(G.scene.fog.color).multiplyScalar(.30), vis * smooth(35, 160, d));
+}
+const unlit = () => { for (const L of SL) if (L.spot) L.spot.mesh.visible = false; };
 let puffT = 0; const at = (e, a, o) => o.set(a[0], a[1], a[2]).applyMatrix4(e.mesh.matrixWorld);
 function burst(e, d, i = Math.floor(Math.random() * A.SPARKS.length)) {
   const s = A.SPARKS[i], r = Math.random; at(e, s, v); const n = Math.round(lerp(46, 16, clamp(d / 500))), fl = d < 90 ? G.height(v.x + G.origin.x, v.z + G.origin.z) + .05 : v.y - 26, dir = r() * TAU; e.weld = { i, t: .5 + r() * .9, n: 0, dir }; for (let j = 0; j < n; j++) { const a = dir + (r() - .5) * 1.5, sp = 2 + r() * 9; sparks.add(v.x, v.y, v.z, Math.cos(a) * sp, 1 + r() * 5, Math.sin(a) * sp, .8 + r() * 1.7, fl); } if (r() < .3) say('colossus_sparks', v.clone(), .5 + r() * .5, .85 + r() * .3);
 }
 function show(e, dt) {
-  const c = G.camera.position, d = e.mesh.position.distanceTo(c), nt = night(), r = Math.random, storm = clamp((G.weather.dust || 0) + (G.weather.rain || 0) * .7 + (G.weather.fog || 0)); A.veil.value = lerp(.88, 1, storm); const W0 = G.goal?.beat; A.colossusPose(e.mesh, { dist: e.dist, lift: e.lift, near: d < 420, t: G.time, work: W0?.work ?? 1, step: W0?.step ?? 0, since: W0?.since ?? 9 }); e.mesh.updateMatrixWorld(true); const vis = 1 - storm * .7, t = G.time;
+  const c = G.camera.position, d = e.mesh.position.distanceTo(c), nt = night(), r = Math.random, storm = clamp((G.weather.dust || 0) + (G.weather.rain || 0) * .7 + (G.weather.fog || 0)); A.veil.value = lerp(.88, 1, storm); const W0 = G.goal?.beat; A.colossusPose(e.mesh, { dist: e.dist, lift: e.lift, near: d < 420, t: G.time, work: W0?.work ?? 1, step: W0?.step ?? 0, since: W0?.since ?? 9 }); e.mesh.updateMatrixWorld(true); const vis = 1 - storm * .7, t = G.time; searching(e, dt, d, nt, vis);
   for (const [x, y, z, k, s] of A.LAMPS) { v.set(x, y, z).applyMatrix4(e.mesh.matrixWorld); const b = k === 'r' ? Math.pow(Math.max(0, Math.sin(t * 1.7 + (y > 70 ? 0 : 1.3))), 3) * 1.1 + .08 : k === 'a' ? 1 : .75 + .25 * hash(Math.floor(t * 9), Math.round(x * 7 + y)); flares.add(v.x, v.y, v.z, k === 'r' ? '#ff3a22' : k === 'a' ? '#ffa030' : '#ffe6b8', b * lerp(.5, 1.15, nt) * vis, s * lerp(1.6, 3.2, nt), lerp(2.5, 5, nt) * (k === 'r' ? 1.2 : 1)); }
   A.BEAMS.forEach(([x, y, z, yaw, pit], i) => { const b = beams[i]; if (b.parent !== e.mesh) e.mesh.add(b); b.position.set(x, y, z); b.rotation.set(-pit + Math.sin(t * .23 + i * 2) * .10, PI + yaw + Math.sin(t * .17 + i) * (i ? .5 : .16), 0, 'YXZ'); b.material.uniforms.power.value = (.05 + .34 * nt) * (.6 + storm); });
   if ((puffT -= dt) < 0 && d < 2000) { puffT = d < 500 ? .09 : .16; const wx = G.weather.wind?.x || 0, wz = G.weather.wind?.z || 0; for (const s of A.EXHAUST) { at(e, s, v); puffs.puff(v.x, v.y, v.z, wx * .5 + r() - .5, 6 + r() * 2, wz * .5 + r() - .5, 10, 2, 19, '#3b322c', .42); }
@@ -101,5 +115,5 @@ system({ name: 'colossusMove', order: 5.1, frame(dt, a) { const e = big; if (!e)
 system({ name: 'colossus', order: 61, init() { puffs = makePuffs(520); flares = makeFlares(60); sparks = A.makeSparks(); G.scene.add(puffs.mesh, flares.mesh, sparks.mesh); beams = A.BEAMS.map((b, i) => makeBeam(i ? 90 : 60, .5, i ? 9 : 11, '#ffdfae')); },
   fixed() { run(); carry(); hornClock(); }, after() { calm(); },
   frame(dt) {
-    if (!puffs) return; const px = G.renderer.domElement.height * G.camera.projectionMatrix.elements[5] / 2; puffs.mat.uniforms.px.value = flares.mat.uniforms.px.value = px; puffs.mat.uniforms.lit.value = lerp(1.05, .12, night()); if (big) show(big, dt); puffs.tick(dt, G.weather.wind?.x || 0, G.weather.wind?.z || 0); flares.flush(); sparks.tick(dt);
+    if (!puffs) return; const px = G.renderer.domElement.height * G.camera.projectionMatrix.elements[5] / 2; puffs.mat.uniforms.px.value = flares.mat.uniforms.px.value = px; puffs.mat.uniforms.lit.value = lerp(1.05, .12, night()); if (big) show(big, dt); else unlit(); puffs.tick(dt, G.weather.wind?.x || 0, G.weather.wind?.z || 0); flares.flush(); sparks.tick(dt);
     if (blast.shake > .01) { const t = G.time - blast.at, k = blast.shake * smooth(0, .3, t) * smooth(5.4, 4, t) * .0035; if (t > 5.5) blast.shake = 0; else if (!G.view) { G.camera.rotateX((Math.random() - .5) * k); G.camera.rotateY((Math.random() - .5) * k); } } } });

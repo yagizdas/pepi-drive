@@ -14,7 +14,7 @@ export const U = {
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
   uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
-  uOn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uLit: val(1),
+  uOn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
 };
 U.uVoid.value.copy(raw('#080a12')); U.uLattice.value.copy(raw('#ff6a35')); U.uChalk.value.copy(raw('#f3e6c8'));
 
@@ -149,7 +149,7 @@ export const M = {
 export const popDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); popDepth.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + BAND + POPV).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POP); }; popDepth.customProgramCacheKey = () => 'worlddepth';
 
 /* ---------- the sky: gradient, sun, moon, stars, clouds, far silhouettes ---------- */
-const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,uFarCol,uGround;uniform vec4 uFar;uniform float uTime,uDisc,uNight,uCloud,uFlash,uLin,uSkyOn,uBeat,uHit;uniform vec3 uVoid,uLattice,uChalk,uHaze;uniform vec2 uFogD;uniform sampler2D uN;varying vec3 vD;
+const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,uFarCol,uGround;uniform vec4 uFar;uniform float uTime,uDisc,uNight,uCloud,uFlash,uLin,uSkyOn,uBeat,uHit,uMurk;uniform vec3 uVoid,uLattice,uChalk,uHaze;uniform vec2 uFogD;uniform sampler2D uN;varying vec3 vD;
   float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float ridge(float a,float row,float f){float n=textureLod(uN,vec2(a*f,row),0.).r*.7+textureLod(uN,vec2(a*f*4.,row+.3),0.).r*.3;float q=floor(n*5.)/5.+smoothstep(.75,1.,fract(n*5.))*.2;float j=1.-abs(n*2.-1.);return mix(mix(n,j,uFar.z),q,uFar.y);}
   void main(){vec3 v=normalize(vD);float y=v.y,h=max(y,0.);
@@ -163,11 +163,12 @@ const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,
     float cl=smoothstep(.86-uCloud*.8,1.12-uCloud*.72,n)*smoothstep(.015,.16,h);vec3 cc=mix(uCloudLit,uCloudDark,smoothstep(.45,1.,n*.6+uCloud*.45));cc+=uGlow*pow(sd,3.)*.8;cc+=uFlash*vec3(.55,.6,.8)*smoothstep(.3,.7,texture2D(uN,q*.05+.3).r);c=mix(c,cc,cl*.92);
     c+=uFlash*.12*vec3(.8,.85,1.);
     if(y<.24){float r2=ridge(az+.13,.21,1.)*uFar.x*1.25-.004,r1=ridge(az,.67,2.)*uFar.x*.72-.006;vec3 hz=uHor+uGlow*pow(sd,6.);c=mix(c,mix(hz,uFarCol,.24),smoothstep(r2+.0022,r2-.0006,y));c=mix(c,mix(hz,uFarCol,mix(.10,.44,smoothstep(0.,.03,y))),smoothstep(r1+.0022,r1-.0006,y));}
+    if(uLin<.5&&uMurk>.001)c=mix(c,uHaze,uMurk*smoothstep(.46+.12*n,.04,y));      // a bank of dark mist on the horizon, the same colour as the fog on the land
     // the sky is a ceiling of tiles 150 m up, and the machine is still putting them in, 200 m ahead of the ground
     if(uSkyOn>.001&&uLin<.5){float t=y>0.?min(150./max(y,1e-4),14000.):900.;vec2 hit=v.xz*t+cameraPosition.xz;float E=uBeat+200.,far=smoothstep(1100.,700.,t)*step(0.,y);vec2 g=hit/40.,id=floor(g);float hh=h21(mod(id,25.6)*1.37+3.),sc=mix(E-hit.y,E-(id.y+.5)*40.-hh*70.,step(.5,far));
       if(sc<70.){vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;float l=(1.-min(min(a.x,a.y)/1.2,1.))*(1.-smoothstep(.2,.5,max(fw.x,fw.y)))*far;float ee=uBeat-60.,way=cameraPosition.z<ee?(v.z>1e-4?(ee-cameraPosition.z)/v.z:1e5):0.;
         vec3 hz=uHaze+uGlow*pow(sd,6.),vo=mix(uVoid,hz,min(smoothstep(uFogD.x,uFogD.y,way),.5+.4*smoothstep(900.,7000.,way))*smoothstep(.55,.0,y)),o;
-        if(sc<0.){float k=smoothstep(-90.,-20.,sc);o=mix(vo,mix(uLattice,uChalk,.3),l*k*(.35+.5*uHit));o+=uChalk*step(max(a.x,a.y),1.4)*far*.4*smoothstep(-420.,-60.,sc)*(1.-smoothstep(.1,.3,max(fw.x,fw.y)));}
+        if(sc<0.){float k=smoothstep(-90.,-20.,sc);o=mix(vo,mix(uLattice,uChalk,.3),l*k*(.35+.5*uHit));o+=uChalk*step(max(a.x,a.y),1.4)*far*.4*smoothstep(-420.,-60.,sc)*(1.-smoothstep(.1,.3,max(fw.x,fw.y)));o=mix(c,o,max(far,smoothstep(0.,-1600.,sc)));}
         else{vec3 fl=mix(uTop,uHor,.35+.3*hh)*(.82+.3*hh);o=mix(mix(fl,uChalk,smoothstep(8.,0.,sc)*.6),uChalk,l*.35);if(sc>45.)o=mix(o,c,.6);if(far<.5)o=c;}
         c=mix(c,o,uSkyOn);}}
     if(uLin>.5){c=mix(c,uGround*mix(.25,1.,smoothstep(0.,-.4,y)),smoothstep(0.,-.06,y));c=c*c;}
