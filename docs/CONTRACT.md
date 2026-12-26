@@ -45,7 +45,7 @@ State of things: every module exists, the whole game boots without console error
 
 Decisions by the owner:
 - **The machine makes the world.** What looks like procedural generation is really a machine at the front that is still laying the road, the ground and the scenery, step by step, visibly. It starts 20 km ahead and keeps going. Early cars cannot catch it, better ones can, and one can even overtake it and drive on into what has not been made yet. There, things get mystical.
-- **Death matters.** The dead become a ragdoll that friends must carry, seat or tie to the car, and wake with a rare serum. All dead = the trip is over. The dead choose at any time between watching through a friend's eyes and *Limbo*, a brutally hard walk to the light.
+- **Death matters.** The dead become a ragdoll that friends must carry, seat or tie to the car, and wake with a rare serum. All dead = the trip is over. The dead choose at any time between watching through a friend's eyes and *Limbo*, a climb out of a well to the light (alone it starts by itself).
 - **Players can hurt each other.** Melee, throws, cars.
 
 ### Ownership now
@@ -54,7 +54,7 @@ Decisions by the owner:
 | edge | mods/goal.js, art/goal.js, mods/world.js, art/nature.js |
 | beyond | mods/beyond.js, art/beyond.js |
 | death | mods/death.js, art/death.js, mods/net.js, mods/save.js, art/people.js |
-| limbo | mods/limbo.js, art/limbo.js |
+| limbo | well.js, mods/limbo.js, art/limbo.js |
 | cars | mods/vehicles.js, cardata.js, art/cars.js, mods/work.js, art/work.js, mods/passengers.js, art/passengers.js |
 | stuff | mods/items.js, art/props.js, mods/mobs.js, art/mobs.js, mods/sound.js, mods/needs.js |
 | stops | mods/places.js, art/buildings.js, mods/cargo.js, art/robots.js |

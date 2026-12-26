@@ -26,8 +26,10 @@ const KIND = {
   skin: [['skin', 'weave', 'stain'], `float w=lm(tri(t_skin,5.)),g=lm(tri(t_stain,4.3)),g2=lm(tri(t_stain,11.));vec3 sk=diffuseColor.rgb*vec3(.80,.66,.56)*mix(vec3(1.),dt(vec3(w)),.75);
     if(vSk>.5){float dirt=smoothstep(.50,.62,g+(g2-.5)*.6)*mix(1.,.45,smoothstep(-.05,-.062,vOP.z));sk=mix(sk,sk*vec3(.42,.34,.27),dirt*.75);sk*=mix(1.,.55,smoothstep(.045,.10,vOP.z));
     float band=smoothstep(.0035,.0,abs(fract(vOP.z*62.+vOP.x*9.)-.5)/62.-.0058);float wrap=step(-.036,vOP.z)*step(vOP.z,-.008+(g2-.5)*.012);
-    float sz=vOP.z+.078+(g2-.5)*.004+vOP.x*.03,ring=smoothstep(.0062,.0030,abs(sz)),lip=smoothstep(.0022,.0,abs(abs(sz)-.0052))*smoothstep(.35,.6,g);          // the mark round both wrists: where the cuffs of the last machine close (art/hands.js SCAR)
-    sk=mix(sk,mix(vec3(lm(sk)),sk,.80)*1.16,ring*(.12+.45*g));sk=mix(sk,sk*vec3(.80,.60,.54),lip*.42);
+    float sz=vOP.z+.074+(g2-.5)*.010+(g-.5)*.030+vOP.x*.03;          // the mark round both wrists: where the cuffs of the last machine close (art/hands.js SCAR)
+    float bm=g*.62+g2*.38,bz=abs(sz)+(bm-.5)*.022,b0=smoothstep(.026,.008,bz)*smoothstep(.30,.55,bm+.08),b1=smoothstep(.0175,.003,bz)*smoothstep(.40,.60,bm+.02);                             // a bruise: yellow and green where it is old, violet where the edge pressed, never a clean line
+    float hx=abs(vOP.x+.013),k1=length(vec2(hx,(vOP.z-.030)*.8))+(bm-.5)*.016,k2=length(vec2(vOP.x-.021,(vOP.z+.030)*1.1))+(g2-.5)*.012,up=smoothstep(.1,.6,vON.y);b0=max(b0,up*max(smoothstep(.026,.008,k1),smoothstep(.021,.006,k2))*.9);b1=max(b1,up*max(smoothstep(.0165,.003,k1),smoothstep(.012,.001,k2))*.9);
+    sk=mix(sk,vec3(lm(sk))*vec3(1.16,1.04,.60),b0*.55);sk=mix(sk,vec3(lm(sk))*vec3(.98,.60,.80),b1*.80);sk*=1.-b1*(.30+.16*smoothstep(.45,.65,g2));
     vec3 cl2=vec3(.36,.29,.20)*dt(tri(t_weave,14.))*mix(.45,1.,band)*mix(1.,.45,smoothstep(.45,.7,g));sk=mix(sk,cl2,wrap);
     vec3 sl=vec3(.105,.083,.062)*dt(tri(t_weave,7.))*dt(vec3(g));sk=mix(sk,sl,step(1.5,vSk));}
     diffuseColor.rgb=sk;`],
@@ -37,6 +39,13 @@ const KIND = {
 KIND.wall = [['chips', 'rusty', 'stain', 'steel'], `vec3 st=dt(tri(t_stain,.33)),ch=tri(t_chips,.27),rr=cl(tri(t_rusty,.45));float side=1.-tw.y,fl=smoothstep(.60,.42,lm(ch))*side;vec2 sq=vec2((abs(vON.x)>abs(vON.z)?vOP.z:vOP.x)*1.7,vOP.y*.10);float run=smoothstep(.50,.72,texture2D(t_stain,sq).g)*side;
     vec3 b=diffuseColor.rgb;b=mix(vec3(lm(b)),b,.80)*vec3(.90,.84,.75)*mix(vec3(1.),st,.85);b=mix(b,vec3(.27,.235,.20)*dt(tri(t_steel,.6)),fl*.75);b*=mix(vec3(1.),vec3(.62,.50,.40),run*.75);b=mix(b,rr*.8,smoothstep(.16,.34,rr.r-rr.b)*side*.20);b=mix(b,vec3(.42,.30,.18)*st,side*smoothstep(.75,.0,vOP.y)*.40);diffuseColor.rgb=b;`];
 KIND.pave = [['stain', 'road', 'earth'], `vec3 st=dt(tri(t_stain,.21)),gr=dt(tri(t_road,.6)),cr=dt(tri(t_earth,.17));diffuseColor.rgb*=vec3(.80,.76,.70)*st*mix(vec3(1.),gr,.6)*mix(vec3(1.),cr,.55);`];
+// something as big as a street (art/colossus.js): plates of three metres with seams and rivets, rust at three sizes, long runs of water. Pure cyan is no colour there, it means hazard stripes
+KIND.hulk = [['chips', 'rusty', 'rust', 'stain', 'steel'], `float hz=step(.9,vColor.b)*step(vColor.r,.1),side=1.-tw.y,far=smoothstep(60.,420.,length(vViewPosition));vec3 big=dt(tri(t_stain,.021)),mid=dt(tri(t_stain,.11)),fin=dt(tri(t_steel,.55)),ch=tri(t_chips,.13);vec2 sq=vec2((abs(vON.x)>abs(vON.z)?vOP.z:vOP.x),vOP.y);
+    float run=smoothstep(.44,.70,texture2D(t_stain,vec2(sq.x*.31,sq.y*.018)).g)*side,fl=smoothstep(.60,.40,lm(ch));vec3 rr=mix(cl(tri(t_rusty,.23)),cl(tri(t_rust,.09))*1.2,.5);
+    vec3 b=diffuseColor.rgb;if(hz>.5){float d=fract((sq.x+sq.y)*.21);b=mix(vec3(.025,.022,.02),vec3(.78,.47,.05),smoothstep(.0,.015+far*.03,abs(d-.5)-.25));b*=mix(1.,.62,run);b=mix(b,rr*.7,fl*.75);}
+    b*=mix(vec3(1.),big,.75)*mix(vec3(1.),mid,.8)*mix(mix(vec3(1.),fin,.6),vec3(.9),far);b=mix(b,mix(vec3(lm(rr)),rr,.66)*vec3(1.0,.93,.84),(1.-hz)*smoothstep(.12,.34,rr.r-rr.b)*.5);b=mix(b,b*vec3(.42,.34,.30),run*.8);
+    vec2 pq=vec2(sq.x/3.7,sq.y/2.6)+vec2(floor(sq.y/2.6)*.5,0.),pf=abs(fract(pq)-.5);float w=fwidth(sq.y)*.5+.012,seam=max(smoothstep(.5-w/3.7*2.,.5,pf.x),smoothstep(.5-w/2.6*2.,.5,pf.y))*side*(1.-far);b*=1.-seam*.45;vec2 rv=abs(fract(sq*2.2)-.5);float riv=smoothstep(.13,.07,length(rv))*max(step(.455,pf.x),step(.45,pf.y))*side*(1.-smoothstep(8.,40.,length(vViewPosition)));b=mix(b,b*1.9,riv*.6);
+    float cell=fract(sin(dot(floor(pq+.5),vec2(12.99,78.23)))*43758.5);b*=mix(.90,1.09,cell)*side+tw.y;b=mix(b,vec3(.40,.29,.19)*mid,tw.y*step(0.,vON.y)*.45);diffuseColor.rgb=b;`];
 // small things: the same dirt, finer, and wood that looks like it was once a tree
 KIND.prop = [['stain', 'skin', 'steel'], `vec3 b=diffuseColor.rgb,st=dt(tri(t_stain,3.1)),gr=dt(vec3(texture2D(t_skin,vec2(vOP.x*9.+vOP.y*7.,vOP.z*1.1)).g)),me=dt(tri(t_steel,2.6));float wood=smoothstep(.02,.10,b.r-b.g)*smoothstep(.0,.05,b.g-b.b)*step(b.r,.62);b=mix(vec3(lm(b)),b,.84)*.92;diffuseColor.rgb=b*mix(vec3(1.),st,.75)*mix(mix(vec3(1.),me,.45),gr*gr*vec3(.80,.74,.70),wood);`];
 KIND.flat = KIND.matte;

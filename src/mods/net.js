@@ -10,7 +10,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 6, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 7, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);

@@ -143,72 +143,43 @@ function tyres(dt) {
 }
 
 /* ---------- the machine ---------- */
-let paver = null, clock = 0, spin = 0, beat = 0, puffT = 0, chimeT = 0; const armAt = V(), HOME = V(-3.3, 4.0, .4), lift = [0, 0], BEAT = 3.4, warm = new T.Color();
-define('paver', { nosave: true, fixed: true, layer: LAYER.CAR, tags: ['nograb', 'paver'], state: { mode: 'work', k: 0, hush: 0, car: 0, side: 0, gift: false, blink: 0 }, model: () => A.paverModel(), shape: A.PAVER_SHAPE, spawned(e) { mover(e); if (paver && paver !== e && G.host) remove(paver); paver = e; e.off = 0; e.veer = 0; e.dist = 0; e.work = E.v < 6 ? 1 : 0; armAt.copy(HOME); pose(e); e.p0.copy(e.p); e.q0.copy(e.q); place(e, e.p, e.q); }, removed(e) { if (paver === e) paver = null; },
-  seats: () => [{ at: A.PAVER.seat, out: [1.9, 3.4, -2.5] }],
-  actions(e, p) { v.set(...A.PAVER.seat); return p.seat || e.mesh.worldToLocal(w.copy(p.eye)).distanceTo(v) < 2.6 ? [] : [{ id: 'far', key: 'KeyF', icon: null, run() {} }]; }, act() {} });
+// `paver` is the clockwork of the machine: its beat, its light, its manners. What stands there is the colossus (colossus.js); this one has no picture and nobody can touch it. p is where the made world ends, the machine reaches BACK metres behind that.
+let paver = null, clock = 0, spin = 0, beat = 0, puffT = 0, chimeT = 0; const lift = [0, 0], BEAT = 3.4, BACK = 80, LAMP = [0, 5, -85], warm = new T.Color();
+define('paver', { nosave: true, fixed: true, layer: LAYER.CAR, tags: ['nograb', 'paver'], state: { mode: 'work', k: 0, hush: 0, car: 0, side: 0, gift: false, blink: 0 }, model: () => new T.Group(), shape: [{ t: 'box', w: .5, h: .5, d: .5, at: [0, 2, 0] }], spawned(e) { mover(e); e.body.collider(0).setCollisionGroups(0); if (paver && paver !== e && G.host) remove(paver); paver = e; e.dist = 0; e.work = E.v < 6 ? 1 : 0; pose(e); e.p0.copy(e.p); e.q0.copy(e.q); place(e, e.p, e.q); }, removed(e) { if (paver === e) paver = null; } });
 function pose(e) {                                                     // sits on the road, leans with it
-  const z = E.z, a = turn(z), x = roadAt(z) + e.off * Math.cos(a), c = Math.cos(a), n = Math.sin(a), f = ground(x + n * 5, z + c * 5), r = ground(x - n * 5, z - c * 5); eul.set(-Math.atan2(f - r, 10), a + e.veer, 0); e.q.setFromEuler(eul); e.p.set(x - G.origin.x, (f + r) / 2 + .02, z - G.origin.z);
+  const z = E.z, a = turn(z), x = roadAt(z), c = Math.cos(a), n = Math.sin(a), f = ground(x + n * 5, z + c * 5), r = ground(x - n * 5, z - c * 5); eul.set(-Math.atan2(f - r, 10), a, 0); e.q.setFromEuler(eul); e.p.set(x - G.origin.x, (f + r) / 2 + .02, z - G.origin.z);
 }
-const nearest = (list, p) => { let b = null, d = Infinity; for (const e of list) { const k = e.p.distanceToSquared(p); if (k < d) { d = k; b = e; } } return b && { e: b, d: Math.sqrt(d) }; }, cars = () => [...G.ents.values()].filter(e => is(e, 'car') && !e.mount);
+const nearest = (list, p) => { let b = null, d = Infinity; for (const e of list) { const k = e.p.distanceToSquared(p); if (k < d) { d = k; b = e; } } return b && { e: b, d: Math.sqrt(d) }; }, cars = () => [...G.ents.values()].filter(e => is(e, 'car') && !e.mount), hullFrom = (p, o) => G.colossus?.near ? G.colossus.near(p, o) : 1e9;
 function runPaver() {                                                  // host and guests run the same clock; the host's version wins
   let far = 1e9; for (const p of G.players.values()) far = Math.min(far, Math.abs(p.pos.z + G.origin.z - E.z));
   if (G.host) { if (!paver && far < 2350 && !B().dead) spawn('paver', { pos: [0, -40, 0], state: { gift: !!S().trip?.gift } }); if (paver && far > 2700) remove(paver); }
   E.since += STEP; const f = 1 - clamp(E.since / .5); E.front = lerp(E.a, E.b, 1 - f * f * f); if (!paver || far > 2400 || Math.abs(E.z - E.front) > 70) { E.front = E.a = E.b = E.z; } if (!paver) return;
-  const e = paver, s = e.state, H = half(); s.k += STEP; s.hush = Math.max(0, s.hush - STEP); s.blink = Math.max(0, s.blink - STEP); e.speed = E.v; e.dist += E.v * STEP; e.work = clamp(e.work + (E.v < 7 ? 1 : -1) * STEP / 5.5);
-  const car = get(s.car), rig = e.mesh.userData.rig;
+  const e = paver, s = e.state; s.k += STEP; s.hush = Math.max(0, s.hush - STEP); s.blink = Math.max(0, s.blink - STEP); e.speed = E.v; e.dist += E.v * STEP; e.work = clamp(e.work + (E.v < 7 ? 1 : -1) * STEP / 5.5);
   if (G.host) {
-    if (s.mode === 'look' && (s.k > 26 || !car)) next(e, 'work'); if (s.mode === 'look' && s.k > 3 && car && touchPoint(e, car, v) < 6.7 && armAt.distanceTo(v) < .4) next(e, 'dab'); if (s.mode === 'dab' && s.k > 2) finishDab(e, car);
-    if (s.mode === 'gift' && s.k > 3.4) { e.mesh.updateMatrixWorld(true); rig.head.localToWorld(v.set(0, -.72, 0)); if (!s.gift) { spawn('amberLamp', { pos: [v.x, v.y, v.z], state: { key: 'trophy' + G.time } }); S().beacon = true; dirty = true; say('latch', v, .7); } s.gift = true; (S().trip ||= {}).gift = true; next(e, 'work'); }
-    if ((e.scan = (e.scan || 0) - 1) < 0) { e.scan = 6; let side = 0; for (const c of cars()) { w.copy(c.p).sub(e.p); if (w.z < -46 || w.z > 15 || Math.abs(w.x) > 14) continue; if (c.state.horn && !c.tooted) horn(c); c.tooted = !!c.state.horn; const a = Math.atan2(G.roadX(E.z + w.z + 2) - G.roadX(E.z + w.z - 2), 4), o = (c.p.x + G.origin.x - roadAt(c.p.z + G.origin.z)) * Math.cos(a); side ||= s.side || (o < -1.6 ? 1 : -1); } if (s.mode === 'look' || s.mode === 'dab' || s.mode === 'gift') side = s.side; if (side) e.free = G.time + 4; else if (G.time < (e.free || 0)) side = s.side; if (side !== s.side) { s.side = side; touch(e); } }
+    if (s.mode === 'look' && s.k > 1.8) next(e, 'dab'); if (s.mode === 'dab' && s.k > 2) finishDab(e, get(s.car));
+    if (s.mode === 'gift' && s.k > 3.4) { if (!s.gift) { v.set(...LAMP).applyQuaternion(e.q).add(e.p); v.y = Math.max(v.y, ground(v.x + G.origin.x, v.z + G.origin.z) + 3); spawn('amberLamp', { pos: [v.x, v.y, v.z], state: { key: 'trophy' + G.time } }); S().beacon = true; dirty = true; say('latch', v, .7); } s.gift = true; (S().trip ||= {}).gift = true; next(e, 'work'); }      // a lamp falls out of its prow, in front of whoever honked
+    if ((e.scan = (e.scan || 0) - 1) < 0) { e.scan = 6; for (const c of cars()) { if (c.state.horn && !c.tooted && c.p.distanceToSquared(e.p) < 32000) horn(c); c.tooted = !!c.state.horn; } }
   }
-  const to = s.side * 3.3, mv = clamp(to - e.off, -1, 1) * Math.min(1.1, .25 + E.v * .3); e.off += mv * STEP; e.veer = damp(e.veer, clamp(mv / Math.max(1.5, E.v)) * .5 * Math.sign(mv || 1), 1.6, STEP);
   pose(e); e.body.setNextKinematicTranslation(e.p); e.body.setNextKinematicRotation(e.q); if (G.host && (e.sent = (e.sent || 0) + 1) % 40 === 0) touch(e);
-  const m = G.me; if (!m.seat && !m.dead && far < 30) { w.copy(m.pos).sub(e.p).applyQuaternion(q.copy(e.q).invert()); if (Math.abs(w.x) < 4.3 && w.z > 5.4 && w.z < 8.4 && w.y < 2.4) { v.set(0, 0, 1).applyQuaternion(e.q); m.pos.addScaledVector(v, .02 + E.v * STEP); } }   // it eats scrap, not people
   const was = clock; clock += STEP * clamp(Math.sqrt(E.v / 2.8), .6, 1.7); for (let i = 0; i < 2; i++) { const f = ((clock / BEAT + i * .5) % 1 + 1) % 1, g = ((was / BEAT + i * .5) % 1 + 1) % 1; lift[i] = f < .66 ? smooth(0, .62, f) : f < .7 ? 1 - ((f - .66) / .04) ** 2 : 0; if (f >= .7 && g < .7) thump(e, i); }
 }
 const next = (e, mode) => { e.state.mode = mode; e.state.k = 0; if (G.host) touch(e); };
-function thump(e, i) {
-  beat = 1; E.a = E.front; E.b = E.z; E.since = 0; E.step++; throwLight(e); const hv = .55 + .45 * e.work; const [x, z] = A.PAVER.stamp[i], d = e.p.distanceTo(G.camera.position); v.set(x, .1, z).applyQuaternion(e.q).add(e.p); const far = clamp(1 - d / 2300) ** 1.5; w.copy(v).sub(G.camera.position); if (w.length() > 90) w.setLength(90); w.add(G.camera.position); say('paverThump', w.clone(), (.15 + .85 * far) * hv, (i ? .94 : 1) * lerp(1.12, .92, e.work)); shake = Math.max(shake, .045 * hv * clamp(1 - d / 70));
-  if (d < 500) for (let j = 0; j < 9; j++) { const a = j / 9 * TAU; puffs.puff(v.x + Math.cos(a) * .6, v.y + .1, v.z + Math.sin(a) * .7, Math.cos(a) * 2.6, .5 + Math.random() * .5, Math.sin(a) * 2.6, 1.6, .5, 2.2, '#c4a077', .38); }
-  if (d < 500) { u.set(...A.PAVER.valve).applyQuaternion(e.q).add(e.p); for (let j = 0; j < 4; j++) puffs.puff(u.x, u.y + .3, u.z, Math.random() - .5, 3.5 + j * .8, Math.random() - .5, 1.5, .25, 1.6, '#f4efe6', .5); say('steamPuff', u, .35 * far); }
-  if (G.host) crush(e, x, z);
-  if (G.host && d < 60) for (const o of G.ents.values()) if (o.body && !o.mount && !o.holder && !o.hang && !o.def.fixed && o.def.mass < 30 && o.p.distanceToSquared(v.set(x, .1, z).applyQuaternion(e.q).add(e.p)) < 90) { const l = o.body.linvel(); if (Math.abs(l.y) < .2) o.body.applyImpulse({ x: 0, y: o.body.mass() * .55, z: 0 }, true); }      // the ground jumps, and what lies on it jumps too
+function thump(e, i) {                                                 // the whole weight comes down: everything around it feels that, and the light jumps to new places
+  beat = 1; E.a = E.front; E.b = E.z; E.since = 0; E.step++; throwLight(e); const hv = .55 + .45 * e.work, d = hullFrom(G.camera.position, v); if (d > 1e8) return; const far = clamp(1 - d / 2300) ** 1.5; w.copy(v).sub(G.camera.position); if (w.length() > 90) w.setLength(90); w.add(G.camera.position); say('paverThump', w.clone(), (.15 + .85 * far) * hv * .45, (i ? .84 : .9) * lerp(1.12, .92, e.work)); shake = Math.max(shake, .045 * hv * clamp(1 - d / 70));
+  if (d < 420) for (let j = 0; j < 16; j++) { const sd = j % 2 ? 1 : -1; v.set(sd * (24 + Math.random() * 2), .3, 8 - (j >> 1) * 8.5).applyQuaternion(e.q).add(e.p); v.y = ground(v.x + G.origin.x, v.z + G.origin.z) + .3; w.set(sd * 3.4, 0, 0).applyQuaternion(e.q); puffs.puff(v.x, v.y, v.z, w.x, .6 + Math.random() * .6, w.z, 2.4, 1, 5, '#c4a077', .36); }
+  if (G.host && d < 60) for (const o of G.ents.values()) if (o.body && !o.mount && !o.holder && !o.hang && !o.def.fixed && o.def.mass < 30 && hullFrom(o.p) < 10) { const l = o.body.linvel(); if (Math.abs(l.y) < .2) o.body.applyImpulse({ x: 0, y: o.body.mass() * .55, z: 0 }, true); }      // the ground jumps, and what lies on it jumps too
 }
-// Whatever lies under a stamper when it comes down gets the whole blow, at that very spot: a push into the ground, and the force told to everybody who cares.
-const SHOE = 62000; let shoeBox = null;
-function crush(e, x, z) {
-  shoeBox ||= new G.R.Cuboid(.42, .62, .56); v.set(x, .7, z).applyQuaternion(e.q).add(e.p); const hit = new Map(); G.phys.intersectionsWithShape(v, e.q, shoeBox, c => { const b = c.parent(), o = b?.userData; if (o?.kind && o !== e && b.isDynamic() && !hit.has(o)) hit.set(o, c); return true; });
-  for (const [o, c] of hit) { const m = o.body.mass(), J = Math.min(SHOE * STEP, m * 3.2); o.body.applyImpulseAtPoint({ x: 0, y: -J, z: 0 }, v, true); emit('impact', o, SHOE, e, { col: c, otherCol: e.body.collider(0), dir: [0, -1, 0] }); say(is(o, 'car') ? 'crash_big' : 'crash_small', v.clone(), 1, .8); emit('noise', v.clone(), .8, e); }
-  for (const p of G.players.values()) if (!p.seat && !p.dead) { w.copy(p.pos).sub(e.p).applyQuaternion(q.copy(e.q).invert()); if (Math.abs(w.x - x) < .6 && Math.abs(w.z - z) < .75 && w.y < 1.9) emit('hurt', p, 60, 'stamper'); }
-}
-// The machine is a kinematic body: what it overlaps is spat out by the solver at up to 10 m/s. A push may be as strong as it likes, but not faster than the machine.
-const spat = new Map();
-function noSpit() { const e = paver; if (!G.host || !e?.body) return; for (const c of G.ents.values()) { if (!c.body || c.mount || c === e || c.def.fixed || c.p.distanceToSquared(e.p) > 260 || c.body.isSleeping()) { spat.delete(c.id); continue; } const l = c.body.linvel(), n = Math.hypot(l.x, l.y, l.z), was = spat.get(c.id), cap = Math.max(was ?? n, E.v + 1.5) + .02; let k = 1; if (was !== undefined && n > cap && touching(c, e)) { k = cap / n; c.body.setLinvel({ x: l.x * k, y: l.y * k, z: l.z * k }, true); } spat.set(c.id, n * k); } }
-const touching = (a, b) => { let hit = false; for (let i = 0; i < a.body.numColliders() && !hit; i++) for (let j = 0; j < b.body.numColliders() && !hit; j++) G.phys.contactPair(a.body.collider(i), b.body.collider(j), m => { if (m.numContacts()) hit = true; }); return hit; };
-// The nearest bit of bodywork to the arm, in machine space; returns the distance from the shoulder.
-function touchPoint(e, car, out) { const b = car.box ||= new T.Box3().setFromObject(car.mesh).applyMatrix4(new T.Matrix4().makeTranslation(-car.mesh.position.x, -car.mesh.position.y, -car.mesh.position.z)).getSize(new T.Vector3()); u.set(...A.PAVER.arm).applyQuaternion(e.q).add(e.p); w.copy(u).sub(car.p).applyQuaternion(q.copy(car.q).invert()); const L = clamp(Math.max(b.z, b.x) / 2, 1, 3), W = .72; w.set(clamp(w.x, -W, W), clamp(b.y * .42, .55, 1.0), clamp(w.z, -L * .8, L * .8)); car.dab = w.toArray(); w.applyQuaternion(car.q).add(car.p); const d = w.distanceTo(u); out.copy(w).sub(e.p).applyQuaternion(q.copy(e.q).invert()); out.y += .28; return d; }
 export const bodyColour = car => { const s = car?.state || {}, p = s.paint, c = typeof p === 'string' || typeof p === 'number' ? p : p?.c ?? p?.color ?? p?.base ?? '#a5673f'; warm.set(c); return (s.rust || 0) > .6 ? '#8a4526' : '#' + warm.getHexString(); };
-function finishDab(e, car) {
-  const b = B(), first = !b.reached; b.prev = b.color; b.color = bodyColour(car); b.reached = true; b.dabZ = Math.round(E.z + A.PAVER.brush[2]); dirty = true; if (book) touch(book); if (car) { car.state.goalDab = { at: car.dab, color: A.INK.white }; touch(car); } say('brushDab', e.p, .8); emit('dab', car, b.color); if (first) emit('arrive', b.color); next(e, e.state.gift ? 'work' : 'gift');
+function finishDab(e, car) {                                           // from here on the middle line has the colour of that car
+  const b = B(), first = !b.reached; b.prev = b.color; b.color = bodyColour(car); b.reached = true; b.dabZ = Math.round(E.z); dirty = true; if (book) touch(book); v.set(...LAMP).applyQuaternion(e.q).add(e.p); say('brushDab', v, .8); if (car) emit('dab', car, b.color); if (first) emit('arrive', b.color); next(e, e.state.gift ? 'work' : 'gift');
 }
-function horn(car) { if (!paver || !G.host) return; const s = paver.state, c = car?.p ? car : null; if (!c || c.p.distanceTo(paver.p) > PACE.horn + 7 || s.mode !== 'work') return; s.hush = 2; s.blink = 1.2; s.car = is(c, 'car') ? c.id : 0; say('paverAnswer', paver.p, 1); if (s.car) next(paver, 'look'); touch(paver); }
+function horn(car) { if (!paver || !G.host) return; const s = paver.state, c = car?.p ? car : null; if (!c || hullFrom(c.p, v) > PACE.horn + 7 || s.mode !== 'work') return; s.hush = 2; s.blink = 1.2; s.car = is(c, 'car') ? c.id : 0; say('paverAnswer', v.clone(), 1, .7); if (s.car) next(paver, 'look'); touch(paver); }
 on('horn', (a, b) => horn(a?.def ? a : b?.def ? b : a?.seat ? get(a.seat.to) : get(G.me?.seat?.to)));
 
 function showPaver(dt) {
-  const e = paver; spin += dt * TAU / 2; beat = Math.max(0, beat - dt * 3); if (!e) return; const s = e.state, d = e.mesh.position.distanceTo(G.camera.position), night = nightK(), b = B(), rig = e.mesh.userData.rig, car = get(s.car);
-  if (s.mode === 'work') u.copy(HOME); else if (s.mode === 'gift') { const p = nearest([...G.players.values()].map(p => ({ p: p.pos })), e.p); u.copy(p ? p.e.p : e.p).sub(e.mesh.position).applyQuaternion(q.copy(e.mesh.quaternion).invert()); u.x = Math.min(u.x, 1.5); const h = Math.hypot(u.x - A.PAVER.arm[0], u.z - A.PAVER.arm[2]), k = Math.min(1, 5.6 / Math.max(.1, h - 1.4)); u.x = A.PAVER.arm[0] + (u.x - A.PAVER.arm[0]) * k; u.z = Math.min(-7.8, A.PAVER.arm[2] + (u.z - A.PAVER.arm[2]) * k); u.y = 1.55; }
-  else { const t = car ? touchPoint(e, car, u) : 99; if (t > 6.7) { u.set(clamp(u.x, -3, 3), 2.6 + Math.sin(G.time * 5) * .35, -9.4 + Math.cos(G.time * 5) * .3); } else if (s.mode === 'dab') { u.y += Math.abs(Math.sin(s.k * PI * 1.5)) * .22 - .05; } }
-  const kk = 1 - Math.exp(-(s.mode === 'work' ? 1.3 : 3.2) * dt); armAt.lerp(u, kk); const col = b.reached ? b.color : A.INK.white, haze = clamp(.35 + (G.weather.dust || 0) + (G.weather.rain || 0) * .5);
-  A.paverPose(e.mesh, { t: G.time, dist: e.dist, lift, night, spin, beat, work: e.work, step: E.step, since: E.since, hit: hitK(), arm: armAt, brush: Math.abs(e.off) < 1.2 ? 1 : 0, colour: col, lazy: d > 260, awake: s.mode === 'work' ? .3 + (s.hush > 0 ? .5 : 0) : 1, eye: .35 + beat * .65, lamp: i => { if (s.blink > 0) return Math.floor(s.blink * 5) % 2; const c = G.time * 1.1 % 1.6 * 4; return smooth(1.1, .0, Math.abs(Math.abs(i - 4) - c)); }, beam: (.12 + night * .5) * (.5 + haze) });
-  if (!rig.held) { rig.held = A.beaconModel(.9); rig.held.position.y = -.75; rig.held.traverse(o => { o.raycast = () => {}; }); rig.held.userData.rig.beam.visible = false; rig.head.add(rig.held); } rig.held.visible = s.mode === 'gift' && !s.gift;
-  const big = 1 + smooth(150, 700, d) * .8; e.mesh.scale.setScalar(big); rig.beacon.beam.scale.set(1.5 + big * 2 - 2, 1.5 + big * 2 - 2, 1.9 * big * big); e.mesh.updateMatrixWorld(true); const P = (x, y, z) => v.set(x, y, z).applyMatrix4(e.mesh.matrixWorld);
-  P(...A.PAVER.mast); w.copy(G.camera.position).sub(v); const face = Math.cos(spin + eulerY(e.mesh) - Math.atan2(w.x, w.z)), dbl = s.blink > 0 ? Math.floor(s.blink * 5) % 2 : 0, fl = Math.max(dbl, .12 + Math.pow(Math.max(0, face), 7)); flare(v.x, v.y, v.z, '#ff9420', fl * lerp(.55, 1.5, night), lerp(1.6, 3.4, night), lerp(5, 11, night) * (.45 + fl * .55)); workLights(e, d, night); shine(v.x, v.y + .6, v.z, (30 + 210 * fl) * (.12 + night), 70);
-  for (let i = 0; i < 9; i++) { const c = G.time * 1.1 % 1.6 * 4, k = s.blink > 0 ? Math.floor(s.blink * 5) % 2 : smooth(1.1, 0, Math.abs(Math.abs(i - 4) - c)); P(-3 + i * .75, 3.86, -5.76); flare(v.x, v.y, v.z, '#ff8d1c', k * lerp(.4, .8, night), .9, 3); }
-  for (const x of [-2.86, 2.86]) { P(x, 3.2, -5.95); flare(v.x, v.y, v.z, '#ff4a1c', (.3 + beat * .7) * lerp(.3, .8, night), 1.7, 3); } if (night > .05) { for (const [x, y, z] of A.PAVER.eyes) { P(x, y + .42, z + .15); flare(v.x, v.y, v.z, '#ffe3ad', night * .9, 2.6, 5); } for (const x of [-3.2, 3.2]) { P(x, 4.72, -5.7); flare(v.x, v.y, v.z, '#ffe9c4', night * .55, 1.5, 3); } P(1.95, 3.05, -.35); flare(v.x, v.y, v.z, '#ff6a1c', night * .6, 1.8, 2); }
-  if ((puffT -= dt) < 0) { puffT = d < 120 ? .05 : .11; const wx = wind().x || 0, wz = wind().z || 0, r = Math.random; if (d < 1500) { P(...A.PAVER.stack); puffs.puff(v.x, v.y, v.z, wx * .3 + r() - .5, 2.6 + r(), wz * .3 + r() - .5, 7, .5, 6.5, '#6b5d52', .3); if (r() < .4) { P(...A.PAVER.stack2); puffs.puff(v.x, v.y, v.z, r() - .5, 2.2, r() - .5, 2.6, .25, 2, '#e9e4da', .4); } }
-    if (d < 500) { P((r() - .5) * 8, .3, 6.9 + r() * .6); puffs.puff(v.x, v.y, v.z, (r() - .5) * 2.4, .8 + r(), 1 + r(), 3.2, .7, 3.4, '#c9a273', .34); if (r() < .5) { P((r() < .5 ? -1 : 1) * 3.4, .2, -1.4); puffs.puff(v.x, v.y, v.z, (r() - .5) * 2, .5, (r() - .5) * 2, 2.4, .4, 2.2, '#c9a273', .3); } }
-    if (d < 400) for (let i = 0; i < 2; i++) { P((r() - .5) * 7, .15, -7 - r() * 7); puffs.puff(v.x, v.y, v.z, (r() - .5) * .4, .55 + r() * .5, (r() - .5) * .4, 2.6, .4, 1.9, '#efe9dd', .2); } }
+  const e = paver; spin += dt * TAU / 2; beat = Math.max(0, beat - dt * 3); const M = G.colossus?.e; if (!e || !M) { rays.mesh.visible = false; return; } const d = M.mesh.position.distanceTo(G.camera.position), night = nightK(); workLights(e, M, d, night);
+  if (e.state.blink > 0 && Math.floor(e.state.blink * 5) % 2) for (const s of [-1, 1]) { v.set(s * 9.4, 13, -79).applyMatrix4(M.mesh.matrixWorld); flare(v.x, v.y, v.z, '#ff8d1c', 1, 5, 6); }      // it has heard you
+  if ((puffT -= dt) < 0 && d < 500) { puffT = .06; for (let i = 0; i < 2; i++) { v.set((Math.random() - .5) * 46, .4, 11 + Math.random() * 3).applyMatrix4(M.mesh.matrixWorld); puffs.puff(v.x, v.y, v.z, (Math.random() - .5) * 2.4, .8 + Math.random(), 1 + Math.random(), 3.4, 1.1, 5, '#c9a273', .32); } }
 }
 /* ---------- light thrown at the work: every thump picks new spots ahead, each lamp in its own band of the seam ---------- */
 const spots = Array.from({ length: 44 }, () => ({ at: V(), src: 0, kind: 0, on: 0 })), srcAt = Array.from({ length: 7 }, () => V()), RAYCOL = ['#ff6a35', '#ffcf9a', '#ffb03a'], hitK = () => Math.exp(-E.since * 3.2);
@@ -216,11 +187,11 @@ function throwLight(e) {
   if (e.work < .3) { for (const s of spots) s.on = 0; return; } const r = Math.random;
   spots.forEach((s, i) => { const k = i < 18 ? 0 : i < 26 ? 1 : i < 36 ? 2 : 3, sd = i % 2 ? 1 : -1, off = [[160, 116], [108, 56], [48, 14], [12, -2]][k], z = E.b + lerp(off[0], off[1], r()), wide = [150, 90, 46, 34][k], u = sd * (k === 0 ? r() * wide : 7 + r() * wide), x = roadAt(z) + u; s.src = k === 0 ? 0 : 1 + (sd > 0 ? 3 : 0) + (k - 1); s.kind = k === 0 || k === 1 ? 0 : k === 2 ? 2 : 1; s.at.set(x, k === 0 ? ground(roadAt(z), z) : ground(x, z), z); s.on = .6 + r() * .4; });
 }
-function workLights(e, d, night) {
-  const k = e.work; rays.mesh.visible = k > .3 && d < 1300; if (!rays.mesh.visible) return; const g = e.mesh.userData.rig, near = smooth(1300, 700, d), hit = hitK(), lum = lerp(.8, 1, night) * near * smooth(.3, 1, k);
-  g.lantern.getWorldPosition(srcAt[0]); g.boom.forEach((b, i) => b.hs.forEach((h, j) => h.localToWorld(srcAt[1 + i * 3 + j].set(0, -1.35, 0))));
+function workLights(e, M, d, night) {
+  const k = e.work; rays.mesh.visible = k > .3 && d < 1300; if (!rays.mesh.visible) return; const near = smooth(1300, 700, d), hit = hitK(), lum = lerp(1.7, 1.35, night) * near * smooth(.3, 1, k);
+  srcAt.forEach((o, i) => G.colossus.lampAt(i, o));                       // the lantern, then the lamps of its left and right arm, wherever they are swinging now
   spots.forEach((s, i) => { v.copy(s.at); v.x -= G.origin.x; v.z -= G.origin.z; const p = s.on * lum * (.3 + .7 * hit); rays.set(i, srcAt[s.src], v, RAYCOL[s.kind], p); if (i % 2 === 0 && d < 500) flare(v.x, v.y + .3, v.z, RAYCOL[s.kind], p * .55, 2.4, 1.5); }); rays.flush();
-  srcAt.forEach((p, i) => flare(p.x, p.y, p.z, i === 0 ? '#ff7a40' : RAYCOL[[0, 2, 1][(i - 1) % 3]], (.55 + .6 * hit) * lerp(.75, 1.2, night) * near, i ? 2.6 : 4.6, 4)); shine(srcAt[0].x, srcAt[0].y - 2, srcAt[0].z, 260 * (.4 + hit) * (.1 + night) * near, 90);
+  srcAt.forEach((p, i) => flare(p.x, p.y, p.z, i === 0 ? '#ff7a40' : RAYCOL[[0, 2, 1][(i - 1) % 3]], (.55 + .6 * hit) * lerp(.75, 1.2, night) * near, i ? 5.5 : 11, 5)); shine(srcAt[0].x, srcAt[0].y - 2, srcAt[0].z, 900 * (.4 + hit) * (.1 + night) * near, 190);
 }
 
 /* ---------- things of other modules stand past the edge long before it gets there: hidden, then a drawing, then plaster, then themselves ---------- */
@@ -232,11 +203,13 @@ function dress(o, st) {                                                // 0 noth
 }
 const free = e => e.mount || e.holder || e.def.beyond || e.keep || e.thrown || e.kind === 'paver' || e.kind === 'roadbook' || e.kind === 'weather' || e.kind === 'amberLamp' || is(e, 'car') || is(e, 'body') || is(e, 'player') || is(e, 'paver');
 const stageAt = (s, x, z) => { if (s > 26) return 3; if (s > 13) return 2; if (s > 4) return 1; for (const p of G.players.values()) if (Math.abs(p.pos.x - x) < 26 && Math.abs(p.pos.z - z) < 26) return 1; return 0; };
+// Nothing stands where the machine still is: what it made comes out from under it at the back.
+const late = (s, x, z, r = 0) => G.colossus?.over?.(x, z, r) ? 0 : s;
 function veil() {
   const f = E.front - G.origin.z, on = f - G.camera.position.z < 1500; if (!on) { if (veiled) { for (const o of [...veils.keys()]) dress(o, 3); veiled = false; } return; } veiled = true;
-  for (const e of G.ents.values()) { const o = e.mesh; if (free(e)) { if (veils.has(o)) dress(o, 3); continue; } const s = f - e.p.z - (e.id * 7 % 10), st = is(e, 'mob') && s < 26 ? 0 : stageAt(s, e.p.x, e.p.z); if (st < 3 || veils.has(o)) { if (veils.get(o) !== st && st > 0 && (veils.get(o) ?? 3) < st && (e.def.fixed || e.def.scenery)) e.popT = G.time; dress(o, st); } if (e.popT !== undefined) { const t = (G.time - e.popT) / .5; if (t >= 1 || t < 0) { delete e.popT; o.scale.setScalar(1); } else { const p = t - 1; o.scale.setScalar(Math.max(.05, 1 + 2.7 * p * p * p + 1.7 * p * p)); } } }
-  for (const o of G.scene.children) if (o.userData.absZ !== undefined) { const st = stageAt(E.front - o.userData.absZ, o.position.x, o.position.z); if (st < 3 || veils.has(o)) dress(o, st); }
-  if (G.places?.live) for (const p of G.places.live.values()) if (p.root) { const st = stageAt(E.front - p.z + 4, p.root.position.x, p.root.position.z); if (st < 3 || veils.has(p.root)) dress(p.root, st); }
+  for (const e of G.ents.values()) { const o = e.mesh; if (free(e)) { if (veils.has(o)) dress(o, 3); continue; } const s = f - e.p.z - (e.id * 7 % 10), st = is(e, 'mob') && s < 26 ? 0 : late(stageAt(s, e.p.x, e.p.z), e.p.x, e.p.z); if (st < 3 || veils.has(o)) { if (veils.get(o) !== st && st > 0 && (veils.get(o) ?? 3) < st && (e.def.fixed || e.def.scenery)) e.popT = G.time; dress(o, st); } if (e.popT !== undefined) { const t = (G.time - e.popT) / .5; if (t >= 1 || t < 0) { delete e.popT; o.scale.setScalar(1); } else { const p = t - 1; o.scale.setScalar(Math.max(.05, 1 + 2.7 * p * p * p + 1.7 * p * p)); } } }
+  for (const o of G.scene.children) if (o.userData.absZ !== undefined) { const st = late(stageAt(E.front - o.userData.absZ, o.position.x, o.position.z), o.position.x, o.position.z); if (st < 3 || veils.has(o)) dress(o, st); }
+  if (G.places?.live) for (const p of G.places.live.values()) if (p.root) { const st = late(stageAt(E.front - p.z + 4, p.root.position.x, p.root.position.z), p.root.position.x, p.root.position.z, (p.def?.r || 6) * .7); if (st < 3 || veils.has(p.root)) dress(p.root, st); }
   if (veils.size > 400) for (const o of veils.keys()) if (!o.parent) veils.delete(o);
 }
 if (G.host) on('spawn', e => { if (G.host && is(e, 'mob') && !e.def.beyond && G.edge.past(e.p.z + G.origin.z) > -20) strays.push(e); }); const strays = [];      // nobody lives there yet
@@ -245,18 +218,18 @@ if (G.host) on('spawn', e => { if (G.host && is(e, 'mob') && !e.def.beyond && G.
 const sideOf = new Map(); let noticed = false;
 function showEdge() {
   const c = G.camera.position, o = G.origin.z, gap = E.front - o - c.z, b = B(); U.uOn.value = gap < 1500 ? 1 : 0; U.uSkyOn.value = smooth(9000, 5500, gap); U.uBeat.value = Math.min(1e7, E.front - o); U.uHit.value = hitK();
-  U.uEnd.value = paver ? paver.mesh.position.z + A.PAVER.chute * Math.cos(eulerY(paver.mesh)) : E.z - o + A.PAVER.chute; U.uDab.value = b.color ? b.dabZ - o : 1e9; if (b.color) U.uLine2.value.set(b.color); G.line.color = b.prev || A.INK.white;
+  U.uEnd.value = (paver ? paver.mesh.position.z : E.z - o) + A.PAVER.chute; U.uDab.value = b.color ? b.dabZ - o : 1e9; if (b.color) U.uLine2.value.set(b.color); G.line.color = b.prev || A.INK.white;
   let i = 0; for (const p of G.players.values()) if (i < 6) U.uWho.value[i++].copy(p.pos); for (; i < 6; i++) U.uWho.value[i].set(0, 0, -1e5);
   for (const p of G.players.values()) { const s = G.edge.past(p.pos.z + o), was = sideOf.get(p.id); if (was === undefined) { sideOf.set(p.id, s > 0); continue; } if (was ? s < -4 : s > 4) { sideOf.set(p.id, !was); emit('edgeCross', p, !was); } } if (!noticed && G.me && Math.abs(G.edge.past(G.me.pos.z + o)) < PACE.notice) { noticed = true; emit('edgeNear'); }
 }
-const eulerY = m => { eul.setFromQuaternion(m.quaternion); return eul.y; }, nightK = () => clamp(G.weather.night ?? 0);
+const nightK = () => clamp(G.weather.night ?? 0);
 
 /* ---------- the blink and the smoke, seen from very far away ---------- */
 function horizon(dt) {
   if (B().dead) { smoke.visible = false; return; }
   const c = G.camera.position, z = machineZ() - G.origin.z, x = roadAt(machineZ()) - G.origin.x, dx = x - c.x, dz = z - c.z, D = Math.hypot(dx, dz), k = (c.z + G.origin.z) / 1000, night = nightK(), storm = clamp((G.weather.dust || 0) + (G.weather.rain || 0) * .7), vis = lerp(1, .28, storm), left = machineZ() / 1000 - k; smoke.visible = false; if (left < -1.2) return;
   const F = 1900, near = D < F, close = 1 / (1 + Math.pow(Math.max(0, left - .5) / 7, 1.3)), extra = near ? 0 : (.0022 + .014 * smooth(.2, .98, close)) * smooth(F, F + 9000, D);   // radians above where it would really be
-  const ux = near ? dx : dx / D * F, uz = near ? dz : dz / D * F, gy = near ? ground(roadAt(machineZ()), machineZ()) : lerp(c.y - 1.5, ground(roadAt(c.z + G.origin.z + F), c.z + G.origin.z + F), .5), top = gy + (near ? 6.4 : 6.4 * F / D + extra * F), px = lerp(2, 15, close ** 1.6), blink = Math.pow(Math.max(0, Math.cos(spin)), 9);
+  const ux = near ? dx : dx / D * F, uz = near ? dz : dz / D * F, gy = near ? ground(roadAt(machineZ()), machineZ()) : lerp(c.y - 1.5, ground(roadAt(c.z + G.origin.z + F), c.z + G.origin.z + F), .5), top = gy + (near ? 124 : 124 * F / D + extra * F), px = lerp(2, 15, close ** 1.6), blink = Math.pow(Math.max(0, Math.cos(spin)), 9);
   if (!paver || D > 420) { const p = blink * vis * smooth(0, .22, close) * Math.max(night, .6 * smooth(.45, .9, close)); flare(c.x + ux, top, c.z + uz, '#ff9a24', p * 1.5, 4, px); flare(c.x + ux, top, c.z + uz, '#ff7a14', (blink * .8 + .12) * p * .0 + (.05 + blink * .22) * night * (.4 + storm * .9) * smooth(.15, .9, close), 60, px * 16); }
   const day = 1 - night * .7, sm = smooth(.24, .5, close) * (.35 + .55 * close); smoke.visible = sm > .01 && D > 260; if (!smoke.visible) return; const h = near ? 340 : F * Math.tan(lerp(.03, .19, smooth(.2, 1, close) ** 1.35)); smoke.position.set(c.x + ux, gy - (near ? -5 : 4), c.z + uz); smoke.rotation.y = Math.atan2(-ux, -uz); smoke.scale.set(h * .9, h, 1); const m = smoke.material.uniforms; m.t.value = G.time; m.power.value = sm * vis * day * (near ? smooth(260, 900, D) : 1); m.bend.value = clamp(-(wind().x || 1) * .12, -.6, .6) || .25; m.under.value.set('#ff7a14').multiplyScalar(blink * night * .9); m.tint.value.set('#473a31').multiplyScalar(lerp(1, .12, night)); const f = G.scene.fog; if (f?.color) m.tint.value.lerp(warm.copy(f.color), near ? .12 : .3);
 }
@@ -317,7 +290,7 @@ G.rescue = { owner: null, depot: null, delay: 4,                       // set ow
 on('death', p => { if (G.host && !down.has(p.id)) down.set(p.id, G.time + G.rescue.delay); if (p === G.me) G.hud.flash?.('dark', 1); });
 
 /* ---------- the systems ---------- */
-G.goal = { state: S, run, hello: () => ({ km: S().best?.km || 0, color: friendColour(G.me) }), friend(id, d) { const b = B(), km = clamp(+d?.km || 0, 0, 5000), color = /^#[0-9a-f]{6}$/i.test(d?.color) ? d.color : LIDS[0]; b.friends = b.friends.filter(f => f.id !== String(id)).slice(-7); b.friends.push({ id: String(id), km, color }); if (book) touch(book); }, get paver() { return paver; }, bodyColour, wipe() { G.save.goal = blank(); dirty = true; keep(); } };
+G.goal = { state: S, run, hello: () => ({ km: S().best?.km || 0, color: friendColour(G.me) }), friend(id, d) { const b = B(), km = clamp(+d?.km || 0, 0, 5000), color = /^#[0-9a-f]{6}$/i.test(d?.color) ? d.color : LIDS[0]; b.friends = b.friends.filter(f => f.id !== String(id)).slice(-7); b.friends.push({ id: String(id), km, color }); if (book) touch(book); }, get paver() { return paver; }, get beat() { return { step: E.step, since: E.since, work: paver?.work ?? 0 }; }, bodyColour, wipe() { G.save.goal = blank(); dirty = true; keep(); } };
 const MARKS = [1, 3, 6, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150], seen = new Set(); let startKm = null;
 if (__TEST__) { const n = query.get('km'); if (n && !G.warp) { startKm = Number(n); system({ name: 'goalStart', order: -100, init() { G.origin.z = startKm * 1000; } }); } G.goalArt = A; G.edgeTest = E; }
 
@@ -335,7 +308,7 @@ system({ name: 'goal', order: 60,
     for (const m of MARKS) if (!seen.has(m) && k >= m) { seen.add(m); if (run.start < m * 1000) emit('milestone', m); }
     if (k >= 3 && (chimeT -= STEP) < 0) { chimeT = 12; const c = G.line.chime(k); emit('chime', c); const e = nearest(cars(), G.me.pos), loud = e && e.d < 45 && (e.e.state.on || e.e.state.running); const gap = behind(k); if (gap < 4000 && gap > 0 && !loud) { v.set(roadAt(k * 1000 + 400) - G.origin.x, G.me.pos.y + 8, G.me.pos.z + 400).sub(G.me.pos).setLength(60).add(G.me.pos); say('chimeFour', v.clone(), .25 + .4 * smooth(4000, 400, gap)); } }
   },
-  after() { noSpit(); },
+  
   frame(dt) {
     if (!G.me || !puffs) return; const k = (G.camera.position.z + G.origin.z) / 1000, night = nightK(), px = G.renderer.domElement.height * G.camera.projectionMatrix.elements[5] / 2; puffs.mat.uniforms.px.value = flares.mat.uniforms.px.value = rays.mat.uniforms.px.value = px; puffs.mat.uniforms.lit.value = lerp(1.05, .1, night); best.p = 0; best.power = 0;
     showPaver(dt); horizon(dt); if (!paver) rays.mesh.visible = false; showEdge(); veil(); tyres(dt); showStrip(dt);

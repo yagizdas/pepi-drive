@@ -1,25 +1,11 @@
-# Limbo handoff: playable
-**Made much easier on 25 December (user wish; replaces the numbers below)**: the walk starts at 15 m (`START`), a fall costs three metres at most, `holdMin` .9, `lump` .3, `push` 6. Same bred pilot, `node test/limbo/bare.mjs easy`: trained, ordinary and clumsy hands all reach the light 12/12, about 100 s, 0 to 2 falls. `bare.mjs <file>` runs any physics file here without the pictures.
-A dead player walks 30 m to a pothole of light through a low seam inside the road, one muscle at a time.
-**Files** src/mods/limbo.js (physics + `G.limbo`), src/art/limbo.js (scene, figure, marks). No words on screen.
-**API** `G.limbo = { start(p), stop(), active, tries, best, walk }`. `start` only takes `G.me`. Emits `limboWon(p)` 1.5 s after reaching the light (after stopping itself) and `limboFell(p, z)`. Rendered through `G.view`, input captured as 'limbo'. Best and tries are kept in `G.save.beyond.limbo`. death.js opens it with Tab, and only if another player is there: alone there is no Limbo.
-**Keys** (letters on the limbs) F / D = fold / push left leg, J / K = fold / push right leg. Walk: fold one leg while pushing with the other, let go, wait, change sides.
-**Physics** own Rapier world, planar figure, 240 Hz, 0.19 ms per tick, stepped only while active, no randomness. Motors are used as plain muscles; ankles and a planted hip balance by themselves. The old standing bug was an ankle gain (`ankP`) below what gravity needs.
-**The kind hand** (`hold*`, `right` in TUNE): a soft push back when the weight leaves the feet and a small torque that keeps the back upright. Full at the start, fades to `holdMin` .45 at `holdTo` 12 m. `holdMin` is the difficulty knob for the far half: 0 to .15 = trained hands win 0 of 20, .3 = 3, .45 = 10.
-**Hard parts** nine pipes trodden into the floor (LUMPS), gusts of dust from the light after 6 m (GUST; both feet pushing braces). Falling = 2 s, then from the start. A flag marks the best try.
-
-**Measured** (bred pilot with human delay and jitter, 40 walks each: test/limbo/proof.mjs)
-| hands | reach the light | middle | worst |
-|---|---|---|---|
-| trained (0.17 s, 45 ms) | 17/40, about 190 s | 24.8 m | 12.7 m |
-| ordinary (0.22 s, 90 ms) | 0/40 | 7.4 m | 4.8 m |
-| clumsy (0.28 s, 160 ms) | 0/40 | 3.8 m | 1.9 m |
-
-Hands off stands 20 s and never moves (stand.mjs). Eyes-closed rhythms: 1.9 m on average, best 11.1 m, none wins (blind.mjs). Full game (look.js): 16.5 ms per frame, a shoved figure falls and is standing again after 2.0 s, no console errors. Guest dies, Tab, moves a leg, reaches the light, host wakes him: 6/6 (coop.mjs; the figure is placed next to the light there).
-
-**Not done / not known**
-- No human has tried it. "Trained" is a scripted pilot; the whole 30 m was walked in the bare simulation, never in the full game.
-- Mashing every key no longer falls, it slides backwards about 2 m in 20 s. There is no wall behind the start.
-- No crawling after a fall. Sounds were never heard by ear.
-
-**Tests** motor, stand, blind, proof, human, pilot .mjs with node; `node test/shot.mjs test/limbo/look.js <dir>`; `node test/limbo/coop.mjs`. tune.sh breeds new pilots; do that after changing TUNE, then put the pilot into proof.mjs.
+# Limbo: the well (user, 26 December 2026; replaces the walk one muscle at a time)
+You wake at the bottom of a shaft made of the black world that comes after the bomb: roads hang around you in ribbons with a rim of light, between them nothing but black and pairs of lamps. The road in front has a middle line broken into pieces to hold on to. Below, the world is taken apart in the machine's squares and that comes closer; above is a white light. Reach it and you are born.
+**Files** `src/well.js` (the rules, no picture, numbers in `WELL`), `src/art/limbo.js` (`makeWell`), `src/mods/limbo.js` (`G.limbo`, keys, sounds, white and black fades). No words on screen: the letters stand beside the holds.
+**Keys** W, A, S, D, mixed: the letter beside the next hold, the three after it are shown too. The hands take turns by themselves. Mouse looks around. Pressing at once after a grip gives speed (`flow`). A wrong key slips (.38 s), three in a row slide four holds, hammering on everything never gets anywhere. Never the same key twice in a row, never W next to S (one finger). Holds with orange cracks break after 1.25 s. When dust comes down hold the two orange letters or slide four holds.
+**The horn** (user: like the trumpet of the last day, but the machine's own ship horn): first after 6 to 10 s, then every 21 to 32 s, `TOLL` in mods/limbo.js, `G.limbo.blow()` to hear it. Everything shakes a little and all lamps outside turn white.
+**API** `G.limbo = { start(p), stop(), active, mode, tries, best, climb, white }`, mode: climb, won, white, caught, rope. Emits `limboWon(p)` and `limboFell(p, metres)`; both are shared (PROTO 7).
+**Alone** it starts by itself 2.4 s after death. Out = awake with 25 health and 3 s in which nothing hurts (`p.safe`, not the bomb). Caught = the trip is over. Each further death of a trip makes what is below 20 % faster, at most 1.85 times. No climb after the bomb (`why === 'bomb'`).
+**With others** Tab opens it; caught = again from below. Nobody left alive: everybody gets one last climb, the trip ends when all are lost (`hope()` in death.js) or after 210 s. A friend's needle (`e.state.waking`) lets a rope down, 2.6 s.
+**Measured** (`node test/limbo/hands.mjs`, 60 made-up climbs each): first death: trained 42 s, ordinary 68 s, clumsy 92 s, all get out; third death: clumsy 34 of 60; sixth: ordinary 54, clumsy 0. Doing nothing or hammering keys never gets out. 8.4 ms per frame.
+**Tests** `hands.mjs`; `node test/limbo/well.mjs` (two real pages). The other files in test/limbo belong to the old walk and no longer run.
+**Not known** no human has climbed it yet; sounds were measured, not judged by ear.

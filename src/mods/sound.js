@@ -5,6 +5,7 @@ import * as T from 'three';
 import { G, system, on, emit, get, ray, is, LAYER, STEP } from '../core.js';
 import { clamp, lerp, smooth, damp, rng, hash, vnoise, pick, TAU } from '../lib.js';
 import TAPES from '../tapes.json';
+import { RAW, dice } from '../bigsound.js'; import BIGCODE from 'packed:bigsound.js';
 
 const RATE = 32000, { sin, cos, exp, abs, min, max, round, floor, PI } = Math;
 
@@ -82,7 +83,10 @@ shot('puncture', 1.6, .38, 14, () => { drive(4, () => { tone(190, 44, .16, 1); h
 shot('alarm', .3, .4, 60, () => { tone(1650, 1650, .2, .7, { type: 'square', s: .06 }); tone(3300, 3300, .2, .2, { s: .06 }); }, 1);
 shot('flare', 3.4, .5, 60, () => { hiss(900, 3800, .25, 1, { q: .6 }); hiss(3200, 1300, 2.2, .7, { q: .7, a: .1 }); tone(700, 1700, 2, .12, { a: .2 }); hiss(1500, 300, .5, 1, { at: 2.3, q: .4 }); tone(170, 60, .4, .8, { at: 2.3 }); }, 1);
 shot('flyover', 10, .4, 60, () => { for (const f of [92, 95, 184]) tone(f * 1.12, f * .86, 9.5, f > 150 ? .25 : .7, { a: 4, type: 'sawtooth' }); hiss(340, 190, 9.5, .6, { q: .5, a: 4 }); }, 1);
-shot('nuke', 11, .8, 700, () => drive(3, () => { hiss(3200, 200, .5, 1, { q: .3 }); tone(62, 17, 5, 1); tone(38, 22, 9, .9, { a: .3 }); hiss(240, 45, 10, 1, { q: .3, type: 'lowpass', a: .1 }); scatter(26, 7, a => hiss(RR(70, 260), 45, .9, RR(.2, .6) * (1 - a * .1), { at: a + .3, q: .5, type: 'lowpass', a: .15 })); }), 1);
+const vast = (name, len, loud, reach, big, n = 1) => { SHOT[name] = { len, loud, reach, big, n }; };      // worked out sample by sample in bigsound.js
+vast('nuke', 19, .62, 700, 'boom'); vast('nuke_inhale', 1.9, .34, 400, 'inhale'); vast('nuke_deaf', 7, .035, 400, 'deaf'); vast('nuke_dust', 8, .34, 400, 'dustwall');
+vast('colossus_horn', 13, .5, 400, 'horn'); vast('colossus_creak', 8, .4, 80, 'wrench', 6); SHOT.colossus_creak.feed = ['machine_groan', 'metal_tear', 'metal_groan']; vast('colossus_settle', 6, .36, 80, 'settle', 4); SHOT.colossus_settle.feed = ['far_metal', 'machine_ram'];      // feed: recordings they are made of
+ vast('colossus_groan', 6, .3, 60, 'groan', 4); vast('colossus_screech', 4.4, .2, 50, 'screech', 3); vast('colossus_sparks', 1.7, .2, 16, 'sparks', 3); vast('limbo_birth', 6.2, .3, 1, 'birth');
 shot('explosion', 3, .55, 40, () => drive(3, () => { tone(80, 20, 1.2, 1); hiss(500, 60, 2.2, 1, { q: .3, type: 'lowpass' }); hiss(2400, 400, .3, .8, { q: .3 }); scatter(16, 1.6, a => hiss(RR(500, 1700), 300, .09, RR(.1, .4), { at: a + .2 })); }));
 shot('fuse', .4, .17, 2, () => { hiss(6200, 3000, .05, .9); tone(120, 60, .1, .5, { type: 'square' }); ring(3200, 'bar', .1, .15, { at: .02 }); });
 shot('horn', .9, .3, 25, () => pass('lowpass', 2600, .7, () => drive(3, () => { tone(392, 389, .7, .4, { type: 'sawtooth', a: .015, s: .08 }); tone(311, 309, .7, .4, { type: 'sawtooth', a: .015, s: .08 }); })), 1);
@@ -109,6 +113,7 @@ shot('defib', 2.1, .3, 5, () => { tone(420, 2300, 1.35, .22, { a: .1 }); tone(19
 shot('spark', .22, .15, 2.5, () => { scatter(7, .12, a => hiss(RR(4500, 8000), 3500, .012, RR(.4, 1), { at: a })); tone(100, 100, .13, .3, { type: 'sawtooth' }); }, 3);
 shot('zap', .5, .26, 5, () => drive(5, () => { shake(100, .9, () => { tone(100, 92, .4, .5, { type: 'sawtooth' }); hiss(3600, 2200, .4, .6, { q: .8 }); }, 'square'); }));
 shot('place', .22, .13, 1.8, () => { tone(170, 92, .08, .7); hiss(900, 500, .05, .5); ring(720, 'wood', .05, .3, { at: .02 }); }, 3);
+shot('rope_down', 1.1, .24, 3, () => { hiss(500, 1900, .75, .9, { q: 1.1, a: .3, s: .2 }); shake(17, .7, () => hiss(900, 2300, .7, .35, { q: 3, a: .1 })); tone(120, 70, .16, .8, { at: .78 }); hiss(1300, 400, .14, .7, { at: .78 }); }, 2);
 shot('strap', .5, .13, 2, () => { for (let i = 0; i < 6; i++) { ring(900 + i * 60, 'bar', .03, .5, { at: i * .06 }); hiss(2100, 1600, .03, .3, { at: i * .06 }); } tone(150, 210, .1, .4, { at: .36 }); });
 shot('good', .7, .13, 3, () => { ring(1240, 'bar', .06, .4); hiss(1200, 2600, .22, .2, { at: .05, a: .1 }); tone(330, 330, .3, .3, { type: 'triangle', at: .12 }); tone(554, 554, .42, .3, { type: 'triangle', at: .22 }); }, 1);
 shot('bad', .5, .14, 3, () => { ring(330, 'tin', .2, .4); tone(210, 128, .34, .4, { type: 'triangle', at: .05, vib: [11, 12] }); }, 1);
@@ -261,6 +266,7 @@ shot('gun_dry', .25, .12, 1.6, () => { ring(1700, 'bar', .03, .6); hiss(3000, 20
    A track is a loop without a seam. A loop mixes one or more tracks from what the caller sets: vol, pitch, load and friends. */
 const TRACK = {}, LOOP = {}, track = (key, len, loud, make) => { TRACK[key] = { len, loud, make }; };
 const loop = (name, len, loud, reach, make, o = {}) => { track(name, len, loud, make); LOOP[name] = { reach, parts: [name], mix(s, g, r) { g[0] = s.load === undefined ? 1 : lerp(.3, 1, s.load); r[0] = s.pitch; return s.load === undefined ? 18000 : lerp(o.dark || 1800, 16000, s.load); } }; };
+for (const [n, len, loud, reach, big] of [['colossus_engine', 7, .2, 45, 'engine'], ['limbo_well', 8, .11, 1, 'well']]) { TRACK[n] = { len, loud, big }; LOOP[n] = { reach, parts: [n], mix(s, g, r) { g[0] = 1; r[0] = s.pitch; return s.load === undefined ? 18000 : lerp(500, 16000, s.load); } }; }
 loop('spray', 1.6, .12, 2.5, () => { hiss(3600, 3600, 3, .6, { q: .5, s: .01 }); hiss(1400, 1400, 3, .25, { q: 1, s: .01 }); shake(13, .3, () => hiss(6200, 6200, 3, .3, { q: 1, s: .01 })); });
 loop('hose', 2, .16, 3, () => { hiss(1500, 1500, 3, .5, { q: .4, s: .01 }); shake(9, .4, () => hiss(800, 800, 3, .5, { q: .7, s: .01, vib: [5, 220] })); hiss(4300, 4300, 3, .2, { q: .6, s: .01 }); });
 loop('grinder', 1.6, .2, 7, () => drive(2.5, () => { shake(48, .35, () => { [420, 843, 1690, 2530].forEach((f, i) => tone(f, f, 3, .25 / (1 + i * .4), { type: 'sawtooth', s: .01, vib: [7, f * .006] })); hiss(4700, 4700, 3, .6, { q: .7, s: .01 }); }); }), { dark: 1500 });
@@ -400,12 +406,16 @@ async function unroll(t, d) {
   if (d.sick) { const E = d.sick, r = rng(41), n = max(2, round(1.6 * RATE / a.length)), b = new Float32Array(a.length * n), slot = RATE * 60 / t.rpm * E.turns / E.hits.length, m = round(b.length / slot), k = Array.from({ length: m }, () => r() < .3 ? .1 : r() < .2 ? 1.5 : 1); let g = 1; for (let i = 0; i < b.length; i++) { g += .02 * (k[floor(i / b.length * m)] - g); b[i] = a[i % a.length] * g; } for (let i = 0; i < 400; i++) b[b.length - 400 + i] *= 1 + (k[0] / g - 1) * i / 400; a = b; }   // some bangs do not happen
   return a;
 }
+let worker = null, jobs = new Map(), job = 0; function vastly(k, seed, x) {       // in a worker; where none may start, right here
+  const here = () => RAW[k](dice(seed), x); if (worker === null) try { worker = new Worker(URL.createObjectURL(new Blob([BIGCODE], { type: 'text/javascript' }))); worker.onmessage = e => { jobs.get(e.data.id)?.ok(e.data.a); jobs.delete(e.data.id); }; worker.onerror = e => { e.preventDefault?.(); worker = false; for (const j of jobs.values()) j.ok(j.here()); jobs.clear(); }; } catch { worker = false; }
+  return worker ? new Promise(ok => { jobs.set(++job, { ok, here }); worker.postMessage({ id: job, k, seed, x }); }) : Promise.resolve(here());
+}
 export function cook(key) {                                           // one-shots by name, tracks by '@' + name; resolves to { buf, len, n }
   if (bank.has(key)) return Promise.resolve(bank.get(key)); if (cooking.has(key)) return cooking.get(key);
   const p = (async () => {
     const loopy = key[0] === '@', d = loopy ? TRACK[key.slice(1)] : SHOT[key], r = rng([...key].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7)); let a, len, n = 1; const t = TAPES[d.tape || key];
     if (t) try { a = await unroll(t, d); n = t.n || 1; len = t.len || a.length / RATE; } catch (e) { a = null; console.warn('[sound] no tape', key, e.message); }
-    if (a) ; else if (d.raw) { a = d.raw(r); len = a.length / RATE; } else if (key === 'pluck') { a = string(); len = a.length / RATE; } else {
+    if (a) ; else if (d.big) { const takes = async k => { const t = TAPES[k]; if (!t) return null; try { const s = await unroll(t, {}), w = round((t.len + .03) * RATE); return Array.from({ length: t.n }, (_, i) => s.slice(i * w, i * w + round(t.len * RATE))); } catch { return null; } }; a = await vastly(d.big, [...key].length * 131 + 7, d.feed && (await Promise.all(d.feed.map(takes))).filter(Boolean)); n = d.n || 1; len = d.len; } else if (d.raw) { a = d.raw(r); len = a.length / RATE; } else if (key === 'pluck') { a = string(); len = a.length / RATE; } else {
       n = loopy ? 1 : d.n; const fade = loopy ? min(.45, d.len * .3) : 0, step = d.len + .03; len = d.len; const c = new OfflineAudioContext(1, Math.ceil((loopy ? len + fade : step * n) * RATE), RATE), was = [C, BUS, T0, R]; C = c; BUS = c.destination; R = r; try { for (let i = 0; i < n; i++) { T0 = i * step; d.make(); } } finally { [C, BUS, T0, R] = was; }
       a = (await c.startRendering()).getChannelData(0); if (loopy) { const N = round(len * RATE), F = round(fade * RATE), b = a.slice(0, N); for (let i = 0; i < F; i++) { const k = i / F * PI / 2; b[i] = a[i] * sin(k) + (a[N + i] || 0) * cos(k); } a = b; }
     }
@@ -451,6 +461,13 @@ function start(f, d, e, pos, gain, pitch) {
   aim(ch, pos, d.reach, gain, 19000, true); s.connect(ch.g); let done = false; const one = { pos, reach: d.reach, gain, cut() { if (done) return; done = true; crowd[f.name]--; if (ch.busy === one) ch.busy = null; try { s.stop(); s.disconnect(); } catch {} } }; ch.busy = one; s.onended = one.cut; s.start(live.currentTime, i * e.step, e.len);
 }
 function dab(f, pos, gain, pitch) { const p = pos ? new T.Vector3().copy(pos) : null, l = sfxLoop(f.name, () => p); l.set({ vol: gain, pitch }); setTimeout(() => l.stop(), 380); }   // a loop asked for once: a short dab of it
+
+/* grand(name, gain, { wide, pitch, tone }): fills the whole head and passes `dry`, so duck(0) can take every other noise in the world away while it plays. Returns { stop(seconds) } */
+let hold = 1; const duck = (k, tau = .05) => { hold = k; if (live) { dry.gain.cancelScheduledValues(live.currentTime); dry.gain.setTargetAtTime(k, live.currentTime, tau); } };
+function grand(name, gain = 1, { wide = .013, pitch = 1, tone: hz = 19000, loop = false } = {}) {
+  G.sfx?.log?.push([name, +gain.toFixed(2), pitch]); let gone = false, g = null, s = null; const h = { stop(t = .4) { gone = true; if (!g) return; g.gain.cancelScheduledValues(live.currentTime); g.gain.setTargetAtTime(0, live.currentTime, t / 3); try { s.stop(live.currentTime + t * 2); } catch { /* over already */ } } }, d = loop ? TRACK[name] : SHOT[name]; if (!live || live.state !== 'running' || !d) return h; const t0 = live.currentTime;
+  cook(loop ? '@' + name : name).then(e => { if (gone) return; const late = live.currentTime - t0; if (!loop && late > e.len * .5) return; s = live.createBufferSource(); s.buffer = e.buf; s.loop = loop; s.playbackRate.value = pitch; g = live.createGain(); g.gain.value = gain * mix.other; const f = live.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = hz; f.Q.value = .3; const m = live.createChannelMerger(2), l = live.createDelay(.1); l.delayTime.value = wide; s.connect(f); f.connect(m, 0, 0); f.connect(l); l.connect(m, 0, 1); m.connect(g).connect(master); s.onended = () => g.disconnect(); if (loop) return s.start(); s.start(live.currentTime, (late > .25 ? late : 0) + (d.n > 1 ? floor(Math.random() * e.n) * e.step : 0), e.len); }, () => {}); return h;
+}
 
 function sfxLoop(name, where) {
   const f = (G.sfx?.log?.push(['~' + name]), find(name, true)), L = LOOP[f.name], s = { vol: 1, pitch: 1, load: undefined }, n = L.parts.length;
@@ -581,18 +598,25 @@ function onAir(st) {
   const el = new Audio(), src = live.createMediaElementSource((el.crossOrigin = 'anonymous', el)), g = live.createGain(); g.gain.value = 0; src.connect(g); g.connect(box.out); g.connect(box.far);
   const c = { st, g, el, on: 0, retry: 0, go() { c.retry = 0; el.src = st.url; el.play().catch(() => c.lost()); }, lost() { if (cur === c && !c.retry) { c.on = 0; c.retry = performance.now() + 5000; } }, end() { el.onplaying = el.onerror = el.onended = el.onwaiting = null; el.pause(); el.removeAttribute('src'); el.load(); src.disconnect(); g.disconnect(); } }; el.onplaying = () => { c.on = 1; }; el.onwaiting = () => { c.on = 0; }; el.onerror = el.onended = () => c.lost(); return c;
 }
+/* Now and then something gets in between: a few seconds of crackle. One time in four, a horn is blowing behind it, very far away. RD.fuzz(true) asks for that one */
+const FUZZ = { gap: [120, 260], horn: .25 }, fuzz = { next: 150, k: 0, till: 0, stop: null }; RD.fuzz = (horn = Math.random() < FUZZ.horn) => {
+  if (!box || !live || fuzz.stop) return false; const t0 = live.currentTime, len = horn ? 9.5 : 1.6 + Math.random() * 2.6, mix2 = live.createGain(), end = []; mix2.connect(box.out); mix2.connect(box.far); fuzz.till = t0 + len; G.sfx.log?.push([horn ? 'RADIOHORN' : 'RADIOFUZZ', +len.toFixed(1)]); mix2.gain.setValueAtTime(0, t0);
+  for (let t = 0; t < len; t += .07 + Math.random() * .16) mix2.gain.linearRampToValueAtTime((.35 + Math.random() * .65) * smooth(0, .5, t) * smooth(len, len - .8, t), t0 + t); mix2.gain.linearRampToValueAtTime(0, t0 + len);      // it comes in waves
+  const put = (key, gain, at, rate, lo, hi, loop) => cook(key).then(e => { if (!fuzz.stop) return; const s = live.createBufferSource(), a = live.createBiquadFilter(), b = live.createBiquadFilter(), g = live.createGain(); s.buffer = e.buf; s.loop = loop; s.playbackRate.value = rate; a.type = 'highpass'; a.frequency.value = lo; b.type = 'lowpass'; b.frequency.value = hi; g.gain.value = gain; s.connect(a).connect(b).connect(g).connect(mix2); s.start(max(live.currentTime, t0 + at)); end.push(s); }, () => {});
+  fuzz.stop = () => { fuzz.stop = null; fuzz.till = 0; for (const s of end) try { s.stop(); } catch { /* over */ } mix2.disconnect(); }; put('@static', 2.6, 0, 1, 500, 6000, true); if (horn) put('colossus_horn', 1.5, 1.3, .93, 170, 1300, false); return true;
+};
 function leave() { if (!cur) return; const c = cur; cur = null; c.g.gain.cancelScheduledValues(live.currentTime); c.g.gain.setTargetAtTime(0, live.currentTime, .03); setTimeout(c.end, 300); }
 function radio(dt) {
   let at = null, e = null; if (RD.on) { e = RD.at != null ? (typeof RD.at === 'object' ? RD.at : get(RD.at)) : cab.e || get(radioLast); if (typeof RD.pos === 'function') at = RD.pos(); else if (RD.pos) at = RD.pos; else if (e) at = w2.set(0, .55, .75).applyQuaternion(e.mesh.quaternion).add(e.mesh.position); if (e) radioLast = e.id; }
-  if (!at) { if (box) for (const n of [box.out, box.far]) if (n.gain.last > 0) setP(n.gain, 0, live.currentTime, .05); RD.signal = 0; RD.station = null; RD.live = ''; want = null; leave(); return; } if (!box) setup();
+  if (!at) { if (box) for (const n of [box.out, box.far]) if (n.gain.last > 0) setP(n.gain, 0, live.currentTime, .05); fuzz.stop?.(); RD.signal = 0; RD.station = null; RD.live = ''; want = null; leave(); return; } if (!box) setup();
   const t = live.currentTime, st = LIVE[min(LIVE.length - 1, floor(clamp(RD.tune) * LIVE.length))], loud = clamp(RD.volume); if (st !== want) { want = st; wantFor = 0; } wantFor += dt;
   if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.on && !cur.el.paused) cur.quiet = 0; else if ((cur.quiet = (cur.quiet || 0) + dt) > 8) { cur.quiet = 0; cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
-  RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; setP(cur.g.gain, cur.on ? 1 : 0, t, .1);
-  const h = hear(at, 2.2), mine = !cab.top && own(at) > 0, all = loud * .975 * (G.paused ? 0 : vol * mix.music); setP(box.out.gain, mine ? all : 0, t, .08); setP(box.far.gain, mine ? 0 : all * h.a * 1.3, t, .08); setP(box.dim.frequency, clamp(h.f, 300, 5000), t, .06); box.spot.positionX.value = v.x; box.spot.positionY.value = v.y; box.spot.positionZ.value = v.z;
+  RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; if (fuzz.stop && t > fuzz.till) fuzz.stop(); if ((fuzz.next -= dt) < 0) { fuzz.next = lerp(...FUZZ.gap, Math.random()); RD.fuzz(); } fuzz.k = damp(fuzz.k, fuzz.stop ? 1 : 0, 9, dt); setP(cur.g.gain, cur.on ? 1 - .8 * fuzz.k : 0, t, .1);
+  const h = hear(at, 2.2), mine = !cab.top && own(at) > 0, all = loud * .975 * (G.paused ? 0 : vol * mix.music) * hold; setP(box.out.gain, mine ? all : 0, t, .08); setP(box.far.gain, mine ? 0 : all * h.a * 1.3, t, .08); setP(box.dim.frequency, clamp(h.f, 300, 5000), t, .06); box.spot.positionX.value = v.x; box.spot.positionY.value = v.y; box.spot.positionZ.value = v.z;
   if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, .1 + loud * .5, e || 'radio'); }
 }
 
 /* ================================ what the others call ================================ */
-G.sfx = { play, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
+G.sfx = { play, grand, duck, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
  
   studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, radio: () => box ? box.out.gain.value + box.far.gain.value : 0, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };

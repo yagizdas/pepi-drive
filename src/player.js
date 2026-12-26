@@ -57,12 +57,13 @@ function haul(p) {
 
 /* ---------- walking ---------- */
 function walk(p, i) {
+  if (G.climb?.(p, i)) return;                                         // on a ladder of the big machine: mods/colossus.js moves you
   const run = i.run && !i.crouch && p.needs.rest > 3, sp = (i.crouch ? 1.6 : run ? 6.2 : 3.6) / (1 + (p.held ? (get(p.held)?.def.mass || 0) / 70 : 0) + (p.tug ? .35 : 0) + (p.load ? .3 : 0)), s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = Math.hypot(i.f, i.s) || 1, tx = (s * i.f - c * i.s) / n * sp, tz = (c * i.f + s * i.s) / n * sp; let gx = 0, gz = 0;
-  const under = p.grounded && ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR), car = under?.e?.body; if (car) { const u = car.velocityAtPoint(under.p); gx = u.x; gz = u.z; p.pos.y += Math.max(0, u.y) * STEP; }   // riding on a roof
+  const under = p.grounded && ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR), deck = under?.e?.def.deck, car = !deck && under?.e?.body; if (under) p.deck = deck ? under.e : null; else if (p.grounded) p.deck = null; if (car) { const u = car.velocityAtPoint(under.p); gx = u.x; gz = u.z; p.pos.y += Math.max(0, u.y) * STEP; }   // riding on a roof
   const k = p.grounded ? 14 : 2.2; p.vel.x = damp(p.vel.x, tx + gx, k, STEP); p.vel.z = damp(p.vel.z, tz + gz, k, STEP); p.vel.y -= 16 * STEP; if (p.grounded && p.vel.y < 0) p.vel.y = -1; if (p.grounded && i.jump) { p.vel.y = 5.6; p.grounded = false; }
   kcc.computeColliderMovement(p.col, { x: p.vel.x * STEP, y: p.vel.y * STEP, z: p.vel.z * STEP }, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR)); const m = kcc.computedMovement(), was = p.grounded, fall = p.vel.y; p.grounded = kcc.computedGrounded();
   p.pos.x += m.x; p.pos.y += m.y; p.pos.z += m.z; const gy = G.height(p.pos.x + G.origin.x, p.pos.z + G.origin.z) + HALF + RAD; if (p.pos.y < gy - .6) { p.pos.y = gy; p.vel.y = 0; p.grounded = true; }
-  if (p.grounded && !was && fall < -9) emit('hurt', p, (-fall - 9) * 7, 'fall'); if (p.grounded && Math.hypot(tx, tz) > .5) { p.stride = (p.stride || 0) + Math.hypot(p.vel.x - gx, p.vel.z - gz) * STEP; if (p.stride > (run ? 2.1 : 1.5)) { p.stride = 0; emit('step', p, run); } }
+  if (p.grounded && !was && fall < -9 && !p.deck && !ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR)?.e?.def.deck) emit('hurt', p, (-fall - 9) * 7, 'fall'); if (p.grounded && Math.hypot(tx, tz) > .5) { p.stride = (p.stride || 0) + Math.hypot(p.vel.x - gx, p.vel.z - gz) * STEP; if (p.stride > (run ? 2.1 : 1.5)) { p.stride = 0; emit('step', p, run); } }
   p.body.setNextKinematicTranslation(p.pos);
 }
 function eyes(p, crouch) {
@@ -128,7 +129,7 @@ function hands(p) {
   if (p.seat && input.pressed('KeyF') && !list.some(a => a.key === 'KeyF')) G.host ? stand(p) : emit('ask', { id: 'stand' });
   G.hud.hint(list, bar, !p.held && (canGrab(L?.e) || canTug(L?.e)));
 }
-on('hurt', (p, n, why) => { if (p.dead || G.dev?.god) return; p.hp = clamp(p.hp - n, 0, 100); if (p === G.me) G.hud.flash('hurt', n / 40); if (p.hp <= 0 && G.host) die(p, why); });
+on('hurt', (p, n, why) => { if (p.dead || G.dev?.god || p.safe > G.time && why !== 'bomb') return; p.hp = clamp(p.hp - n, 0, 100); if (p === G.me) G.hud.flash('hurt', n / 40); if (p.hp <= 0 && G.host) die(p, why); });
 // Dead means: no walking, no hands, no seat, until emit('revive', p). What is left lying there is made by death.js.
 export function die(p, why = '') { if (p.dead) return; p.lastSeat = p.seat && { ...p.seat }; drop(p); letGo(p); if (p.seat) stand(p); p.hp = 0; p.dead = true; p.col.setEnabled(false); emit('death', p, why); }
 export function revive(p, pos, hp = 45) { if (!p.dead) return; p.dead = false; p.lastSeat = null; p.hp = hp; if (pos) p.pos.copy(pos); p.vel.set(0, 0, 0); p.col.setEnabled(true); p.body.setTranslation(p.pos, true); emit('revive', p); }

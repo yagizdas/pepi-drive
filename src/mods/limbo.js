@@ -1,91 +1,43 @@
-// Limbo: the seam inside the road. A dead player may walk the last fifteen metres to the light, one muscle at a time. A fall costs three metres at most.
-// First the walk itself: a small Rapier world of its own, fixed step, no chance anywhere, so the same fingers give the same walk.
-import R from '@dimforge/rapier3d-compat';
-import { makeLimbo, KEYS } from '../art/limbo.js';
-import { G, system, on, emit } from '../core.js';
+// The well between dying and waking up. Rules: ../well.js, picture: ../art/limbo.js.
+//   G.limbo = { start(p), stop(), active, tries, best, climb, white }. Only the dead player at this keyboard is ever in there; the world outside goes on without noticing.
+//   W, A, S, D: the letter on the next hold. Now and then the machine blows its horn, far away, and everything out there looks. Reaching the light emits limboWon(p), being caught emits limboFell(p, metres); death.js decides what that means.
+//   A friend with a serum (the body's state.waking) lets a rope down.
+import { G, system, emit, on } from '../core.js';
 import { input } from '../input.js';
+import { clamp, smooth } from '../lib.js';
+import { makeClimb, WELL } from '../well.js';
+import { makeWell } from '../art/limbo.js';
 
-const { sin, cos, abs, min, max, atan2, floor } = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v));
-export const START = 15, GOAL = 30, TICK = 1 / 60, SUB = 4;
-export const BODY = { thigh: .42, shin: .40, foot: .075, hip: .895, torso: .50, arm: .46 };
-/* Each leg has two straps. fold: knee up, thigh forward. push: leg straight, thigh back, heel off the ground.
-   h = where the thigh should be (radians, + is forward). Let go of both and the leg slowly comes home under the body. */
-export const TUNE = {
-  up: 3.4, upTo: .72, back: 2.4, backTo: -.25, home: .9, soft: .12, mix: .2, knee: 1.05, kneeRate: 9, toe: 45,
-  hip: [900, 60, 210], kneeM: [900, 45, 230], ankle: [420, 26, 95], neck: [50, 4, 20], arm: [7, 1.1, 9],
-  lean: .03, help: .75, helpD: .09, ankP: 900, ankD: 200, one: 1.25, grip: 1.15, lump: .3, fore: .045, push: 6,
-  hold: 900, holdD: 200, holdMax: 200, holdTo: 12, holdMin: .9, right: 60,      // a kind hand for the first metres: pushes back only when the weight has left the feet, and has faded to holdMin at holdTo
-};
-// Things trodden into the floor, learnt by heart after a while: [where, how high]. They are why shuffling is not walking.
-export const LUMPS = [[4.2, .025], [7.5, .028], [10.4, .035], [13.6, .032], [16.4, .038], [19.6, .035], [22.4, .042], [25.0, .038], [27.4, .045]];
-const LR = .16, half = h => Math.sqrt(LR * LR - (LR - h) ** 2), floorAt = (z, k = 1) => { let y = 0; for (const [a, h0] of LUMPS) { const h = h0 * k, d = abs(z - a); if (d < LR) y = max(y, h - LR + Math.sqrt(LR * LR - d * d)); } return y; };
-const COM = { torso: 22, head: 3, thigh: 6.5, shin: 3.4, foot: 1.6, arm: 2.2 };
-// slow breaths of dust from the light: newtons on the chest at place z and time t. They can be seen coming.
-export const GUST = { every: 46, speed: 3.6, wide: 2.4, from: 6 };
-export function wind(z, t) { const u = (((t * GUST.speed + z) / GUST.every) % 1 + 1) % 1 * GUST.every, d = (u - 30) / GUST.wide; return abs(d) < 1 ? (1 - d * d) ** 2 * clamp((z - GUST.from) / 10) : 0; }
-
-export function makeWalk(over = {}) {
-  const K = { ...TUNE, ...over }, W = new R.World({ x: 0, y: -9.81, z: 0 }), J = R.JointData, G1 = (1 << 16) | 2, G2 = (2 << 16) | 1; W.timestep = TICK / SUB; W.numSolverIterations = 8;
-  const parts = {}, joints = {}, B = BODY, H = B.hip, T = B.torso;
-  const Z0 = K.at || 0, part = (n, z, y, m, shapes) => { const b = W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, y, z + Z0).setLinearDamping(0).setAngularDamping(.05).setCanSleep(false)); b.setEnabledTranslations(false, true, true, true); for (const d of shapes) W.createCollider(d.setMass(m / shapes.length).setCollisionGroups(G1).setFriction(n[0] === 'f' ? K.grip : .7).setRestitution(0), b); return parts[n] = b; };      // (a body with locked rotations gets no friction in this Rapier, so the hinges keep it flat)
-  const hinge = (n, a, b, p, q, [k, d, f], lo, hi) => { const j = W.createImpulseJoint(J.revolute({ x: 0, y: p[0], z: p[1] }, { x: 0, y: q[0], z: q[1] }, { x: 1, y: 0, z: 0 }), parts[a], parts[b], true); j.setContactsEnabled(false); j.setLimits(lo, hi); j.configureMotorModel(R.MotorModel.ForceBased); j.setMotorMaxForce(f); j.configureMotorPosition(0, k, d); return joints[n] = { j, k, d, f }; };
-  const cap = (l, r) => R.ColliderDesc.capsule(l / 2 - r, r);
-  W.createCollider(R.ColliderDesc.cuboid(.8, .25, 30).setTranslation(0, -.25, 18).setFriction(K.grip).setCollisionGroups(G2));
-  for (const [z, h0] of LUMPS) { const h = h0 * K.lump; if (h > .001) W.createCollider(R.ColliderDesc.cylinder(.8, LR).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }).setTranslation(0, h - LR, z).setFriction(K.grip).setCollisionGroups(G2)); }
-  part('torso', 0, H + T / 2, COM.torso, [cap(T, .12)]); part('head', 0, H + T + .15, COM.head, [R.ColliderDesc.ball(.12)]);
-  for (const s of 'LR') {
-    part('thigh' + s, 0, H - B.thigh / 2, COM.thigh, [cap(B.thigh, .07)]); part('shin' + s, 0, H - B.thigh - B.shin / 2, COM.shin, [cap(B.shin, .055)]);
-    part('foot' + s, K.fore, B.foot / 2, COM.foot, [R.ColliderDesc.cuboid(.055, B.foot / 2, .145)]); part('arm' + s, 0, H + .44 - B.arm / 2, COM.arm, [cap(B.arm, .045)]);
-    hinge('hip' + s, 'torso', 'thigh' + s, [-T / 2, 0], [B.thigh / 2, 0], K.hip, -1.7, 1.1); hinge('knee' + s, 'thigh' + s, 'shin' + s, [-B.thigh / 2, 0], [B.shin / 2, 0], K.kneeM, -.02, 2.3); hinge('ankle' + s, 'shin' + s, 'foot' + s, [-B.shin / 2, 0], [B.foot / 2, -K.fore], K.ankle, -.7, .8);
-    hinge('shoulder' + s, 'torso', 'arm' + s, [.44 - T / 2, 0], [B.arm / 2, 0], K.arm, -2.8, 1.2);
-  }
-  hinge('neck', 'torso', 'head', [T / 2, 0], [-.15, 0], K.neck, -.6, .6);
-  const ang = b => { const q = b.rotation(); return 2 * atan2(q.x, q.w); }, names = Object.keys(parts), F = { x: 0, y: 0, z: 0 }, TQ = { x: 0, y: 0, z: 0 };
-  const aim = (n, to) => { const o = joints[n]; o.j.configureMotorPosition(to, o.k, o.d); }, force = (n, tau, d) => { const o = joints[n]; o.j.configureMotorPosition(o.now + tau / o.k, o.k, d ?? o.d); };      // force: the motor as a plain muscle
-  const M = { parts, joints, names, K, t: 0, n: 0, z: Z0, far: Z0, fell: 0, pitch: 0, hipY: H, com: 0, vel: 0, limp: false, won: false, wind: 0, leg: { L: { h: 0, k: .2, down: 1, hit: 0, fold: 0, push: 0 }, R: { h: 0, k: .2, down: 1, hit: 0, fold: 0, push: 0 } } };
-  // i = { Lf, Lp, Rf, Rp }: fold and push of the left and the right leg, 0 or 1
-  M.step = i => {
-    let c = 0, cv = 0, ms = 0; for (const n of names) { const b = parts[n], q = b.mass(); c += b.translation().z * q; cv += b.linvel().z * q; ms += q; } c /= ms; cv /= ms; M.com = c; M.vel = cv;
-    const pitch = ang(parts.torso), spin = parts.torso.angvel().x; M.wind = wind(parts.torso.translation().z, M.t); F.z = -M.wind * K.push; parts.torso.resetForces(false); parts.torso.resetTorques(false);
-    const kind = M.limp ? 0 : max(K.holdMin, clamp(1 - M.z / K.holdTo)); if (kind) { const a = parts.footL.translation().z, b = parts.footR.translation().z, lo = min(a, b) - .06, hi = max(a, b) + .1, e = c > hi ? c - hi : c < lo ? c - lo : 0; if (e) F.z -= kind * clamp(K.hold * e + K.holdD * (cv * e > 0 ? cv : 0), -K.holdMax, K.holdMax); TQ.x = -kind * clamp(K.right * pitch + K.right * .15 * spin, -40, 40); parts.torso.addTorque(TQ, true); }
-    parts.torso.addForce(F, true);
-    if (!M.limp) {
-      const both = M.leg.L.down && M.leg.R.down, n = M.leg.L.down + M.leg.R.down;
-      for (const s of 'LR') {
-        const g = M.leg[s], o = M.leg[s === 'L' ? 'R' : 'L'], fold = g.fold = i[s + 'f'] ? 1 : 0, push = g.push = i[s + 'p'] && !fold ? 1 : 0, to = fold ? K.upTo : push ? K.backTo : 0, rate = (fold ? K.up : push ? K.back : K.home) * TICK; g.h += clamp(to - g.h, -rate, rate); const kr = K.kneeRate * TICK; g.k += clamp((fold ? K.knee : push ? .02 : K.soft) - g.k, -kr, kr);
-        const th = ang(parts['thigh' + s]), sh = ang(parts['shin' + s]), ft = ang(parts['foot' + s]); joints['hip' + s].now = th - pitch; joints['ankle' + s].now = ft - sh; aim('knee' + s, g.k);
-        const planted = g.down && !fold;
-        // the only help there is: a planted hip that rights the back, and ankles that lean against a slow fall. Good on two feet, poor on one
-        const want = -g.h - K.lean, right = K.help * (th - K.lean + K.helpD * spin) + (1 - K.help) * want; aim('hip' + s, planted ? (push ? K.mix * want + (1 - K.mix) * right : right) : -g.h - pitch * .8);
-        if (planted) { const mid = both ? (parts.footL.translation().z + parts.footR.translation().z) / 2 : parts['foot' + s].translation().z, e = c - mid + .0, tau = clamp((both ? 1 : K.one) * (K.ankP * e + K.ankD * cv), -90, 95) / n, heel = push ? K.toe * clamp(-g.h * 6) : 0; force('ankle' + s, tau + heel, 6); } else aim('ankle' + s, clamp(-sh - .06, -.6, .6));
-        aim('shoulder' + s, -(o.h - 0) * .9 - .05);
-      }
-    }
-    for (let k = 0; k < SUB; k++) W.step();
-    for (const s of 'LR') { const g = M.leg[s], f = parts['foot' + s], p = f.translation(), a = ang(f), on = p.y - .145 * abs(sin(a)) - B.foot / 2 * cos(a) < .012 + max(floorAt(p.z - .13, K.lump), floorAt(p.z, K.lump), floorAt(p.z + .13, K.lump)) ? 1 : 0; g.hit = on && !g.down ? 1 : 0; g.down = on; }
-    M.t += TICK; M.n++; const t = parts.torso.translation(), a0 = ang(parts.torso), hy = t.y - cos(a0) * T / 2, hz = t.z - sin(a0) * T / 2; M.pitch = a0; M.hipY = hy; M.z = hz;
-    if (!M.limp) M.far = max(M.far, hz); if (!M.limp && hz >= GOAL) M.won = true;
-    if (!M.limp && !M.won && (hy < .5 || abs(a0) > 1.2 || parts.head.translation().y < .7)) { M.limp = true; M.fellAt = max(0, hz); for (const n in joints) { const o = joints[n]; o.j.configureMotorPosition(0, o.k * .01, o.d * .05); } }
-    if (M.limp) M.fell += TICK; return M;
-  };
-  M.angle = n => ang(parts[n]); M.free = () => W.free(); M.world = W; return M;
-}
-
-/* =====================================================================================================================
-   G.limbo = { start(p), stop(), active, tries, best }. Only the dead player at this keyboard is ever in there; the world outside goes on without noticing.
-   ===================================================================================================================== */
-let A = null, W = null, who = null, wait = 0, light = 0, dark = 0, now = 0, tries = 0, rumble = false; const keys = { Lf: 0, Lp: 0, Rf: 0, Rp: 0 }, mine = () => { G.save ||= {}; const b = G.save.beyond ||= {}; return b.limbo ||= { best: 0, tries: 0 }; };
-const dot = o => { const d = G.hud.root?.querySelector?.('#dot'); if (d) d.style.opacity = o ? '' : 0; }, say = (n, vol = 1, pitch = 1) => G.sfx.play(n, null, vol, pitch), fresh = (from = START) => { let at = Math.max(START, floor(from / 3) * 3); while (LUMPS.some(([z]) => abs(z - at) < .5)) at -= .25; W?.free(); W = makeWalk({ at }); wait = 0; A.cut(); dark = 1; };
-G.limbo = { get active() { return !!who; }, get tries() { return tries; }, get best() { return mine().best; }, get walk() { return W; },
-  start(p) { if (who || !p || p !== G.me) return false; A ||= makeLimbo(BODY, LUMPS, GUST); who = p; light = 0; now = 0; tries++; mine().tries++; fresh(); input.capture('limbo'); dot(0); G.view = { scene: A.scene, camera: A.camera }; A.update(W, keys, 0, 1, mine().best, 0, 1); return true; },
-  stop() { if (!who) return; who = null; input.release('limbo'); dot(1); if (G.view?.scene === A.scene) G.view = null; W?.free(); W = null; } };
-on('revive', p => { if (p === who) G.limbo.stop(); }); on('gameover', () => G.limbo.stop());
+const { min, max } = Math, TICK = 1 / 60, say = (n, vol = 1, pitch = 1) => G.sfx.play(n, null, vol, pitch), big = (n, gain, o) => G.sfx.grand?.(n, gain, o), mine = () => { G.save ||= {}; const b = G.save.beyond ||= {}, l = b.limbo ||= { best: 0, tries: 0 }; l.well ||= 0; if (l.best > WELL.high) l.best = 0; return l; };
+let A = null, C = null, who = null, mode = '', t = 0, tries = 0, hum = null, hush = 0, sent = false, toll = 0, call = null; const key = { hit: [], held: {} }, KEYS = { W: ['KeyW', 'ArrowUp'], A: ['KeyA', 'ArrowLeft'], S: ['KeyS', 'ArrowDown'], D: ['KeyD', 'ArrowRight'] };
+const TOLL = { first: [6, 10], gap: [21, 32], last: 9 };                  // seconds between two blasts of the machine's horn, and how long one shakes the well
+const veil = Object.assign(document.createElement('div'), { id: 'birth' }); veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3'; document.body.append(veil); const V = { k: 0, to: 0, sp: 1, white: true, shown: -1 }, fade = (to, sec, white = V.white) => { if (white !== V.white) { V.white = white; V.k = 0; V.shown = -1; } V.to = to; V.sp = 1 / max(.01, sec); };
+const dot = o => { const d = G.hud.root?.querySelector?.('#dot'); if (d) d.style.opacity = o ? '' : 0; };
+const HEAR = { reach: () => say('cloth', .25, 1.1 + C.flow * .04), grip: () => { say('stone', .42, .85 + Math.random() * .25 + C.flow * .03); A.jolt(.12); }, flow: () => say('breath_in', .5, 1.1), slip: () => { say('glove_slip', .7); say('scrape', .35, 1.3); A.jolt(.55); }, crack: () => { say('stone_break', .3, 1.7); A.crumble(C.H[C.i], 4); }, crumb: () => { say('stone_break', .5, 1.2); A.crumble(C.H[C.i], 14); },
+  break: () => { say('stone_break', .9); say('gasp', .7); A.crumble(C.H[C.i], 20); A.jolt(1); }, warn: () => { big('thunder_far', .8, { pitch: 1.35 }); say('breath_in', .6); }, blow: () => { big('nuke_dust', .3, { pitch: 1.5, tone: 2600 }); A.jolt(.5); }, brace: () => say('strap', .5, .8), torn: () => { say('glove_slip', .9, .8); say('gasp', .9); A.jolt(1.3); }, near: () => { say('heart_kick', .9, .8); big('colossus_screech', .22, { pitch: .7, tone: 1800 }); }, caught() {}, won() {} };
+function begin() { tries++; mine().tries++; C = makeClimb({ seed: (G.seed || 1) % 9973 + tries * 31, level: max(0, mine().well - 1), tell: w => HEAR[w]?.() }); A.fresh(C); mode = 'climb'; t = 0; sent = false; hush = 0; key.hit.length = 0; toll = TOLL.first[0] + Math.random() * (TOLL.first[1] - TOLL.first[0]); }
+function sound() { toll = TOLL.gap[0] + Math.random() * (TOLL.gap[1] - TOLL.gap[0]); call?.stop(2); call = big('colossus_horn', .85, { pitch: .74, tone: 1500, wide: .031 }); A.toll(); }
+const body = () => G.death?.body?.(who);
+G.limbo = { get active() { return !!who; }, get tries() { return tries; }, get best() { return mine().best; }, get climb() { return C; }, blow: () => who && sound(), get mode() { return who ? mode : ''; }, get white() { return V.white ? V.k : 0; },
+  start(p) { if (who || !p || p !== G.me) return false; A ||= makeWell(); who = p; G.sfx.cook?.('colossus_horn'); if (mine().last !== p.fell) mine().last = p.fell, mine().well++; begin(); input.capture('limbo'); dot(0); G.view = { scene: A.scene, camera: A.camera }; fade(1, .01, false); V.k = 1; fade(0, 1.6, false); G.sfx.duck?.(.12, .5); hum = big('limbo_well', 1, { loop: true }); A.update(C, .016, state()); return true; },
+  stop() { if (!who) return; who = null; mode = ''; input.release('limbo'); dot(1); if (G.view?.scene === A.scene) G.view = null; hum?.stop(1.5); hum = null; call?.stop(2.4); call = null; G.sfx.duck?.(1, .6); } };
+const state = () => ({ rope: mode === 'rope' ? t : -1, white: C.won ? clamp(t / 1.7) : mode === 'rope' ? smooth(1.2, 2.4, t) * .4 : 0, fall: mode === 'caught' ? t : -1, key });
+on('death', p => { if (p === G.me) p.fell = G.time; }); on('revive', p => { if (p !== who) return; const born = mode === 'white' || mode === 'rope'; G.limbo.stop(); if (born) { V.k = 1; fade(0, 3.2, true); } else if (!V.white) fade(0, .6, false); }); on('gameover', () => { G.limbo.stop(); if (V.k > 0 || V.to > 0) fade(0, 1.6, V.white); });       // death.js may have stopped it already
+const best = () => { mine().best = max(mine().best, +min(C.y, WELL.high).toFixed(1)); };
+system({ name: 'limbo-keys', order: 9.4, frame() {                      // before player.js empties the input
+  if (!who) return; for (const k in KEYS) { const [a, b] = KEYS[k]; if (mode === 'climb' && (input.pressed(a) || input.pressed(b)) && !key.hit.includes(k)) key.hit.push(k); key.held[k] = input.held(a) || input.held(b); } A.look(input.dx, input.dy);
+} });
 system({ name: 'limbo', order: 12,
   fixed() {
-    if (!who) return; now += TICK; for (const k in KEYS) { const v = input.held('Key' + KEYS[k]) && !wait && !light ? 1 : 0; if (v !== keys[k]) { keys[k] = v; if (v) say('strap', .3, k[1] === 'f' ? 1.25 : .9); } }
-    if (light) { light = min(1, light + TICK / 1.5); if (light >= 1) { const p = who; G.limbo.stop(); emit('limboWon', p); } else if (!W.limp) W.step({ Lf: 0, Lp: 0, Rf: 0, Rp: 0 }); return; }
-    W.step(keys); for (const s of 'LR') if (W.leg[s].hit) say('step', .5, s === 'L' ? .9 : 1.05);
-    if (W.won) { light = .01; say('chime', .8, .75); mine().best = GOAL; return; }
-    if (W.limp && !wait) { wait = TICK; tries++; mine().tries++; if (W.fellAt > mine().best) mine().best = +W.fellAt.toFixed(1); say('wood', .9, .7); setTimeout(() => say('clank', .35, .8), 130); A.jolt(1); emit('limboFell', who, W.fellAt); } else if (wait && (wait += TICK) > 1.4) { fresh(W.fellAt); say('pop', .4, .7); }
+    if (!who) return; t += TICK; if (body()?.state.waking && (mode === 'climb' || mode === 'caught')) { best(); mode = 'rope'; t = 0; C.void = min(C.void, C.y - 2.4); say('rope_down', .8); say('swing', .7, .7); fade(0, .3, false); return; }
+    if (mode === 'climb') {
+      C.step(TICK, key); key.hit.length = 0; if ((toll -= TICK) < 0) sound(); if (C.won) { best(); mode = 'won'; t = 0; big('limbo_birth', .95); fade(1, 1.6, true); } else if (C.caught) { best(); mode = 'caught'; t = 0; sent = false; big('nuke_inhale', .55, { pitch: 1.4, tone: 4000 }); say('gasp', 1); fade(1, 1.3, false); }
+    } else if (mode === 'won') { if (t > 1.75) { mode = 'white'; t = 0; emit('limboWon', who); } }
+    else if (mode === 'rope') { if (Math.abs(t - .85) < TICK * .6) { say('strap', .8, .7); say('gasp', .5); A.jolt(.4); } if (Math.abs(t - 1.35) < TICK * .6) { big('limbo_birth', .85); fade(1, 1.15, true); } if (t > 9) { const p = who; G.limbo.stop(); fade(0, 1, true); emit('limboLost', p); } }
+    else if (mode === 'white') { if (t > 9) { G.limbo.stop(); fade(0, 1, true); } }
+    else if (mode === 'caught' && t > 1.5) { const p = who; if (!sent) { sent = true; emit('limboFell', p, C.y); } if (who && [...G.players.values()].some(o => o !== p && !o.dead)) { begin(); fade(0, 1.4, false); } }      // somebody up there is still alive: try again
   },
-  frame(dt) { if (!who) return; dark = max(0, dark - dt * 2.6); const out = wait > 1.1 ? (wait - 1.1) / .3 : 0, cy = A.update(W, keys, now, dt, mine().best, light, max(dark, out)); if (cy > .3 && cy < .34) { if (!rumble) { rumble = true; say('thunder_far', .22, 1.5); } } else rumble = false; G.hud.hint([], 0, false); } });
+  frame(dt) {
+    if (V.k !== V.to) { V.k = V.to > V.k ? min(V.to, V.k + dt * V.sp) : max(V.to, V.k - dt * V.sp); } if (V.k !== V.shown) { V.shown = V.k; const k = smooth(0, 1, V.k); veil.style.opacity = V.k > 0 ? 1 : 0; veil.style.background = V.white ? `radial-gradient(circle at 50% 44%,rgba(255,253,247,${k}),rgba(255,247,230,${min(1, k * 1.25)}))` : `rgba(4,3,5,${k})`; }
+    if (!who) return; if (mode === 'climb' && (hush -= dt) < 0) { const near = clamp(1 - C.gap / 9); hush = near > .1 ? 1.15 - near * .6 : 1.4; if (near > .1) say('heartbeat', .3 + near * .6, .9 + near * .3); else say(C.flow > 2 ? 'breath_out' : 'breath_in', .18); } A.update(C, min(dt, .05), state()); G.hud.hint([], 0, false);
+  } });

@@ -1,6 +1,6 @@
 // node test/sound/names.mjs [outdir]   Every sound name the source plays or loops, and what the sound module makes of it. "unknown" must be empty.
-import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process';
-const root = new URL('../..', import.meta.url).pathname, files = ['src', 'src/mods'].flatMap(d => fs.readdirSync(root + d).filter(f => f.endsWith('.js') && f !== 'sound.js').map(f => d + '/' + f)), N = {};
+import { here } from '../chrome.mjs'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process';
+const root = here('../../', import.meta.url), files = ['src', 'src/mods'].flatMap(d => fs.readdirSync(root + d).filter(f => f.endsWith('.js') && f !== 'sound.js').map(f => d + '/' + f)), N = {};
 const args = (s, i) => { let d = 1, j = i; while (j < s.length && d) { if ('([{'.includes(s[j])) d++; if (')]}'.includes(s[j])) d--; j++; } return s.slice(i, j - 1); };
 const first = a => { let d = 0; for (let i = 0; i < a.length; i++) { if ('([{'.includes(a[i])) d++; if (')]}'.includes(a[i])) d--; if (a[i] === ',' && !d) return a.slice(0, i); } return a; };
 const put = (l, f, loop) => { ((N[(loop ? '~' : '') + l] ||= new Set())).add(path.basename(f, '.js')); };
