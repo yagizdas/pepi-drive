@@ -18,6 +18,8 @@ export const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '
 const N = Number.isFinite, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), session = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch {} } };
 
 /* ================= the wire ================= */
+// What happened to the connections, for looking into trouble afterwards: developer mode copies it. No addresses, no codes.
+export const diary = []; const jot = s => { diary.push(new Date().toTimeString().slice(0, 8) + ' ' + s); if (diary.length > 120) diary.shift(); };
 const beats = new Set(); let beatOn = false;                          // a clock that keeps going in a hidden tab
 function every(f) {
   beats.add(f); if (!beatOn) { beatOn = true; const run = () => { for (const g of [...beats]) g(); }, slow = () => setInterval(run, 1000 / 30); try { const w = new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${1000 / 30})`], { type: 'text/javascript' }))); w.onmessage = run; w.onerror = slow; } catch { slow(); } } return () => beats.delete(f);
@@ -50,19 +52,21 @@ async function secrets(code) {
   return { id, async seal(o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(o)))), a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); let s = ''; for (const b of a) s += String.fromCharCode(b); return btoa(s); },
     async unseal(s) { try { if (typeof s !== 'string' || s.length > 40000) return null; const a = un64(s), o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, key, a.subarray(12)))); return o && typeof o === 'object' ? o : null; } catch { return null; } } };
 }
-function broker(id, { ready, msg, fail }) {
-  const token = newToken(); let ws, closed = false, wait = 800, was = false, beat = now(), first = true;
-  const stop = every(() => { if (ws?.readyState === 1 && now() - beat > 5000) { beat = now(); ws.send('{"type":"HEARTBEAT"}'); } }), give = w => { closed = true; stop(); fail?.(w); };
+function broker(id, { ready, msg, fail, stay }) {
+  const token = newToken(); let ws, closed = false, wait = 800, was = false, beat = now(), first = true, asked = 0, echo = 0;
+  // After a change of network a socket can look open for minutes and be dead: nobody finds the room any more. So whoever stays (the host) writes to itself now and then; no answer = dial again.
+  const probe = () => { if (closed || asked || ws?.readyState !== 1) return; asked = now(); ws.send(JSON.stringify({ type: 'CANDIDATE', dst: id, payload: { candidate: { candidate: '', sdpMid: '0', sdpMLineIndex: 0 }, connectionId: 'echo', type: 'data' } })); };
+  const stop = every(() => { const t = now(); if (ws?.readyState === 1 && t - beat > 5000) { beat = t; ws.send('{"type":"HEARTBEAT"}'); } if (!stay) return; if (asked && t - asked > 5000) { asked = 0; if (echo) { jot('meeting point silent, dialling again'); echo = t; const old = ws; wait = 800; dial(); try { old.close(); } catch {} } } else if (!asked && t - echo > 12000) { if (echo) echo = t; probe(); } }), give = w => { closed = true; stop(); fail?.(w); };
   const dial = () => {
-    if (closed) return; let settled = false; try { ws = new WebSocket(`${BROKER}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { return give('broker'); } const me = ws, slow = setTimeout(() => { if (!settled) me.close(); }, 9000);
+    if (closed) return; asked = 0; let settled = false; try { ws = new WebSocket(`${BROKER}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { return give('broker'); } const me = ws, slow = setTimeout(() => { if (!settled) me.close(); }, 9000);
     ws.onmessage = e => {
-      if (me !== ws || typeof e.data !== 'string' || e.data.length > 60000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return;
-      if (m.type === 'OPEN') { settled = true; clearTimeout(slow); wait = 800; was = true; ready?.(); } else if (m.type === 'ID-TAKEN') { settled = true; if (!was) give('taken'); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { if (!was) give('broker'); }
+      if (me !== ws || typeof e.data !== 'string' || e.data.length > 60000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return; if (stay && m.src === id && m.payload?.connectionId === 'echo') { asked = 0; echo = now(); return; }
+      if (m.type === 'OPEN') { settled = true; clearTimeout(slow); wait = 800; was = true; ready?.(); if (stay) probe(); } else if (m.type === 'ID-TAKEN') { settled = true; if (!was) give('taken'); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { if (!was) give('broker'); }
       else if (['OFFER', 'ANSWER', 'CANDIDATE', 'EXPIRE'].includes(m.type)) msg(m.type, typeof m.src === 'string' ? m.src.slice(0, 80) : '', m.payload && typeof m.payload === 'object' ? m.payload : {});
     };
-    ws.onclose = () => { clearTimeout(slow); if (closed || me !== ws) return; if (!was && !first) return give('broker'); first = false; setTimeout(dial, wait); wait = Math.min(15000, wait * 1.8); };
+    ws.onclose = () => { clearTimeout(slow); if (closed || me !== ws) return; if (!was && !first) return give('broker'); first = false; setTimeout(dial, wait); wait = Math.min(6000, wait * 1.8); };
   }; dial();
-  return { send: (type, dst, payload) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ type, dst, payload })); }, close() { closed = true; stop(); try { ws.close(); } catch {} } };
+  return { send: (type, dst, payload) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ type, dst, payload })); }, probe, close() { closed = true; stop(); try { ws.close(); } catch {} } };
 }
 
 /* ---------- the detour: a public MQTT server that sees only locked packets (a fresh ECDH key per connection) ---------- */
@@ -85,31 +89,37 @@ function mqtt(url, topic, { up, msg, down }) {
   return { send(t, b) { if (ws.readyState === 1) ws.send(pack(0x30, str(t), b)); }, shut() { down = null; end(); }, waiting: () => ws.bufferedAmount };
 }
 function relay(topic, key, host, { link, fail, big }) {               // the guest knocks, the host answers on the same line
-  const me = host ? 'h' : 'c', you = host ? 'c' : 'h', aad = w => enc.encode(w), lines = []; let L = null, used = null, over = false, out = 0, want = 1, tx = Promise.resolve(), rx = Promise.resolve(), knock = 0;
-  const end = () => { if (over) return; over = true; clearTimeout(slow); clearInterval(knock); lines.forEach(q => q.shut()); if (L) L.gone(); else fail?.('p2p'); }, slow = setTimeout(() => { if (!L) end(); }, host ? 25000 : 12000);
-  // kinds: 0 knock, 1 come in, 2 text, 3 binary, 4 goodbye
-  const say = (q, type, body = new Uint8Array(0)) => { const n = type > 1 ? ++out : 0; tx = tx.then(async () => { const p = new Uint8Array(5 + body.length), iv = crypto.getRandomValues(new Uint8Array(12)); p[0] = type; new DataView(p.buffer).setUint32(1, n); p.set(body, 5); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(me) }, await key, p)), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12); q.send(`pd/${topic}/${you}`, o); }).catch(noop); };
-  const open = q => { used = q; clearTimeout(slow); clearInterval(knock); lines.forEach(x => { if (x !== q) x.shut(); }); L = makeLink({ send: d => say(q, typeof d === 'string' ? 2 : 3, typeof d === 'string' ? enc.encode(d) : new Uint8Array(d)), get bufferedAmount() { return q.waiting(); }, shut: () => { say(q, 4); over = true; tx.then(() => setTimeout(() => q.shut(), 200)); } }, big); L.relayed = true; link(L); };
+  const me = host ? 'h' : 'c', you = host ? 'c' : 'h', aad = w => enc.encode(w), lines = []; let L = null, used = null, over = false, out = 0, want = 1, tx = Promise.resolve(), rx = Promise.resolve(), knock = 0, begged = 0, gave = 0, kept = 0;
+  const sent = new Map(), early = new Map();                            // the public server promises nothing: what was sent stays here for a while, what came too early waits for the missing piece
+  const quiet = () => { over = true; clearTimeout(slow); clearInterval(knock); stop(); lines.forEach(q => q.m.shut()); }, end = () => { if (over) return; quiet(); if (L) L.gone(); else fail?.('p2p'); }, slow = setTimeout(() => { if (!L) end(); }, host ? 25000 : 12000);
+  // kinds: 0 knock, 1 come in, 2 text, 3 binary, 4 goodbye, 5 send again from number n on
+  const say = (q, type, body = new Uint8Array(0), ask = 0) => { const n = type === 5 ? ask : type > 1 ? ++out : 0; tx = tx.then(async () => { const p = new Uint8Array(5 + body.length), iv = crypto.getRandomValues(new Uint8Array(12)); p[0] = type; new DataView(p.buffer).setUint32(1, n); p.set(body, 5); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(me) }, await key, p)), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12);
+    if (n && type !== 5) { sent.set(n, o); kept += o.length; for (const [k, v] of sent) { if (sent.size <= 1500 && kept <= 6e6) break; sent.delete(k); kept -= v.length; } } q.m.send(`pd/${topic}/${you}`, o); }).catch(noop); };
+  const beg = q => { begged = now(); say(q, 5, undefined, want); }, again = (q, n) => { if (n > out || now() - gave < 150) return; gave = now(); if (sent.size && n < sent.keys().next().value) return end(); for (const [k, o] of sent) if (k >= n) q.m.send(`pd/${topic}/${you}`, o); };
+  const open = q => { used = q; q.at = now(); clearTimeout(slow); clearInterval(knock); lines.forEach(x => { if (x !== q) x.m.shut(); }); L = makeLink({ send: d => say(q, typeof d === 'string' ? 2 : 3, typeof d === 'string' ? enc.encode(d) : new Uint8Array(d)), get bufferedAmount() { return q.m.waiting(); }, shut: () => { say(q, 4); over = true; stop(); tx.then(() => setTimeout(() => q.m.shut(), 200)); } }, big); L.relayed = true; link(L); };
   const hear = (q, d) => { if (d.length < 33 || d.length > CHUNK * 4) return; rx = rx.then(async () => {
-    let p; try { p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12), additionalData: aad(you) }, await key, d.subarray(12))); } catch { return; } if (over) return; const type = p[0], n = new DataView(p.buffer).getUint32(1);
+    let p; try { p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12), additionalData: aad(you) }, await key, d.subarray(12))); } catch { return; } if (over) return; const type = p[0], n = new DataView(p.buffer).getUint32(1); q.at = now();
     if (type === 0 && host) { if (!used) { say(q, 1); open(q); } else if (used === q && want === 1) say(q, 1); return; } if (type === 1 && !host) { if (!used) open(q); return; }
-    if (!L || used !== q || type < 2) return; if (n !== want) { if (n > want) end(); return; } want++; if (type === 4) return end(); L.take(type === 2 ? dec.decode(p.subarray(5)) : p.slice(5).buffer); }).catch(noop); };
-  let left = RELAYS.length; for (const u of RELAYS) { const q = mqtt(u, `pd/${topic}/${me}`, { up() { q.on = true; if (!host && !used) say(q, 0); }, msg: d => hear(q, d), down() { left--; if (used === q || !left) end(); } }); lines.push(q); }
-  if (!host) knock = setInterval(() => { if (!used) for (const q of lines) if (q.on) say(q, 0); }, 700); return { cancel() { over = true; clearTimeout(slow); clearInterval(knock); lines.forEach(q => q.shut()); } };
+    if (!L || used !== q || type < 2) return; if (type === 5) return again(q, n); if (n < want) return; early.set(n, p); if (early.size > 1500) return end(); if (n > want && now() - begged > 250) beg(q);
+    while (!over && (p = early.get(want))) { early.delete(want++); if (p[0] === 4) return end(); L.take(p[0] === 2 ? dec.decode(p.subarray(5)) : p.slice(5).buffer); } }).catch(noop); };
+  let left = RELAYS.length; const dial = (q, u) => { if (over) return; q.on = false; q.at = now(); const m = q.m = mqtt(u, `pd/${topic}/${me}`, { up() { if (q.m !== m) return; q.on = true; q.at = now(); if (used === q) beg(q); else if (!host && !used) say(q, 0); }, msg: d => { if (q.m === m) hear(q, d); }, down() { if (q.m !== m || over) return; if (used === q) { jot('relay line cut, dialling again'); setTimeout(() => { if (q.m === m) dial(q, u); }, 400); return; } left--; if (!left) end(); } }); };
+  const stop = every(() => { const q = used, t = now(); if (over || !q) return; if (t - q.at > (q.on ? 4500 : 9000)) { jot('relay silent, dialling again'); q.m.shut(); dial(q, q.u); } else if (early.size && q.on && t - begged > 300) beg(q); });      // both sides say something every two seconds. The server takes up to 3 s to let somebody in, so a new line gets more time
+  for (const u of RELAYS) { const q = { u, m: null, on: false, at: 0 }; lines.push(q); dial(q, u); }
+  if (!host) knock = setInterval(() => { if (!used) for (const q of lines) if (q.on) say(q, 0); }, 700); return { cancel: quiet };
 }
 
 /* ---------- the direct line ---------- */
-function rtc(signal, { link, fail, big }) {
+function rtc(signal, { link, fail, big, hurry, back }) {               // hurry: the direct line did not work a moment ago, so do not wait for it long. back: somebody coming back; no answer = call again soon
   const pair = newPair(), pc = new RTCPeerConnection({ iceServers: ICE }), Q = {}; let topic = '', key = null, spare = null, waits = 0, L = null, queue = [], over = false, down = 0;
   const end = () => { if (over) return; over = true; clearTimeout(slow); if (L) L.gone(); else fail?.('p2p'); try { pc.close(); } catch {} };
-  const detour = () => { if (L || over || spare) return; clearTimeout(slow); if (!key) { if (++waits > 28) return end(); slow = setTimeout(detour, 500); return; } if (!big) { spare = relay(topic, key, true, { link: l => { if (L || over) return l.close(); L = l; over = true; try { pc.close(); } catch {} link(l); }, fail: end, big }); return; } over = true; try { pc.close(); } catch {} spare = relay(topic, key, false, { link, fail, big }); };
-  let slow = setTimeout(detour, big ? DIRECT : DIRECT - 1500);
+  const detour = () => { if (L || over || spare) return; clearTimeout(slow); if (!key) { if (++waits > (hurry ? 20 : back ? 1 : 28)) return end(); slow = setTimeout(detour, hurry ? 200 : 500); return; } if (!big) { spare = relay(topic, key, true, { link: l => { if (L || over) return l.close(); L = l; over = true; try { pc.close(); } catch {} link(l); }, fail: end, big }); return; } over = true; try { pc.close(); } catch {} spare = relay(topic, key, false, { link, fail, big }); };
+  let slow = setTimeout(detour, hurry ? 900 : big ? DIRECT : DIRECT - 1500);
   const use = dc => { dc.binaryType = 'arraybuffer'; dc.onopen = () => { if (over || L) return; clearTimeout(slow); spare?.cancel(); L = makeLink({ send: d => dc.send(d), get bufferedAmount() { return dc.bufferedAmount; }, shut: () => { over = true; try { pc.close(); } catch {} } }, big); link(L); }; dc.onmessage = e => L?.take(e.data); dc.onclose = end; };
   pc.ondatachannel = e => { if (!L && e.channel.label === 'game') use(e.channel); else e.channel.close(); }; pc.onicecandidate = e => { if (e.candidate?.candidate) signal('CANDIDATE', { c: e.candidate.toJSON() }); };
-  pc.onconnectionstatechange = () => { const s = pc.connectionState; clearTimeout(down); if (s === 'failed') L ? end() : detour(); else if (s === 'disconnected') down = setTimeout(end, 7000); };
+  pc.onconnectionstatechange = () => { const s = pc.connectionState; clearTimeout(down); if (s === 'failed') L ? end() : detour(); else if (s === 'disconnected') down = setTimeout(end, 2500); };
   const flush = async () => { const q = queue; queue = null; for (const c of q || []) try { await pc.addIceCandidate(c); } catch {} }, desc = (s, type) => typeof s === 'string' && s.length < 20000 ? { type, sdp: s } : null;
-  Q.offer = async () => { use(pc.createDataChannel('game', { ordered: true })); topic = newToken(); const o = await pc.createOffer(), rk = (await pair).pub; await pc.setLocalDescription(o); signal('OFFER', { rk, rt: topic, sdp: o.sdp }); };
-  Q.answer = async p => { const d = desc(p.sdp, 'offer'); if (!d) return end(); try { if (okTopic(p.rt)) { topic = p.rt; key = pair.then(q => shared(q, p.rk)); key.catch(noop); } const rk = (await pair).pub; await pc.setRemoteDescription(d); await flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a); signal('ANSWER', { rk, sdp: a.sdp }); } catch { end(); } };
+  Q.offer = async () => { use(pc.createDataChannel('game', { ordered: true })); topic = newToken(); const o = await pc.createOffer(), rk = (await pair).pub; await pc.setLocalDescription(o); signal('OFFER', { rk, rt: topic, sdp: o.sdp, ...(hurry ? { hurry: 1 } : {}) }); };
+  Q.answer = async p => { const d = desc(p.sdp, 'offer'); if (!d) return end(); try { if (okTopic(p.rt)) { topic = p.rt; key = pair.then(q => shared(q, p.rk)); key.catch(noop); if (p.hurry && !L && !over) { clearTimeout(slow); slow = setTimeout(detour, 50); } } const rk = (await pair).pub; await pc.setRemoteDescription(d); await flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a); signal('ANSWER', { rk, sdp: a.sdp }); } catch { end(); } };
   Q.accept = async p => { const d = desc(p.sdp, 'answer'); if (d && !key) try { if (p.rk) { key = pair.then(q => shared(q, p.rk)); key.catch(noop); } await pc.setRemoteDescription(d); await flush(); } catch { end(); } };
   Q.ice = c => { if (!c || typeof c.candidate !== 'string' || c.candidate.length > 1000) return; const x = { candidate: c.candidate, sdpMid: c.sdpMid ?? null, sdpMLineIndex: c.sdpMLineIndex ?? null, usernameFragment: c.usernameFragment ?? undefined }; if (queue) { if (queue.length < 40) queue.push(x); } else pc.addIceCandidate(x).catch(noop); };
   Q.end = () => { spare?.cancel(); end(); }; Q.live = () => !!L; return Q;
@@ -120,15 +130,15 @@ const usual = (type, o, cid) => type === 'CANDIDATE' ? { candidate: o.c } : { sd
 const mailer = (key, b, cid) => { let line = Promise.resolve(); return dst => (type, o) => { line = line.then(async () => b().send(type, dst, { ...usual(type, o, cid), connectionId: cid, type: 'data', x: await key.seal(o) })).catch(noop); }; };
 function rtcHost(code, h) {
   const peers = new Map(), may = bucket(3, 14); let b = null, shut = false, line = Promise.resolve();
-  secrets(code).then(key => { if (shut) return; b = broker(key.id, { ready: h.ready, fail: h.fail, msg(type, src, p) {
+  secrets(code).then(key => { if (shut) return; b = broker(key.id, { stay: true, ready: h.ready, fail: h.fail, msg(type, src, p) {
     if (!src || typeof p.connectionId !== 'string' || p.connectionId.length > 60 || type === 'OFFER' && !may()) return; const k = src + '/' + p.connectionId;
     line = line.then(async () => { const o = await key.unseal(p.x); if (!o) return; const Q = peers.get(k);
       if (type === 'OFFER' && !Q) { if (peers.size >= 16) return; const R = rtc(mailer(key, () => b, p.connectionId)(src), { big: false, link: l => { h.link(l); const f = l.onclose; l.onclose = () => { peers.delete(k); f?.(); }; }, fail: () => peers.delete(k) }); peers.set(k, R); R.answer(o); setTimeout(() => { if (!R.live()) { peers.delete(k); R.end(); } }, 21000); } else if (type === 'CANDIDATE') Q?.ice(o.c); });
-  } }); }).catch(() => h.fail('broker')); return { close() { shut = true; b?.close(); } };
+  } }); }).catch(() => h.fail('broker')); return { close() { shut = true; b?.close(); }, check() { b?.probe(); } };
 }
 function rtcJoin(code, h) {
   const cid = 'dc_' + newToken().slice(0, 12); let Q = null, b = null, done = false, line = Promise.resolve(); const fail = w => { if (done) return; done = true; b?.close(); Q?.end(); h.fail(w); };
-  secrets(code).then(key => { if (done) return; b = broker(PRE + 'p-' + newToken().slice(0, 16), { fail, ready() { if (Q || done) return; Q = rtc(mailer(key, () => b, cid)(key.id), { big: true, fail, link: l => { done = true; setTimeout(() => b.close(), 3000); h.link(l); } }); Q.offer().catch(() => fail('p2p')); },
+  secrets(code).then(key => { if (done) return; b = broker(PRE + 'p-' + newToken().slice(0, 16), { fail, ready() { if (Q || done) return; Q = rtc(mailer(key, () => b, cid)(key.id), { big: true, hurry: h.hurry, back: h.back, fail, link: l => { done = true; setTimeout(() => b.close(), 3000); h.link(l); } }); Q.offer().catch(() => fail('p2p')); },
     msg(type, src, p) { if (type === 'EXPIRE' && !Q?.live()) return fail('nocode'); if (src !== key.id || p.connectionId !== cid) return; line = line.then(async () => { const o = await key.unseal(p.x); if (!o) return; if (type === 'ANSWER') Q?.accept(o); else if (type === 'CANDIDATE') Q?.ice(o.c); }); } }); }).catch(() => fail('broker'));
   return { cancel() { done = true; b?.close(); Q?.end(); } };
 }
@@ -259,14 +269,15 @@ function greet(l) {
   l.onclose = () => { clearTimeout(wait); if (l.guest) part(l.guest); };
   l.onbin = b => { if (l.steps()) { if (l.guest?.in && b[0] === 2) body(l.guest, b); } else { l.close(); if (l.guest) part(l.guest); } };                // steps build on each other: too many is a reason to hang up, never to skip one
   l.onmsg = m => {
-    if (!l.may()) { if (++l.bad > 900) { l.close(); if (l.guest) part(l.guest); } return; } if (l.guest) return heard(l.guest, m); if (m.t !== 'hi') return; if (m.v !== VERSION()) return no('version'); const tok = typeof m.tok === 'string' && /^[a-z0-9]{12,30}$/.test(m.tok) ? m.tok : null; if (!tok || banned.has(tok)) return no('version');
+    if (!l.may()) { if (++l.bad > 900) { l.close(); if (l.guest) part(l.guest); } return; } if (l.guest) return heard(l.guest, m); if (m.t !== 'hi') return; if (m.v !== VERSION()) { jot('turned away: another version'); return no('version'); } const tok = typeof m.tok === 'string' && /^[a-z0-9]{12,30}$/.test(m.tok) ? m.tok : null; if (!tok || banned.has(tok)) return no('version');
     const old = [...guests.values()].find(g => g.tok === tok); if (old) { old.link.send({ t: 'no', why: 'dup' }); old.link.close(); part(old); } const free = Array.from({ length: SEATS - 1 }, (_, i) => i + 1).filter(s => !guests.has(s)); if (!free.length) return no('full'); const was = roster()[tok]?.slot, slot = free.includes(was) ? was : free.find(s => !Object.values(roster()).some(r => r.slot === s)) || free[0];
-    const g = l.guest = { link: l, tok, slot, id: 'p' + slot, p: null, in: false, full: false, ints: new Int32Array(11), tp: 0, asks: bucket(60, 120), rates: {}, ping: 0, seen: now() }; guests.set(slot, g); clearTimeout(wait);
+    const g = l.guest = { link: l, tok, slot, id: 'p' + slot, p: null, in: false, full: false, ints: new Int32Array(11), tp: 0, asks: bucket(60, 120), rates: {}, ping: 0, seen: now() }; guests.set(slot, g); clearTimeout(wait); jot(`friend ${slot} here, ${l.relayed ? 'relay' : 'direct'}`);
     S.cast[slot] = okWho(m.who) ? m.who : null; l.send({ t: 'hi', slot, seed: G.seed, time: G.time, g: globals(), at: at(G.me.pos) }); told(); paint();
   };
 }
 const at = p => [r2(p.x + G.origin.x), r2(p.y), r2(p.z + G.origin.z)];
-const note = g => { if (g.p) roster()[g.tok] = { slot: g.slot, at: at(g.p.pos), hp: Math.round(g.p.hp), dead: g.p.dead ? 1 : 0, needs: copy(g.p.needs) }; };
+const sat = new Map();                                                // who sat where a moment ago: after a cut line they come back to the same seat
+const note = g => { if (g.p?.seat) sat.set(g.tok, { to: g.p.seat.to, i: g.p.seat.i, t: now() }); else if (g.p) sat.delete(g.tok); if (g.p) roster()[g.tok] = { slot: g.slot, at: at(g.p.pos), hp: Math.round(g.p.hp), dead: g.p.dead ? 1 : 0, needs: copy(g.p.needs) }; };
 // which of the characters somebody plays: everyone tells the host, the host tells everyone
 const told = () => { for (const g of guests.values()) g.link.send({ t: 'cast', c: S.cast }); };
 G.whoOf = p => { const s = p.slot ?? slotOf(p), w = p === G.me ? G.who : S.cast[s]; return okWho(w) ? w : (s * 2 + 6) % CAST.length; };
@@ -282,11 +293,12 @@ function enter(g) {
   if (old) { if (N(old.hp) && old.hp > 0) p.hp = clamp(old.hp, 1, 100); if (plain(old.needs)) for (const k in p.needs) if (N(old.needs[k])) p.needs[k] = clamp(old.needs[k], 0, 100); }
   const lies = G.death?.body(p); if (lies && !old?.dead) remove(lies); else if (lies) { p.dead = true; p.hp = 0; p.col.setEnabled(false); p.pos.copy(lies.p); eyes(p); g.away = true; p.put.copy(p.pos); g.link.send({ t: 'tp', n: ++g.tp, at: at(p.pos) }); emit('join', p); return paint(); }      // still waiting for a friend with a needle
   const h = G.me, car = h.seat && get(h.seat.to), back = old && vec(old.at) ? V(old.at[0] - G.origin.x, old.at[1], old.at[2] - G.origin.z) : null, seat = car ? car.def.seats(car).findIndex((s, i) => i && !P.seated(car, i)) : -1;
-  if (seat > 0 && speed(car) > 2) { p.pos.copy(h.pos); P.sit(p, car, seat); } else { if (back && back.distanceTo(h.pos) < 300) p.pos.copy(back); else { const a = (car ? 1.1 : .9) * g.slot + 1; p.pos.set(h.pos.x + Math.sin(a) * (car ? 2.6 : 1.3), h.pos.y + .3, h.pos.z + Math.cos(a) * (car ? 2.6 : 1.3)); } p.pos.y = Math.max(p.pos.y, G.height(p.pos.x + G.origin.x, p.pos.z + G.origin.z) + .95); }
+  const was = sat.get(g.tok), same = was && now() - was.t < 120000 && get(was.to); sat.delete(g.tok);
+  if (same && same.def.seats?.(same)[was.i] && !P.seated(same, was.i) && same.p.distanceTo(h.pos) < 300) { p.pos.copy(same.p); P.sit(p, same, was.i); } else if (seat > 0 && speed(car) > 2) { p.pos.copy(h.pos); P.sit(p, car, seat); } else { if (back && back.distanceTo(h.pos) < 300) p.pos.copy(back); else { const a = (car ? 1.1 : .9) * g.slot + 1; p.pos.set(h.pos.x + Math.sin(a) * (car ? 2.6 : 1.3), h.pos.y + .3, h.pos.z + Math.cos(a) * (car ? 2.6 : 1.3)); } p.pos.y = Math.max(p.pos.y, G.height(p.pos.x + G.origin.x, p.pos.z + G.origin.z) + .95); }
   eyes(p); push(g); emit('join', p); paint();
 }
 const push = g => { const p = g.p; g.p.put.copy(p.pos); g.p.trail = null; g.link.send({ t: 'tp', n: ++g.tp, at: at(p.pos) }); };        // the host moved this player: they have to agree before their steps count again
-function part(g) { if (guests.get(g.slot) !== g) return; guests.delete(g.slot); S.cast[g.slot] = null; told(); if (g.p) { note(g); const all = Object.keys(roster()); if (all.length > 12) delete roster()[all[0]]; dismiss(g.p); } g.in = false; if (alone()) { ev = []; gone.length = 0; moved.clear(); } paint(); }
+function part(g) { if (guests.get(g.slot) !== g) return; jot(`friend ${g.slot} gone, last heard ${Math.round(now() - g.link.heard)} ms ago`); net?.check?.(); guests.delete(g.slot); S.cast[g.slot] = null; told(); if (g.p) { note(g); const all = Object.keys(roster()); if (all.length > 12) delete roster()[all[0]]; dismiss(g.p); } g.in = false; if (alone()) { ev = []; gone.length = 0; moved.clear(); } paint(); }
 S.kick = slot => { const g = guests.get(slot); if (g) { banned.add(g.tok); g.link.send({ t: 'no', why: 'kicked' }); g.link.close(); part(g); } };
 
 // 11 numbers: x y z yaw pitch lean duck flags on keys teleport
@@ -401,8 +413,8 @@ function clock(t) {                                                   // G.time 
 }
 const gripKey = p => p.grip.dist.toFixed(2) + p.grip.q.toArray().map(v => v.toFixed(2));
 function hear(m) {
-  const L = me.link; if (m.t === 'p') return void L.send({ t: 'q', n: m.n }); if (m.t === 'q') { if (N(m.n)) { const r = now() - m.n; if (r >= 0 && r < 20000) S.ping = S.ping ? S.ping * .6 + r * .4 : r; } return; } if (m.t === 'bye') return quit('host'); if (m.t === 'pings') { if (Array.isArray(m.c)) { for (let i = 0; i < SEATS; i++) S.pings[i] = N(m.c[i]) ? clamp(m.c[i], 0, 20000) : 0; showPings(); } return; } if (m.t === 'cast') { if (Array.isArray(m.c)) { for (let i = 0; i < SEATS; i++) S.cast[i] = okWho(m.c[i]) ? m.c[i] : null; paint(); } return; } if (m.t === 'no') return quit(['version', 'full', 'dup', 'kicked'].includes(m.why) ? m.why : 'host');
-  if (m.t === 'hi') { if (!(m.slot > 0 && m.slot < SEATS) || !N(m.seed) || !N(m.time) || !plain(m.g) || !vec(m.at)) return quit('version'); if (me.booted) { if (m.seed !== G.seed || m.slot !== S.slot || G.death?.over) return location.reload(); L.send({ t: 'ready' }); } me.up = true; me.lostAt = 0; me.tries = 0; S.note = ''; me.hi?.(m); me.hi = null; paint(); return; } if (!me.booted) return;
+  const L = me.link; if (m.t === 'p') return void L.send({ t: 'q', n: m.n }); if (m.t === 'q') { if (N(m.n)) { const r = now() - m.n; if (r >= 0 && r < 20000) S.ping = S.ping ? S.ping * .6 + r * .4 : r; } return; } if (m.t === 'bye') return quit('host'); if (m.t === 'drop') { me.shut = true; return; } if (m.t === 'pings') { if (Array.isArray(m.c)) { for (let i = 0; i < SEATS; i++) S.pings[i] = N(m.c[i]) ? clamp(m.c[i], 0, 20000) : 0; showPings(); } return; } if (m.t === 'cast') { if (Array.isArray(m.c)) { for (let i = 0; i < SEATS; i++) S.cast[i] = okWho(m.c[i]) ? m.c[i] : null; paint(); } return; } if (m.t === 'no') return quit(['version', 'full', 'dup', 'kicked'].includes(m.why) ? m.why : 'host');
+  if (m.t === 'hi') { if (!(m.slot > 0 && m.slot < SEATS) || !N(m.seed) || !N(m.time) || !plain(m.g) || !vec(m.at)) return quit('version'); if (me.booted) { if (m.seed !== G.seed || m.slot !== S.slot || G.death?.over) return location.reload(); L.send({ t: 'ready' }); } me.up = true; me.lostAt = 0; me.tries = 0; me.shut = false; S.note = ''; me.hi?.(m); me.hi = null; paint(); return; } if (!me.booted) return;
   said = true; try {
     if (m.t === 'full') { slideTo(m.g?.o); me.n = m.n; me.lost = false; moving.clear(); for (const p of [...G.players.values()]) { if (p.held) P.drop(p); if (p.seat && !m.s.some(r => r[0] === p.seat.to)) P.stand(p); } born(m.s, true); for (const b of base) b.fill(0); for (const r of m.pl) if (Number.isInteger(r[0]) && r[0] >= 0 && r[0] < SEATS && okInts(r, 1, PN)) { base[r[0]].set(r.slice(1)); crew(r[0], base[r[0]]); } G.time = m.T * STEP - me.delay; me.err = 0; world([0, m.g]); me.full = true; S.stats.full = (S.stats.full || 0) + 1; document.body.classList.remove('joining'); paint(); }
     else if (m.t === 'tp') { if (vec(m.at) && Number.isInteger(m.n)) { me.tp = m.n; G.me.pos.set(m.at[0] - G.origin.x, m.at[1], m.at[2] - G.origin.z); G.me.vel.set(0, 0, 0); G.me.body.setTranslation(G.me.pos, false); } }
@@ -442,12 +454,13 @@ on('ask', a => { if (G.host || !me?.link?.open || !me.full) return; tell(); cons
 function connect(code) {                                              // resolves with the host's greeting, or null
   return new Promise(done => {
     me = { code, link: null, up: false, booted: false, full: false, n: 0, tp: 0, delay: .1, jit: 0, err: null, glob: {}, grip: '', hand: null, tries: 0, lostAt: 0, hi: done }; S.code = code; S.online = true; let tok = null; try { tok = localStorage.getItem('pepi-token'); } catch {} if (bus()) tok = session.get('pepi-token'); if (!/^[a-z0-9]{12,30}$/.test(tok || '')) { tok = newToken(); try { bus() ? session.set('pepi-token', tok) : localStorage.setItem('pepi-token', tok); } catch {} }
-    const again = why => { if (me.over) return; if (!me.booted) { me.over = true; S.note = why; S.online = false; done(null); return; } if (!me.lostAt) { me.lostAt = now(); fail('retry'); } if (now() - me.lostAt > 28000 || why === 'version' || why === 'nocode' && ++me.tries > 6) return quit('host'); setTimeout(call, why === 'nocode' ? 2500 : 700); };
-    const call = () => { if (me.over) return; me.dial = (bus() ? busJoin : rtcJoin)(code, { fail: again, link(l) { if (me.over) return l.close(); me.link = S.link = l; S.relayed = !!l.relayed; mine.fill(0); me.full = false; me.n = 0; l.onclose = () => { if (me.link === l) { me.link = null; me.up = false; again('drop'); } }; l.onmsg = hear; l.onbin = b => { if (b[0] !== 1 || !me.full) return; said = true; try { snap(b); } catch (x) { if (x) console.error('[snap]', x); if (++me.bad > 40) quit('version'); } finally { said = false; } if (me.lost) { me.lost = false; me.full = false; l.send({ t: 'ready' }); } }; me.bad = 0; l.send({ t: 'hi', v: VERSION(), tok, who: G.who }); } }); }; call();
+    // the host's page was closed (shut): a reload is quick, do not wait long. Otherwise their network may need a while
+    const again = why => { if (me.over) return; if (!me.booted) { me.over = true; S.note = why; S.online = false; done(null); return; } jot('no line: ' + why); if (!me.lostAt) { me.lostAt = now(); fail('retry'); } if (now() - me.lostAt > (me.shut ? 28000 : 90000) || why === 'version' || why === 'nocode' && ++me.tries > (me.shut ? 6 : 30)) return quit('host'); setTimeout(call, why === 'nocode' ? 2500 : 700); };
+    const call = () => { if (me.over) return; me.dial = (bus() ? busJoin : rtcJoin)(code, { hurry: me.booted && S.relayed, back: me.booted, fail: again, link(l) { if (me.over) return l.close(); jot('line to the host, ' + (l.relayed ? 'relay' : 'direct')); me.link = S.link = l; S.relayed = !!l.relayed; mine.fill(0); me.full = false; me.n = 0; l.onclose = () => { if (me.link === l) { me.link = null; me.up = false; again('drop'); } }; l.onmsg = hear; l.onbin = b => { if (b[0] !== 1 || !me.full) return; said = true; try { snap(b); } catch (x) { if (x) console.error('[snap]', x); if (++me.bad > 40) quit('version'); } finally { said = false; } if (me.lost) { me.lost = false; me.full = false; l.send({ t: 'ready' }); } }; me.bad = 0; l.send({ t: 'hi', v: VERSION(), tok, who: G.who }); } }); }; call();
   });
 }
-function quit(why) { if (!me || me.over) return; me.over = true; S.note = why; me.link?.send({ t: 'bye' }); me.link?.close(); me.dial?.cancel?.(); if (!me.booted) { S.online = false; me.hi?.(null); me.hi = null; return; } paint(); setTimeout(() => { history.replaceState(null, '', location.pathname + location.search); location.reload(); }, why === 'leave' ? 0 : 2600); }
-S.open = openRoom; S.close = closeRoom; S.leave = () => { if (G.host) closeRoom(); else quit('leave'); }; S.guests = guests; S.join = code => { code = cleanCode(code); if (code.length === 5) { location.hash = code; location.reload(); } };
+function quit(why) { if (!me || me.over) return; me.over = true; jot('gave up: ' + why); S.note = why; me.link?.send({ t: 'bye' }); me.link?.close(); me.dial?.cancel?.(); if (!me.booted) { S.online = false; me.hi?.(null); me.hi = null; return; } paint(); setTimeout(() => { history.replaceState(null, '', location.pathname + location.search); location.reload(); }, why === 'leave' ? 0 : 2600); }
+S.diary = diary; S.open = openRoom; S.close = closeRoom; S.leave = () => { if (G.host) closeRoom(); else quit('leave'); }; S.guests = guests; S.join = code => { code = cleanCode(code); if (code.length === 5) { location.hash = code; location.reload(); } };
 S.link2 = () => location.href.split('#')[0] + '#' + S.code; __TEST__ && (S.test = { me: () => me, moving, VERSION, diff, patch, copy });
 
 /* ================= steps ================= */
@@ -471,8 +484,9 @@ let pinged = 0, spare = 0, spareAt = 0;
 every(() => {
   const t = now(); if (!S.online) return; if (G.paused && live()) G.paused = false;
   if (document.hidden && live()) { spare = Math.min(.25, spare + (t - spareAt) / 1000); while (spare >= STEP) { tick(); spare -= STEP; for (const e of G.ents.values()) if (e.def.seats && !e.mount) { e.mesh.position.copy(e.p); e.mesh.quaternion.copy(e.q); } } if (G.host && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE); } else spare = 0; spareAt = t;            // friends keep driving while this tab is in the background
-  if (t - pinged < 2000) return; pinged = t; if (G.host) { for (const g of [...guests.values()]) if (t - g.link.heard > 9000) { g.link.close(); part(g); } else g.link.send({ t: 'p', n: t }); const c = Array.from({ length: SEATS }, (_, i) => S.pingOf(i) || 0); for (const g of guests.values()) if (g.in) g.link.send({ t: 'pings', c }); showPings(); } else if (me?.link) { if (t - me.link.heard > 8000 && me.booted) { const l = me.link; l.close(); l.onclose?.(); } else me.link.send({ t: 'p', n: t }); }
+  if (t - pinged < 2000) return; pinged = t; if (G.host) { for (const g of [...guests.values()]) if (t - g.link.heard > (g.link.relayed ? 19000 : 9000)) { g.link.close(); part(g); } else g.link.send({ t: 'p', n: t }); const c = Array.from({ length: SEATS }, (_, i) => S.pingOf(i) || 0); for (const g of guests.values()) if (g.in) g.link.send({ t: 'pings', c }); showPings(); } else if (me?.link) { if (t - me.link.heard > (me.link.relayed ? 18000 : 8000) && me.booted) { const l = me.link; l.close(); l.onclose?.(); } else me.link.send({ t: 'p', n: t }); }
 });
+addEventListener('online', () => net?.check?.());
 addEventListener('pagehide', () => { if (G.host) for (const g of guests.values()) g.link.send({ t: 'drop' }); else me?.link?.send({ t: 'bye' }); });
 
 /* ================= seeing the others ================= */

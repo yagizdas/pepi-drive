@@ -65,3 +65,5 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 - **Glass**: a see-through material with `side: DoubleSide` needs `forceSinglePass: true`, or three.js sets it up again for every pane in every picture.
 
 **2026-12-26**: the supply train: see train.md.
+
+**2026-12-27**: connections that come back by themselves, connection notes in developer mode, `node test/net/cut.mjs <how>`: see net.md.

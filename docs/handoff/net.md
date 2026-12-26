@@ -1,0 +1,8 @@
+# Connections (2026-12-27)
+The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known which of these it was that evening; all were reproduced with `node test/net/cut.mjs <how>`.
+
+- **The host's meeting socket could be dead without anybody knowing** (network changed, laptop slept): the room kept showing its code, nobody could come back. Now the host writes to itself through the public broker every 12 s and whenever a friend is lost (`probe`, `echo`); no answer in 5 s = dial again with the same token.
+- **The relay (MQTT, for whoever cannot be reached directly) hung up at the first lost packet.** Now both sides keep what they sent (`sent`), hold what came too early (`early`) and ask again (kind 5). A line that is cut or silent for 4.5 s is dialled again and goes on where it was. broker.hivemq.com takes 2 to 3 s for about one connection in five, so a new line gets 9 s. test.mosquitto.org (3 to 10 s) and broker.emqx.io (lost three quarters of the packets) are no use as a second relay.
+- **Coming back**: 90 s of trying instead of 28 (28 still if the host's page was closed: message `drop`), an unanswered call is repeated after 6 s, somebody who was on the relay does not wait for the direct line again (`hurry`). They get the seat back they had (`sat`), the wheel too.
+- **Diary**: `G.net.diary`, developer mode "Copy connection notes": when each line came, went and why. No codes, no addresses. Ask for it first when somebody reports trouble.
+- `PROTO` stays 8: an old page still meets a new one if both know the same things, only without asking again on the relay.
