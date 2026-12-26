@@ -402,20 +402,15 @@ From Freesound, cut out of the previews, slowed down and laid over each other. E
 | Clip | Title | Uploaded by | Licence | Heard as |
 |---|---|---|---|---|
 | [100403](https://freesound.org/s/100403/) | EnginesTurbinesOne.wav | pushkin | CC0 1.0 | machine_hum |
-| [222037](https://freesound.org/s/222037/) | MarinePileDriver_sel.wav | Sailor55 | CC0 1.0 | machine_ram |
 | [396531](https://freesound.org/s/396531/) | Baltic Shipyard1.wav | FullMetalJedi | CC0 1.0 | machine_groan |
-| [477129](https://freesound.org/s/477129/) | anchor raising | mycompasstv | CC0 1.0 | machine_chain |
-| [478118](https://freesound.org/s/478118/) | Industrial-compressor.wav | Astounded | CC0 1.0 | machine_works |
 | [496836](https://freesound.org/s/496836/) | Metallic Groan | hinchinbrook | CC0 1.0 | machine_groan |
 | [504865](https://freesound.org/s/504865/) | air_brakes_loud_fade_out.wav | rabbydaw | CC0 1.0 | machine_steam |
-| [814881](https://freesound.org/s/814881/) | Closing large metal door-003 | AudioPapkin | CC0 1.0 | machine_ram |
 | [870510](https://freesound.org/s/870510/) | Factory Ambience, Rumble, Machines | CHallSmith | CC0 1.0 | machine_hum |
 | [878048](https://freesound.org/s/878048/) | Long Metal creaking | AyaDrevis | CC0 1.0 | machine_groan |
 
 ## Surface pictures (src/tex)
 Cut down and adjusted from CC0 materials by ambientCG (ambientcg.com): Ground031, Ground097, Ground105, Asphalt031, Concrete034, Fabric061, Wood057, Metal021, Metal022, PaintedMetal012, Rust009.
 
-The skin of the last machine (`peel`, `burnt`, `corru`) is made from CC0 materials by Poly Haven (polyhaven.com): rusty_metal_04, rusty_metal_05, worn_corrugated_iron.
 
 ## Casino sounds
 `chips_lay`, `chips_win` and `ball_drop` are cut from "Casino Audio" by Kenney (kenney.nl), CC0 1.0.
