@@ -56,12 +56,36 @@ function haul(p) {
 }
 
 /* ---------- walking ---------- */
+function loosen(p) {                                                   // something came to be where they are (a ramp, a load): out to the nearest free spot. With room around them they are not stuck
+  const cap = new G.R.Capsule(HALF - .03, RAD - .03), free = () => !G.phys.intersectionWithShape(v, { x: 0, y: 0, z: 0, w: 1 }, cap, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR), p.col); v.copy(p.pos); if (free()) return;
+  for (let r = .15; r < 3.2; r += .15) for (const y of [0, r * .5, r]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; v.set(p.pos.x + Math.sin(a) * r, p.pos.y + y, p.pos.z + Math.cos(a) * r); if (v.y > G.height(v.x + G.origin.x, v.z + G.origin.z) + HALF + RAD - .1 && free()) { p.pos.copy(v); p.vel.set(0, 0, 0); return true; } }
+}
+// One step across something that is moved itself (a train, on a guest's screen every car), reckoned as if it stood still: along walls, up steps, down onto the floor. The controller below only now and then carries along what walks on such a thing
+const level = { x: 0, y: 0, z: 0, w: 1 }, at = V(), go = V(), nn = V(); let slim = null, foot = null;
+function glide(p, x, z) {
+  slim ||= new G.R.Capsule(HALF, RAD - .01); foot ||= new G.R.Capsule(HALF + .04, RAD - .05); const hits = layers(0xffff, LAYER.GROUND | LAYER.CAR), cast = (d, gap, far, shape = slim) => G.phys.castShape(at, level, d, shape, gap, far, false, undefined, hits, p.col), wish = x * x + z * z;
+  const hop = h => {
+    at.copy(p.pos); const top = cast(up, .01, h); at.y += top ? Math.max(0, top.time_of_impact) : h; const y0 = at.y; go.set(x, 0, z);
+    for (let n = 0; n < 4 && go.lengthSq() > 1e-9; n++) { const c = cast(go, .012, 1); if (!c) { at.add(go); break; } const t = Math.max(0, c.time_of_impact); at.addScaledVector(go, t); go.multiplyScalar(1 - t); nn.copy(c.normal1); if (nn.y < .55) nn.setY(0); if (nn.lengthSq() < 1e-6) break; nn.normalize(); const into = go.dot(nn); if (into < 0) go.addScaledVector(nn, .0005 - into); }
+    const f = cast({ x: 0, y: -1, z: 0 }, .02, at.y - p.pos.y + .35, foot), on = !!f && f.normal1.y > .4; at.y = on ? at.y - Math.max(0, f.time_of_impact) : at.y - y0 + p.pos.y; return { x: at.x - p.pos.x, y: at.y - p.pos.y, z: at.z - p.pos.z, on, got: wish > 1e-9 ? ((at.x - p.pos.x) * x + (at.z - p.pos.z) * z) / wish : 1 };
+  };
+  const low = hop(.05); if (low.got > .6) return low; const high = hop(.42); return high.on && high.got > low.got + .2 ? high : low;
+}
 function walk(p, i) {
   if (G.climb?.(p, i)) return;                                         // on a ladder of the big machine: mods/colossus.js moves you
   const run = i.run && !i.crouch && p.needs.rest > 3, sp = (i.crouch ? 1.6 : run ? 6.2 : 3.6) / (1 + (p.held ? (get(p.held)?.def.mass || 0) / 70 : 0) + (p.tug ? .35 : 0) + (p.load ? .3 : 0)), s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = Math.hypot(i.f, i.s) || 1, tx = (s * i.f - c * i.s) / n * sp, tz = (c * i.f + s * i.s) / n * sp; let gx = 0, gz = 0;
   const under = p.grounded && ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR), deck = under?.e?.def.deck, car = !deck && under?.e?.body; if (under) p.deck = deck ? under.e : null; else if (p.grounded) p.deck = null; if (car) { const u = car.velocityAtPoint(under.p); gx = u.x; gz = u.z; p.pos.y += Math.max(0, u.y) * STEP; }   // riding on a roof
   const k = p.grounded ? 14 : 2.2; p.vel.x = damp(p.vel.x, tx + gx, k, STEP); p.vel.z = damp(p.vel.z, tz + gz, k, STEP); p.vel.y -= 16 * STEP; if (p.grounded && p.vel.y < 0) p.vel.y = -1; if (p.grounded && i.jump) { p.vel.y = 5.6; p.grounded = false; }
-  kcc.computeColliderMovement(p.col, { x: p.vel.x * STEP, y: p.vel.y * STEP, z: p.vel.z * STEP }, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR)); const m = kcc.computedMovement(), was = p.grounded, fall = p.vel.y; p.grounded = kcc.computedGrounded();
+  const rail = car && p.grounded && car.isKinematic(), was = p.grounded, fall = p.vel.y; let m;
+  if (rail) { m = glide(p, (p.vel.x - gx) * STEP, (p.vel.z - gz) * STEP); m.x += gx * STEP; m.z += gz * STEP; p.grounded = m.on; if (m.got > .1) p.jam = 0; else if ((p.jam = (p.jam || 0) + 1) > 15) { p.jam = 0; if (loosen(p)) return p.body.setNextKinematicTranslation(p.pos); } }
+  else {
+    const wx = p.vel.x * STEP, wz = p.vel.z * STEP, wish = wx * wx + wz * wz, hits = layers(0xffff, LAYER.GROUND | LAYER.CAR), move = y => { kcc.computeColliderMovement(p.col, { x: wx, y, z: wz }, undefined, hits); const r = kcc.computedMovement(); p.grounded = kcc.computedGrounded(); return { x: r.x, y: r.y, z: r.z }; }; m = move(fall * STEP);
+    // pressed down onto a perfectly flat floor the controller now and then runs in circles and answers "not a step": then the same step again without the pressing. A wall stays a wall, that gives nothing either
+    if (was && fall <= 0 && wish > 1e-6) { const got = () => (m.x * wx + m.z * wz) / wish; for (const y of [0, .003]) if (got() < .5) { const old = m, g = got(), stood = p.grounded; m = move(y); if (got() < g + .05) { m = old; p.grounded = stood; } } }
+  }
+  if (rail && !i.f && !i.s && p.grounded && Math.hypot(p.vel.x - gx, p.vel.z - gz) < .3) { const t = car.translation(), o = car.rotation(); q.set(o.x, o.y, o.z, o.w); if (p.stand?.e !== under.e) p.stand = { e: under.e, l: p.pos.clone().sub(t).applyQuaternion(q.clone().invert()) }; else { w.copy(p.stand.l).applyQuaternion(q).add(t); m.x = w.x + gx * STEP - p.pos.x; m.z = w.z + gz * STEP - p.pos.z; } } else p.stand = null;      // whoever stands still on it keeps their place on it
+  // held up in the air by something is not falling: else the speed of a fall that never happened kills whoever comes loose
+  if (!p.grounded && fall < -1 && m.y > fall * STEP * .6) { if ((p.hung = (p.hung || 0) + 1) > 3) p.vel.y = Math.min(-1, m.y / STEP); if (p.hung > 12 && Math.hypot(m.x, m.y, m.z) < 1e-4) { p.hung = 4; loosen(p); } } else p.hung = 0;
   p.pos.x += m.x; p.pos.y += m.y; p.pos.z += m.z; const gy = G.height(p.pos.x + G.origin.x, p.pos.z + G.origin.z) + HALF + RAD; if (p.pos.y < gy - .6) { p.pos.y = gy; p.vel.y = 0; p.grounded = true; }
   if (p.grounded && !was && fall < -9 && !p.deck && !ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR)?.e?.def.deck) emit('hurt', p, (-fall - 9) * 7, 'fall'); if (p.grounded && Math.hypot(tx, tz) > .5) { p.stride = (p.stride || 0) + Math.hypot(p.vel.x - gx, p.vel.z - gz) * STEP; if (p.stride > (run ? 2.1 : 1.5)) { p.stride = 0; emit('step', p, run); } }
   p.body.setNextKinematicTranslation(p.pos);

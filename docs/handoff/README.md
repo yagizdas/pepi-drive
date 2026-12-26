@@ -63,3 +63,5 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 - **New surfaces are prepared first** (`src/mods/ready.js`). A kind of material that was never drawn costs 10 to 70 ms. Whatever is added to `G.scene` stays out of the picture (`layers.mask = 0`) until the graphics chip is ready for it. Hanging something with a new material under a thing that is already in the scene: call `G.newcomer(object)`.
 - **Big things are built over many steps**: depots (`building` in cargo.js, `depotAhead` in robots.js), houses (`walls`, `furnish`, `stock` in places.js), cars (`G.buildCar`), the goods on a shop wall (`fill` of `vend`), the metal of a car before its first dent (`cutting` in carwreck.js). All are generators; close by, on saving and in tests they run through at once. A half-built depot is not in `G.depots` yet.
 - **Glass**: a see-through material with `side: DoubleSide` needs `forceSinglePass: true`, or three.js sets it up again for every pane in every picture.
+
+**2026-12-26**: the supply train: see train.md.

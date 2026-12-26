@@ -68,7 +68,7 @@ function bendOf(c) {                                                   // one po
   bends.set(c, b); return b;
 }
 G.roadX = z => { const b = bendOf(floor(z / BEND)); return calm(z) * (spline(z, 900, 1) * 210 + spline(z, 260, 2) * 34 + spline(z, 110, 3) * 5) + (b ? b.H * (ease((z - b.z0) / b.L) - ease((z - b.z1) / b.L)) : 0); };
-G.roadW = HALF * 2;
+G.roadW = HALF * 2; G.earth = z => { const m = mixAt(z); return '#' + B[m.a].c1.clone().lerp(B[m.b].c1, m.k).getHexString(); };      // the colour of the ground there
 const slopeX = z => G.roadX(z + .5) - G.roadX(z - .5);
 function feat(z) {                                                     // one possible surprise per 512 m
   const c = floor(z / CELL); let f = feats.get(c); if (f !== undefined) return f; const r = rng(seedOf(c, 21)), q = r(), zc = c * CELL + 130 + r() * 252; f = null;
@@ -156,7 +156,7 @@ function syncFlats() {
   for (const i of hit) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
 }
 const flatsOk = () => { if (G.flat !== flatRef || G.flat.length !== flatN || G.flat[flatN - 1] !== flatLast) syncFlats(); };
-const taken = (x, z, pad = 0) => inFlat(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
+const taken = (x, z, pad = 0) => inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
 const inFlat = (x, z, pad = 0) => { for (const f of flats.get(floor(z / CH)) || []) if (hypot(x - f.x, z - f.z) < f.r + pad) return f; return null; };
 
 const gapOf = (z, d, f) => { if (f?.t !== 'bridge') return 0; const q = f.hw - insetOf(f) - abs(z - f.z), w = lerp(.68, 9, sm(4.2, 15, d)); return q <= 0 ? 0 : f.D * clamp(q / w) * (1 - sm(38, 96, d)); };
@@ -324,7 +324,7 @@ define('kmpost', { mass: 34, scenery: true, tags: ['junk'], state: { km: 0 }, ho
 define('cableweed', { mass: 1.4, scenery: true, tags: ['junk', 'round'], drag: .25, spin: .25, round: { r: .46, w: .7, grip: .35, bounce: .7, lumps: .6, hp: 3 }, state: {}, model: () => { const g = cache('weed', () => { const k = kit(), r = rng(4); for (let j = 0; j < 9; j++) { const p = [], a = r() * TAU, b = r() * PI; for (let i = 0; i < 8; i++) { const t = i / 7 * TAU * .9; const v = V(cos(t), sin(t), sin(t * 2 + j) * .25).multiplyScalar(.44).applyEuler(new T.Euler(a, b, j)); p.push([v.x, v.y, v.z]); } k.tube(p, .014, ['#a4532f', '#3b3633', '#c39a4c', '#5b7a6b'][j % 4], 14, 4); } return k.geo(); }), m = new T.Mesh(g, MAT.matte); m.castShadow = true; return group(m); }, shape: [{ t: 'ball', r: .44, bounce: .6, friction: .8 }] });
 
 /* ---------- nothing may fall through ground that is not there yet ---------- */
-const parked = new Set(), readyAt = z => (chunks.get(floor(z / CH))?.stage || 0) >= 2, loose = e => e.body && !e.def.fixed && !e.mount;
+const parked = new Set(), readyAt = z => (chunks.get(floor(z / CH))?.stage || 0) >= 2, loose = e => e.body && !e.def.fixed && !e.mount && !e.def.rails;
 const park = e => { if (!G.host || parked.has(e.id) || !loose(e)) return; e.body.setEnabled(false); parked.add(e.id); };
 function release(i) { for (const id of [...parked]) { const e = get(id); if (!e) { parked.delete(id); continue; } if (floor((e.p.z + G.origin.z) / CH) !== i) continue; parked.delete(id); if (e.body && !e.mount) { e.body.setEnabled(true); } } }
 on('spawn', e => { if (loose(e) && !readyAt(e.p.z + G.origin.z)) park(e); }); on('mount', e => parked.delete(e.id)); on('unmount', e => { if (!readyAt(e.p.z + G.origin.z)) park(e); }); on('grab', (p, e) => { e.keep = true; });

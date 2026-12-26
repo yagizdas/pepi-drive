@@ -419,6 +419,18 @@ The green valley on the screen of the last machine (`freedom.jpg`) is cut from [
 ## Casino sounds
 `chips_lay`, `chips_win` and `ball_drop` are cut from "Casino Audio" by Kenney (kenney.nl), CC0 1.0.
 
+## The supply train (src/train-tapes.json)
+Also from FSD50K, CC0 1.0 only.
+
+| Clip | Title | Uploaded by | Licence | Heard as |
+|---|---|---|---|---|
+| [91559](https://freesound.org/s/91559/) | rocky_mtns_train_horn_moving.wav | polymorpheva | CC0 1.0 | train_horn |
+| [200338](https://freesound.org/s/200338/) | Train crossing | jsbarrett | CC0 1.0 | train_bell |
+| [95067](https://freesound.org/s/95067/) | screeching train.wav | cognito perceptu | CC0 1.0 | train_roll |
+| [269260](https://freesound.org/s/269260/) | drive train crossing | blukotek | CC0 1.0 | train_clack |
+| [367438](https://freesound.org/s/367438/) | freno tren.wav | lluiset7 | CC0 1.0 | train_brake |
+| [388568](https://freesound.org/s/388568/) | Train Air Brake 01.wav | totalcult | CC0 1.0 | train_air |
+
 ## Furniture and tools (src/art/models.json)
 Made smaller by `tools/props.mjs` from CC0 1.0 models by Poly Haven (polyhaven.com).
 
