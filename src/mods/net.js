@@ -10,7 +10,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 7, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 8, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -462,7 +462,7 @@ system({ name: 'net', order: -1000,
     if (G.me && G.me.held === null) me.hand = null; else if (G.me?.held) { const e = get(G.me.held); if (e && !moving.has(e)) { track(e); moving.add(e); } } for (const e of moving) pose(e); for (const p of G.players.values()) { if (p !== G.me) puppet(p); if (p.tug) hauled(p); }
     if (later.length && later[0][0] <= G.time) { said = true; try { while (later.length && later[0][0] <= G.time) { const [, name, a] = later.shift(); if (EV[name].once && now() - (lastLocal[name] || -1e9) < 2500) continue; const h = name === 'hurt' && a[0]; if (h && h.dead) continue; emit(name, ...a); if (h) h.hp = h.hpWas ?? h.hp; } } finally { said = false; } }
   },
-  frame(dt, a) { if (me?.full) skyNow(dt); for (const p of G.players.values()) if (p !== G.me || G.chase) show(p, dt, a); else if (p.crew) p.crew.root.visible = false; } });
+  frame(dt, a) { if (me?.full) skyNow(dt); for (const p of G.players.values()) if (p !== G.me || G.chase || G.mirror) show(p, dt, a); else if (p.crew) p.crew.root.visible = false; } });
 system({ name: 'net-name', order: 10.5, init() { const p = G.me; G.players.delete(p.id); p.id = 'p' + S.slot; p.slot = S.slot; G.players.set(p.id, p); if (me?.spot) { p.pos.set(me.spot[0] - G.origin.x + 1, me.spot[1] + .3, me.spot[2] - G.origin.z); p.body.setTranslation(p.pos, false); } } });
 system({ name: 'net-out', order: 1000, after() { count++; if (G.host) { if (guests.size && count % EVERY === 0) snapshot(); } else if (me && count % 2 === 0) tell(); } });
 on('ready', () => { hookSounds(); if (me && !G.host) { me.booted = true; me.link?.send({ t: 'ready' }); } else if (session.get('pepi-room') && G.host && !cleanCode(location.hash.slice(1))) openRoom(); });

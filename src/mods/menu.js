@@ -70,7 +70,7 @@ else if (__VERSION__ && location.protocol !== 'file:' && location.pathname === '
   const look = () => (window.pepiApp ? old() : ask()).catch(() => {}).then(() => setTimeout(look, window.pepiApp ? 120000 : 180000)); setTimeout(look, window.pepiApp ? 45000 : 2000);
 }
 const whoBtn = button('Character', () => show('who')), home = button('Main screen', () => { front = true; paint(); stage(); }), devBtn = button('Developer mode', () => show('dev')); page('main', go, fresh, whoBtn, button('Play with friends', () => show('friends')), button('Settings', () => show('settings')), button('Controls', () => show('controls')), button('What\u2019s new', () => show('news')), devBtn, home, ...(window.pepiApp ? [button('Quit game', () => { try { G.keep?.now(); } catch { /* nothing to keep yet */ } setTimeout(() => window.pepiApp.quit(), 150); })] : []), note);
-page('news', el('h2', { textContent: 'What\u2019s new' }), ...['New ending', 'New cars', 'New places along the road', 'Better sounds'].map(t => el('p', { textContent: t })), back());      // no details here, ever: nothing about what waits at the end
+page('news', el('h2', { textContent: 'What\u2019s new' }), ...['New ending', 'New cars', 'Mirrors that work', 'New places along the road', 'Better sounds'].map(t => el('p', { textContent: t })), back());      // no details here, ever: nothing about what waits at the end
 page('fresh', el('h2', { textContent: 'Start a new trip?' }), el('p', { textContent: 'This trip, its car and everything in it will be gone.' }), button('Start over', () => G.keep ? G.keep.forget() : location.reload(), 'act hot'), back('Keep this trip'));
 
 const faces = CAST.map((c, i) => button(c.name, () => choose(i)));

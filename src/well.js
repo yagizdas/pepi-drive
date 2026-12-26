@@ -1,32 +1,46 @@
 // The rules of the well, without a picture: mods/limbo.js plays them, test/limbo/hands.mjs lets made-up hands climb. No randomness but the seed, metres and seconds.
 // Left and right hand in turn, but every hold has a key of its own: W, A, S or D, in no order. Holds with cracks break if you hang on them. When dust comes down the keys of both hands have to be held. Something that takes the world apart comes up from below.
+// Every death makes it longer and adds a trick: the horn takes the letters away, holds that want two keys, letters that change at the last moment, a light that moves away. Without anybody who could come for you (`alone`) all of it is milder.
 import { clamp, lerp, smooth, rng } from './lib.js';
-export const WELL = { high: 40, gap: .5, side: .2, start: -8, speed: .4, worse: .2, most: 1.85, lead: 13, reach: .34, quick: .23, crumble: 1.25, warn: 1.5, blow: 1.5, grace: .28, gusts: [8.2, 15.6, 22.4, 28.6, 34.2] };
-const NEXT = { W: 'ADAD', S: 'ADAD', A: 'WSD', D: 'WSA' };              // never the same key twice, and never W next to S: one finger has both
-export function makeHolds(seed = 1, level = 0) {
-  const r = rng(seed * 7 + 3), n = Math.round(WELL.high / WELL.gap) + 2, out = []; let last = 0, key = 'WASD'[Math.floor(r() * 4)];
-  for (let i = 0; i < n; i++) { const y = i * WELL.gap, bad = i > 9 && i < n - 4 && i - last > 3 && !WELL.gusts.some(g => Math.abs(g - y) < 1.3) && r() < .2 + level * .04; if (bad) last = i; const N = NEXT[key]; key = N[Math.floor(r() * N.length)]; out.push({ y, k: key, s: i % 2 ? 1 : -1, x: (i % 2 ? 1 : -1) * WELL.side + (r() - .5) * .07, tilt: (r() - .5) * .22, bad, gone: false, t: 0 }); }
-  return out;
+export const WELL = { gap: .5, side: .2, start: -8, reach: .34, quick: .23, crumble: 1.25, warn: 1.5, blow: 1.5, grace: .28, most: 181, flee: 20,
+  friends: { high: 60, more: 20, cap: 160, speed: .73, worse: 0, lead: 24, torn: 24, broke: 10, tricks: { dark: 0, two: 1, swap: 2, flee: 3 } },
+  alone: { high: 50, more: 6, cap: 90, speed: .785, worse: -.03, lead: 22, torn: 14, broke: 6, tricks: { dark: 1, two: 2, swap: 3, flee: 5 } } };      // high, more: metres at first and per death; speed, worse: what comes from below; torn, broke: how many holds a mistake costs
+const NEXT = { W: 'ADAD', S: 'ADAD', A: 'WSD', D: 'WSA' }, PAIR = { A: ['WD', 'SD'], D: ['WA', 'SA'], W: ['AD'], S: ['AD'] }, AFTER = { AD: 'WS', WD: 'A', SD: 'A', WA: 'D', SA: 'D' };              // never the same key twice, and never W next to S: one finger has both
+export const highOf = (level, alone) => { const M = alone ? WELL.alone : WELL.friends; return Math.min(M.cap, M.high + M.more * level); };
+export function makeHolds(seed = 1, level = 0, alone = false) {
+  const M = alone ? WELL.alone : WELL.friends, has = t => level >= M.tricks[t], high = highOf(level, alone) + (has('flee') ? WELL.flee : 0), r = rng(seed * 7 + 3), n = Math.round(high / WELL.gap) + 2, out = [], gusts = []; let last = 0, odd = 6, key = 'WASD'[Math.floor(r() * 4)];
+  for (let y = 8.2; y < high - 4; y += 6 + r() * 2.4) gusts.push(y);
+  for (let i = 0; i < n; i++) {
+    const y = i * WELL.gap, calm = i > 9 && i < n - 4 && !gusts.some(g => Math.abs(g - y) < 1.3), bad = calm && i - last > 3 && r() < .2 + Math.min(level, 5) * .03; if (bad) last = i; const h = { y, k: '', k2: '', alt: '', s: i % 2 ? 1 : -1, x: (i % 2 ? 1 : -1) * WELL.side + (r() - .5) * .07, tilt: (r() - .5) * .22, bad, gone: false, t: 0 };
+    if (calm && !bad && i - odd > 4 && has('two') && r() < .2) { const P = PAIR[key], p = P[Math.floor(r() * P.length)]; h.k = p[0]; h.k2 = p[1]; key = p; odd = i; } else { const N = AFTER[key] || NEXT[key]; h.k = key = N[Math.floor(r() * N.length)]; if (calm && !bad && i - odd > 4 && has('swap') && r() < .24) { h.alt = '?'; odd = i; } } out.push(h);
+  }
+  for (let i = 1; i < n - 1; i++) if (out[i].alt) { const a = out[i - 1], b = out[i + 1], l = [...'WASD'].filter(c => c !== out[i].k && !a.k2 && !b.k2 && NEXT[a.k].includes(c) && NEXT[c].includes(b.k)); out[i].alt = l.length ? l[Math.floor(r() * l.length)] : ''; }
+  out.gusts = gusts; return out;
 }
-/* step(dt, { hit: keys just pressed, held: { W, A, S, D } }) ; tell(what) gets: reach grip flow slip crack break warn blow brace torn near caught won */
-export function makeClimb({ seed = 1, level = 0, tell = () => {} } = {}) {
-  const H = makeHolds(seed, level), fast = WELL.speed * Math.min(WELL.most, 1 + WELL.worse * level);
-  const C = { H, level, i: 1, y: H[1].y, t: 0, void: WELL.start, go: null, next: '', flow: 0, since: 0, stun: 0, fall: null, gust: null, gusted: 0, brace: false, won: false, caught: false, slips: 0, wild: 0, shake: 0,
-    get want() { return H[C.i + 1]?.k ?? ''; }, get gap() { return C.y - C.void; } };
-  const drop = (n, why) => { const to = Math.max(1, C.i - n); C.fall = { from: C.y, to, t: 0, T: .22 + .1 * (C.i - to) }; C.go = null; C.next = ''; C.flow = 0; C.slips++; tell(why); };
+/* step(dt, { hit: keys just pressed, held: { W, A, S, D } }) ; tell(what) gets: reach grip flow slip crack break warn blow brace torn near swap flee caught won ; blind(s): no letters for that long */
+export function makeClimb({ seed = 1, level = 0, alone = false, tell = () => {} } = {}) {
+  const M = alone ? WELL.alone : WELL.friends, H = makeHolds(seed, level, alone), fast = M.speed * (1 + M.worse * Math.min(level, 6)), dark = level >= M.tricks.dark;
+  const C = { H, level, alone, high: highOf(level, alone), fled: level < M.tricks.flee, i: 1, y: H[1].y, t: 0, void: WELL.start, go: null, next: '', flow: 0, since: 0, stun: 0, fall: null, gust: null, gusted: 0, brace: false, won: false, caught: false, slips: 0, wild: 0, dark: 0, late: 0,
+    get want() { return H[C.i + 1]?.k ?? ''; }, get want2() { return H[C.i + 1]?.k2 ?? ''; }, get gap() { return C.y - C.void; }, blind(s) { if (dark) C.dark = s; } };
+  const on = (h, c) => !!h && !!c && (h.k === c || h.k2 === c), end = () => Math.round(C.high / WELL.gap);
+  const drop = (n, why) => { const to = Math.max(1, C.i - n), d = C.i - to; C.fall = { from: C.y, to, t: 0, T: .24 + .09 * Math.min(d, 6) + .035 * Math.max(0, d - 6) }; C.go = null; C.next = ''; C.flow = 0; C.slips++; tell(why); };
   const reach = () => { C.next = ''; const quick = C.since < .3; if (quick) { C.flow = Math.min(6, C.flow + 1); if (C.flow === 3) tell('flow'); } else C.flow = Math.max(0, C.flow - 2); C.go = { t: 0, T: lerp(WELL.reach, WELL.quick, C.flow / 6), from: C.y }; tell('reach'); };
-  const wrong = () => { C.stun = .38; C.flow = 0; C.wild += 1; if (C.wild > 2.2) { C.wild = 0; drop(4, 'torn'); C.stun = .5; } else { C.slips++; tell('slip'); } };      // one wrong key costs a moment, three in a row cost the grip
+  const wrong = () => { C.stun = .38; C.flow = 0; C.wild += 1; if (C.wild > 2.2) { C.wild = 0; drop(M.torn, 'torn'); C.stun = .5; } else { C.slips++; tell('slip'); } };      // one wrong key costs a moment, three in a row cost the grip
   C.step = (dt, k) => {
-    if (C.won || C.caught) return; C.t += dt; C.since += dt; C.stun = Math.max(0, C.stun - dt); C.wild = Math.max(0, C.wild - dt * .3);
-    const g = C.gust, side = k.hit.length > 2 ? '?' : k.hit.includes(C.want) ? C.want : k.hit[0] || '';
-    if (g) { g.t += dt; C.brace = !!(k.held[H[C.i].k] && k.held[H[C.i - 1]?.k]) && !C.go && !C.fall; if (g.t >= WELL.warn && !g.on) { g.on = true; tell('blow'); } if (g.on) { g.loose = C.brace ? 0 : g.loose + dt; if (C.brace && !g.held) { g.held = true; tell('brace'); } if (g.loose > WELL.grace && !g.torn && !C.fall) { g.torn = true; drop(4, 'torn'); C.stun = .5; } } if (g.t > WELL.warn + WELL.blow) { C.gust = null; C.brace = false; C.since = 9; } }
-    else if (C.gusted < WELL.gusts.length && C.y >= WELL.gusts[C.gusted] && !C.fall) { C.gusted++; C.gust = { t: 0, on: false, loose: 0, held: false, torn: false }; tell('warn'); }
-    if (side && !g && (C.go ? side !== H[C.i + 1].k && side !== H[C.i + 2]?.k : C.stun)) C.wild += .45;                          // hammering on everything does not help
+    if (C.won || C.caught) return; C.t += dt; C.since += dt; C.stun = Math.max(0, C.stun - dt); C.wild = Math.max(0, C.wild - dt * .3); C.dark = Math.max(0, C.dark - dt); C.late = Math.max(0, C.late - dt);
+    const g = C.gust, to1 = H[C.i + 1], side = k.hit.length > 2 ? '?' : k.hit.find(c => on(to1, c)) || k.hit[0] || '', both = h => k.held[h.k] && k.held[h.k2] || k.hit.includes(h.k) && k.hit.includes(h.k2) || k.held[h.k] && k.hit.includes(h.k2) || k.held[h.k2] && k.hit.includes(h.k);
+    if (g) { g.t += dt; C.brace = !!(k.held[H[C.i].k] && k.held[H[C.i - 1]?.k]) && !C.go && !C.fall; if (g.t >= WELL.warn && !g.on) { g.on = true; tell('blow'); } if (g.on) { g.loose = C.brace ? 0 : g.loose + dt; if (C.brace && !g.held) { g.held = true; tell('brace'); } if (g.loose > WELL.grace && !g.torn && !C.fall) { g.torn = true; drop(M.torn, 'torn'); C.stun = .5; } } if (g.t > WELL.warn + WELL.blow) { C.gust = null; C.brace = false; C.since = 9; } }
+    else if (C.gusted < H.gusts.length && C.y >= H.gusts[C.gusted] && C.y < C.high - 3 && !C.fall) { C.gusted++; C.gust = { t: 0, on: false, loose: 0, held: false, torn: false }; tell('warn'); }
+    if (side && !g && (C.go ? !on(to1, side) && !on(H[C.i + 2], side) : C.stun)) C.wild += .45;                          // hammering on everything does not help
     if (C.fall) { const f = C.fall; f.t += dt; C.y = lerp(f.from, H[f.to].y, smooth(0, 1, f.t / f.T)); if (f.t >= f.T) { C.i = f.to; for (let j = f.to - 1; j < H.length; j++) if (H[j].gone) { H[j].gone = false; H[j].bad = false; } C.y = H[C.i].y; C.fall = null; C.stun = Math.max(C.stun, .32); C.since = 9; tell('grip'); } }
-    else if (C.go) { const o = C.go, to = H[C.i + 1]; o.t += dt; const after = H[C.i + 2]?.k; if (side && o.t > o.T * .25 && k.hit.length < 3 && k.hit.includes(after)) C.next = after; const p = o.t / o.T; C.y = lerp(o.from, to.y, smooth(.45, 1, p)); if (p >= 1) { C.i++; C.y = to.y; C.go = null; C.since = 0; if (C.wild > 2.2) { wrong(); return; } to.t = 0; tell('grip'); if (to.bad) tell('crack'); if (C.i >= H.length - 2) { C.won = true; tell('won'); return; } if (C.next === C.want && !C.gust?.on && !C.stun) reach(); C.next = ''; } }
-    else if (side && !C.stun && !(g && g.on)) { if (side === C.want) reach(); else wrong(); }
-    const h = H[C.i]; if (h.bad && !h.gone && !C.fall) { h.t += dt; if (h.t > WELL.crumble) { h.gone = true; if (!C.go || C.go.t < C.go.T * .4) drop(3, 'break'); else tell('crumb'); } }
-    C.void = Math.max(C.void + fast * dt * (g ? .35 : 1), C.y - WELL.lead); const near = C.gap < 3.2; if (near && !C.near) tell('near'); C.near = near; if (C.gap < .55) { C.caught = true; tell('caught'); }
+    else if (C.go) { const o = C.go, to = to1; o.t += dt; const after = H[C.i + 2]; if (side && o.t > o.T * .25 && k.hit.length < 3 && after && !after.k2 && k.hit.includes(after.k)) C.next = after.k; const p = o.t / o.T; C.y = lerp(o.from, to.y, smooth(.45, 1, p));
+      if (p >= 1) { C.i++; C.y = to.y; C.go = null; C.since = 0; if (C.wild > 2.2) { wrong(); return; } to.t = 0; tell('grip'); if (to.bad) tell('crack');
+        if (!C.fled && C.y > C.high - 5) { C.fled = true; C.high += WELL.flee; tell('flee'); } if (C.i >= end()) { C.won = true; tell('won'); return; }
+        const n = H[C.i + 1]; if (n.alt) { [n.k, n.old, n.alt] = [n.alt, n.k, '']; C.late = .3; C.next = ''; tell('swap'); }      // the old letter still counts for nothing for a moment, not as a mistake
+        if (!C.gust?.on && !C.stun && (n.k2 ? both(n) : C.next === n.k)) reach(); C.next = ''; } }
+    else if (side && !C.stun && !(g && g.on)) { if (!on(to1, side)) { if (!(C.late && side === to1.old)) wrong(); } else if (!to1.k2 || both(to1)) reach(); }
+    const h = H[C.i]; if (h.bad && !h.gone && !C.fall) { h.t += dt; if (h.t > WELL.crumble) { h.gone = true; if (!C.go || C.go.t < C.go.T * .4) drop(M.broke, 'break'); else tell('crumb'); } }
+    C.void = Math.max(C.void + fast * dt * (g ? .35 : 1), C.y - M.lead); const near = C.gap < 3.2; if (near && !C.near) tell('near'); C.near = near; if (C.gap < .55) { C.caught = true; tell('caught'); }
   };
   return C;
 }

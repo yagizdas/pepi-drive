@@ -127,7 +127,7 @@ function wear() {                                                      // your o
   const who = CAST[G.who] ? G.who : 0; if (who === worn || !R0) return; worn = who; const { tone, shirt } = CAST[who]; for (const { mesh } of [R0, L0]) { const a = mesh.geometry.attributes.color, b = mesh.userData.base ||= a.array.slice(); for (let i = 0; i < b.length; i += 3) { const cloth = b[i] < .2, c = cloth ? shirt : tone; for (let k = 0; k < 3; k++) { const l = 'rgb'[k]; a.array[i + k] = cloth ? .012 + c[l] * b[i] / CLOTH : b[i + k] * c[l] / SKIN[l] * .68; } } a.needsUpdate = true; }
 }
 system({ name: 'handview', order: 72,
-  init() { R0 = glove(1); L0 = glove(-1); G.scene.add(R0.mesh, L0.mesh); wear(); },
+  init() { R0 = glove(1); L0 = glove(-1); G.scene.add(R0.mesh, L0.mesh); G.ownHands = [R0.mesh, L0.mesh]; wear(); },
   frame(dt) {
     const p = G.me; if (!p?.camq) return; if (G.chase) update(p, dt); for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands && !G.chase; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
     const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06).applyQuaternion(FQ).add(FP); if (H.mode === 'cuff') el.lerp(d.set(s * .03, -.02, -.8).applyQuaternion(H.wq).add(H.wp), smooth(0, .8, H.k)); M.set(H.wp, H.wq, H.bend, el, 1.08); }
