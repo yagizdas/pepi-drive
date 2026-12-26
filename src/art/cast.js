@@ -25,6 +25,12 @@ async function unpack(who) {
   return { P: pos, N: nor, C: col, U: uv, B: si, W: sw, X, parts: d.parts, mats };
 }
 export const load = who => cache[who] ||= unpack(who);
+/* the old mark round both wrists, on whatever bare skin there is: the same one as on your own hands (hands.js SCAR) */
+const marked = [], scarred = who => marked[who] ||= (() => {
+  const m = MAT.matte.clone(), was = m.onBeforeCompile, key = m.customProgramCacheKey, tone = { value: CAST[who].tone };
+  m.onBeforeCompile = function (s, r) { was.call(this, s, r); s.uniforms.uTone = tone; s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position;'); s.fragmentShader = 'varying vec3 vRest;uniform vec3 uTone;\n' + s.fragmentShader.replace('#include <color_fragment>', `float bare=step(distance(vColor.rgb,uTone),.12)*step(${(.36 * S).toFixed(3)},abs(vRest.x));\n#include <color_fragment>\n{float u=abs(vRest.y-${(.832 * S).toFixed(4)});diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.22+.02,bare*smoothstep(.0075,.004,u)*.55);diffuseColor.rgb*=mix(vec3(1.),vec3(.80,.60,.54),bare*smoothstep(.003,.0,abs(u-.0075))*.5);}`); };
+  m.customProgramCacheKey = function () { return key.call(this) + 'scar'; }; return m;
+})();
 const attr = (g, d) => { g.setAttribute('position', new T.BufferAttribute(d.P, 3)); g.setAttribute('normal', new T.BufferAttribute(d.N, 3)); g.setAttribute('color', new T.BufferAttribute(d.C, 3)); g.setAttribute('uv', new T.BufferAttribute(d.U, 2)); return g; };
 
 const whole = [];
@@ -33,7 +39,7 @@ export function figure(who) {
   const inv = BONES.map(n => new T.Matrix4().makeTranslation(...JOINT[n].map(v => -v * S)));
   f.ready = load(who).then(d => {
     let W = whole[who]; if (!W) { const g = attr(new T.BufferGeometry(), d); g.setAttribute('skinIndex', new T.BufferAttribute(d.B, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(d.W, 4, true)); g.setIndex(new T.BufferAttribute(d.X, 1)); W = whole[who] = { list: d.parts.map(([cls, start, count]) => { const p = new T.BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(g.index); p.setDrawRange(start, count); return [cls, p]; }) }; }
-    const sk = new T.Skeleton(bones, inv); for (const [cls, g] of W.list) { const m = new T.SkinnedMesh(g, d.mats[cls]); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = cls !== 'glass'; m.receiveShadow = cls !== 'glass' && cls !== 'glow'; m.userData.ghost = true; m.raycast = () => {}; if (cls === 'glass') m.renderOrder = 1; root.add(m); if (cls === 'propL') f.props[0] = m; if (cls === 'propR') f.props[1] = m; } return f;
+    const sk = new T.Skeleton(bones, inv); for (const [cls, g] of W.list) { const m = new T.SkinnedMesh(g, cls === 'matte' ? scarred(who) : d.mats[cls]); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = cls !== 'glass'; m.receiveShadow = cls !== 'glass' && cls !== 'glow'; m.userData.ghost = true; m.raycast = () => {}; if (cls === 'glass') m.renderOrder = 1; root.add(m); if (cls === 'propL') f.props[0] = m; if (cls === 'propR') f.props[1] = m; } return f;
   }); return f;
 }
 

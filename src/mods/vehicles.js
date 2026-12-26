@@ -2,7 +2,7 @@
 import { shut } from '../words.js';
 import * as T from 'three';
 import { G, STEP, LAYER, layers, define, system, on, emit, spawn, remove, mount, unmount, get, touch, act, is, place } from '../core.js';
-import { drop, grab, seated, stand, inBoot } from '../player.js';
+import { drop, grab, seated, sit, stand, inBoot } from '../player.js';
 import { input } from '../input.js';
 import { kit, MAT, clamp, lerp, damp, smooth, rng, hash, PI, TAU, group } from '../lib.js';
 import { CARS, ENGINES, BATTERIES, WHEELS, GEARBOXES, PAINTS } from '../cardata.js';
@@ -523,7 +523,7 @@ function build(d, pos, yaw, fuel, missing = d.missing) {
   const r = d.rng, e = G.spawnCar(d.body, { pos, yaw, paint: d.paint, wear: d.wear, rng: r, parts: d.parts, missing, fuel: mixed(d, fuel), charge: .72 + r() * .2, state: { frame: d.frame } });
   for (const s of AILING) { const P = e.rt.slots[s]; if (P && r() < .28) P.state.loose = +(.2 + r() * .28).toFixed(2); } if (r() < .35) e.state.glass = { ...e.state.glass, windscreen: [1, +(r() - .5).toFixed(2), +(r() - .5).toFixed(2)] }; e.rt.undressed = true; return e;
 }
-let first = null;
+let first = null; const SEATED = !__TEST__ || new URLSearchParams(location.search).has('seat');      // every trip begins at the wheel, because every trip ends in a seat (beyond.js); the test scripts begin on foot unless they ask
 function starter(fitted = false) {                                       // fitted: the loose wheel had already been put on
   const d = deal(G.seed, false, needed()), c = CARS[d.body], r = d.rng, hw = c.W / 2, z = 7, x = G.roadX(z) + (G.roadW ? G.roadW / 2 : 3.5) + 1 + hw - G.origin.x, lz = z - G.origin.z, gy = (a, b) => G.height(a + G.origin.x, b + G.origin.z), zs = c.axles.map(a => a[1]); let y = -1e9; for (const a of [-1, 1]) for (const b of zs) y = Math.max(y, gy(x + a * c.track / 2, lz + b));
   const l = d.km * 12, can = Math.min(11, l * .6), tank = Math.min(l - can, c.tank * .7), e = build(d, [x, y, lz], (r() - .5) * .25, tank, fitted ? d.missing : [...d.missing, d.off]); e.state.starter = true; const bits = []; first = { e, bits, x: x + G.origin.x, z }; const at = (dx, dz, h) => { const a = x + dx, b = lz + dz; return [a, gy(a, b) + h, b]; }, W1 = WHEELS[d.parts[d.off]].round;
@@ -533,11 +533,14 @@ function starter(fitted = false) {                                       // fitt
 let crowd = false; on('join', () => { crowd = true; });
 function enough() {
   crowd = false; const f = first, e = f?.e; if (!e || e.gone || !e.body || seatsOf(e.state.body) >= needed()) return; if (Math.hypot(e.p.x + G.origin.x - f.x, e.p.z + G.origin.z - f.z) > 5 || (e.rt.v || 0) > .5) return;
-  const c = CARS[e.state.body], fitted = Object.keys(c.slots).every(k => !k.startsWith('wheel') || e.rt.slots[k]); for (const p of G.players.values()) if (p.seat?.to === e.id) stand(p);
+  const c = CARS[e.state.body], fitted = Object.keys(c.slots).every(k => !k.startsWith('wheel') || e.rt.slots[k]); const sat = []; for (const p of G.players.values()) if (p.seat?.to === e.id) { sat.push([p, p.seat.i, p.pitch]); stand(p); }
   for (const k of [...G.ents.values()]) if (k.mount?.to === e.id && inBoot(k)) unmount(k, [0, 1, 0]); for (const b of f.bits) if (!b.gone && !(b.mount && b.mount.to !== e.id)) { const p = G.players.get(b.holder); if (p) drop(p); remove(b); } const at = e.p.clone(); remove(e); const n = starter(fitted);
   const hw = CARS[n.state.body].W / 2, hl = CARS[n.state.body].L / 2; for (const p of G.players.values()) if (!p.seat && Math.abs(p.pos.x - n.p.x) < hw + .35 && Math.abs(p.pos.z - n.p.z) < hl + .4) { p.pos.x = n.p.x - hw - .7; p.pos.y += .15; }      // nobody is left standing inside it
+  for (const [p, i, pitch] of sat) if (sit(p, n, i)) p.pitch = pitch;
   G.breaks?.mist(at.setY(at.y + .6), '#c9ab7c', 26, 3.2, .3); G.sfx.play('grab', at, 1, .5);
 }
+// the trip begins in the car, and something is still missing outside: say how to get out
+(G.handy ||= []).push((p, L, held, list) => { const e = p.seat && get(p.seat.to); if (!e?.state.starter || e.state.on || !e.rt?.slots || list.some(a => a.key === 'KeyF') || Object.keys(CARS[e.state.body].slots).every(k => !k.startsWith('wheel') || e.rt.slots[k])) return; list.push({ key: 'KeyF', icon: 'seat', text: 'Get out', id: 'out', e, run() { G.host ? stand(p) : emit('ask', { id: 'stand' }); } }); });
 let gifts = 0; G.dealStarter = deal;
 // a car for people who have none: it stands on all its wheels and there is fuel in it
 G.freeCar = (pos, yaw = 0) => { const p = Array.isArray(pos) ? pos : [pos.x, pos.y, pos.z], d = deal(hash(G.seed + 77, Math.floor(G.time * 60), ++gifts) * 1e6 | 0, true), c = CARS[d.body], gy = G.height ? Math.max(...[-1, 1].flatMap(a => [-1, 1].map(b => G.height(p[0] + a * c.track / 2 + G.origin.x, p[2] + b * c.L * .3 + G.origin.z)))) : p[1]; return build(d, [p[0], p[1] < gy - .3 || p[1] > gy + 2.5 ? p[1] : Math.max(gy, p[1]), p[2]], yaw, Math.min(c.tank * .85, d.km * 14)); };
@@ -609,7 +612,7 @@ system({ name: 'vehicles', order: 40,
     if (G.roadW === undefined) { slab = G.phys.createRigidBody(G.R.RigidBodyDesc.fixed()); slab.userData = null; G.phys.createCollider(G.R.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, -1, 0).setFriction(.9).setCollisionGroups(layers(LAYER.GROUND, 0xffff)), slab); const m = new T.Mesh(new T.PlaneGeometry(4000, 4000).rotateX(-PI / 2), new T.MeshStandardMaterial({ color: '#8f7a5c' })); m.receiveShadow = true; const g = new T.GridHelper(4000, 1000, '#5d5140', '#7d6b50'); g.position.y = .005; const sun = new T.DirectionalLight('#fff1d8', 3); sun.position.set(20, 40, 15); G.scene.add(m, g, sun, new T.HemisphereLight('#cfe0ea', '#7a6a50', 1.6)); G.scene.background = new T.Color('#b9c8cc'); m.userData.ghost = g.userData.ghost = true; }   // no world module: a flat floor to test on
   },
   fixed(dt) {
-    if (!G.host) { for (const e of cars) if (e.rt.undressed) W.dress(e); return; } for (const e of orphans) { orphans.delete(e); if (!e.gone && !e.mount && !e.hang && e.state.hang) { const c = get(e.state.hang.to); if (c?.rt?.hung) W.rehang(c, e); else { delete e.state.hang; touch(e); } } } if (!born && G.time > .2) { born = true; if (!cars.size && G.starterCar !== false && !G.loaded) starter(); } if (crowd && born) enough(); limboStep(dt); LASH.lashStep(); for (const e of cars) if (!e.mount && e.body) { let near = 1e9; for (const p of G.players.values()) near = Math.min(near, e.p.distanceToSquared(p.pos)); if (near > 260 * 260 && !seated(e)) { if (!e.body.isSleeping()) e.body.sleep(); continue; } carStep(e, dt); } pourStep(dt);
+    if (!G.host) { for (const e of cars) if (e.rt.undressed) W.dress(e); return; } for (const e of orphans) { orphans.delete(e); if (!e.gone && !e.mount && !e.hang && e.state.hang) { const c = get(e.state.hang.to); if (c?.rt?.hung) W.rehang(c, e); else { delete e.state.hang; touch(e); } } } if (!born && G.time > .2) { born = true; if (!cars.size && G.starterCar !== false && !G.loaded) { const e = starter(); if (SEATED && !G.me.seat && !G.me.dead) { sit(G.me, e, 0); G.me.pitch = .34; } } } if (crowd && born) enough(); limboStep(dt); LASH.lashStep(); for (const e of cars) if (!e.mount && e.body) { let near = 1e9; for (const p of G.players.values()) near = Math.min(near, e.p.distanceToSquared(p.pos)); if (near > 260 * 260 && !seated(e)) { if (!e.body.isSleeping()) e.body.sleep(); continue; } carStep(e, dt); } pourStep(dt);
   },
   after(dt) { if (!G.host) return; if (fresh.size) freshStep(dt); for (const e of cars) { if (!e.body || e.mount) continue; W.snap(e); W.feelStep(e); if (e.rt.vs > .4) W.runOver(e); const r = e.rt; if (!r.asleep || r.hangs !== 0) { r.hangs = 0; for (const n in r.hung) { r.hangs++; } if (r.hangs) W.hungStep(e, dt); } const s = e.state; if (r.clock % 6 === 0 && !r.asleep) { s.live = [Math.round(r.rpm), +(r.gasE || 0).toFixed(2), +r.steer.toFixed(3), +(r.miss || 0).toFixed(2), +(r.skid || 0).toFixed(2), r.brk > .08 ? 1 : 0]; touch(e); } if (s.on && r.clock % 30 === 0) emit('noise', e.p, clamp(.18 + (r.gasE || 0) * .3 + (r.slots.exhaust ? 0 : .3)) * (r.E?.electric ? .35 : 1), e); if (s.horn && r.clock % 20 === 0 && r.power > .05) emit('noise', e.p, .9, e); } },
 });

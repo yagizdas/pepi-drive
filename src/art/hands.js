@@ -5,8 +5,9 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, clamp, lerp, smooth, vnoise } from '../lib.js'; import { weld } from '../quick.js';
 
-export const SEG = [.036, .028, .023], ARMB = 16, WRIST = 17, TONE = '#c98d68';      // finger bones: 1..12 four fingers of three, 13..15 the thumb, 16 the sleeve, 17 the wrist
-const FIN = [[.034, .95, 1], [.0115, 1.06, 1.03], [-.0115, 1, .98], [-.034, .82, .86]], THUMB = [.036, .031, .024], T0 = [.04, -.008, -.024], CLOTH = '#5f5b47', RIB = '#4a4738', CUFF = .058;
+// SCAR: how far behind the middle of the palm the old mark runs round the wrist; the cuffs of the last machine (beyond.js) close exactly there
+export const SCAR = .078, SEG = [.036, .028, .023], ARMB = 16, WRIST = 17, TONE = '#c98d68';      // finger bones: 1..12 four fingers of three, 13..15 the thumb, 16 the sleeve, 17 the wrist
+const FIN = [[.034, .95, 1], [.0115, 1.06, 1.03], [-.0115, 1, .98], [-.034, .82, .86]], THUMB = [.036, .031, .024], T0 = [.04, -.008, -.024], CLOTH = '#5f5b47', RIB = '#4a4738', CUFF = .1;
 const RF = [.0112, .0102, .0094, .0079], RT = [.0152, .0122, .0114, .0092];
 
 /* ---------- the skeleton at rest ---------- */
@@ -35,11 +36,12 @@ const digitAt = (i, x, y, z) => { const c = digits[i]; return melt(melt(far(c[0]
 const shape = (x, y, z) => { let f = 9; for (let i = 0; i < 4; i++) f = Math.min(f, digitAt(i, x, y, z)); const p = palmAt(x, y, z); return melt(melt(p, f, .009), digitAt(4, x, y, z), .016); };
 
 const tint = (list, x, y, z, n) => {                                  // redder where the blood is close, paler inside, a line where it folds
-  const C = tint.c ||= { base: new T.Color(TONE), pale: new T.Color('#dba585'), red: new T.Color('#b8694c'), line: new T.Color('#94583d'), o: new T.Color() }, o = C.o.copy(C.base), under = smooth(.1, -.7, n[1]); o.lerp(C.pale, under * .8).lerp(C.red, .16 * vnoise(x * 90 + 7, z * 90 + y * 60, 4));
+  const C = tint.c ||= { base: new T.Color(TONE), pale: new T.Color('#dba585'), red: new T.Color('#b8694c'), line: new T.Color('#94583d'), scar: new T.Color('#e8c4ae'), o: new T.Color() }, o = C.o.copy(C.base), under = smooth(.1, -.7, n[1]); o.lerp(C.pale, under * .8).lerp(C.red, .16 * vnoise(x * 90 + 7, z * 90 + y * 60, 4));
   let near = 0, d = 1e9; for (let i = 0; i < 5; i++) { const v = digitAt(i, x, y, z); if (v < d) { d = v; near = i; } }
   if (d < .004) { const c = digits[near], along = ((x - c[0].a[0]) * c[0].x + (z - c[0].a[2]) * c[0].z) * Math.sqrt(c[0].l), k = near === 4 ? 1 : FIN[near][1], S = near === 4 ? THUMB : SEG, j1 = S[0] * k, j2 = j1 + S[1] * k, end = j2 + S[2] * k; o.lerp(C.red, smooth(j2 + .006, end, along) * .42);
     for (const j of [j1, j2]) { const u = along - j; if (n[1] > .1) o.lerp(C.red, Math.exp(-u * u / 4e-5) * .4 * n[1]); const s = n[1] > 0 ? Math.abs(Math.abs(u) - .0022) : Math.abs(u); o.lerp(C.line, clamp(1 - s / .0016) * .34); } if (near < 4 && n[1] < 0) o.lerp(C.line, clamp(1 - Math.abs(along - .012) / .0018) * .3); }
   else if (n[1] > .2) for (const [i, f] of FIN.entries()) { const u = x - f[0], v = z - .043 + Math.abs(i - 1.2) * .003; o.lerp(C.red, Math.exp(-(u * u + v * v) / 5e-5) * .42); }
+  if (z < -.05) { const u = Math.abs(z + SCAR + x * .03); o.lerp(C.scar, smooth(.0065, .003, u) * .16).lerp(C.red, clamp(1 - Math.abs(u - .006) / .0025) * .16); }
   if (d > .003 && n[1] < -.45) for (const [ax, az, bx, bz, b] of [[.03, .012, -.03, .002, .004], [.036, .021, -.02, .026, .005], [.03, .012, .002, -.044, -.012]]) { const px = bx - ax, pz = bz - az, l = px * px + pz * pz, t = clamp(((x - ax) * px + (z - az) * pz) / l), w = Math.sqrt(l), q = lerpZ(ax, az, bx, bz, t), e = Math.hypot(x - q[0] - (pz / w) * b * Math.sin(t * Math.PI), z - q[2] + (px / w) * b * Math.sin(t * Math.PI)); o.lerp(C.line, clamp(1 - e / .0019) * .42); }
   o.toArray(list, list.length);
 };

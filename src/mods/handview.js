@@ -54,7 +54,7 @@ function fit(e, rel) {
 
 /* ================================ one player's pair ================================ */
 const bendOf = (...v) => Float32Array.from(v), fist = f => wrap(f);
-const RELAX = bendOf(.35, .4, .3, .4, .45, .35, .5, .5, .4, .55, .55, .4, .25, .2, .2, .05), OPEN = bendOf(.02, .12, .1, .0, .1, .1, .03, .12, .1, .08, .16, .12, 0, .05, .05, .2), HOOK = bendOf(.5, .95, .7, .5, 1, .75, .55, 1, .75, .6, 1, .75, .6, .4, .3, .05), FLAT = bendOf(-.12, .05, .04, -.12, .05, .04, -.1, .05, .04, -.08, .06, .05, .05, .05, .05, .13);
+const RELAX = bendOf(.35, .4, .3, .4, .45, .35, .5, .5, .4, .55, .55, .4, .25, .2, .2, .05), OPEN = bendOf(.02, .12, .1, .0, .1, .1, .03, .12, .1, .08, .16, .12, 0, .05, .05, .2), HOOK = bendOf(.5, .95, .7, .5, 1, .75, .55, 1, .75, .6, 1, .75, .6, .4, .3, .05), CUFFED = bendOf(.16, .22, .16, .18, .24, .18, .2, .28, .2, .26, .32, .22, .1, .12, .12, .07), FLAT = bendOf(-.12, .05, .04, -.12, .05, .04, -.1, .05, .04, -.08, .06, .05, .05, .05, .05, .13);
 const made = () => ({ key: '', k: 1, T: .2, p: V(0, -.4, .3), q: Q(), bend: new Float32Array(RELAX), fp: V(), fq: Q(), fb: new Float32Array(16), kick: V(), kv: V(), wp: V(), wq: Q(), mode: 'rest', f: 0 });
 const pairs = new Map(), pairOf = p => { let r = pairs.get(p.id); if (!r) pairs.set(p.id, r = { r: made(), l: made(), grips: null, item: 0, tug: null, bob: 0, gear: null, gearT: 9, look: V() }); return r; };
 const goal = { p: V(), q: Q(), bend: new Float32Array(16), world: false, key: '', T: .2, mode: '', f: 0 }, FQ = Q(), FP = V();
@@ -75,6 +75,7 @@ const probe = (from, dir, far, skip) => ray(from, dir, far, LAYER.CAR | LAYER.IT
 function aim(p, W, s) {                                               // what this hand wants right now -> goal
   const R = s < 0, me = p === G.me, held = get(p.held), g = p.tug, L = me ? p.look : null; rest(s, p, W); away.copy(p.dir);
   const seat = p.seat && get(p.seat.to), helm = seat?.ui?.steer && p.seat.i === 0;
+  if (p.seat && G.beyond?.bound?.(p)) { G.beyond.rest(s, goal.p, goal.q); goal.bend.set(CUFFED); goal.world = true; goal.key = goal.mode = 'cuff'; goal.T = 1.1; return; }      // the last machine has them
   if (p.dead) return; const J = W.jab, jt = J ? (G.time - J.t) / .3 : 9; if (jt < 1.6 && !held) {          // fists: one goes out, the other stays up by the chin
     const out = J.s === s ? Math.sin(clamp(jt) * PI) : 0; goal.p.set(s * lerp(.15, .02, out), lerp(-.2, -.075, out), lerp(.36, .82, out)); goal.q.setFromAxisAngle(x.set(0, 0, 1), s * -lerp(.9, .15, out)); q2.setFromAxisAngle(y.set(1, 0, 0), -.18); goal.q.multiply(q2); goal.bend.set(wrap(.012)); goal.key = 'fist'; goal.T = .07; goal.mode = 'fist'; return; }
   if (g && !g.root.gone) {
@@ -129,7 +130,7 @@ system({ name: 'handview', order: 72,
   init() { R0 = glove(1); L0 = glove(-1); G.scene.add(R0.mesh, L0.mesh); wear(); },
   frame(dt) {
     const p = G.me; if (!p?.camq) return; if (G.chase) update(p, dt); for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands && !G.chase; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
-    const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06).applyQuaternion(FQ).add(FP); M.set(H.wp, H.wq, H.bend, el, 1.08); }
+    const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06).applyQuaternion(FQ).add(FP); if (H.mode === 'cuff') el.lerp(d.set(s * .03, -.02, -.8).applyQuaternion(H.wq).add(H.wp), smooth(0, .8, H.k)); M.set(H.wp, H.wq, H.bend, el, 1.08); }
     const L = p.look?.e, free = L && !p.held && !p.tug && !input.owner && p.look.d < 2.8, light = free && canGrab(L); outline(light || (free && canTug(L) && !L.def.parts) ? L : null, light, dt);
   } });
 G.hands = { pairs, fit, boxOf };

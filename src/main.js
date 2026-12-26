@@ -11,5 +11,5 @@ const $ = s => document.querySelector(s), canvas = $('canvas'), q = new URLSearc
 makeHud(document.body); listen(canvas); system({ name: 'hud', order: 90, frame: dt => G.hud.tick(dt) });
 if (__TEST__) window.PEPI = { G, present, tools, makePerson, tick, spawn, remove, mount, unmount, place, on, emit, act, near, get, km, rebase, input, ...B, ...P };
 const seed = Number(q.get('seed')) || (Date.now() % 1e9 | 0);
-boot({ canvas, seed }).then(() => { document.body.classList.add('ready'); if (__TEST__) window.PEPI.ready = true; requestAnimationFrame(loop); }).catch(e => { console.error('boot', e); document.body.classList.add('broken'); });
+boot({ canvas, seed }).then(() => { document.body.classList.add('ready'); if (__TEST__) window.PEPI.ready = true; requestAnimationFrame(loop); }).catch(e => { console.error('boot', e); document.body.classList.add('broken'); document.documentElement.classList.remove('again'); document.querySelector('#dark')?.remove(); });
 on('lock', l => document.body.classList.toggle('playing', l));

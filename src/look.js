@@ -24,10 +24,12 @@ const KIND = {
   scrap: [['steel', 'rusty', 'rust'], `vec3 rr=cl(tri(t_rusty,1.05)),q=mix(rr*1.5,cl(tri(t_rust,.9))*1.3,.35)*1.6;float pa=smoothstep(.40,.62,tri(t_rust,.31).g*1.6);q=mix(vec3(lm(q)),q,.62)*mix(vec3(.92,.90,.86),vec3(1.02,.90,.76),pa);diffuseColor.rgb*=q;`],
   matte: [['stain', 'weave'], `vec3 g=dt(tri(t_stain,1.3));float f=lm(dt(tri(t_weave,3.)));diffuseColor.rgb*=mix(vec3(1.),g,.9)*mix(1.,f,.35)*.86;`],
   skin: [['skin', 'weave', 'stain'], `float w=lm(tri(t_skin,5.)),g=lm(tri(t_stain,4.3)),g2=lm(tri(t_stain,11.));vec3 sk=diffuseColor.rgb*vec3(.80,.66,.56)*mix(vec3(1.),dt(vec3(w)),.75);
-    if(vSk>.5){float dirt=smoothstep(.50,.62,g+(g2-.5)*.6);sk=mix(sk,sk*vec3(.42,.34,.27),dirt*.75);sk*=mix(1.,.55,smoothstep(.045,.10,vOP.z));
-    float band=smoothstep(.0035,.0,abs(fract(vOP.z*62.+vOP.x*9.)-.5)/62.-.0058);float wrap=step(-.066,vOP.z)*step(vOP.z,-.012+(g2-.5)*.012);
+    if(vSk>.5){float dirt=smoothstep(.50,.62,g+(g2-.5)*.6)*mix(1.,.45,smoothstep(-.05,-.062,vOP.z));sk=mix(sk,sk*vec3(.42,.34,.27),dirt*.75);sk*=mix(1.,.55,smoothstep(.045,.10,vOP.z));
+    float band=smoothstep(.0035,.0,abs(fract(vOP.z*62.+vOP.x*9.)-.5)/62.-.0058);float wrap=step(-.036,vOP.z)*step(vOP.z,-.008+(g2-.5)*.012);
+    float sz=vOP.z+.078+(g2-.5)*.004+vOP.x*.03,ring=smoothstep(.0062,.0030,abs(sz)),lip=smoothstep(.0022,.0,abs(abs(sz)-.0052))*smoothstep(.35,.6,g);          // the mark round both wrists: where the cuffs of the last machine close (art/hands.js SCAR)
+    sk=mix(sk,mix(vec3(lm(sk)),sk,.80)*1.16,ring*(.12+.45*g));sk=mix(sk,sk*vec3(.80,.60,.54),lip*.42);
     vec3 cl2=vec3(.36,.29,.20)*dt(tri(t_weave,14.))*mix(.45,1.,band)*mix(1.,.45,smoothstep(.45,.7,g));sk=mix(sk,cl2,wrap);
-    vec3 sl=vec3(.105,.083,.062)*dt(tri(t_weave,7.))*dt(vec3(g));sk=mix(sk,sl,step(vOP.z,-.066));}
+    vec3 sl=vec3(.105,.083,.062)*dt(tri(t_weave,7.))*dt(vec3(g));sk=mix(sk,sl,step(1.5,vSk));}
     diffuseColor.rgb=sk;`],
   rubber: [['stain'], `vec3 g=tri(t_stain,2.);diffuseColor.rgb=mix(diffuseColor.rgb*dt(g),vec3(.21,.15,.09),.30*smoothstep(.4,.7,lm(g)));`],
 };
@@ -40,7 +42,7 @@ KIND.prop = [['stain', 'skin', 'steel'], `vec3 b=diffuseColor.rgb,st=dt(tri(t_st
 KIND.flat = KIND.matte;
 export function dress(m, kind) {
   if (!GRIT || !KIND[kind] || m.userData.look) return m; m.userData.look = kind; const [names, code] = KIND[kind], u = texU(...names), was = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.onBeforeCompile = function (s, r) { was.call(this, s, r); Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vOP,vON;varying float vSk;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position;vON=normal;vSk=0.;\n#ifdef USE_SKINNING\nvSk=1.;\n#endif'); s.fragmentShader = 'varying float vSk;' + decl(names) + GL + TRI + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{tw=pow(abs(normalize(vON)),vec3(5.));tw/=tw.x+tw.y+tw.z;${code}}`); };
+  m.onBeforeCompile = function (s, r) { was.call(this, s, r); Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vOP,vON;varying float vSk;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position;vON=normal;vSk=0.;\n#ifdef USE_SKINNING\nvSk=skinIndex.x>15.5?2.:1.;\n#endif'); s.fragmentShader = 'varying float vSk;' + decl(names) + GL + TRI + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{tw=pow(abs(normalize(vON)),vec3(5.));tw/=tw.x+tw.y+tw.z;${code}}`); };
   m.customProgramCacheKey = function () { return 'grit' + kind + (was === T.Material.prototype.onBeforeCompile ? '' : key.call(this)); };
   m.clone = function () { const c = T.Material.prototype.clone.call(this); delete c.userData.look; return dress(c, kind); }; return m;
 }

@@ -20,7 +20,8 @@ function press(c, what) {
 // a press counts for half a minute, pressing again takes it back. The dead have no say
 const votes = c => Object.entries(c.state.votes || {}).filter(([id, t]) => G.time - t < TIME.vote && G.players.get(id) && !G.players.get(id).dead).map(x => x[0]), need = () => Math.floor([...G.players.values()].filter(p => !p.dead).length / 2) + 1;
 function vote(c, p) { if (busy(c)) return; const l = votes(c), v = {}; for (const id of l) if (id !== p.id) v[id] = c.state.votes[id]; if (!l.includes(p.id)) v[p.id] = +G.time.toFixed(1); c.state.votes = v; touch(c); if (votes(c).length >= need()) press(c); }
-G.sos = { press, vote, votes, need, risk, RISK, TIME };
+const strike = () => { const M = machine(); if (!M) return false; spawn('sos', { pos: M.p.toArray(), state: { m: 'end', car: 0, t0: G.time - TIME.think - TIME.run + 5, a: 0 } }); return true; };      // developer mode: the bomb is on the machine already, five seconds left
+G.sos = { press, strike, vote, votes, need, risk, RISK, TIME };
 on('ready', () => { const d = G.defs.car, act0 = d?.act; if (d) d.act = (e, id, p, arg) => id === 'sos' ? p && !p.dead && p.seat?.to === e.id && vote(e, p) : act0?.(e, id, p, arg); });
 // from every seat, also the back ones: whoever looks at it can press it
 const aims = (p, c) => { if (!c.sos) return false; c.sos.getWorldPosition(v).sub(p.eye); const d = v.length(); return d < 7 && v.dot(p.dir) / d > Math.cos(Math.max(.035, Math.atan(.075 / d))); };

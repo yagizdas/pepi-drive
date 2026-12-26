@@ -3,6 +3,8 @@
 import * as T from 'three';
 import { G, STEP, LAYER, system, define, on, emit, spawn, remove, get, touch, is, near as around, mounted } from '../core.js';
 import { sit } from '../player.js';
+import { input } from '../input.js';
+import { SCAR } from '../art/hands.js';
 import { clamp, lerp, smooth, damp, rng, hash, kit, group, PI, TAU } from '../lib.js';
 import * as A from '../art/beyond.js';
 import { U } from '../art/nature.js';
@@ -52,11 +54,12 @@ function lay(z0 = st()?.z0) {                                                   
 }
 const onRoad = (q, side = 0, up = 0) => { const z = zOf(q), a = Math.atan2(G.roadX(z + 2) - G.roadX(z - 2), 4), x = G.roadX(z) + side * cos(a); return [x - G.origin.x, roadY(z) + up, z - side * sin(a) - G.origin.z]; };
 
-const LIFT = 41; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
+const LIFT = 41, HOLD = 5.5; let machine = null, back = null; const lift = () => { const s = st(), t = s?.wake ? G.time - s.wake : 0; return t > 0 ? LIFT * smooth(6, 17, t) : 0; };
 define('lastmachine', { fixed: true, nosave: true, beyond: true, mass: 1, tags: ['nograb', 'notug'], layer: LAYER.GROUND, shape: A.M2.shape, model: () => A.machineModel(), seats: () => { const l = lift(); return [{ at: [A.M2.seat[0], A.M2.seat[1] + l, A.M2.seat[2]], out: l > .3 ? [0, A.M2.seat[1] + l + .3, A.M2.seat[2] - 1] : A.M2.out }]; },
-  actions(e, p) { return p.seat?.to === e.id && !st()?.wake ? [{ id: 'horn', key: 'KeyE', icon: 'light' }] : []; }, act(e, id, p) { if (id === 'horn' && !st().wake) { st().wake = G.time; touch(book); } }, spawned(e) { machine = e; }, removed(e) { if (machine === e) machine = null; } });
+  spawned(e) { machine = e; }, removed(e) { if (machine === e) machine = null; } });
 define('oddpatch', { fixed: true, nosave: true, beyond: true, tags: ['nograb', 'notug'], state: { j: 0 }, layer: LAYER.GROUND, hits: LAYER.SENSOR, shape: e => [{ t: 'cyl', r: [2.4, 1.6, 1.5][e.state.j], h: .1, at: [0, .02, 0] }], model: e => { const m = A.momentModel(e.state.j); if (e.state.j === 1) m.userData.item = null; return m; },
   actions(e) { return e.state.j === 2 && !st()?.done[2] ? [{ id: 'palm', key: 'KeyE', icon: 'hand' }] : []; }, act(e, id) { if (id === 'palm') finish(2, e); } });
+on('sit', (p, e) => { if (G.host && e === machine && st() && !st().wake) { st().wake = G.time + HOLD; touch(book); } });        // sitting down is enough: it takes you, and then it starts
 on('stand', (p, e) => { if (G.host && e === machine && st()?.wake && !ended && !p.dead) back = [p, e]; });      // nobody gets off a machine that is rising
 function finish(j, e) { const s = st(); if (!s || s.done[j]) return; s.done[j] = 1; S().done[j] = 1; touch(book); }
 const patches = [null, null, null];
@@ -101,9 +104,10 @@ on('noise', (p, loud) => { const h = patches[0]; if (G.host && h && loud > .7 &&
 /* =====================================================================================================================
    TIME: outside, minutes in here are hours
    ===================================================================================================================== */
+const begin = () => { const s = st(); s.z0 = S().z0 = round(G.edge.z); S().done = [0, 0, 0]; s.done = [0, 0, 0]; touch(book); lay(); };
 on('edgeCross', (p, out) => {
   if (!G.host) return; const s = st(), z = absZ(p.pos); if (!s) return;
-  if (out) { const e = G.edge.z; if (s.z0 == null || e > s.z0 + 3000) { s.z0 = S().z0 = round(e); S().done = [0, 0, 0]; s.done = [0, 0, 0]; } S().inside = 0; s.trip = S().cells.slice(0, CAP); s.ev = S().ev.slice(); touch(book); return; }
+  if (out) { if (s.z0 == null || G.edge.z > s.z0 + 3000) begin(); S().inside = 0; s.trip = S().cells.slice(0, CAP); s.ev = S().ev.slice(); touch(book); return; }
   const t = S().inside; if (t < 20 || alive().some(o => o !== p && G.edge.past(absZ(o.pos)) > 5)) return; S().inside = 0; const k = clamp(t / 900);
   for (const e of G.ents.values()) if (e.def.parts && !e.mount) { e.state.rust = clamp((e.state.rust || 0) + .12 + .45 * k); e.state.dirt = clamp((e.state.dirt || 0) + .35 + .5 * k); touch(e); } G.skipTime?.(min(PLAN.ageMax, t * PLAN.agePerSec)); G.setWeather?.('dust', 0, 70 + 90 * k); emit('aged', t);
 });
@@ -129,8 +133,9 @@ function curveNow(z) {                                                 // the re
   const s = A.CURVE.step, a = floor(z / 64) * 64 - A.CURVE.n * s / 2; if (a !== curveAt) { curveAt = a; for (let i = 0; i < A.CURVE.n; i++) { const q = a + i * s; curve[i * 4] = G.roadX(q) - G.origin.x; curve[i * 4 + 1] = roadY(q); } B.uCurve.value.needsUpdate = true; } B.uCurveAt.value = a - G.origin.z;
 }
 G.beyond = { k: 0, depth: 0, q: -1e6, curl: 0, get book() { return st(); }, zOf, PLAN, oddAt, art: A };
+G.beyond.open = () => { const s = st(); if (s && !s.wake && (s.z0 == null || abs(s.z0 - G.edge.z) > 5)) begin(); return !!s; };      // developer mode: the coil lies where the edge is now, also if nobody has crossed it yet
 function picture(dt) {
-  const p = G.me, s = st(); if (!p || !s) return; const z = absZ(G.camera.position), depth = G.edge ? G.edge.past(z) : -1e5, q = qOf(z), t = s.wake ? max(0, G.time - s.wake) : 0; B.uT.value = G.time % 3600;
+  const p = G.me, s = st(); if (!p || !s) return; hold(dt); const z = absZ(G.camera.position), depth = G.edge ? G.edge.past(z) : -1e5, q = qOf(z), t = s.wake ? max(0, G.time - s.wake) : 0; B.uT.value = G.time % 3600;
   const k = smooth(80, 900, depth), curl = depth > 0 ? smooth(...PLAN.curl, q) : 0, inK = depth > 0 || t ? smooth(-1500, -500, q) : 0; Object.assign(G.beyond, { k, depth, q, curl });
   show.sky.visible = k > .01; show.roll.visible = inK > .01; show.marks.mesh.visible = curl > .3; B.uK.value = k; B.uRoll.value = inK; if (show.sky.visible) show.sky.position.copy(G.camera.position);
   lattice ||= { l: U.uLattice.value.clone(), v: U.uVoid.value.clone(), c: U.uChalk.value.clone() }; U.uLattice.value.copy(lattice.l).lerp(lattice.v, smooth(.15, .8, curl) * .93);
@@ -147,12 +152,29 @@ function ending(t, dt) {
   if (!t) { g.lamps.forEach((h, i) => { h.material.opacity = .08 + .06 * sin(G.time * .6 + i * 1.7); }); return; } if (!m.said) { m.said = 1; horn(m.p.clone().setY(m.p.y + 30), true); } const at = (n, s, name, vol, pitch) => { if (t > s && m.said < n) { m.said = n; say(name, m.p.clone().setY(m.p.y + 20), vol, pitch); } };
   at(2, 2, 'machine', 1, .5); at(3, 5, 'servo', 1.4, .35); at(4, 6.2, 'winch', 1.2, .5); at(5, 13, 'crash_big', .7, .4); at(6, 17, 'thunder', .8, .6); g.lamps.forEach((h, i) => { h.material.opacity = max(.06 + .05 * sin(G.time * .6 + i * 1.7), smooth(1 + i * .16, 1.5 + i * .16, t) * .95); }); g.lids.forEach((h, i) => { h.rotation.x = PI / 2 - smooth(5 + i * .5, 8 + i * .5, t) * 1.9; }); g.eyes.forEach(e => { e.f.material.opacity = smooth(5.4, 8, t) * .8; }); g.head.rotation.x = lerp(.42, .05, smooth(8, 14, t)); g.drum.rotation.x += dt * .62 * smooth(10, 20, t);
   if (G.me.seat?.to === m.id && t > 9) { const a = .012 * smooth(9, 14, t) * (1 - smooth(18, 24, t) * .7); G.camera.position.x += sin(G.time * 31) * a; G.camera.position.y += sin(G.time * 37) * a; }
-  show.car ||= (() => { const c = A.smallCar(); G.scene.add(c); return c; })(); show.car.visible = t > 20; const d = lerp(520, 62, smooth(20, 46, t)) + sin(t * .7) * 4; const M = B.uMid.value; show.car.position.set(M.x + (G.roadX(M.z - d + G.origin.z) - G.origin.x - M.x) * (1 - smooth(60, 420, d)) + 1.6 + sin(t * .31) * .4, M.y + .05 + (B.uCurl.value > .002 ? (d * d) / (2 * B.uR.value) * B.uCurl.value : 0), M.z - d);
-  show.veil.material.opacity = smooth(50, 57, t); show.veil.visible = t > 49; show.veil.position.copy(G.camera.position); if (t > 58 && !ended) { ended = true; emit('worldmade'); if (G.host) { const o = keepsake(); keep({ finished: (o.finished || 0) + 1 }); emit('newtrip'); if (!G.beyond.hold) { if (G.keep?.forget) G.keep.forget(); else location.reload(); } } }
+  show.car ||= (() => { const c = A.smallCar(); G.scene.add(c); return c; })(); show.car.visible = t > 20; const d = lerp(520, 62, smooth(18, 38, t)) + sin(t * .7) * 4; const M = B.uMid.value; show.car.position.set(M.x + (G.roadX(M.z - d + G.origin.z) - G.origin.x - M.x) * (1 - smooth(60, 420, d)) + 1.6 + sin(t * .31) * .4, M.y + .05 + (B.uCurl.value > .002 ? (d * d) / (2 * B.uR.value) * B.uCurl.value : 0), M.z - d);
+  const sitting = G.me.seat?.to === m.id; show.veil.material.color.set(sitting ? '#000000' : '#ffe9c4'); show.veil.material.opacity = sitting ? smooth(END - 2.1, END - 1.3, t) : smooth(END - 7, END - 1.5, t); show.veil.visible = show.veil.material.opacity > 0; show.veil.position.copy(G.camera.position);
+  if (t > END && !ended) { ended = true; emit('worldmade'); if (G.host) { emit('newtrip'); if (!G.beyond.hold) { again(); if (G.keep?.forget) G.keep.forget(); else location.reload(); } } }
 }
+const again = () => { try { sessionStorage.setItem('pepi-drive.again', String(G.who ?? 0)); } catch { /* private window: the main screen comes first */ } };      // menu.js: the next trip begins at the wheel at once, without the main screen, and as the same person
 
-/* ---------- a stake by the first road, one ring for every world finished ---------- */
-define('ringstake', { fixed: true, nosave: true, tags: ['nograb'], state: { n: 1 }, layer: LAYER.GROUND, shape: [{ t: 'cyl', r: .07, h: 1.7, at: [0, .85, 0] }], model: e => { const k = kit(), n = min(12, e.state.n); k.cyl(.05, .065, 1.7, '#cfc0a0', 0, .85, 0, 0, 0, 0, 8); k.cyl(.075, .05, .1, '#23252c', 0, 1.74, 0, 0, 0, 0, 8); for (let i = 0; i < n; i++) k.torus(.115 + (i % 3) * .012, .03, ['#23252c', '#2f2f36', '#3a3740'][i % 3], (hash(i, 1) - .5) * .03, .12 + i * .075, (hash(i, 2) - .5) * .03, PI / 2 + (hash(i, 3) - .5) * .2, 0, 0, 22); return group(k.mesh('matte')); } });
+/* ---------- the seat takes whoever sits down: strap, cuffs, the glasses. Nothing is said. The cuffs shut on the marks that have been on both wrists since the first kilometre ---------- */
+const END = 47.5, IN = { strap: .7, hands: 1.5, cuff: [3.1, 3.6], visor: [38, 42.4], see: 42 }, KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyT', 'KeyG', 'KeyC', 'Space', 'Mouse0', 'Mouse2']; let pulls = 0, pulled = 0, step = 0;
+const heldFor = p => { const s = st(); return machine && s?.wake && p?.seat?.to === machine.id ? G.time - s.wake + HOLD : -1; };
+G.beyond.bound = p => heldFor(p) > IN.hands;
+G.beyond.rest = (s, at, q) => { const L = machine.mesh.userData.rig.lift; machine.mesh.updateWorldMatrix(true, false); L.updateWorldMatrix(false, false); at.set(s * A.M2.rest[0], A.M2.rest[1], A.M2.rest[2] + SCAR * 1.08).applyMatrix4(L.matrixWorld); L.getWorldQuaternion(q); };
+function hold(dt) {
+  const m = machine; if (!m) return; const s = st(), g = m.mesh.userData.rig, u = s.wake ? G.time - s.wake + HOLD : -1, t = u - HOLD, me = heldFor(G.me) >= 0; document.body.classList.toggle('bound', me && u > IN.strap); if (me && input.owner !== 'machine') input.capture('machine'); if (!me && input.owner === 'machine') input.release('machine');
+  const k = smooth(IN.strap, IN.strap + .35, u); g.lap.visible = k > 0; g.lap.scale.set(1, .4 + .6 * k, .5 + .5 * k); g.lap.position.y = 2.22 + (1 - k) * .10; g.cuffs.forEach(c => { const a = clamp((u - IN.cuff[c.s < 0 ? 0 : 1] + .16) / .16); c.jaw.rotation.z = -c.s * 2.1 * (1 - a * a); });
+  const v = smooth(...IN.visor, t); g.swing.rotation.x = -2.5 * (1 - v) ** 1.7; g.lens.uniforms.uO.value = smooth(IN.see, IN.see + 1.2, t);
+  const at = (n, when, name, vol, pitch) => { if (u > when && step < n) { step = n; if (u < when + 1.5) say(name, me ? null : m.p.clone().setY(m.p.y + 3 + lift()), vol, pitch); } }; if (u < 0) { step = 0; return; }
+  at(1, IN.strap, 'zip', .7, .7); at(2, IN.strap + .35, 'buckle', 1, .8); at(3, IN.hands, 'servo', .7, .7); at(4, IN.cuff[0], 'latch', 1.2, .8); at(5, IN.cuff[1], 'latch', 1.2, .72); at(6, HOLD + IN.visor[0], 'servo', 1, .5); at(7, HOLD + IN.visor[1] - .1, 'clank', .8, .7); at(8, HOLD + IN.see, 'click', .8, .8); at(9, HOLD + END - 2.1, 'engine_off', .5, .6);
+}
+system({ name: 'beyond-seat', order: 9, frame(dt) {                      // the head stays free, almost until the end; the hands only pull at the steel
+  const p = G.me, u = heldFor(p); if (u < 0) return; const t = u - HOLD, down = smooth(IN.strap, IN.hands + .5, u) * (1 - smooth(HOLD - .6, HOLD + 1.5, u)), front = smooth(IN.visor[0] - 1.5, IN.visor[1] - .8, t), slow = (1 - front) * (1 - down * .75);
+  p.yaw = clamp(p.yaw - input.dx * .0022 * slow, -2.7, 2.7); p.pitch = clamp(p.pitch + input.dy * .0022 * slow, -1.2, 1.2); if (down) { p.yaw = damp(p.yaw, 0, 4 * down, dt); p.pitch = damp(p.pitch, .62, 4 * down, dt); } if (u > HOLD - .6 && u < HOLD + 3) p.pitch = damp(p.pitch, .04, 1.6, dt); if (front) { p.yaw = damp(p.yaw, 0, 6 * front, dt); p.pitch = damp(p.pitch, 0, 6 * front, dt); } p.lean = 0; G.hud?.hint([], 0, false);
+  if (u > IN.cuff[1] && G.time > pulled && KEYS.some(k => input.pressed(k))) { pulled = G.time + .32; const W = G.hands?.pairs.get(p.id); if (W) for (const [H, s] of [[W.r, -1], [W.l, 1]]) H.kv.set(s * .10 * (Math.random() - .3), .16 + Math.random() * .08, -.14 - Math.random() * .1); say(['clank', 'chain', 'tin'][pulls++ % 3], null, .35, 1.1 + Math.random() * .3); }
+} });
 
 system({ name: 'beyond-road', order: .5, init() { if (G.host) lay(S().z0); } });        // a trip saved inside: level the road before the first ground is built
 system({ name: 'beyond', order: 60,
@@ -161,7 +183,7 @@ system({ name: 'beyond', order: 60,
     for (const m of [show.sky, show.roll, show.marks.mesh, show.veil]) { m.visible = false; G.scene.add(m); }
   },
   fixed() {
-    if (!G.host) { lay(); return; } if (!book) { const b = S(); spawn('beyondbook', { pos: G.me.pos.toArray(), state: { z0: b.z0 ?? null, odd: [...b.odd], done: [...b.done] } }); const n = keepsake().finished; if (n) { const x = G.roadX(9) - 5.6; spawn('ringstake', { pos: [x - G.origin.x, G.height(x, 9) - .05, 9 - G.origin.z], state: { n } }).keep = true; } }
+    if (!G.host) { lay(); return; } if (!book) { const b = S(); spawn('beyondbook', { pos: G.me.pos.toArray(), state: { z0: b.z0 ?? null, odd: [...b.odd], done: [...b.done] } }); }
     if (back) { const [p, e] = back; back = null; if (!e.gone) sit(p, e, 0); } record(); lay(); const n = floor(G.time * 60 + .5); if (n % 15 === 0) { odd(); cause(); } if (n % 60 === 0) { furnish(); book.p.copy(G.me.pos); if (alive().some(p => qOf(absZ(p.pos)) > 0)) S().inside++; if (st().wake || G.time > bookAt) { bookAt = G.time + 10; touch(book); } }
   },
   frame(dt) { react(dt); picture(dt); } });
