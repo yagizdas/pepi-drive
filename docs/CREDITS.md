@@ -405,12 +405,16 @@ From Freesound, cut out of the previews, slowed down and laid over each other. E
 | [396531](https://freesound.org/s/396531/) | Baltic Shipyard1.wav | FullMetalJedi | CC0 1.0 | machine_groan |
 | [496836](https://freesound.org/s/496836/) | Metallic Groan | hinchinbrook | CC0 1.0 | machine_groan |
 | [504865](https://freesound.org/s/504865/) | air_brakes_loud_fade_out.wav | rabbydaw | CC0 1.0 | machine_steam |
+| [387426](https://freesound.org/s/387426/) | Single Skylark | Kinoton | CC0 1.0 | machine_birds |
+| [733782](https://freesound.org/s/733782/) | Ambient Summer Field French Mountain Birds- stereo | Salomé_Lubczanski | CC0 1.0 | machine_birds |
 | [870510](https://freesound.org/s/870510/) | Factory Ambience, Rumble, Machines | CHallSmith | CC0 1.0 | machine_hum |
 | [878048](https://freesound.org/s/878048/) | Long Metal creaking | AyaDrevis | CC0 1.0 | machine_groan |
 
 ## Surface pictures (src/tex)
 Cut down and adjusted from CC0 materials by ambientCG (ambientcg.com): Ground031, Ground097, Ground105, Asphalt031, Concrete034, Fabric061, Wood057, Metal021, Metal022, PaintedMetal012, Rust009.
 
+
+The green valley on the screen of the last machine (`freedom.jpg`) is cut from [Hilly Terrain 01](https://polyhaven.com/a/hilly_terrain_01) by Sergej Majboroda, Poly Haven, CC0 1.0. A mast, poles and two houses were painted out.
 
 ## Casino sounds
 `chips_lay`, `chips_win` and `ball_drop` are cut from "Casino Audio" by Kenney (kenney.nl), CC0 1.0.

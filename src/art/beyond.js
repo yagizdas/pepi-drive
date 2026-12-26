@@ -129,5 +129,5 @@ export function momentModel(m) {
   g.userData = { mat, column: c }; return g;
 }
 
-export { M2, machineModel, run, rib, hoop, tall, thick, cord, LOOKS_AT, LOOKS, look, choose } from './sleeper.js';                  // the last machine
+export { M2, machineModel, run, rib, hoop, tall, thick, cord, LOOKS_AT, PASS, LOOKS, look, choose, showGreen, skin } from './sleeper.js'; export { bones, bone, spines, high, FRONT, BACK } from './spine.js';                  // the last machine
 export function smallCar() { const g = new T.Group(), k = kit(); k.box(1.5, .5, 3.2, '#2a2a30', 0, .6, 0); k.box(1.3, .5, 1.6, '#c4622b', 0, 1.05, -.2); g.add(k.mesh('matte')); for (const x of [-.55, .55]) { const h = halo('#ffe6b4', 7, 1); h.position.set(x, .7, 1.7); g.add(h); } g.traverse(o => { if (o.material) { o.material = o.material.clone(); Object.assign(o.material, { fog: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -14000 }); } }); return g; }
