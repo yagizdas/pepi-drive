@@ -396,7 +396,7 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus | CC0 1.0 | gun_rifle |
 | [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath | CC0 1.0 | gun_pistol |
 
-## The last machine (src/machine-tapes.json)
+## More metal and engine sounds (src/machine-tapes.json)
 From Freesound, cut out of the previews, slowed down and laid over each other. Every clip is CC0 1.0 on its own page.
 
 | Clip | Title | Uploaded by | Licence | Heard as |
