@@ -188,7 +188,7 @@ function throwLight(e) {
   spots.forEach((s, i) => { const k = i < 18 ? 0 : i < 26 ? 1 : i < 36 ? 2 : 3, sd = i % 2 ? 1 : -1, off = [[160, 116], [108, 56], [48, 14], [12, -2]][k], z = E.b + lerp(off[0], off[1], r()), wide = [150, 90, 46, 34][k], u = sd * (k === 0 ? r() * wide : 7 + r() * wide), x = roadAt(z) + u; s.src = k === 0 ? 0 : 1 + (sd > 0 ? 3 : 0) + (k - 1); s.kind = k === 0 || k === 1 ? 0 : k === 2 ? 2 : 1; s.at.set(x, k === 0 ? ground(roadAt(z), z) : ground(x, z), z); s.on = .6 + r() * .4; });
 }
 function workLights(e, M, d, night) {
-  const k = e.work; rays.mesh.visible = k > .3 && d < 1300; if (!rays.mesh.visible) return; const near = smooth(1300, 700, d), hit = hitK(), lum = lerp(1.7, 1.35, night) * near * smooth(.3, 1, k);
+  const k = e.work; rays.mesh.visible = k > .3 && d < 1300; if (!rays.mesh.visible) return; const near = smooth(1300, 700, d), hit = hitK(), lum = lerp(1.7, 1.35, night) * near * smooth(.3, 1, k) * (G.fog?.through(M.mesh.position) ?? 1);
   srcAt.forEach((o, i) => G.colossus.lampAt(i, o));                       // the lantern, then the lamps of its left and right arm, wherever they are swinging now
   spots.forEach((s, i) => { v.copy(s.at); v.x -= G.origin.x; v.z -= G.origin.z; const p = s.on * lum * (.3 + .7 * hit); rays.set(i, srcAt[s.src], v, RAYCOL[s.kind], p); if (i % 2 === 0 && d < 500) flare(v.x, v.y + .3, v.z, RAYCOL[s.kind], p * .55, 2.4, 1.5); }); rays.flush();
   srcAt.forEach((p, i) => flare(p.x, p.y, p.z, i === 0 ? '#ff7a40' : RAYCOL[[0, 2, 1][(i - 1) % 3]], (.55 + .6 * hit) * lerp(.75, 1.2, night) * near, i ? 5.5 : 11, 5)); shine(srcAt[0].x, srcAt[0].y - 2, srcAt[0].z, 900 * (.4 + hit) * (.1 + night) * near, 190);

@@ -63,7 +63,7 @@ const NEED = 5, onLoo = p => { const e = p.seat && get(p.seat.to); return !!e &&
 function push(e, p, k) {
   if (!p || p.dead) return; const s = e.state; e.idle = 0; s.n = (s.n || 0) + 1; if (k < 0) { s.k = Math.max(0, s.k - .3); snd(R() < .5 ? 'fart' : 'grunt', p.pos, .8, 1.15); } else { s.k += k; snd('strain', p.eye, .7, .85 + s.k / NEED * .5); if (R() < .3) snd('fart', p.pos, .4 + R() * .3, .8 + R() * .6); } touch(e); if (s.k < NEED) return;
   const big = p.needs.poop > 80, loo = onLoo(p); p.needs.poop = Math.max(0, p.needs.poop - 88); p.needs.pee = Math.max(0, p.needs.pee - 15); snd('plop', p.pos, 1); setTimeout(() => snd('sigh', p.eye, .9), 500); emit('noise', p.pos.clone(), .15, p);
-  if (loo) { snd('splash', p.pos, .5); p.needs.rest = Math.min(100, p.needs.rest + 6); } else lay(p, big ? 2 : 1); remove(e);
+  if (loo) { snd('splash', p.pos, .5); p.needs.rest = Math.min(100, p.needs.rest + 6); } else lay(p, big ? 2 : 1); emit('pooped', p); remove(e);
 }
 function lay(p, n) { if (!G.defs.poopswirl) return; const h = Math.hypot(p.dir.x, p.dir.z) || 1; for (let i = 0; i < n; i++) { v.copy(p.pos); if (!p.seat) { v.x -= p.dir.x / h * .32; v.z -= p.dir.z / h * .32; v.y -= .62 - i * .2; } else v.y -= .5 - i * .2; const c = p.seat && get(p.seat.to)?.body?.linvel(); spawn('poopswirl', { pos: v.toArray(), rot: [0, Math.sin(i + p.yaw), 0, Math.cos(i + p.yaw)], vel: c ? [c.x, c.y, c.z] : [0, 0, 0] }); } }
 function squatting(e, p, dt) { e.idle = (e.idle || 0) + dt; const seat = onLoo(p); if (p.dead || e.idle > 9 || (!seat && e.t > .4 && !low(p)) || Math.hypot(p.vel.x, p.vel.z) > 1.5 && !p.seat) remove(e); }

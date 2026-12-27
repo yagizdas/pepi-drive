@@ -1,0 +1,14 @@
+// What this trip was made of: counted on the host's computer for everybody together, kept with the trip (G.save.tally), shown after the last one has died (death.js).
+//   G.tally.lines() → [[words, value], …]
+import { G, STEP, system, on, get } from '../core.js';
+
+const T = () => G.save && (G.save.tally ||= {}), add = (k, n = 1) => { const t = G.host && T(); if (t && Number.isFinite(n)) t[k] = Math.round(((t[k] || 0) + n) * 1000) / 1000; };
+on('step', () => add('steps')); on('sagdown', () => add('zombies')); on('apedown', () => add('foes')); on('rivaldown', () => add('foes')); on('jab', () => add('punches')); on('swing', () => add('swings')); on('shot', () => add('shots')); on('limp', () => add('falls')); on('death', () => add('deaths'));
+on('hurt', (p, n) => { if (!p?.dead && !G.dev?.god) add('pain', Math.min(100, n || 0)); }); on('ate', (p, e) => { const s = e?.def?.tags || []; const k = s.includes('drink') || e?.def?.cap ? 'drinks' : 'bites'; if (!e || G.time - (e.told || -99) > 20) { if (e) e.told = G.time; add(k); } });
+on('spawn', e => { if (e.kind === 'relief') { if (e.state.m === 'pee') add('pees'); if (e.state.m === 'sleep') add('naps'); } }); on('splash', (p, f, l) => { if (f === 'pee') add('litres', l); }); on('pooped', () => add('poops'));
+on('money', n => add(n > 0 ? 'earned' : 'spent', Math.abs(n))); on('delivered', () => add('parcels')); on('repair', () => add('repairs')); on('crash', (e, dv, p) => { if (dv > 2.5 && G.time - (e?.bumped || -9) > 1.5) { if (e) e.bumped = G.time; add('crashes'); } });
+let n = 0; system({ name: 'tally', order: 95, fixed() {
+  if (!G.host || ++n % 30) return; const t = T(); if (!t) return; add('time', STEP * 30); for (const p of G.players.values()) { const c = p.seat && get(p.seat.to), l = c?.def.parts && c.body?.linvel(); if (l) { const v = Math.hypot(l.x, l.z) * 3.6; if (v > (t.fast || 0) && v < 400) t.fast = Math.round(v); } }
+} });
+const long = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : `${m} min`; }, whole = v => String(Math.round(v || 0));
+G.tally = { add, lines(km = 0) { const t = G.save?.tally || {}, w = k => whole(t[k]); return [['Kilometres down the road', km.toFixed(1)], ['Time on the road', long(t.time || 0)], ['Fastest drive', w('fast') + ' km/h'], ['Crashes', w('crashes')], ['Repairs', w('repairs')], ['Steps on foot', w('steps')], ['Zombies killed', w('zombies')], ['Raiders and gorillas beaten', w('foes')], ['Shots fired', w('shots')], ['Punches thrown', w('punches')], ['Swings with something hard', w('swings')], ['Times knocked over', w('falls')], ['Health lost', w('pain')], ['Things eaten', w('bites')], ['Things drunk', w('drinks')], ['Times peed', w('pees')], ['Litres of pee', (t.litres || 0).toFixed(1)], ['Times pooped', w('poops')], ['Naps', w('naps')], ['Parcels delivered', w('parcels')], ['Money earned', w('earned')], ['Money spent', w('spent')], ['Times died', w('deaths')]]; } };

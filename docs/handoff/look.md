@@ -28,3 +28,10 @@
 - Nothing moves for people who asked their computer for less movement.
 - Kilometres (src/mods/far.js) do not count while developer mode is on.
 - Hands on long guns: `cradle` in src/mods/handview.js puts the left hand under the barrel and moves it with the pump.
+
+## Fog with a body (27 December 2026)
+- `src/art/fog.js` draws it, `src/mods/fog.js` decides how much (`G.fog`). Settings: Fog, Volumetric / Normal / Off, on each computer by itself.
+- One see-through mesh in the scene. When its turn comes, everything solid is drawn: it takes the depth so far, walks through two or three copies of one 48³ pattern at half size (a third on Fast) and lays the result over the picture. It is sorted as if it stood 14 m in front of the eye, so glass, rain and dust near you stay in front of it. Glowing things with a high `renderOrder` far away would shine through: multiply them by `G.fog.through(place)`.
+- Only the big picture has it. Mirrors get the plain kind; `before` and `after` swap the two.
+- The last pass adds dust and a pale sky to what is far away. It asks the fog first (`tF`, `uPlain`), or hidden hills would come back.
+- How thick: `BANK` in src/mods/fog.js. A `//` comment in the middle of a long line switches the rest of it off; that has cost an hour here.

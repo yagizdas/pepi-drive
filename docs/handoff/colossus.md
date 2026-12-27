@@ -13,3 +13,8 @@
 - **Evening**: from 3000 m to 900 m the picture turns to late dusk (`evening` in world.js, `LATE`/`EARLY`), whatever the clock says, and back slowly when it is gone.
 - **Air**: from 2800 m the air around it gets dark and thicker (`murk` in world.js), with a dark bank of mist on the horizon in the same colour (`uMurk` in the sky, nature.js), gone once it is destroyed. Until about 560 m the machine is only a black shape; its details come out between 560 and 230 m (fog part of the hull material, `veil`). `makeMist` lays black mist round its foot.
 - **Search lights**: `SEARCH` in art/colossus.js, `searching()` in mods/colossus.js. Two sweep the land behind it, one turns in the sky, one looks for you now and then (70 to 520 m). Only a picture: being lit has no effect.
+
+## Storm, fog bank and horn (27 December 2026)
+- Around the machine there is always a storm at night (`G.fog.storm`, used by `weather()` in world.js), and a fog bank 1750 m wide.
+- `HORN` in src/mods/colossus.js: when somebody is 500 m away (the metres on the screen), the horn blows for certain and pushes the fog out to 800 m in 17 s. It creeps back; when it stands at 500 m again the next blast comes, every `HORN.every` seconds. The host writes `t0`, `every`, `from` into the machine's state, everybody works out the rest (`front()`). Everybody farther than 1500 m away: the bank closes and it starts over.
+- Developer mode: weather, how fog is drawn, places in front of and on the machine, blow the horn, how often.

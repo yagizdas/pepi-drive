@@ -14,3 +14,6 @@ Sounds asked for without a recipe when last checked: oof bodyThud strapSnap buck
 
 **Changed later on 24 December (replaces the F/T loading and Tab lines above)**: a body is picked up with a click and lies over the shoulder (`state.on = { by }`, `G.shoulder`, `shoulder/bear/unload/stow`). E puts it in the nearest free seat, T in the back or on the roof, G down, right click throws. The dead see through their own eyes only; Tab switches between eyes and Limbo. Check: `test/death/shoulder.js`, `test/death/coop.mjs` (32/32).
 - Props hurt (user wish, 2026-12-24): `sweep()` in death.js watches every loose thing that moves faster than 2 m/s within 5 m of somebody, also what you threw or dropped yourself. Only the thing's own speed counts, so walking into a resting one does nothing. Measured, thrown straight up: drum 19 kg 40 hp, keg 16, brick from 3 m 10, apple 0, engine 88 and knocked over.
+
+## What the trip was made of (27 December 2026)
+- `src/mods/tally.js` counts on the host for everybody (`G.save.tally`); `credits()` in death.js rolls it up over the last picture. Space skips. To count something new: `on(event, () => add('name'))` and a line in `lines()`.
