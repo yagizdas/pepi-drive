@@ -49,3 +49,7 @@
 - **Shop**: the machine used to keep one in six things until somebody hit it, which looked like a bug and is gone; a thing still stuck in an older trip comes out by itself. `clearOf` measures what is sold and sets it down in front of the machine whatever its size, and two things bought quickly both come (`e.out`).
 - Pace: the user found the car between depots 2 and 3 fast and called the pacing good. Leave `from`, loot and the machine's 45 km/h as they are.
 - Checks: `sh test/places/run.sh test/cargo/ambulance.js <out>`, `sh test/places/run.sh test/cargo/shopout.js <out>`.
+
+## Basketball and toilets (2026-12-27)
+- Court: `event('court')` in art/buildings.js, placed by `court(i)` in places.js (`PACE.courts`), which is a list of its own so that no trip changes its road. `src/mods/hoops.js`: ball and rims. The user wants no game and no HUD: baskets are chalk marks on the board. Left button dribbles, right button held throws; `shot()` helps whoever is nearly right. Check: `test/world/court.js`.
+- Toilets in the depots can be entered: `WC`, `toiletsAt`, `wcDoor` in art/robots.js, `wcdoor` and `wcseat` in cargo.js. Check: `test/cargo/toilets.js`.

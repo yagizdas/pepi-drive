@@ -51,3 +51,6 @@
 **Cars run straight** (user, 2026-12-26: "my car is riding towards the right while I sleep"): every first car was dealt a crooked frame (`frame.pull`), up to 12 m to the side in 65 m with hands off. It is no longer used, also in saved trips. Still pulling to a side: a flat or odd front wheel, and what a crash has bent (`askew`). Tying the wheel now ties it straight, not at the angle it had. Check: `node test/vehicles/run.mjs drift <out>`.
 
 **The wheel strap never worked by hand** (found 2026-12-26): in passengers.js a key that was answered is put in `eaten`, which makes `input.held` false for everybody, and the line that lets go of a hold asked just that; every hold restarted each frame. Now "Let the car drive straight on" (E held 0.6 s): only while the driver looks down at the wheel and the car rolls, at any speed (it used to refuse above 47 km/h without a word); steering, gas or brake takes over again. Check: `node test/shot.mjs test/passengers/wheel.js <out>`.
+
+## Cars never under the ground (2026-12-27)
+The ground is a thin sheet that only stops things from above. A crushed or fast car could get through and was then thrown up. `rise(e)` in vehicles.js lifts any corner of the crushed shape (`r.hull` in carwreck.js) that is under `G.height` and takes away the speed into the ground. Check: `node test/vehicles/run.mjs clip <out>`.

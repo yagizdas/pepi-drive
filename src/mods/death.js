@@ -190,7 +190,7 @@ on('death', (p, why) => {
   p.vel.set(0, 0, 0); p.on = 0; e.state.last = 0; if (pocketed) { if (others(p).length) { const at = parts(e)[1].p; delete G.save.pocket[p.id]; if (G.defs.serum) spawn('serum', { pos: [at.x, at.y + .3, at.z], vel: [e.body.linvel().x, 1.5, e.body.linvel().z] }); } else e.state.last = TUNE.last; } touch(e); D.since = G.time; snd('lifeOut', e.p, .7);
 });
 function rouse(e, sec = TUNE.wake) { const d = dolls.get(e.id), p = G.players.get(e.state.of); if (!d || !p?.dead || d.wake) return; d.wake = G.time + sec; e.state.waking = 1; touch(e); snd('serum', e.p, 1); }
-/* Nobody left on their feet: everyone has one climb out of the well (limbo.js). hope(p): is it still going on? Not after the bomb, and not for ever */
+/* Nobody left on their feet: everyone may climb out of the well (limbo.js), three times a trip. hope(p): is it still going on? Not after the bomb, and not for ever */
 const fell = new Set(); on('death', p => fell.delete(p.id)); on('limboFell', p => { if (G.host && p?.dead && !others(p).length) fell.add(p.id); });
 const hope = p => !!G.limbo && !fell.has(p.id) && body(p)?.state.why !== 'bomb' && G.time - (D.dark ?? G.time) < TUNE.climb;
 // On the stretcher of an ambulance, wherever the body was: it lies there for a moment, then stands beside it. at = middle of the stretcher, foot = the free floor, both in the world
@@ -238,7 +238,7 @@ function inside(e, dt, first) {                                       // the cam
   const h = parts(e)[A.HEAD]; if (!h) return false; h.mesh.updateWorldMatrix(true, false); const Q = h.mesh.quaternion; at.set(0, .02, .1).applyQuaternion(Q).add(h.mesh.position); at.y = Math.max(at.y, G.height(at.x + G.origin.x, at.z + G.origin.z) + .12); f1.set(0, 0, 1).applyQuaternion(Q); f1.y *= .55; if (f1.lengthSq() < .05) f1.set(0, 0, 1).applyQuaternion(cam.q).negate(); f1.normalize().negate(); u1.set(0, 1, 0).applyQuaternion(Q).multiplyScalar(.3).add(UP); r1.crossVectors(u1, f1).normalize(); u1.crossVectors(f1, r1); q.setFromRotationMatrix(m4.makeBasis(r1, u1, f1));
   if (first) { cam.p.copy(at); } else { const k = 1 - Math.exp(-16 * dt); if (cam.p.distanceToSquared(at) > 9) cam.p.copy(at); else cam.p.lerp(at, k); cam.q.slerp(q, 1 - Math.exp(-5.5 * dt)); } return true;
 }
-function setMode(m) { if (m === D.mode || !G.me?.dead) return; if (m === 'limbo') { if (!G.limbo?.start || D.over || body(G.me)?.state.why === 'bomb' || body(G.me)?.state.waking) return; D.mode = m; cam.lid = 1; G.limbo.start(G.me); } else if (!others(G.me).length && G.limbo?.active) return; else { D.mode = 'eyes'; cam.lid = 1; G.limbo?.stop?.(); } }
+function setMode(m) { if (m === D.mode || !G.me?.dead) return; if (m === 'limbo') { if (!G.limbo?.start || D.over || body(G.me)?.state.why === 'bomb' || body(G.me)?.state.waking) return; if (G.limbo.start(G.me)) { D.mode = m; cam.lid = 1; } } else if (!others(G.me).length && G.limbo?.active) return; else { D.mode = 'eyes'; cam.lid = 1; G.limbo?.stop?.(); } }
 const outOf = (e, from, r = .62) => { const h = !e.gone && parts(e)[A.HEAD]; return !h || h.mesh.getWorldPosition(u).distanceTo(from) > r; };      // is the eye clear of its own head? Until then glasses, hats and hoods would stand in the picture as a frame
 const unhide = from => { const out = outOf(hid, from); if (!hid.gone) showHead(hid, out); if (out) hid = null; };                       // every frame: what hides far things would switch the head on again
 const showHead = (e, yes) => { const h = e && parts(e)[A.HEAD]; if (h) h.mesh.visible = yes; };
@@ -266,7 +266,7 @@ system({ name: 'death-view', order: 11, frame(dt) {
   if (p.limp && e) { live = inside(e, dt, first); showHead(e, false); hid = e; }
   else if (p.dead) {
     cam.dead += dt; const l = others(p), last = e?.state.last > 0; if (e) { live = inside(e, dt, first); showHead(e, false); hid = e; } veilT = last ? .45 : smooth(.4, 2.4, cam.dead) * .22;                  // your own eyes, half shut, wherever your friends take you
-    badge(last ? 'last' : l.length && G.limbo?.start && cam.dead > 2.6 ? D.mode : ''); if (l.length) cam.tried = 0; else if (D.mode === 'eyes' && !cam.tried && !D.over && cam.dead > 2.4 && !last && !e?.state.waking) { cam.tried = 1; setMode('limbo'); }                  // nobody can come for you: climb
+    if (D.mode === 'limbo' && !G.limbo?.active) { D.mode = 'eyes'; cam.lid = 1; } badge(last ? 'last' : l.length && G.limbo?.open && cam.dead > 2.6 ? D.mode : ''); if (l.length) cam.tried = 0; else if (D.mode === 'eyes' && !cam.tried && !D.over && cam.dead > 2.4 && !last && !e?.state.waking) { cam.tried = 1; setMode('limbo'); }                  // nobody can come for you: climb
   } if (!p.dead) { badge(''); }
   if (live) { G.camera.position.copy(cam.p); G.camera.quaternion.copy(cam.q); cam.back = .8; } else if (cam.back > 0) { if (hid) unhide(cam.p); cam.back -= dt; const k = smooth(0, 1, 1 - cam.back / .8); if (cam.p.distanceToSquared(p.eye) < 16) { cam.p.lerp(p.eye, k); cam.q.slerp(p.camq, k); G.camera.position.copy(cam.p); G.camera.quaternion.copy(cam.q); } else cam.back = 0; }
   cam.live = live; cam.lid = Math.max(0, cam.lid - dt * 1.4); const o = Math.max(cam.lid, veilT); if (o !== cam.shown) { cam.shown = o; lid.style.opacity = o; }

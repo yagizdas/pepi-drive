@@ -10,3 +10,10 @@
 - `src/mods/surprises.js` (`G.surprises.start('gorilla' | 'rival' | 'horde' | 'drop' | 'wheels')`): one every 3.5 to 6 km, the first after 3.6 km, each kind from its own distance on (`from`), never the same twice in a row, not near stops or the machine. Tests: set `G.surprises.off = true`.
 - Checks: `node test/net/fight.mjs <out>`.
 - Creatures are introduced one at a time (`CURVE` in mobs.js), because the user met ten kinds in ten minutes: dawdler from the start, napper 4.5 km, pilfer 9, skitter 14, limpet 21, trundle 29, heaver 38. Surprises follow the same idea: drop 3, wheels 6, horde 8, rival 11, gorilla 18.
+
+## Guns, new (2026-12-27)
+- The user found the old ones no fun and pointed at the guns of Arena. Models in `art/props.js` follow those shapes in worn steel and wood; the ids are the old ones (`deskpistol` is the heavy pistol, `sewinggun` the submachine gun, `ranchcarbine` the assault rifle, `drainpipe` the sniper rifle), new are `pumpgun` and `twinbarrel`. All numbers: `GUN` in `items.js`. Third kind of ammo: `s`, shells.
+- `src/mods/gunview.js`: in first person the drawing sits in front of the eye and moves by springs; the physical body still trails behind and is only seen by others. Also flash, lines, sparks, holes, cases, scope.
+- `src/mods/guns.js`: `boom` is what the shooter gets in the frame of the click; `fire`, `bullet`, `land` run on the host. `spread` hangs on the number of the shot, so all computers draw the same pellets.
+- Twists: both barrels into the ground are a jump; shots from a car push the car; bullets break the windows of other cars; the pump gun loads shell by shell and can fire in between.
+- Checks: `sh test/places/run.sh test/items/guns.js <out>`, `node test/net/guest.mjs <out>`.

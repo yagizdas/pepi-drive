@@ -117,7 +117,7 @@ system({ name: 'player', order: 10,
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
   frame(dt) {
     const p = G.me; if (!p) return; const look = !input.owner;
-    if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { p.yaw -= input.dx * .0022; p.pitch = clamp(p.pitch + input.dy * .0022, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
+    if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { const k = .0022 / (G.camera.zoom || 1) ** .85; p.yaw -= input.dx * k; p.pitch = clamp(p.pitch + input.dy * k, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
     if (p.held && input.wheel) p.grip.dist = clamp(p.grip.dist - input.wheel * .12, .6, 2.1); p.lean = damp(p.lean, p.seat ? G.guns?.out(p) || input.axis('KeyQ', 'KeyZ') * -Math.sign(get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i].at[0] || 1) : 0, 9, dt);
     eyes(p, input.held('ControlLeft') || input.held('KeyC')); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
   } });

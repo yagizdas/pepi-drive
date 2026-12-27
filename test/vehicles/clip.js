@@ -1,0 +1,10 @@
+// node test/vehicles/run.mjs clip <outdir>   Flipped and thrown cars never end up inside the ground, and the ground never throws them into the air. Drops, rolls and pressing down in rough places; `deep` = how far the shell was below the ground for a sixth of a second or longer, `up` = fastest rise long after the last hit.
+G.starterCar = false; await goTo(4200); quiet(); const R = [], bodies = (globalThis.BODIES || ['mallow', 'pip', 'muckle', 'tusker', 'grub', 'wattle']).filter(b => G.cars[b]), q = new T.Quaternion(), v = V3(), rnd = P.rng ? P.rng(5) : (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const depth = e => { let d = -9; for (const p of e.rt.hull || []) { v.set(...p).applyQuaternion(e.q).add(e.p); d = Math.max(d, G.height(v.x + G.origin.x, v.z + G.origin.z) - v.y); } return d; };      // the crushed shape, corner by corner
+for (const b of bodies) for (let k = 0; k < 6; k++) {
+  for (const e of [...G.ents.values()]) if (e.def.parts || e.def.tags.includes('part')) if (!e.mount && !e.gone) P.remove(e); const e = carAt(b, 4200 + k * 24, k % 2 ? 9 : 0); e.keep = true; e.state.park = false;
+  q.setFromAxisAngle(V3(rnd() - .5, rnd() * .4, 1).normalize(), Math.PI * (.6 + rnd() * .8)); place(e, V3(e.p.x, e.p.y + 2.5 + k * 1.6, e.p.z), q); e.body.setLinvel({ x: (rnd() - .5) * 20, y: -6 - k * 5, z: 8 + k * 4 }, true); e.body.setAngvel({ x: rnd() * 6, y: rnd() * 4, z: 4 + k }, true);
+  let run1 = 0, deep = 0, most = 0, up = 0, last = 0; for (let i = 0; i < 420; i++) { if (i > 240 && i < 300) e.body.applyImpulse({ x: 0, y: -e.body.mass() * .5, z: 0 }, true); steps(1); const d = depth(e); most = Math.max(most, d); if (d > .25) { run1++; if (run1 > 10) deep = Math.max(deep, d); } else run1 = 0; if (i > 90) up = Math.max(up, e.body.linvel().y); if (i % 60 === 59) { quiet(); await raf(); } }
+  R.push([b, k, 'most', J(most), 'deep', J(deep), 'up', J(up), 'end', J(depth(e))].join(' '));
+}
+const bad = R.filter(l => { const w = l.split(' '); return +w[5] > .25 || +w[7] > 3.5; }); return { bad: bad.length, of: R.length, list: bad.slice(0, 14) };

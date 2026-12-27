@@ -605,6 +605,16 @@ function hands() {
   const can = held && (is(held, 'can') || holdsWhat(held) && (me.tilt === held || fluid.total(held.state.tank) > .01)) && input.held('Mouse0') ? held : null; if (can !== me.tilt) { if (me.tilt && !me.tilt.gone) act(me.tilt, 'tilt', false); if (can) act(can, 'tilt', true); me.tilt = can; }
 }
 
+/* The ground is a sheet without a thickness. A car on its roof or its side, hit hard or moving fast, got through it, sank, or was thrown metres high by the way back. So its corners are held against the height of the ground after every step:
+   whatever is under it is lifted out gently, loses the speed into the ground, and does not jump. On its wheels nothing of this is needed, the springs carry it. */
+const DEEP = .1, pc = V();
+function rise(e) {
+  const r = e.rt, b = e.body, L = r.hull; if (!L?.length || r.asleep || !G.height || G.roadW === undefined) return; const gx = e.p.x + G.origin.x, gz = e.p.z + G.origin.z, g = G.height(gx, gz); if (e.p.y - g > r.reach + 1.5) return; if (1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z) > .75 && e.p.y > g - .15) return;
+  let deep = 0; for (const p of L) { pc.set(...p).applyQuaternion(e.q).add(e.p); const d = G.height(pc.x + G.origin.x, pc.z + G.origin.z) - pc.y; if (d > deep) deep = d; } if (deep > DEEP) r.dug = G.time; else if (!(G.time - r.dug < .4)) return;
+  const nx = (G.height(gx - .5, gz) - G.height(gx + .5, gz)), nz = (G.height(gx, gz - .5) - G.height(gx, gz + .5)), k = 1 / Math.hypot(nx, 1, nz), l = b.linvel(), v = (l.x * nx + l.y + l.z * nz) * k, to = deep > DEEP ? clamp(v, 0, 1.2) : Math.min(v, 2.2);
+  if (to !== v) { const d = (to - v) * k; b.setLinvel({ x: l.x + nx * d, y: l.y + d, z: l.z + nz * d }, true); } if (deep <= DEEP) return; const a = b.angvel(); b.setAngvel({ x: a.x * .93, y: a.y * .93, z: a.z * .93 }, true); const t = b.translation(), up = Math.min(.3, (deep - DEEP * .8) * .6); b.setTranslation({ x: t.x, y: t.y + up, z: t.z }, true); e.p.y += up;
+}
+
 /* ================= systems ================= */
 let born = false, slab = null; const orphans = new Set();                // parts that a save says were hanging
 Object.assign(W.K, { worldOf, v3, fit, limbo, spark, puff, setFault, blow, die, slotRot, habit });
@@ -616,7 +626,7 @@ system({ name: 'vehicles', order: 40,
   fixed(dt) {
     if (!G.host) { for (const e of cars) if (e.rt.undressed) W.dress(e); return; } for (const e of orphans) { orphans.delete(e); if (!e.gone && !e.mount && !e.hang && e.state.hang) { const c = get(e.state.hang.to); if (c?.rt?.hung) W.rehang(c, e); else { delete e.state.hang; touch(e); } } } if (!born && G.time > .2) { born = true; if (!cars.size && G.starterCar !== false && !G.loaded) { const e = starter(); if (SEATED && !G.me.seat && !G.me.dead) { sit(G.me, e, 0); G.me.pitch = .34; } } } if (crowd && born) enough(); limboStep(dt); LASH.lashStep(); for (const e of cars) if (!e.mount && e.body) { let near = 1e9; for (const p of G.players.values()) near = Math.min(near, e.p.distanceToSquared(p.pos)); if (near > 260 * 260 && !seated(e)) { if (!e.body.isSleeping()) e.body.sleep(); continue; } carStep(e, dt); } pourStep(dt);
   },
-  after(dt) { if (!G.host) return; if (fresh.size) freshStep(dt); for (const e of cars) { if (!e.body || e.mount) continue; W.snap(e); W.feelStep(e); if (e.rt.vs > .4) W.runOver(e); const r = e.rt; if (!r.asleep || r.hangs !== 0) { r.hangs = 0; for (const n in r.hung) { r.hangs++; } if (r.hangs) W.hungStep(e, dt); } const s = e.state; if (r.clock % 6 === 0 && !r.asleep) { s.live = [Math.round(r.rpm), +(r.gasE || 0).toFixed(2), +r.steer.toFixed(3), +(r.miss || 0).toFixed(2), +(r.skid || 0).toFixed(2), r.brk > .08 ? 1 : 0]; touch(e); } if (s.on && r.clock % 30 === 0) emit('noise', e.p, clamp(.18 + (r.gasE || 0) * .3 + (r.slots.exhaust ? 0 : .3)) * (r.E?.electric ? .35 : 1), e); if (s.horn && r.clock % 20 === 0 && r.power > .05) emit('noise', e.p, .9, e); } },
+  after(dt) { if (!G.host) return; if (fresh.size) freshStep(dt); for (const e of cars) { if (!e.body || e.mount) continue; rise(e); W.snap(e); W.feelStep(e); if (e.rt.vs > .4) W.runOver(e); const r = e.rt; if (!r.asleep || r.hangs !== 0) { r.hangs = 0; for (const n in r.hung) { r.hangs++; } if (r.hangs) W.hungStep(e, dt); } const s = e.state; if (r.clock % 6 === 0 && !r.asleep) { s.live = [Math.round(r.rpm), +(r.gasE || 0).toFixed(2), +r.steer.toFixed(3), +(r.miss || 0).toFixed(2), +(r.skid || 0).toFixed(2), r.brk > .08 ? 1 : 0]; touch(e); } if (s.on && r.clock % 30 === 0) emit('noise', e.p, clamp(.18 + (r.gasE || 0) * .3 + (r.slots.exhaust ? 0 : .3)) * (r.E?.electric ? .35 : 1), e); if (s.horn && r.clock % 20 === 0 && r.power > .05) emit('noise', e.p, .9, e); } },
 });
 system({ name: 'vehicles.hands', order: 5, frame: hands });
 system({ name: 'vehicles.crash', order: 92, fixed() { if (G.host) W.crash(cars); } });          // last word before the solver: walls that give way have done so by now

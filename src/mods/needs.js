@@ -59,14 +59,14 @@ function peeing(e, p, dt) {
 }
 
 /* ================================ number two: crouch and be patient ================================ */
-const NEED = 5;
+const NEED = 5, onLoo = p => { const e = p.seat && get(p.seat.to); return !!e && (e.kind === 'toilet' || !!e.def.loo); };
 function push(e, p, k) {
   if (!p || p.dead) return; const s = e.state; e.idle = 0; s.n = (s.n || 0) + 1; if (k < 0) { s.k = Math.max(0, s.k - .3); snd(R() < .5 ? 'fart' : 'grunt', p.pos, .8, 1.15); } else { s.k += k; snd('strain', p.eye, .7, .85 + s.k / NEED * .5); if (R() < .3) snd('fart', p.pos, .4 + R() * .3, .8 + R() * .6); } touch(e); if (s.k < NEED) return;
-  const big = p.needs.poop > 80, loo = p.seat && get(p.seat.to)?.kind === 'toilet'; p.needs.poop = Math.max(0, p.needs.poop - 88); p.needs.pee = Math.max(0, p.needs.pee - 15); snd('plop', p.pos, 1); setTimeout(() => snd('sigh', p.eye, .9), 500); emit('noise', p.pos.clone(), .15, p);
+  const big = p.needs.poop > 80, loo = onLoo(p); p.needs.poop = Math.max(0, p.needs.poop - 88); p.needs.pee = Math.max(0, p.needs.pee - 15); snd('plop', p.pos, 1); setTimeout(() => snd('sigh', p.eye, .9), 500); emit('noise', p.pos.clone(), .15, p);
   if (loo) { snd('splash', p.pos, .5); p.needs.rest = Math.min(100, p.needs.rest + 6); } else lay(p, big ? 2 : 1); remove(e);
 }
 function lay(p, n) { if (!G.defs.poopswirl) return; const h = Math.hypot(p.dir.x, p.dir.z) || 1; for (let i = 0; i < n; i++) { v.copy(p.pos); if (!p.seat) { v.x -= p.dir.x / h * .32; v.z -= p.dir.z / h * .32; v.y -= .62 - i * .2; } else v.y -= .5 - i * .2; const c = p.seat && get(p.seat.to)?.body?.linvel(); spawn('poopswirl', { pos: v.toArray(), rot: [0, Math.sin(i + p.yaw), 0, Math.cos(i + p.yaw)], vel: c ? [c.x, c.y, c.z] : [0, 0, 0] }); } }
-function squatting(e, p, dt) { e.idle = (e.idle || 0) + dt; const seat = p.seat && get(p.seat.to)?.kind === 'toilet'; if (p.dead || e.idle > 9 || (!seat && e.t > .4 && !low(p)) || Math.hypot(p.vel.x, p.vel.z) > 1.5 && !p.seat) remove(e); }
+function squatting(e, p, dt) { e.idle = (e.idle || 0) + dt; const seat = onLoo(p); if (p.dead || e.idle > 9 || (!seat && e.t > .4 && !low(p)) || Math.hypot(p.vel.x, p.vel.z) > 1.5 && !p.seat) remove(e); }
 
 /* ================================ too late ================================ */
 const later = [];                                                      // [time, function]: people take a moment to notice
@@ -107,7 +107,7 @@ function live(p, dt) {
   // the clock starts when it is completely full, and it is generous
   const over = n.pee >= 100 ? 'pee' : n.poop >= 100 ? 'poop' : ''; p.late = over && !doing(p, over) ? (p.late || 0) + dt : Math.max(0, (p.late || 0) - dt * 2); if (p.late > (over === 'pee' ? 40 : 60)) accident(p, over);
   const e = doing(p, ...ACTIVE); if (n.rest <= 0 && !e) { p.out = (p.out || 0) + dt; if (p.out > 9) { p.out = 0; snd('faint', p.eye, 1); drop(p); start(p, 'faint'); emit('noise', p.pos.clone(), .25, p); } return; } p.out = 0; if (e) return;
-  const x = holds(p, 'KeyX'); if (!x) p.xUsed = false; if (x && !p.xUsed) { const loo = p.seat && get(p.seat.to)?.kind === 'toilet', squat = !p.seat && (low(p) || holds(p, 'KeyC') || holds(p, 'ControlLeft')); if (squat || loo) { p.xUsed = true; if (n.poop > 12) start(p, 'poop'); else { snd('grunt', p.eye, .5, 1.3); if (p === G.me) G.tell?.('You do not need to poop yet.', 3); } } else if (n.pee > 5) start(p, 'pee'); else { p.xUsed = true; snd('grunt', p.eye, .4, 1.2); if (p === G.me && n.poop > 12) G.tell?.('To poop: hold <kbd>C</kbd> to crouch, then hold <kbd>X</kbd>.', 5); } }
+  const x = holds(p, 'KeyX'); if (!x) p.xUsed = false; if (x && !p.xUsed) { const loo = onLoo(p), squat = !p.seat && (low(p) || holds(p, 'KeyC') || holds(p, 'ControlLeft')); if (squat || loo) { p.xUsed = true; if (n.poop > 12) start(p, 'poop'); else { snd('grunt', p.eye, .5, 1.3); if (p === G.me) G.tell?.('You do not need to poop yet.', 3); } } else if (n.pee > 5) start(p, 'pee'); else { p.xUsed = true; snd('grunt', p.eye, .4, 1.2); if (p === G.me && n.poop > 12) G.tell?.('To poop: hold <kbd>C</kbd> to crouch, then hold <kbd>X</kbd>.', 5); } }
   p.hush = holds(p, 'KeyH') && bedOf(p) && n.rest < 96 ? (p.hush || 0) + dt : 0; if (p.hush > .7) { p.hush = 0; start(p, 'sleep'); }
 }
 on('revive', p => { const n = p.needs; if (!G.host || !n) return; for (const k of ['food', 'water', 'rest']) n[k] = Math.max(n[k], 45); n.pee = Math.min(n.pee, 30); n.poop = Math.min(n.poop, 30); p.late = p.out = p.starve = 0; });

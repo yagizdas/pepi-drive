@@ -6,3 +6,8 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - **Coming back**: 90 s of trying instead of 28 (28 still if the host's page was closed: message `drop`), an unanswered call is repeated after 6 s, somebody who was on the relay does not wait for the direct line again (`hurry`). They get the seat back they had (`sat`), the wheel too.
 - **Diary**: `G.net.diary`, developer mode "Copy connection notes": when each line came, went and why. No codes, no addresses. Ask for it first when somebody reports trouble.
 - `PROTO` stays 8: an old page still meets a new one if both know the same things, only without asking again on the relay.
+
+## Small things (2026-12-27)
+- PROTO 9. Developer mode works for guests: `ask` in dev.js sends the command through the satchel (`G.bagActs.dev`), the host runs it, `devsaid` brings the answer back. Travelling takes everybody along.
+- `src/input.js`, `steady`: single wild mouse jumps (a known fault of Chrome on Windows) are dropped; on Windows raw mouse movement is asked for.
+- `src/mods/far.js`: kilometres on the main screen, kept in localStorage.

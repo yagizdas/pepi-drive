@@ -10,7 +10,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 8, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 9, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -524,7 +524,7 @@ const caps = (code, wait) => el('div', { className: 'row code' + (wait ? ' wait'
 async function copyLink(b) { const s = S.link2(); try { await navigator.clipboard.writeText(s); } catch { const t = el('textarea', { value: s }); document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove(); } b.replaceChildren(art(ICON.ok)); setTimeout(() => b.replaceChildren(art(ICON.copy)), 1400); }
 function paint() {
   if (!ui.isConnected) return; if (!plug.isConnected) document.body.append(plug); plug.className = !G.host && (S.note === 'retry' || S.note === 'host' || S.note === 'kicked') ? 'on' : ''; plug.setAttribute('aria-label', plug.className ? 'connection lost' : ''); const joining = document.body.classList.contains('joining'), rows = [];
-  const go = btn(G.keep?.found ? 'continue' : 'drive', ICON.go, () => { canvas().focus?.(); canvas().requestPointerLock?.()?.catch?.(noop); }); go.className = 'go';
+  const go = btn(G.keep?.found ? 'continue' : 'drive', ICON.go, () => { canvas().focus?.(); input.take(canvas()).catch(noop); }); go.className = 'go';
   if (joining) { ui.replaceChildren(caps(S.code, true)); return; }
   if (S.online) { const people = el('div', { className: 'crew' }); for (let i = 0; i < SEATS; i++) { const on = S.here().includes(i), w = i === S.slot ? G.who : S.cast[i], d = el('span', { className: on ? '' : 'off' }, el('i'), on ? okWho(w) ? CAST[w].name : 'Friend' : 'Free', ...(on ? [el('em')] : [])); d.style.setProperty('--c', SLOTS[i]); people.append(d); } const c = btn('copy link', ICON.copy, () => copyLink(c)); rows.push(people, el('div', { className: 'row' }, caps(S.code, G.host && !S.ready), c), el('div', { className: 'row' }, btn(G.host ? 'close the room' : 'leave', ICON.out, S.leave), go)); }
   else {

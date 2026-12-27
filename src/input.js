@@ -11,15 +11,25 @@ export const input = G.input = {
   fake(code, on) { if (on) { if (!down.has(code)) hit.add(code); down.add(code); } else { down.delete(code); up.add(code); } },
   clear() { input.dx = input.dy = input.wheel = 0; hit.clear(); up.clear(); },
 };
+/* Chrome on Windows (and so the program in app/) now and then reports a jump of hundreds of pixels that no hand made: it puts the hidden pointer back to the middle and counts that as movement. Raw movement does not have that.
+   Where raw is not to be had, and for every other hiccup: a jump far faster than the hand was just moving is held back for one event. If the next one goes on the same way it was real and both count, otherwise it is dropped. */
+const RAW = /Windows/.test(navigator.userAgent); let odd = null, pace = 0, last = 0, fresh = 0;
+input.take = async c => { if (RAW) try { return await c.requestPointerLock({ unadjustedMovement: true }); } catch (e) { if (e?.name !== 'NotSupportedError') throw e; } return c.requestPointerLock?.(); };
+const add = (x, y) => { input.dx += x * input.sens; input.dy += y * input.sens; };
+export function steady(x, y, t) {
+  const l = Math.hypot(x, y), dt = Math.min(100, Math.max(4, t - last)), v = l / dt; last = t; if (fresh > 0) { fresh--; if (l > 60) return; }      // the way of the pointer to the middle, right after the mouse was taken
+  if (odd) { const o = odd; odd = null; if (t - o.t < 80 && x * o.x + y * o.y > 0 && l > o.l * .2) { pace = Math.max(o.l / 16, v); add(o.x + x, o.y + y); return; } }
+  if (l > 90 && v > 5 && v > pace * 5 + 2) { odd = { x, y, l, t }; return; } pace = pace * Math.exp(-dt / 60) + v * (1 - Math.exp(-dt / 60)); if (l) add(x, y);
+}
 export function listen(canvas) {
   const typing = e => /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '');
   addEventListener('keydown', e => { if (typing(e) || e.repeat) return; if (['Tab', 'Space', 'AltLeft', 'F1'].includes(e.code)) e.preventDefault(); input.fake(e.code, true); });
   addEventListener('keyup', e => input.fake(e.code, false)); addEventListener('blur', () => { for (const c of [...down]) input.fake(c, false); });
-  let clicked = -1e9; canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); if (!input.locked) { canvas.requestPointerLock?.()?.catch?.(() => emit('refused')); return; } clicked = performance.now(); input.fake('Mouse' + e.button, true); });
+  let clicked = -1e9; canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); if (!input.locked) { if (!G.menu?.open) input.take(canvas).catch(() => emit('refused')); return; } clicked = performance.now(); input.fake('Mouse' + e.button, true); });
   addEventListener('mouseup', e => input.fake('Mouse' + e.button, false)); addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('mousemove', e => { if (input.locked || input.loose) { input.dx += e.movementX * input.sens; input.dy += e.movementY * input.sens; } }); addEventListener('wheel', e => { input.wheel += Math.sign(e.deltaY); }, { passive: true });
+  addEventListener('mousemove', e => { if (input.locked || input.loose) steady(e.movementX, e.movementY, e.timeStamp); }); addEventListener('wheel', e => { input.wheel += Math.sign(e.deltaY); }, { passive: true });
   // Some browsers let the mouse go because of a click, without Esc. Then it is taken back at once; after a real Esc the browser refuses that, and the menu opens.
   const free = () => { if (!input.locked) return; clicked = -1e9; document.exitPointerLock(); }; if (window.pepiApp) { window.pepiApp.onEsc(free); addEventListener('keydown', e => { if (e.code === 'Escape') free(); }); }      // the program (app/) leaves Esc to the game
-  const now = l => { if (l !== input.locked) { input.locked = l; if (!l) for (const c of [...down]) input.fake(c, false); emit('lock', l); } }, mine = () => document.pointerLockElement === canvas;
-  document.addEventListener('pointerlockchange', () => { if (mine()) return now(true); if (!input.locked || performance.now() - clicked > 400 || !document.hasFocus()) return now(false); clicked = -1e9; try { Promise.resolve(canvas.requestPointerLock()).then(() => setTimeout(() => now(mine()), 150), () => now(false)); } catch { now(false); } });
+  const now = l => { if (l !== input.locked) { input.locked = l; odd = null; pace = 0; fresh = l ? 2 : 0; if (!l) for (const c of [...down]) input.fake(c, false); emit('lock', l); } }, mine = () => document.pointerLockElement === canvas;
+  document.addEventListener('pointerlockchange', () => { if (mine()) return now(true); if (!input.locked || performance.now() - clicked > 400 || !document.hasFocus()) return now(false); clicked = -1e9; try { input.take(canvas).then(() => setTimeout(() => now(mine()), 150), () => now(false)); } catch { now(false); } });
 }

@@ -1,10 +1,10 @@
 // The rules of the well, without a picture: mods/limbo.js plays them, test/limbo/hands.mjs lets made-up hands climb. No randomness but the seed, metres and seconds.
 // Left and right hand in turn, but every hold has a key of its own: W, A, S or D, in no order. Holds with cracks break if you hang on them. When dust comes down the keys of both hands have to be held. Something that takes the world apart comes up from below.
-// Every death makes it longer and adds a trick: the horn takes the letters away, holds that want two keys, letters that change at the last moment, a light that moves away. Without anybody who could come for you (`alone`) all of it is milder.
+// An ordinary player should get out about four times in five the first time, three in five the second, two in five the third (the user, 27 December 2026), and there is no fourth. Every climb is longer and adds a trick: the horn takes the letters away, holds that want two keys, letters that change at the last moment.
 import { clamp, lerp, smooth, rng } from './lib.js';
-export const WELL = { gap: .5, side: .2, start: -8, reach: .34, quick: .23, crumble: 1.25, warn: 1.5, blow: 1.5, grace: .28, most: 181, flee: 20,
-  friends: { high: 60, more: 20, cap: 160, speed: .73, worse: 0, lead: 24, torn: 24, broke: 10, tricks: { dark: 0, two: 1, swap: 2, flee: 3 } },
-  alone: { high: 50, more: 6, cap: 90, speed: .785, worse: -.03, lead: 22, torn: 14, broke: 6, tricks: { dark: 1, two: 2, swap: 3, flee: 5 } } };      // high, more: metres at first and per death; speed, worse: what comes from below; torn, broke: how many holds a mistake costs
+export const WELL = { gap: .5, side: .2, start: -8, reach: .34, quick: .23, crumble: 1.6, warn: 1.7, blow: 1.4, grace: .4, most: 181, flee: 20, climbs: 3,
+  friends: { high: 44, more: 5, cap: 90, speed: [.65, .665, .7], lead: 24, torn: 10, broke: 5, tricks: { dark: 1, two: 1, swap: 2, flee: 9 } },
+  alone: { high: 40, more: 5, cap: 90, speed: [.665, .67, .71], lead: 24, torn: 10, broke: 5, tricks: { dark: 1, two: 1, swap: 2, flee: 9 } } };      // climbs: how many a trip has; after the last one only a friend, a serum or a stretcher helps. high, more: metres at first and per climb; speed: of what comes from below, first, second, third climb; torn, broke: how many holds a mistake costs
 const NEXT = { W: 'ADAD', S: 'ADAD', A: 'WSD', D: 'WSA' }, PAIR = { A: ['WD', 'SD'], D: ['WA', 'SA'], W: ['AD'], S: ['AD'] }, AFTER = { AD: 'WS', WD: 'A', SD: 'A', WA: 'D', SA: 'D' };              // never the same key twice, and never W next to S: one finger has both
 export const highOf = (level, alone) => { const M = alone ? WELL.alone : WELL.friends; return Math.min(M.cap, M.high + M.more * level); };
 export function makeHolds(seed = 1, level = 0, alone = false) {
@@ -19,7 +19,7 @@ export function makeHolds(seed = 1, level = 0, alone = false) {
 }
 /* step(dt, { hit: keys just pressed, held: { W, A, S, D } }) ; tell(what) gets: reach grip flow slip crack break warn blow brace torn near swap flee caught won ; blind(s): no letters for that long */
 export function makeClimb({ seed = 1, level = 0, alone = false, tell = () => {} } = {}) {
-  const M = alone ? WELL.alone : WELL.friends, H = makeHolds(seed, level, alone), fast = M.speed * (1 + M.worse * Math.min(level, 6)), dark = level >= M.tricks.dark;
+  const M = alone ? WELL.alone : WELL.friends, H = makeHolds(seed, level, alone), fast = M.speed[Math.min(level, M.speed.length - 1)], dark = level >= M.tricks.dark;
   const C = { H, level, alone, high: highOf(level, alone), fled: level < M.tricks.flee, i: 1, y: H[1].y, t: 0, void: WELL.start, go: null, next: '', flow: 0, since: 0, stun: 0, fall: null, gust: null, gusted: 0, brace: false, won: false, caught: false, slips: 0, wild: 0, dark: 0, late: 0,
     get want() { return H[C.i + 1]?.k ?? ''; }, get want2() { return H[C.i + 1]?.k2 ?? ''; }, get gap() { return C.y - C.void; }, blind(s) { if (dark) C.dark = s; } };
   const on = (h, c) => !!h && !!c && (h.k === c || h.k2 === c), end = () => Math.round(C.high / WELL.gap);

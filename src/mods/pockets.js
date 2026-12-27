@@ -1,6 +1,6 @@
 // Four pockets and two fists. What you hold sits in the slot that is lit; 1 2 3 4 swaps it for what is in another one, the same number again leaves your hands free.
 // Every player has a `satchel`: one invisible thing that walks along. What is in a pocket is mounted on it (slot 'bag:<i>'), so it is saved, sent and unloaded like every other mounted thing.
-// state = { of: player slot, sel: lit slot or -1, ammo: { p, r } }. For other modules: G.pockets = { bag(p), fits(e), stash(p), take(p, e) }, and G.bagActs[id] = (p, arg) => {} runs on the host.
+// state = { of: player slot, sel: lit slot or -1, ammo: { p, r, s } }. For other modules: G.pockets = { bag(p), fits(e), stash(p), take(p, e) }, and G.bagActs[id] = (p, arg) => {} runs on the host.
 import * as T from 'three';
 import { G, STEP, LAYER, layers, define, spawn, remove, mount, unmount, place, system, on, emit, get, is, touch, act } from '../core.js';
 import { grab, drop, canGrab } from '../player.js';
@@ -8,7 +8,7 @@ import { input } from '../input.js';
 import { clamp } from '../lib.js';
 
 const N = 4, bags = new Map(), slotOf = p => p.slot ?? (+p.id.slice(1) || 0), V = () => new T.Vector3(), v = V(), w = V(), d = V(), size = V();
-define('satchel', { model: () => { const g = new T.Group(); g.visible = false; return g; }, tags: ['nograb', 'notug'], state: { of: 0, sel: 0, ammo: { p: 0, r: 0 } }, spawned(e) { e.items = []; e.mesh.visible = false; const old = bags.get(e.state.of); if (old && !old.gone) doubles.push(old, e); bags.set(e.state.of, e); }, act: (e, id, p, arg) => ACTS[id]?.(p, arg, e) });
+define('satchel', { model: () => { const g = new T.Group(); g.visible = false; return g; }, tags: ['nograb', 'notug'], state: { of: 0, sel: 0, ammo: { p: 0, r: 0, s: 0 } }, spawned(e) { e.items = []; e.mesh.visible = false; const old = bags.get(e.state.of); if (old && !old.gone) doubles.push(old, e); bags.set(e.state.of, e); }, act: (e, id, p, arg) => ACTS[id]?.(p, arg, e) });
 const doubles = [], bag = p => { const e = p && bags.get(slotOf(p)); return e && !e.gone ? e : null; }, hold = slot => /^bag:([0-3])$/.exec(slot || '')?.[1];
 on('mount', (e, to, slot) => { const i = hold(slot); if (i && to.items) to.items[i] = e; }); const out = (e, to, slot) => { const i = hold(slot); if (i && to?.items?.[i] === e) to.items[i] = null; };
 on('unmount', out); on('remove', e => { if (e.mount) out(e, get(e.mount.to), e.mount.slot); });
@@ -71,17 +71,17 @@ let stage = null; function picture(e) {                                // a smal
 function row() {
   if (!bar) { bar = document.createElement('div'); bar.id = 'slots'; for (let i = 0; i < N; i++) { const c = document.createElement('div'); c.innerHTML = `<small>${i + 1}</small><img alt=""><b></b>`; bar.append(c); cells.push(c); } G.hud.root.append(bar); }
   const p = G.me, B = bag(p); bar.style.display = !B || p.dead || G.view ? 'none' : ''; if (!B) return; const S = B.state, h = get(p.held), l = [0, 1, 2, 3].map(i => B.items[i] || (S.sel === i && h && fits(h) ? h : null)); let key = S.sel + '';
-  const num = e => e?.def.gun ? `${e.state.ammo}<i>${S.ammo[e.def.gun.ammo]}</i>` : ''; for (const e of l) key += '|' + (e ? e.id + num(e) + (e.state.color ?? '') : ''); if (key === shown) return; shown = key;
+  const num = e => e?.def.gun ? `${e.state.ammo}<i>${S.ammo[e.def.gun.ammo] || 0}</i>` : ''; for (const e of l) key += '|' + (e ? e.id + num(e) + (e.state.color ?? '') : ''); if (key === shown) return; shown = key;
   l.forEach((e, i) => { const c = cells[i], [, img, b] = c.children; c.className = (S.sel === i ? 'lit' : '') + (e ? ' full' : ''); img.src = e ? picture(e) : 'data:,'; b.innerHTML = num(e); });
 }
 
 system({ name: 'pockets', order: 9.5,
   fixed() {
-    if (!G.host) return; if (doubles.length) { const l = [...new Set(doubles.splice(0))].filter(e => !e.gone), by = new Map(); for (const e of l) { const o = by.get(e.state.of); if (!o) { by.set(e.state.of, e); continue; } const [keep, lose] = load(e) + (e.state.ammo.p + e.state.ammo.r > 0) >= load(o) + (o.state.ammo.p + o.state.ammo.r > 0) ? [e, o] : [o, e]; by.set(e.state.of, keep); if (!load(lose)) remove(lose); } for (const [k, e] of by) bags.set(k, e); }
+    if (!G.host) return; if (doubles.length) { const l = [...new Set(doubles.splice(0))].filter(e => !e.gone), by = new Map(); for (const e of l) { const o = by.get(e.state.of); if (!o) { by.set(e.state.of, e); continue; } const [keep, lose] = load(e) + (e.state.ammo.p + e.state.ammo.r + (e.state.ammo.s || 0) > 0) >= load(o) + (o.state.ammo.p + o.state.ammo.r + (o.state.ammo.s || 0) > 0) ? [e, o] : [o, e]; by.set(e.state.of, keep); if (!load(lose)) remove(lose); } for (const [k, e] of by) bags.set(k, e); }
     for (const p of G.players.values()) { let B = bag(p); if (!B) { if (G.time < .5) continue; B = spawn('satchel', { pos: p.pos.toArray(), state: { of: slotOf(p) } }); } B.p.copy(p.pos); B.p0.copy(p.pos); B.mesh.position.copy(p.pos); if (p.limp && p.held) stash(p); }
   },
   frame() {
     const p = G.me, B = bag(p); if (p && B && !input.owner && !p.dead && !p.load) for (let i = 0; i < N; i++) if (input.pressed('Digit' + (i + 1)) && !(p.seat && input.held('ShiftLeft'))) act(B, 'slot', i);
-    if (B) { const a = B.state.ammo; if (last && last.B === B) for (const k of ['p', 'r']) if (a[k] > last[k] && G.time - last.t > .5 && !last.re) G.tell?.(`+${a[k] - last[k]} ${k === 'p' ? 'pistol' : 'rifle'} bullets`, 2.2); last = { B, p: a.p, r: a.r, t: last?.B === B ? last.t : G.time }; } if (p) row();
+    if (B) { const a = B.state.ammo; if (last && last.B === B) for (const k of ['p', 'r', 's']) if ((a[k] || 0) > (last[k] || 0) && G.time - last.t > .5 && !last.re) G.tell?.(`+${a[k] - (last[k] || 0)} ${{ p: 'pistol bullets', r: 'rifle bullets', s: 'shells' }[k]}`, 2.2); last = { B, p: a.p, r: a.r, s: a.s || 0, t: last?.B === B ? last.t : G.time }; } if (p) row();
   } });
 G.pockets = { bag, fits, stash, free: p => { const B = bag(p); return B ? free(B) : -1; }, picture };
