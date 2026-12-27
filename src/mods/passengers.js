@@ -211,10 +211,11 @@ on('repair', (e, k) => { if (e?.state?.hold?.[k]) { delete e.state.hold[k]; touc
 function helpers(e) { const H = e.state.hold; if (H) for (const k in H) if (H[k].off && G.time > H[k].off) { if (e.state.faults[k]) e.state.faults[k] = H[k].f0; delete H[k]; touch(e); } }
 
 /* ---------- 8. the windscreen: weather sticks to it, the wipers (state.wipe, a key in vehicles.js) take it off ---------- */
+const WIPE = [0, { t: 1, rest: 2.4, clear: .5 }, { t: .8, rest: 0, clear: 1.4 }, { t: .42, rest: 0, clear: 3 }];      // P goes round: off, slow (one wipe, then a rest), normal, fast. t: seconds from one side to the other
 function weather(e, r, dt) {
-  const W = G.weather || {}, x = e.p.x + G.origin.x, z = e.p.z + G.origin.z, ground = r.kmh > 25 && G.surface?.(x, z), v = r.kmh / 60, rain = clamp(W.rain || 0), dust = clamp(W.dust || 0), s = e.state.screen || (rain + dust > .05 || ground === 'mud' ? e.state.screen = { d: 0, k: 'rain' } : null); if (G.host && e.state.wipe && (r.stroke = (r.stroke || 0) - dt) <= 0) { r.stroke = .8; G.sfx.play('wiper', e.p, .3, .95 + Math.random() * .1); } r.grime = 0; if (!s) return;
+  const W = G.weather || {}, x = e.p.x + G.origin.x, z = e.p.z + G.origin.z, ground = r.kmh > 25 && G.surface?.(x, z), v = r.kmh / 60, rain = clamp(W.rain || 0), dust = clamp(W.dust || 0), s = e.state.screen || (rain + dust > .05 || ground === 'mud' ? e.state.screen = { d: 0, k: 'rain' } : null); if (G.host && e.state.wipe && (r.stroke = (r.stroke || 0) - dt) <= 0) { const m = WIPE[+e.state.wipe]; r.stroke = m.t * 2 + m.rest; G.sfx.play('wiper', e.p, .3, .8 / m.t * (.95 + Math.random() * .1)); if (!m.rest) r.stroke /= 2; } r.grime = 0; if (!s) return;
   let up = rain * .25 * (1 + v * .3) + dust * .17; if (ground === 'mud') { up += v * .12; if (s.k !== 'mud') s.k = 'mud'; } else if (up && s.k !== 'mud' && s.k !== (rain >= dust ? 'rain' : 'dust')) s.k = rain >= dust ? 'rain' : 'dust'; if (s.k === 'mud' && rain > .3) up -= .1; const dry = s.k === 'rain' && !rain ? .12 : s.k === 'rain' ? 0 : rain * .1;
-  r.grime = Math.max(0, up); s.d = clamp(s.d + (up - dry) * dt); if (e.state.wipe) s.d = Math.min(s.d, Math.max(.05, s.d - 1.4 * dt)); if (s.k !== 'rain' && rain > .2 && s.d < .15) s.k = 'rain'; const c8 = Math.round(s.d * 8); if (c8 !== r.c8) { r.c8 = c8; touch(e); }
+  r.grime = Math.max(0, up); s.d = clamp(s.d + (up - dry) * dt); if (e.state.wipe) s.d = Math.min(s.d, Math.max(.05, s.d - WIPE[+e.state.wipe].clear * dt)); if (s.k !== 'rain' && rain > .2 && s.d < .15) s.k = 'rain'; const c8 = Math.round(s.d * 8); if (c8 !== r.c8) { r.c8 = c8; touch(e); }
 }
 
 /* ---------- 9. arms beside the road that still hold out parcels for vehicles that stopped coming ---------- */
@@ -358,7 +359,7 @@ system({ name: 'paxWorld', order: 55,
   } });
 
 /* ---------- what it all looks like: props hang on the car mesh and are read from state every frame ---------- */
-const FILM = { rain: ['#a9bfc9', .62], dust: ['#c39a62', .95], mud: ['#4d331f', .985] }, FW = 256, FH = 96, STROKE = .8; let noise = null;
+const FILM = { rain: ['#a9bfc9', .62], dust: ['#c39a62', .95], mud: ['#4d331f', .985] }, FW = 256, FH = 96; let noise = null;
 // the film is the windscreen's own sheet, so it is exactly as big on every car; its uv runs 0..1 from side to side and from bottom to top
 function film() {
   const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = T.LinearFilter; const m = ghostly(new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); m.renderOrder = 6;
@@ -380,7 +381,7 @@ const onGlass = (rows, u, v, o) => { const x = clamp(u) * ROW, i = Math.min(ROW 
 const wp = [V(), V(), V(), V()];
 function wiping(v, c, r, dt) {                                         // two upright blades, each from its own side to the middle and back, so no corner is left out
   const s = c.state, F = v.film, w = s.screen, g = v.pane.geometry, on = s.wipe || v.sweep % 2 > 0, was = v.sweep; if (F.geometry !== g) F.geometry = g;
-  if (on) { v.sweep += dt / STROKE; if (!s.wipe && Math.floor(v.sweep / 2) > Math.floor(was / 2)) v.sweep = 0; } const at = q => .5 - .5 * Math.cos(q * PI), k = at(v.sweep), k0 = at(was);
+  if (on && !((v.rest = (v.rest || 0) - dt) > 0 && s.wipe)) { const m = WIPE[+s.wipe] || WIPE[2]; v.sweep += dt / m.t; if (Math.floor(v.sweep / 2) > Math.floor(was / 2) && (!s.wipe || m.rest)) { v.sweep = 0; v.rest = m.rest; } } const at = q => .5 - .5 * Math.cos(q * PI), k = at(v.sweep), k0 = at(was);
   if (w) { if (on) { const up = (r.grime || 0) * dt, lo = Math.min(k, k0) * FW / 2 - 2, hi = Math.max(k, k0) * FW / 2 + 2; for (let i = 0; i < FW; i++) { const h = Math.min(i, FW - 1 - i); F.dirt[i] = h >= lo && h <= hi ? 0 : clamp(F.dirt[i] + up); } } else for (let i = 0; i < FW; i++) F.dirt[i] = damp(F.dirt[i], w.d, 3, dt); }
   let top = 0; for (let i = 0; i < FW; i += 5) top = Math.max(top, F.dirt[i]); F.visible = top > .02; if (F.visible) paintFilm(F, w?.k || 'dust');
   const ver = g.uuid + g.attributes.position.version, fresh = v.ver !== ver; if (fresh) { v.ver = ver; v.rows = edges(g); } if (v.rows && (on || fresh || was !== v.sweep)) { const E = v.rows; v.blades.forEach((b, i) => { const u = Math.abs(i - .015 - k * .48), n = wp[3]; onGlass(E, u, 0, wp[0]); onGlass(E, u, 1, wp[1]); onGlass(E, u + .05 > 1 ? u - .05 : u + .05, 0, wp[2]); n.copy(wp[2]).sub(wp[0]).cross(a.copy(wp[1]).sub(wp[0])).normalize(); if (n.z < 0) n.negate(); a.copy(wp[1]).sub(wp[0]); const l = a.length(); a.normalize(); b.rubber.position.copy(wp[0]).addScaledVector(n, .012); b.rubber.quaternion.setFromRotationMatrix((GLOVE.w ||= new T.Matrix4()).makeBasis(wp[2].crossVectors(a, n), a, n)); b.rubber.scale.set(1, l, 1); onGlass(E, i / 2 + .25, 0, wp[2]).addScaledVector(n, .03); wp[1].copy(wp[0]).addScaledVector(a, l * .5).addScaledVector(n, .024); link(b.arm, wp[2].clone(), wp[1]); }); }

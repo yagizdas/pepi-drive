@@ -54,3 +54,5 @@
 
 ## Cars never under the ground (2026-12-27)
 The ground is a thin sheet that only stops things from above. A crushed or fast car could get through and was then thrown up. `rise(e)` in vehicles.js lifts any corner of the crushed shape (`r.hull` in carwreck.js) that is under `G.height` and takes away the speed into the ground. Check: `node test/vehicles/run.mjs clip <out>`.
+
+- Wipers: `state.wipe` is 0 to 3 (off, slow with a rest, normal, fast), P goes round. Speeds in `WIPE`, src/mods/passengers.js.

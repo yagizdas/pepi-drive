@@ -19,3 +19,12 @@
 - **Before weather arrives** the sky closes slowly (`coming` in `weather()`), the light goes down with it and the fair clouds get fewer.
 - **The front** (`makeFront`): everything in it is measured in metres, so it grows while it comes closer. The foot fades into the haze, the top into clouds. No thin stripes: rain far away is a soft veil.
 - **Cost**: about 0.4 ms a frame at 1200 lines on the Mac it was made on. Reading the noise with `textureLod` instead of `texture2D` is what made it cheap (it was 1.5 ms).
+
+## The main screen (src/mods/lobby.js)
+
+- One evening that never stops: `HOURS` goes from sunset over dusk and night to first light in `LONG` seconds and round again. `SHOTS` are four slow camera moves with a short fade between them; the character page always uses the first.
+- `G.lobby.at(shot, hour, seconds)` freezes a moment, for pictures.
+- The machine on the horizon stays a silhouette: only wires, sparks, smoke and a lamp, never a face or parts one can make out.
+- Nothing moves for people who asked their computer for less movement.
+- Kilometres (src/mods/far.js) do not count while developer mode is on.
+- Hands on long guns: `cradle` in src/mods/handview.js puts the left hand under the barrel and moves it with the pump.

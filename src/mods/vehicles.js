@@ -233,7 +233,7 @@ define('car', {
     if (id === 'belt' && inside) { s.buckled = { ...s.buckled }; if (s.buckled[p.id]) delete s.buckled[p.id]; else s.buckled[p.id] = 1; G.sfx.play(s.buckled[p.id] ? 'belt_click' : 'belt_off', e.p, .6); touch(e); }
     if (id === 'horn' && inside) { s.horn = !!arg; if (arg) habit(e, 'horn'); touch(e); }
     if (id === 'lights' && inside) { s.lights = !s.lights; G.sfx.play('switch', e.p, .4); habit(e, 'lights'); touch(e); }
-    if (id === 'wipe' && driver) { s.wipe = !s.wipe; G.sfx.play('switch', e.p, .4, .9); touch(e); }
+    if (id === 'wipe' && driver) { s.wipe = ((+s.wipe || 0) + 1) % 4; G.sfx.play('switch', e.p, .4, .8 + s.wipe * .12); touch(e); }
     if (id === 'dome' && inside) { s.dome = !s.dome; G.sfx.play('switch', e.p, .4, 1.15); touch(e); }
     if (id === 'shift' && driver) { const n = boxOf(e).ratios.length; if (s.auto) { s.auto = false; s.gear = Math.max(1, s.gear); } else s.gear = clamp(s.gear + arg, -1, n); r.gearT = boxOf(e).shift * .7; G.sfx.play('gear', e.p, .5, .8 + s.gear * .06); touch(e); }
     if (id === 'auto' && driver) { s.auto = true; G.sfx.play('gear', e.p, .5, .7); touch(e); }
