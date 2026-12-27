@@ -156,7 +156,7 @@ function syncFlats() {
   for (const i of hit) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
 }
 const flatsOk = () => { if (G.flat !== flatRef || G.flat.length !== flatN || G.flat[flatN - 1] !== flatLast) syncFlats(); };
-const taken = (x, z, pad = 0) => inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
+const taken = (x, z, pad = 0) => pit && pitR(x, z) < 50 || inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
 const inFlat = (x, z, pad = 0) => { for (const f of flats.get(floor(z / CH)) || []) if (hypot(x - f.x, z - f.z) < f.r + pad) return f; return null; };
 
 const gapOf = (z, d, f) => { if (f?.t !== 'bridge') return 0; const q = f.hw - insetOf(f) - abs(z - f.z), w = lerp(.68, 9, sm(4.2, 15, d)); return q <= 0 ? 0 : f.D * clamp(q / w) * (1 - sm(38, 96, d)); };
@@ -172,10 +172,18 @@ function ground(x, z, u, c, f, cell) {
   const d = abs(u); if (d > 3.95) return land(x, z, u, c, cell, true); let y = c.yr - d * .012 - (d > 3.6 ? .055 : 0);
   const swept = c.f?.t === 'bridge' ? sm(.5, 6, abs(z - c.f.z) - c.f.hw) : 1; y -= holeAt(u, z, f.holes) * swept; y += (vn(x / 1.7, z / 2.3, 23) - .5) * .05 * c.wear * swept; const cv = coverOf(u, z, c.m) * swept; y += sm(.5, .95, cv) * (.05 + .14 * vn(u / 2, z / 5, 24)); if (c.f?.t === 'rough') y += sin(z * TAU / 2.2) * .032 * sm(0, .3, wide(z, c.f)); if (flats.get(f.i)?.some(o => o.sink !== undefined && hypot(x - o.x, z - o.z) < o.r)) y = min(y, c.yr); return y - gapOf(z, d, c.f);
 }
+/* ---------- the hole the machine leaves: G.edge.pit = { x, z, r, d } (goal.js, kept in the save). r: its radius, 0 where a bridge or a house is too close, then the ground is only burnt. Gentle enough to drive through ---------- */
+let pit = null, pitKey = ''; const pitR = (x, z) => pit ? hypot(x - pit.x, z - pit.z) : 1e9;
+const dig = (x, z) => { if (!pit?.r) return 0; const q = pitR(x, z) / pit.r; if (q > 1.5) return 0; const k = q < 1 ? (1 + cos(q * PI)) / 2 : 0; return -pit.d * k + .8 * sm(.72, 1, q) * sm(1.5, 1.05, q) + (vn(x / 5, z / 5, 91) - .5) * 1.1 * sm(1.1, .8, q) * sm(0, .3, q); };
+function dug() {
+  const p = G.edge?.pit || null, key = p ? p.x + ' ' + p.z + ' ' + p.r : ''; if (key === pitKey) return; const old = pit; pitKey = key; pit = p; for (const o of [old, p]) if (o) for (let i = floor((o.z - 90) / CH); i <= floor((o.z + 90) / CH); i++) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
+  if (p && G.host) for (const e of G.ents.values()) { if (!e.body || e.mount || e.def.fixed) continue; const h = dig(e.p.x + G.origin.x, e.p.z + G.origin.z); if (h > .02) { e.p.y += h + .1; e.body.setTranslation(e.p, true); } }      // nobody ends up under the rim
+}
+const pitFor = z => { const x = G.roadX(z); let r = 42; for (const l of flats.values()) for (const f of l) r = min(r, (hypot(f.x - x, f.z - z) - f.r - 5) / 1.5); for (const s of [-80, -40, 0, 40, 80]) { const f = feat(z + s); if (f?.t === 'bridge') r = min(r, abs(f.z - z) - f.hw - 8); } return { x: +x.toFixed(1), z: +z.toFixed(1), r: r < 20 ? 0 : +r.toFixed(1), d: +(r * .16).toFixed(1) }; };
 function vh(f, t, r, c) {                                              // one vertex, worked out once
   const q = f.z[t], n = r * q.nc + c; let h = q.H[n]; if (h === h) return h;
   if (t === 0 && (c === 0 || c === q.nc - 1)) { const o = c === 0 ? 1 : 2, oc = c === 0 ? NC[1] - 1 : 0, z = q.zs[r], a = min(CH / 8 - 1, floor(z / 8)); h = lerp(vh(f, o, a, oc), vh(f, o, a + 1, oc), z / 8 - a); }
-  else { const us = q.us, cell = t === 0 ? 3 : max(9, c > 0 ? abs(us[c] - us[c - 1]) : 0, c < q.nc - 1 ? abs(us[c + 1] - us[c]) : 0); h = ground(q.X[n], f.z0 + q.zs[r], us[c], q.c[r], f, cell); }
+  else { const us = q.us, cell = t === 0 ? 3 : max(9, c > 0 ? abs(us[c] - us[c - 1]) : 0, c < q.nc - 1 ? abs(us[c + 1] - us[c]) : 0); h = ground(q.X[n], f.z0 + q.zs[r], us[c], q.c[r], f, cell); if (pit) h += dig(q.X[n], f.z0 + q.zs[r]); }
   return q.H[n] = h;
 }
 function find(a, n, v) { let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; } return lo; }
@@ -199,7 +207,7 @@ G.surface = (x, z) => {
   if (d < 4.7) return b.off === 'snow' || b.off === 'salt' ? b.off : 'gravel'; const y = G.height(x, z); if (y < WATER - .12 && mixAt(z).k + (b.id === 'marsh') > 0 && (B[m.a].id === 'marsh' || B[m.b].id === 'marsh')) return 'water'; if (trailGap(x, z) < HALFT) return W.snowy > .5 ? 'snow' : 'gravel'; if (inFlat(x, z)) return 'dirt'; if (pud && b.air.ice) return 'ice'; if (W.snowy > .5) return 'snow'; if (W.wet > .75 && (b.off === 'dirt' || b.off === 'grass') && puddle(x, z) > .5) return 'mud'; return b.off;
 };
 // More about the road for whoever plans things next to it: y without sand and holes, heading, the bridge at z, and whether a stretch is free of bridges and hard bends.
-G.road = { y: z => roadY(z), heading: z => atan(slopeX(z)), off: edgeOf, feature: feat, wear: z => wearOf(z, mixAt(z)), quiet: (a, b) => { for (let z = a; z <= b + 16; z += 16) { const f = feat(z), n = bendOf(floor(z / BEND)); if (f?.t === 'bridge' && abs(z - f.z) < f.hw + 14) return false; if (n && z > n.z0 - 10 && z < n.end + 10) return false; const t = trailAt(z); if (t && offAt(t, z) < CLEAR) return false; } return true; },
+G.road = { pitFor, y: z => roadY(z), heading: z => atan(slopeX(z)), off: edgeOf, feature: feat, wear: z => wearOf(z, mixAt(z)), quiet: (a, b) => { for (let z = a; z <= b + 16; z += 16) { const f = feat(z), n = bendOf(floor(z / BEND)); if (f?.t === 'bridge' && abs(z - f.z) < f.hw + 14) return false; if (n && z > n.z0 - 10 && z < n.end + 10) return false; const t = trailAt(z); if (t && offAt(t, z) < CLEAR) return false; } return true; },
   // the side roads: which touch a stretch, where the middle of one runs, how high, and the part of it that is far enough out to build on
   trails: (a, b) => { const l = []; for (let c = floor(a / TRAIL); c <= floor(b / TRAIL); c++) { const t = trailOf(c); if (t && t.z1 > a && t.z0 < b) l.push(t); } return l; }, trailX, trailY, trailOff: offAt, trailGap };
 
@@ -227,9 +235,9 @@ function* build(c) {
         // colour: the seam between two regions wanders, so nobody sees a line across the desert
         const kk = m.k > 0 ? smooth(.12, .88, m.k + (vn(x / 70, z / 70, 30) - .5) * .5 + (vn(x / 11, z / 11, 31) - .5) * .22) : 0, a = B[m.a], b = B[m.b], n1 = clamp(vn(x / 26, z / 26, 32) * .75 + vn(x / 7, z / 7, 33) * .45 - .1), steep = sm(.9, .68, ny);
         col.copy(a.c1).lerp(a.c2, n1).lerp(a.c3, steep); let cr = col.r, cg = col.g, cb = col.b; if (kk > 0) { col.copy(b.c1).lerp(b.c2, n1).lerp(b.c3, steep); cr = lerp(cr, col.r, kk); cg = lerp(cg, col.g, kk); cb = lerp(cb, col.b, kk); }
-        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1; let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); Cc[k * 3] = cr * wt * low; Cc[k * 3 + 1] = cg * wt * low; Cc[k * 3 + 2] = cb * wt * low;
+        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1; let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); if (pit) { const e = pitR(x, z) + (vn(x / 6, z / 6, 92) - .5) * 16, b = sm(74, 26, e); low *= 1 - .9 * b; } Cc[k * 3] = cr * wt * low; Cc[k * 3 + 1] = cg * wt * low; Cc[k * 3 + 2] = cb * wt * low;
         for (let e = 0; e < 4; e++) Dd[k * 4 + e] = lerp(a.det[e], b.det[e], kk); Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
-        if (t === 0) { const cv = d < 4.7 ? coverOf(u, z, m) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; Rr[k * 4 + 1] = cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 1] = we; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (d < 5 && gapOf(z, d, cx.f) > .3 ? 1 : 0); }
+        if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; Rr[k * 4 + 1] = cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 1] = we; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (d < 5 && gapOf(z, d, cx.f) > .3 ? 1 : 0); }
       }
       if ((n += q.nc * 2) > 300) { n = 0; yield; }
     }
@@ -342,6 +350,7 @@ function unload(c) {
 }
 const finish = c => { const t = performance.now(); if (!c.gen) c.gen = build(c); while (!c.gen.next().done); c.gen = null; c.ms = (c.ms || 0) + performance.now() - t; count(c); }, count = c => { stats.built++; stats.ms.push(c.ms); if (stats.ms.length > 60) stats.ms.shift(); };
 function stream(budget) {
+  dug();
   const t0 = performance.now(), zs = []; for (const p of G.players.values()) if (p === G.me || G.host) zs.push(p.pos.z + G.origin.z); if (!zs.length) zs.push(G.origin.z);
   const here = (i, a, b) => zs.some(z => (i + 1) * CH > z - a && i * CH < z + b); let told = 0; const near = i => min(...zs.map(z => { const d = (i + .5) * CH - z; return d < 0 ? -d * 1.6 : d; }));
   if (sweep++ % 20 === 0) { for (const c of [...chunks.values()]) if (!here(c.i, BEHIND + 230, AHEAD + 330)) unload(c); if (G.host) for (const e of G.ents.values()) if (loose(e) && e.body.isEnabled() && !readyAt(e.p.z + G.origin.z)) park(e); }
@@ -421,7 +430,7 @@ function paintSky(dt) {
 const camV2 = V();
 function showWeather(dt) {
   const c = G.camera, cp = c.position, t = clock(); sky.mesh.position.copy(cp); U.uTime.value = t % 7200; U.uWet.value = wetness; U.uRain.value = W.rain; U.uSnow.value = snowy; U.uFreeze.value = climate.ice || 0; U.uHeat.value = W.heat; U.uGust.value.set(windDir.x * W.speed / 9, W.speed / 28, windDir.z * W.speed / 9); let lo = 1e9; for (const q of chunks.values()) if (q.stage === 3) lo = min(lo, q.i); let back = lo; U.uBack.value = back * CH - G.origin.z + 6; const nil = 1 - outside(cp.z); U.uLine.value.set(G.line?.color || '#efe6d0');
-  camV.copy(cp).sub(cam0); if (camV.lengthSq() > 900) camV.set(0, 0, 0); camV.divideScalar(max(dt, .004)); cam0.copy(cp); if ((coverT -= dt) < 0) { coverT = .2; const r = G.me && ray(cp, { x: 0, y: 1, z: 0 }, 9, LAYER.CAR | LAYER.GROUND); cover = G.me?.seat ? 1.75 : r ? 3.2 : 0; }
+  camV.copy(cp).sub(cam0); if (camV.lengthSq() > 900) camV.set(0, 0, 0); camV.divideScalar(max(dt, .004)); cam0.copy(cp); if ((coverT -= dt) < 0) { coverT = .2; const r = G.me && ray(cp, { x: 0, y: 1, z: 0 }, 9, LAYER.CAR | LAYER.GROUND); cover = G.colossus?.inside(cp) || G.heart?.room(cp) ? 40 : G.me?.seat ? 1.75 : r ? 3.2 : 0; indoors(cp, !!r); }
   // what falls
   const sea = G.fog.storm(cp.z + G.origin.z) * nil, squall = sea * smooth(17, 31, W.speed), n = W.hail > .3 ? 'hail' : W.snow > W.rain * .6 ? 'snow' : 'rain', amt = (n === 'hail' ? W.hail : n === 'snow' ? W.snow : W.rain) * nil, u = drops.material.uniforms, D = { hail: [15, .016, .014, 1400, .95], snow: [1.9, .02, .012, 5200, .85], rain: [15, .0042 + .0022 * sea, .026 + .012 * sea, 6500, .42 + .2 * sea] }[n], ws = W.speed * (n === 'snow' ? .55 : .35 + .35 * sea);
   drops.visible = amt > .03; if (drops.visible) { p4.set(windDir.x * ws, -D[0], windDir.z * ws); u.uOff.value.addScaledVector(p4, dt); for (const [k, q] of [['x', 32], ['y', 16], ['z', 32]]) u.uOff.value[k] = ((u.uOff.value[k] % q) + q) % q; u.uCam.value.copy(cp); u.uStreak.value.copy(p4).sub(camV).multiplyScalar(D[2] * (n === 'snow' ? .5 : 1)); if (u.uStreak.value.length() > 1.6) u.uStreak.value.setLength(1.6); u.uSize.value = D[1]; u.uFl.value = n === 'snow' ? 1 : 0; u.uAl.value = D[4]; u.uCol.value.copy(cH).lerp(Q.white, n === 'rain' ? .45 : .8).multiplyScalar(n === 'rain' ? 1.15 : lerp(.35, 1.05, clamp(lum(cH) * 1.4))); u.uIn.value = cover; drops.geometry.instanceCount = floor(D[3] * clamp(amt)); }
@@ -433,12 +442,17 @@ function showWeather(dt) {
   if (bolt) { boltLife -= dt; bolt.visible = boltLife > 0 && (boltLife > .24 || boltLife % .08 > .035); bolt.lookAt(cp.x, bolt.position.y, cp.z); } flashT = max(0, flashT - dt); W.flash = flashT > 0 ? flashT * 2 * (.45 + .55 * (floor(flashT * 24) % 2)) : 0; U.uFlash.value = W.flash;
   for (let i = thunder.length - 1; i >= 0; i--) if ((thunder[i][0] -= dt) < 0) { const [, p, l] = thunder.splice(i, 1)[0]; G.sfx.play('thunder', p, l, .8 + Math.random() * .35); if (G.host) emit('noise', p, l, null); }
   for (const q of chunks.values()) { const g = q.ground; if (!g) continue; const d = abs(g.position.z + 64 - cp.z); for (const o of g.children) if (o.userData.near) o.visible = d < 250; if (q.lamps) for (const l of q.lamps) l.visible = W.night > .3 && U.uBeat.value - g.position.z - l.position.z > 30 && (!l.userData.lamp || vnoise(t * 7, q.i) > .42); }
-  sounds(t, cp);
+  sounds(t, cp, dt);
 }
 /* ---------- what the wasteland sounds like ---------- */
+/* how far from the weather you are, 0..1: something over your head, and walls around it. In a house nearly 1, under a petrol station's roof .4, in a car .5. It changes over a second or two */
+let shut = 0, shutT = 0; function indoors(c, roof) {
+  if (!G.me) return; if (G.me.seat) { shutT = G.colossus?.inside(c) ? .8 : .5; return; } if (!roof) roof = !!ray(c, { x: 0, y: 1, z: 0 }, 14, LAYER.CAR | LAYER.GROUND); if (!roof) { shutT = 0; return; } let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (ray(c, { x: Math.sin(a), y: .12, z: Math.cos(a) }, 16, LAYER.CAR | LAYER.GROUND)) n++; } shutT = .3 + .7 * smooth(1, 7, n);
+}
+const HUSH = { wind: .80, rain: .72, duststorm: .82, hail: .6, snowhush: .85 };      // how much of each the walls take away
 const loops = {}, LOUD = { wind: () => clamp(W.speed / 26) * .8 + .04, rain: () => W.rain, duststorm: () => max(W.dust, (W.sea || 0) * (.16 + .4 * smooth(17, 31, W.speed))), hail: () => W.hail, snowhush: () => W.snow * .5 }; let hum = '', humV = 0;
-function sounds(t, p) {
-  for (const n in LOUD) { const v = LOUD[n]() * (1 - .92 * outside(p.z)), l = loops[n] ||= { h: G.sfx.loop(n, () => G.camera.position), v: -1 }; if (abs(v - l.v) > .012) { l.v = v; l.h.set({ vol: v, pitch: n === 'wind' ? .8 + W.speed / 45 : 1 }); } }
+function sounds(t, p, dt) { G.indoors = shut = damp(shut, shutT, 1.6, dt);
+  for (const n in LOUD) { const v = LOUD[n]() * (1 - .92 * outside(p.z)) * (1 - shut * HUSH[n]), l = loops[n] ||= { h: G.sfx.loop(n, () => G.camera.position), v: -1 }; if (abs(v - l.v) > .012) { l.v = v; l.h.set({ vol: v, pitch: n === 'wind' ? .8 + W.speed / 45 : 1 }); } }
   const m = mixAt(p.z + G.origin.z), id = B[m.k > .5 ? m.b : m.a].hum; if (id !== hum) { humV -= .01; if (humV <= 0) { loops.hum?.stop(); hum = id; humV = 0; loops.hum = G.sfx.loop('air-' + id, () => G.camera.position); } } else humV = min(.35, humV + .003); loops.hum?.set({ vol: (1 - outside(p.z)) * humV * (1 - .6 * W.rain) * (id === 'insects' ? .4 + .6 * W.night : 1), pitch: 1 });
 }
 

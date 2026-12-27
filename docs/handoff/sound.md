@@ -22,3 +22,6 @@ Each engine has a slow and a fast recording that were straightened to one consta
 - The clips were chosen by their labels and texts and checked by measurement. Nobody has listened to them yet.
 - Weakest tape: `bio.lo` (a tractor idling unevenly; its firing pitch is hard to measure).
 - The scripts that cut the clips are not part of the project.
+
+## Weather indoors
+`indoors()` in world.js measures five times a second how closed in you are (a ray up, eight around), `shut` follows over about two seconds, `HUSH` says how much each weather sound loses. `G.indoors` is the value, 0 to 1. In a car it is .5.

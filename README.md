@@ -48,4 +48,4 @@ The GitHub build only proves that the page builds; it does not play the game. Ru
 
 ## Copyright
 
-© 2026 yagizdas. All rights reserved. You're welcome to read the code and suggest changes, but don't republish or sell the game or its parts without permission. Third-party parts keep their own licences. By contributing, you allow your changes to be used in the game, including in paid versions.
+© 2026 [yagizdas](https://github.com/yagizdas) and [Badi-M](https://github.com/Badi-M). All rights reserved. You're welcome to read the code and suggest changes, but don't republish or sell the game or its parts without permission. Third-party parts keep their own licences. By contributing, you allow your changes to be used in the game, including in paid versions.

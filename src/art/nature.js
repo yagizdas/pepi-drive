@@ -14,7 +14,7 @@ export const U = {
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
   uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
-  uOn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
+  uOn: val(0), uShip: val(new T.Matrix4()), uInn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
 };
 U.uVoid.value.copy(raw('#080a12')); U.uLattice.value.copy(raw('#ff6a35')); U.uChalk.value.copy(raw('#f3e6c8'));
 
@@ -44,11 +44,11 @@ export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 
    Everything jumps with uBeat and every cell has its own small delay, so it arrives piece by piece. Around players the true shape always shows as lattice. ---------- */
 const BAND = '\nuniform float uOn,uBeat,uHit,uLit;uniform vec3 uVoid,uLattice,uChalk,uHaze,uWho[6];uniform vec2 uFogD;float h21(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nearWho(vec3 p){float d=1e9;for(int i=0;i<6;i++)d=min(d,distance(p.xz,uWho[i].xz));return smoothstep(44.,20.,d);}\n';
 const NET = f => `vec2 q=vec2(vLp.y,(vLp.x-vLp.z)*.71)*${f}+.31;vec2 fw=fwidth(q);vec2 a=abs(fract(q-.5)-.5)/max(fw,1e-4);float l=max(1.-min(min(a.x,a.y)/1.3,1.),.25*step(.4,max(fw.x,fw.y)));gl_FragColor.rgb=mix(uVoid*1.6,mix(uLattice,uChalk,.45),l*(.75+.4*uHit));`;
-const POPV = 'varying float vPs;varying vec3 vLp;', POP = `vLp=position;vPs=1e3;if(uOn>.5){vec4 ap=vec4(0.,0.,0.,1.);
+const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform float uInn;', POP = `vLp=position;vPs=1e3;if(uOn>.5){vec4 ap=vec4(0.,0.,0.,1.);
   #ifdef USE_INSTANCING
   ap=instanceMatrix*ap;
   #endif
-  ap=modelMatrix*ap;vPs=uBeat-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*14.;float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);}
+  ap=modelMatrix*ap;vPs=uBeat-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*14.;float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
 `, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
 // Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
@@ -96,13 +96,13 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
       vec2 cell=floor(vec2((u+3.5)/1.75,vWp.z/6.));float pat=step(.9,fract(sin(dot(cell,vec2(12.98,78.23)))*43758.5));as=mix(as,vec3(.052,.05,.05)*(1.+n3.g),pat*.75);
       float ck=1.-smoothstep(.0,.045+wear*.06,texture2D(uN,P/13.+n2.r*.015).a);ck*=smoothstep(.75-wear*.5,.85-wear*.4,n1.r+.12);as=mix(as,as*.3,ck);gH=mix(gH,n3.g*.008-ck*.03,rd);
       as=mix(as,vec3(.036,.036,.04)*(.8+.5*n3.g),fresh);
-      float cov=smoothstep(.42,.58,vRoad.y+(n1.r-.5)*.42+(n2.g-.5)*.16)*smoothstep(15.,420.,old);float hole=clamp(vLine.w,0.,1.);
+      float cov=smoothstep(.42,.58,vRoad.y+(n1.r-.5)*.42+(n2.g-.5)*.16)*smoothstep(15.,420.,old);cov=max(cov,smoothstep(1.35,1.65,vRoad.y+(n1.r-.5)*.3));float hole=clamp(vLine.w,0.,1.),gone=smoothstep(1.3,1.5,vRoad.y);
       vec3 dirt=base*(.55+.5*n2.g);as=mix(as,dirt*.62,smoothstep(.12,.5,hole));
       float gr=smoothstep(4.9,3.6,au)*(1.-rd);c=mix(c,base*(.6+.5*n2.g),gr*.55);float past=step(uEnd,vWp.z)*smoothstep(4.6,3.4,au);c=mix(c,base*vec3(.72,.68,.64)*(.75+.5*n2.g)*(1.-.25*smoothstep(.45,.1,abs(abs(au-1.75)-.78))),past);
       c=mix(c,as,rd*(1.-cov));
       float op=max(vLine.x,neu),ln=smoothstep(.095,.065,au)*step(fract(vWp.z/8.),.5)*rd*step(5.1,old),pn=n3.g*.35+n2.r*.4+n1.g*.25,amt=max(smoothstep(.95-op,1.15-op,pn+.18)*(.45+.55*op),.10+.3*op);
       float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn);amt*=1.-cov*.55*(1.-op);
-      c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op)));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
+      c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op))*(1.-gone));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
     }else{gRd=0.;gSpec=0.;}
     gPud=0.;if(uWet>=.12){float pn2=texture2D(uN,P/32.).r*.72+texture2D(uN,P/8.).r*.28;gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;}
     float soak=uWet*(1.-uFreeze);c*=mix(1.,mix(.62,.42,gRd),soak);c=mix(c,mix(vec3(.03,.032,.03)+c*.25,vec3(.42,.55,.62),uFreeze),gPud*mix(.85,.7,uFreeze));gH*=1.-gPud*.95;

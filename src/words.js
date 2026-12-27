@@ -24,7 +24,7 @@ export function suits(car, f, k) {
 
 /* ---------- names: kind: 'Name' or ['Name', 'what it is good for'] ---------- */
 const N = {
-  hammer: 'Hammer', wrench: 'Wrench', screwdriver: 'Screwdriver', jack: 'Car jack', sponge: 'Sponge', polisher: 'Polisher', grinder: 'Grinder', wirebrush: 'Wire brush', spraycan: 'Spray paint', sprayCan: 'Spray paint',
+  nukecore: 'Nuke', hammer: 'Hammer', wrench: 'Wrench', screwdriver: 'Screwdriver', jack: 'Car jack', sponge: 'Sponge', polisher: 'Polisher', grinder: 'Grinder', wirebrush: 'Wire brush', spraycan: 'Spray paint', sprayCan: 'Spray paint',
   boost_nitro: 'Nitro', boost_shine: 'Moonshine', boost_float: 'Float', boost_honey: 'Engine honey', boost_slick: 'Slick', boost_frost: 'Frost',
   multimeter: 'Multimeter', tyrepump: 'Tyre pump', patchkit: 'Patch kit', funnel: 'Funnel', jumpleads: 'Jump leads', towrope: 'Rope', ducttape: 'Duct tape', fusetin: 'Tin of fuses', rag: 'Polishing cloth', polishCloth: 'Polishing cloth', looroll: 'Toilet roll', strapRoll: 'Rope', bucket: 'Bucket',
   torch: 'Torch', lantern: 'Lantern', serum: 'Serum', puffer: 'Fire extinguisher', gasbottle: 'Gas bottle', fuelCan: 'Fuel can', oilTin: 'Oil tin', waterJug: 'Water jug', jerrycan: 'Jerrycan', flatcan: 'Flat fuel can', jug: 'Jug', petbottle: 'Plastic bottle', glassbottle: 'Glass bottle', oiltin: 'Oil tin', oilbottle: 'Oil bottle', carboy: 'Big glass jar', keg: 'Keg', fryerpot: 'Pot of frying oil', coolerbottle: 'Water cooler bottle', canteen: 'Canteen', drizzler: 'Oil drizzler', teaurn: 'Tea urn',

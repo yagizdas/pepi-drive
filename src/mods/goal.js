@@ -27,17 +27,17 @@ const keep = () => { if (dirty) { dirty = false; store.write(S()); } }; addEvent
 
 /* ---------- the host's version of the goal, seen by every guest ---------- */
 let book = null, spare = null;
-define('roadbook', { nosave: true, tags: ['nograb'], state: { edge: null, dabZ: 0, reached: false, color: null, prev: null, old: null, friends: [], salvaged: false, dead: false }, spawned(e) { if (book && book !== e && G.host) remove(book); book = e; }, removed(e) { if (book === e) book = null; } });
-const fresh = () => { const s = S(), t = s.trip || {}; return { edge: t.edge ? { ...t.edge } : null, dabZ: t.dabZ || 0, reached: !!t.reached, color: t.color || null, prev: t.prev || null, old: s.best ? structuredClone(s.best) : null, friends: [], salvaged: !!t.salvaged, dead: !!t.dead }; };
+define('roadbook', { nosave: true, tags: ['nograb'], state: { edge: null, dabZ: 0, reached: false, color: null, prev: null, old: null, friends: [], salvaged: false, dead: false, pit: null }, spawned(e) { if (book && book !== e && G.host) remove(book); book = e; }, removed(e) { if (book === e) book = null; } });
+const fresh = () => { const s = S(), t = s.trip || {}; return { edge: t.edge ? { ...t.edge } : null, dabZ: t.dabZ || 0, reached: !!t.reached, color: t.color || null, prev: t.prev || null, old: s.best ? structuredClone(s.best) : null, friends: [], salvaged: !!t.salvaged, dead: !!t.dead, pit: t.pit || null }; };
 const B = () => book?.state || (spare ||= fresh());
 
 /* ---------- the edge: where the made world ends. It never stops. The host moves it, everybody else follows the same numbers ---------- */
 const query = new URLSearchParams(location.search), testEdge = __TEST__ && Number(query.get('edge')) * 1000 || 0;      // ?edge=21 next to ?km=20, tests only
 const E = { z: PACE.start, v: PACE.far / 3.6, near: false, front: PACE.start, a: PACE.start, b: PACE.start, since: 9, step: 0, heard: -1, aim: null, last: null }, KMH = 1 / 3.6;
-G.edge = { get z() { return E.z; }, get speed() { return E.v; }, stopped: false, past: z => z - E.z, get front() { return E.front; }, get work() { return paver ? paver.work || 0 : 0; }, push(z) { E.z = E.front = E.a = E.b = z; E.near = false; if (G.host) B().dead = false; }, get dead() { return !!B().dead; }, destroy };      // front: the same place as it looks, moving in thumps
+G.edge = { get z() { return E.z; }, get speed() { return E.v; }, stopped: false, past: z => z - E.z, get front() { return E.front; }, get work() { return paver ? paver.work || 0 : 0; }, push(z) { E.z = E.front = E.a = E.b = z; E.near = false; if (G.host) { B().dead = false; B().pit = null; if (S().trip) S().trip.pit = null; } }, get pit() { return B().dead && B().pit || null; }, get dead() { return !!B().dead; }, destroy };      // front: the same place as it looks, moving in thumps
 const machineZ = () => E.z;
 function destroy() {                                                   // the bomb (sos.js): the machine is gone, the made world ends here from now on and the way behind it stays open
-  if (!G.host || B().dead) return; const b = B(); b.dead = true; E.v = 0; b.edge = { z: +E.z.toFixed(2), v: 0, n: (E.n = (E.n || 0) + 1) }; S().trip = { ...S().trip, edge: b.edge, dead: true }; if (paver) remove(paver); if (book) touch(book); emit('machineGone');
+  if (!G.host || B().dead) return; const b = B(); b.dead = true; E.v = 0; b.edge = { z: +E.z.toFixed(2), v: 0, n: (E.n = (E.n || 0) + 1) }; b.pit = G.road.pitFor(E.z - 29); S().trip = { ...S().trip, edge: b.edge, dead: true, pit: b.pit }; if (paver) remove(paver); if (book) touch(book); emit('machineGone');
 }
 function runEdge() {
   const b = B(), t = G.time; if (!E.set) { E.set = true; const s = b.edge; if (s) { E.z = s.z; E.v = s.v; } else if (testEdge) E.z = testEdge; E.front = E.a = E.b = E.z; }
@@ -48,7 +48,7 @@ function runEdge() {
   const jump = E.last === null ? 0 : t - E.last - STEP; E.last = t; if (jump > .4) E.z += PACE.far * KMH * jump;
   let d = 1e9, ahead = false; for (const p of G.players.values()) if (!p.dead) { const q = E.z - p.pos.z - G.origin.z; d = Math.min(d, Math.abs(q)); if (q < 0) ahead = true; }
   if (d < PACE.slowTo) E.near = true; else if (d > PACE.quickTo) E.near = false;
-  const k = E.near ? smooth(PACE.quickFrom, PACE.quickTo, d) : smooth(PACE.slowTo, PACE.slowFrom, d), mode = paver?.state.mode, want = (mode === 'look' || mode === 'dab' || mode === 'gift' ? PACE.walk : ahead ? PACE.near : lerp(PACE.near, PACE.far, k)) * KMH;
+  const k = E.near ? smooth(PACE.quickFrom, PACE.quickTo, d) : smooth(PACE.slowTo, PACE.slowFrom, d), mode = paver?.state.mode, want = (mode === 'look' || mode === 'dab' || mode === 'gift' || G.colossus?.e?.state.hatch || G.colossus?.e?.state.slow ? PACE.walk : ahead ? PACE.near : lerp(PACE.near, PACE.far, k)) * KMH;
   E.v = damp(E.v, want, want < E.v ? .6 : .22, STEP); E.z += E.v * STEP;
   if ((E.n = (E.n || 0) + 1) % 20 === 0) { b.edge = { z: +E.z.toFixed(2), v: +E.v.toFixed(3), n: E.n }; if (book) { book.p.copy(G.me.pos); touch(book); } if (E.n % 60 === 0) S().trip = { edge: b.edge, dabZ: b.dabZ, reached: b.reached, color: b.color, prev: b.prev, salvaged: b.salvaged, gift: !!S().trip?.gift }; }
 }

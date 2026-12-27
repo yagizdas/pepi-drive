@@ -20,3 +20,22 @@
 - The pattern of the bank is wound round the machine (4, 10 and 28 times round, whole numbers or there is a seam) and measured from its front, so it travels with it; `uF1..3` let it roll inwards. Low fog (`lead()`) runs up to 280 m ahead over the ground.
 - `G.weather.sea` 0..1: squalls, slanted rain, spray and more lightning near the machine; on its decks the view rolls a little.
 - Developer mode: weather, how fog is drawn, places in front of and on the machine, blow the horn, how often.
+
+## The way in, the heart and the bomb (27 December 2026, replaces what is said above about the horn pushing the fog again and again)
+- **Fog**: the first horn (somebody nearer than 500 m) clears the bank once, as a shock wave (`wave`, `gust`, `fling`: scrap and dust fly past, drawn only, nothing hits). After that the bank stays behind on the road side (`G.colossus.back()`, `uBack`), round the machine only a thin layer is left (`uMist`). The horn goes on every 120 s as a sound. `G.save.horned` remembers it.
+- **Hatch**: `hatch(e)`, the host decides (open below 120 m, closed above 170 m, shut behind a car that holds on inside, shut while the clock runs until `state.drop`, see EMERGENCY DROP below). While it is open the machine walks slowly (goal.js) so a car can catch up. The ramp has colliders on both bodies (see `floor`).
+- **Holding on** (src/mods/heart.js): a car that stands still in the bay gets `state.dock`, its place in metres of the machine, and is pinned there each step; gas or brake lets go. The bomb does the same on every deck. The automatic gearbox now compares the speed with what the wheels stand on (`r.under` in vehicles.js), or it would never go into reverse in there.
+- **Bomb**: button green while docked, 7 s of extracting, `nukecore` comes out of the tail. In the hands it goes through walls, or it would be torn off on every ladder. Its harpoons go into the heart (`act(machine, "slot")`), then `G.heart.RUN` = 120 s. Driving out takes about 10 s, climbing down about 50.
+- **Blast** (`roll` in sos.js): light first, then a wave at 300 m/s. Dead within 104 m, less and less until 430 m, in a car half of it.
+- `own: true` in a `define` means every computer works out the place of the thing itself and the network leaves it alone. Without it friends standing on a deck slid forward 5 m a second.
+- Scenery inside the hull is hidden in the shader (`uShip`, `uInn` in nature.js).
+- **Tests**: `test/net/end.mjs` plays the whole thing with two people, `test/sos/end.js` the blast from 340 m. The bomb no longer jumps onto the machine by itself; `G.sos.strike()` (developer mode) still does it.
+
+## Second round of the ending (user, 27 December 2026)
+- **The hall of the heart** is the whole deck under the topmost one (`ROOM0`, `HEART0`, `SLOT0`, `PIT` in art/colossus.js). The ladder from below ends in front of its gate, the way to the last ladder leads round the heart and through the small door. `ROOM` has x0 and x1, it is not the same on both sides.
+- **Stab**: `stab()` and `drama()` in heart.js, `STAB` seconds from the button until the clock starts. `state.slot` is the moment of the button, so the blast is at slot + STAB + RUN.
+- **Weight**: `burden` in a `define` slows whoever carries the thing, but the mass must stay below 12 or it is not allowed on ladders. Things with a burden may lag 4.5 m behind the hands before they are lost.
+- **EMERGENCY DROP**: board in the bay (`PANEL` in heart.js), E on foot, G from the seat. Opens the hatch at once. `state.slow`: with a parked car inside the machine walks also while the hatch is shut.
+- **The way out** (src/mods/collapse.js, art/collapse.js): girders fall at fixed seconds (`GIRDERS`), low enough to jump, and get a collider only when nobody stands there. Fires, bangs, scrap and the green current of the last 34 s are pictures: nothing in there hurts, current keeps 9 m from people. If a deck changes, look at that list again.
+- **Afterwards**: `G.edge.pit` { x, z, r, d } is kept in the trip and synced with the book (goal.js). world.js digs it into the ground (`dig`, `dug`), blackens it, buries the road and keeps scenery out. r is 0 next to a bridge or a house: burnt, but no hole. The weather is set to clear, everything that walks within 800 m dies and none are born there. Wreckage: `ruin`, put there again by the host after loading.
+- Times measured by a script: 34 s up with the bomb, 22 s down, 18 s in reverse out of the machine.

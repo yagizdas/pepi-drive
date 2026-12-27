@@ -10,7 +10,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 13, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 14, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -428,7 +428,7 @@ function hear(m) {
 function pose(e) {                                                    // where a thing is at G.time
   const s = e.n; if (e.gone || e.mount || !s?.tr) { moving.delete(e); return; }
   if (e.holder === G.me.id && G.me.held === e.id && e.body) { hold(e); return; }
-  s.tr.read(G.time + STEP, _p, _q); _p.x -= G.origin.x; _p.z -= G.origin.z; if (e.body && !e.def.fixed) { e.body.setNextKinematicTranslation(_p); e.body.setNextKinematicRotation(_q); } else place(e, _p, _q); if (s.tr.rest && G.time > s.tr.newest + .05) moving.delete(e);
+  if (e.def.own) { moving.delete(e); return; } s.tr.read(G.time + STEP, _p, _q); _p.x -= G.origin.x; _p.z -= G.origin.z; if (e.body && !e.def.fixed) { e.body.setNextKinematicTranslation(_p); e.body.setNextKinematicRotation(_q); } else place(e, _p, _q); if (s.tr.rest && G.time > s.tr.newest + .05) moving.delete(e);
 }
 function hold(e) {                                                    // what I carry answers my own hand at once, the host's truth only corrects it
   const p = G.me, m = e.def.mass, h = me.hand ||= { p: e.p.clone(), q: e.q.clone(), eye: p.eye.clone(), ox: G.origin.x, oz: G.origin.z }; h.p.x += h.ox - G.origin.x; h.p.z += h.oz - G.origin.z; h.eye.x += h.ox - G.origin.x; h.eye.z += h.oz - G.origin.z; h.ox = G.origin.x; h.oz = G.origin.z;
