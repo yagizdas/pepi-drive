@@ -42,3 +42,12 @@
 - **Streams**: `HUB`, `reach`, `bend`, `current` in mods/collapse.js, drawn by `makeStreams`. **Crane**: `state.crane`, `cranePose` in art/colossus.js; falls once everybody is `FAR` metres away or 12 s before the blast.
 - **On a bridge** the machine takes the deck for the ground (`top` in mods/colossus.js), only the wheels reach down, up to 12 m. It lays steel plates over the whole bridge (`mend`): otherwise nobody could drive in where planks are missing.
 - Times measured by a script: 34 s up with the bomb, 22 s down, 18 s in reverse out of the machine.
+
+## Fourth round (28 December 2026, wins over what is said above)
+- **Hall of the heart**: one door only, in its back wall (`DOOR`), reached through the dark corridor behind it (`HALL0`). The heart sits further in and `SLOT0` faces the door (-z). The old gate and the small door are gone; from ladder 3 to ladder 4 one walks round the outside at the back.
+- **Stab**: no collar any more. `heart().userData.spot(place, torn)` makes the glow under the skin, `wound()` the torn skin afterwards. Sound `flesh_rip`.
+- **Two cranes**: `CRANES`, `state.crane` at `FAR` and `state.crane2` at `FAR2` metres (measured to the hull, like the counter on the screen). PROTO 16.
+- **Streams** start near the machine and run up to about 500 m; they turn away from players and let go inside `CLEAR`.
+- **Smoke of the blast**: `userData.fast` in art/nuke.js and `smoke()` in mods/sos.js, right behind the flying things. Only for the end, the bomb of a car keeps the slow ring.
+- **Lid on every car** (`LID` in mods/heart.js, `hatch` in art/heart.js): a piece of the car's own panel with the panel's own material, so paint, rust and spray come for free. A new car, or a new tail on an old one, needs a line in `LID`: a smooth place without lamp, plate or grille.
+- **After the blast**: `stillness()` in mods/beyond.js whispers every 13 to 43 s and takes all sound away between 330 and 110 m from the last machine, through `G.sfx.duck`.
