@@ -18,7 +18,7 @@ let dark = 0; function light() {
 }
 const dot = (soft = .5) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(soft * .5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
 const cloudOf = (n, size, color, o = {}) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); const m = new T.Points(g, new T.PointsMaterial({ size, color, map: spark ||= dot(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, ...o })); m.frustumCulled = false; return m; }; let spark = null;
-const FIRE = [.62, 4.5], AWAY = [230, 2100];                            // AWAY: x, z of the machine. So far off that only its smoke stands over the horizon
+const FIRE = [.62, 4.5], AWAY = [6, 2100];                              // AWAY: x, z of the machine: where the road (x = 6) meets the horizon. So far off that only its smoke stands there
 /* the telegraph line: every pole stands in the ground and leans a little, and the wires hang from its own insulators to those of the next. It begins behind the camera and ends in the haze */
 function wires(k) {
   const O = [[-.82, 6.72], [.82, 6.72], [0, 7.32]], poles = [], e = new T.Euler(), q = new T.Quaternion(), v = V(); for (let i = 0; i < 18; i++) {
@@ -41,7 +41,7 @@ function alive(dt) {
   { const P = embers.geometry.attributes.position; embers.list.forEach((e, i) => { e.t += dt; if (e.t > e.T) { e.t = 0; e.x = (Math.random() - .5) * .25; e.z = (Math.random() - .5) * .25; e.s = Math.random() * 6; } const k = e.t / e.T; P.setXYZ(i, fx + e.x + Math.sin(e.s + e.t * 3) * .12 * k + k * k * .5, k > .96 ? -9 : y + .25 + k * 2.1, fz + e.z + Math.cos(e.s + e.t * 2) * .12 * k); }); P.needsUpdate = true; }
   { const P = dust.geometry.attributes.position; dust.list.forEach((p, i) => { p.x -= dt * (.35 + (i % 7) * .07); p.y += Math.sin(t * .6 + i) * dt * .05; if (p.x < -9) p.x = 7.5; P.setXYZ(i, p.x, p.y + .05, p.z); }); P.needsUpdate = true; dust.material.opacity = .3 - dark * .2; }
   for (const w of weld) { w.next -= dt; if (w.next < 0) { w.on = .5 + Math.random() * 1.6; w.next = w.on + 2 + Math.random() * 7; } w.on = (w.on || 0) - dt; const k = w.on > 0 ? (Math.random() < .75 ? .5 + Math.random() * .5 : .1) : 0; w.visible = k > 0; w.scale.setScalar((16 + dark * 34) * k + 1); }
-  for (const p of puffs) { p.k = (p.k + dt / 95) % 1; const k = p.k; p.position.set(AWAY[0] + k * k * 420 + (p.s - .5) * 60 * k + Math.sin(k * 7 + p.s * 6) * 10, 14 + 375 * Math.pow(k, .75) + Math.sin(k * 9 + p.s * 9) * 7, AWAY[1] + p.s * 40); p.scale.setScalar(34 + k * 185 + p.s * 26); p.material.rotation = p.s * 6 + t * .02; p.material.opacity = .42 * smooth(0, .05, k) * Math.pow(1 - k, .8) * (1 - dark * .45); }      // a column that leans with the wind and thins out
+  for (const p of puffs) { p.k = (p.k + dt / 95) % 1; const k = p.k; p.position.set(AWAY[0] + k * k * 420 + (p.s - .5) * 60 * k + Math.sin(k * 7 + p.s * 6) * 10, -4 + 393 * Math.pow(k, .75) + Math.sin(k * 9 + p.s * 9) * 7, AWAY[1] + p.s * 40); p.scale.setScalar(34 + k * 185 + p.s * 26); p.material.rotation = p.s * 6 + t * .02; p.material.opacity = .42 * smooth(0, .012, k) * Math.pow(1 - k, .8) * (1 - dark * .45); }      // a column that leans with the wind and thins out
   if (heads) heads.forEach(h => { h.intensity = dark > .4 ? 26 * smooth(.4, .6, dark) : 0; });
 }
 function build() {
@@ -79,7 +79,7 @@ G.lobby = { get on() { return on; }, crew, at(s, h, w = 6) { shot = s; shotT = w
 /* Slow shots. Whatever counts is in the right half, the words stand on the left (screen left is +x). from, to: [eye, look at], fov */
 const SHOTS = [
   { long: 21, fov: 34, a: [.5, 1.25, -.9, -.35, 1.12, 7], b: [.2, 1.18, -.2, -.4, 1.1, 7] },                      // you, the fire, the car
-  { long: 15, fov: 15, a: [2.4, 1.5, -5, 255, 190, 2100], b: [1.6, 1.9, -5, 235, 178, 2100] },                            // what it is all about
+  { long: 15, fov: 15, a: [2.4, 1.5, -5, 150, 190, 2100], b: [1.6, 1.9, -5, 130, 178, 2100] },                            // what it is all about
   { long: 15, fov: 30, a: [2.6, .5, 1.5, -.7, .8, 7.6], b: [1.9, .42, 1.8, -1, .76, 7.6] },                       // across the fire
   { long: 15, fov: 38, a: [-3.3, .5, 3.9, -3.3, .8, 8.2], b: [-2.5, .62, 4.2, -3.1, .8, 8.2] },                       // the car, close
 ];

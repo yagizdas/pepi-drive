@@ -16,22 +16,34 @@ function pattern() {
 const QUAD = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', DEEP = 'uniform sampler2D tD;uniform float uNear,uFar;float zz(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}';
 // uWay: strength of the fog that is weather. uBank: strength of the bank around uC (x, z from the eye), open inside uR metres, ending uOut metres out
 const WALK = `precision highp sampler3D;${DEEP}
-  uniform sampler3D tN;uniform mat3 uRot;uniform vec2 uSpan;uniform vec3 uAt,uD1,uD2,uD3,uLamp,uAim,uCol,uDeep,uGlow,uSun;uniform vec2 uC;uniform float uH,uWay,uBank,uR,uOut,uPush,uFlash,uBeamK,uIn;varying vec2 vUv;
+  uniform sampler3D tN;uniform mat3 uRot;uniform vec2 uSpan;uniform vec3 uAt,uD1,uD2,uD3,uLamp,uAim,uCol,uDeep,uGlow,uSun;uniform vec2 uC;uniform vec2 uF1,uF2,uF3;uniform float uH,uWay,uBank,uR,uLead,uSpin,uOut,uPush,uFlash,uBeamK,uIn;varying vec2 vUv;
   float n1(vec3 p){return texture(tN,p/${REP}.+uD1).r;}float n2(vec3 p){return texture(tN,p/${REP / 4}.+uD2).r;}float n3(vec3 p){return texture(tN,p/${REP / 16}.+uD3).r;}
   vec2 ring(vec2 d,float r){float a=dot(d,d),b=-dot(d,uC),c=dot(uC,uC)-r*r,q=b*b-a*c;if(q<0.||a<1e-6)return vec2(-1.);q=sqrt(q);return vec2(-b-q,-b+q)/a;}
   void main(){
-    vec3 v=vec3((vUv*2.-1.)*uSpan,-1.);float len=length(v),z=zz(vUv);vec3 dir=uRot*(v/len);float end=z>uFar*.9?4000.:z*len,s=uIn,far=length(uC),R=uR-85.,O=uOut+20.;
+    vec3 v=vec3((vUv*2.-1.)*uSpan,-1.);float len=length(v),z=zz(vUv);vec3 dir=uRot*(v/len);float end=z>uFar*.9?4000.:z*len,s=uIn,far=length(uC),R=uR-max(uLead+110.,150.),O=uOut+20.;
     if(uWay<.002){if(far<R)s=max(s,ring(dir.xz,R).y);else if(far>O){float a=ring(dir.xz,O).x;s=a<0.?1e5:max(s,a);}}
     if(end<=s||uWay+uBank<.002){gl_FragColor=vec4(0.);return;}
-    float a=s>30.?1.6:4.2,L=min(end-s,uWay>.002?min(420.,11./(uWay+uBank*.3)+40.):s>30.?460.:420.),ea=exp(a)-1.;
+    float a=s>30.?1.5:4.2,L=min(end-s,uWay>.002?min(420.,11./(uWay+uBank*.3)+40.):s>30.?700.:420.),ea=exp(a)-1.;
     vec2 g=mod(floor(gl_FragCoord.xy),4.);float jit=(mod(g.x+mod(g.y,2.)*2.+floor(g.y/2.),4.)/4.+mod(floor(g.x/2.)+floor(g.y/2.)*2.,4.)/16.),was=0.,through=1.;vec3 c=vec3(0.);
     for(int i=0;i<STEPS;i++){
-      float to=L*(exp(a*(float(i)+1.)/float(STEPS))-1.)/ea,t=s+mix(was,to,jit),dt=to-was;was=to;vec3 r=dir*t,p=r+uAt;float h=r.y+uH,big=n1(p),mid=n2(p),n=big*.45+mid*.55;if(t<70.)n=mix(n*.72+n3(p)*.28,n,smoothstep(35.,70.,t));
-      float lump=smoothstep(.26,.70,n),way=uWay*(.16+1.75*lump*lump)*exp(-max(h-4.,0.)/55.),d=length(r.xz-uC),edge=d-uR-(big-.5)*170.-(mid-.5)*46.;
-      float bank=uBank*smoothstep(-8.,85.,edge)*(1.-smoothstep(uOut-450.,uOut,d))*(1.-smoothstep(60.,175.+(big-.5)*230.,h))*(.14+1.8*lump*lump)*(1.+uPush*2.2*exp(-edge*edge/9000.));
-      float sig=way+bank;if(sig<2e-4)continue;
-      float lit=clamp(.60+(mid-n2(p+uSun*17.))*1.9+(n-.5)*.35+(big-.5)*.95,.12,1.5);vec3 q=r-uLamp;float l=length(q),cone=uBeamK*smoothstep(.80,.985,dot(q,uAim)/max(l,.01))/(1.+l*l*.010);
-      vec3 k=mix(uCol,uDeep*(1.+.35*smoothstep(20.,140.,h)),bank/sig)*(.50+.74*lit)+vec3(.72,.82,1.)*uFlash*lit*.55+vec3(1.,.87,.64)*cone*(.55+.6*lit)+uGlow*exp(-d/95.)*lit;
+      float to=L*(exp(a*(float(i)+1.)/float(STEPS))-1.)/ea,t=s+mix(was,to,jit),dt=to-was;was=to;vec3 r=dir*t;float h=r.y+uH,up=max(h,0.),d=length(r.xz-uC),way=0.,bank=0.,lit=.8;vec3 k=vec3(0.);if(h>340.&&dir.y>0.)break;
+      if(uWay>.002){                                                    /* weather: banks that drift across the road. Never quite empty between them, or dark things far away stand in the holes */
+        vec3 p=r+uAt;float big=n1(p),mid=n2(p),n=big*.45+mid*.55;if(t<70.)n=mix(n*.72+n3(p)*.28,n,smoothstep(35.,70.,t));float lump=smoothstep(.26,.70,n);
+        way=uWay*(.50+1.25*lump*lump)*exp(-max(h-4.,0.)/55.)*(1.+.8*exp(-up/2.2));lit=clamp(.60+(mid-n2(p+uSun*17.))*1.9+(n-.5)*.35+(big-.5)*.95,.12,1.5);k=uCol*(.50+.74*lit);
+      }
+      float raw=d-uR;
+      if(uBank>.0005&&raw>-uLead-120.&&d<uOut){                         /* the bank: its pattern is wound round the machine and travels with the front, so it rolls in like water instead of being uncovered */
+        vec2 q=r.xz-uC;float an=atan(q.y,q.x)*.1591549+uSpin,huge=texture(tN,vec3(an*4.,h/1021.+uF1.x,raw/1021.+uF1.y)).r;vec3 bp=vec3(an*10.+huge*.15,h/408.+uF2.x,raw/408.+uF2.y);float big=texture(tN,bp).r,mid=texture(tN,vec3(an*28.+big*.4,h/146.+uF3.x,raw/146.+uF3.y)).r;
+        float edge=raw+up*.45-(huge-.5)*200.-(big-.5)*100.-(mid-.5)*30.,top=185.+(huge-.5)*260.+(big-.5)*120.;
+        bank=uBank*(.10*smoothstep(-10.,95.,edge)+.90*smoothstep(80.,270.,edge))*(1.-smoothstep(top-80.,top+60.,h))*(.70+.6*smoothstep(.3,.7,big))*(1.+uPush*1.6*exp(-edge*edge/9000.));
+        if(uLead>1.)bank+=uBank*.10*smoothstep(0.,90.,raw+uLead-(big-.5)*170.-(mid-.5)*70.)*exp(-up/9.);
+        bank*=1.-smoothstep(uOut-450.,uOut,d);
+        float lb=clamp(.66+.42*smoothstep(0.,230.,h)+(big-texture(tN,bp+vec3(0.,.11,-.07)).r)*.75+(huge-.5)*.5+(mid-.5)*.16,.3,1.5);
+        k=mix(k,uDeep*lb*mix(.5,1.,smoothstep(50.,330.,t))+vec3(.72,.82,1.)*uFlash*(.10+.95*smoothstep(.42,.72,huge))*lb,bank/(way+bank+1e-6));lit=mix(lit,lb,bank/(way+bank+1e-6));
+      }
+      float sig=way+bank;if(sig<1e-4)continue;
+      vec3 b=r-uLamp;float l=length(b),cone=uBeamK*smoothstep(.80,.985,dot(b,uAim)/max(l,.01))/(1.+l*l*.010);
+      k+=vec3(.72,.82,1.)*uFlash*lit*.4*way/sig+vec3(1.,.87,.64)*cone*(.55+.6*lit)+uGlow*exp(-d/95.)*lit;
       float e=exp(-sig*dt);c+=through*(1.-e)*k;through*=e;if(through<.012){through=0.;break;}
     }
     gl_FragColor=vec4(c,1.-through);}`;
@@ -39,9 +51,11 @@ const WALK = `precision highp sampler3D;${DEEP}
 const LAY = `${DEEP}uniform sampler2D tA;varying vec2 vUv;void main(){vec2 s=vec2(textureSize(tA,0)),a=floor(vUv*s-1.5)+.5;float z=zz(vUv),k=0.;vec4 o=vec4(0.);for(int i=0;i<16;i++){vec2 t=(a+vec2(float(i%4),float(i/4)))/s;float w=max(1.-abs(zz(t)-z)/(z*.12+.4),0.)+1e-3;o+=texture2D(tA,t)*w;k+=w;}o/=k;if(o.a<.003)discard;gl_FragColor=o;}`;
 
 export function makeAir() {
-  const val = value => ({ value }), V = () => new T.Vector3(), u = { tN: val(pattern()), tD: val(null), tA: val(null), uNear: val(.05), uFar: val(2400), uRot: val(new T.Matrix3()), uSpan: val(new T.Vector2()), uAt: val(V()), uD1: val(V()), uD2: val(V()), uD3: val(V()), uLamp: val(V()), uAim: val(new T.Vector3(0, 0, 1)), uCol: val(V()), uDeep: val(V()), uGlow: val(V()), uSun: val(new T.Vector3(0, 1, 0)), uC: val(new T.Vector2(1e5, 1e5)), uH: val(1.6), uWay: val(0), uBank: val(0), uR: val(0), uOut: val(1700), uPush: val(0), uFlash: val(0), uBeamK: val(0), uIn: val(.5) };
+  const val = value => ({ value }), V = () => new T.Vector3(), u = { tN: val(pattern()), tD: val(null), tA: val(null), uNear: val(.05), uFar: val(2400), uRot: val(new T.Matrix3()), uSpan: val(new T.Vector2()), uAt: val(V()), uD1: val(V()), uD2: val(V()), uD3: val(V()), uLamp: val(V()), uAim: val(new T.Vector3(0, 0, 1)), uCol: val(V()), uDeep: val(V()), uGlow: val(V()), uSun: val(new T.Vector3(0, 1, 0)), uC: val(new T.Vector2(1e5, 1e5)), uF1: val(new T.Vector2()), uF2: val(new T.Vector2()), uF3: val(new T.Vector2()), uSpin: val(0), uLead: val(0), uH: val(1.6), uWay: val(0), uBank: val(0), uR: val(0), uOut: val(1700), uPush: val(0), uFlash: val(0), uBeamK: val(0), uIn: val(.5) };
   const o = { uniforms: u, vertexShader: QUAD, depthTest: false, depthWrite: false, toneMapped: false }, walks = [16, 24, 30].map(n => new T.ShaderMaterial({ ...o, fragmentShader: `#define STEPS ${n}\n` + WALK })), quad = new T.Mesh(new T.PlaneGeometry(2, 2), walks[1]), qs = new T.Scene(), qc = new T.Camera(); quad.frustumCulled = false; qs.add(quad);
   const mesh = new T.Mesh(quad.geometry, new T.ShaderMaterial({ ...o, fragmentShader: LAY, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendEquation: T.AddEquation })); mesh.frustumCulled = false; mesh.visible = false; mesh.userData.ghost = true; mesh.raycast = () => {}; mesh.renderOrder = 0;
+  // Glass, lamps and smoke say with their renderOrder that they come late. What stands behind the fog comes before it all the same, or the windows of far cars would float in it
+  let limit = 0, sorted = null; const p4 = new T.Vector4(), rank = i => { const o = i.object, e = o.matrixWorld.elements; return o === mesh ? 2 : i.renderOrder < 0 ? 0 : o.userData.behind && u.uWay.value > .02 || i.z > limit && (i.renderOrder === 0 || i.renderOrder < 4 && (e[12] || e[14])) ? 1 : 3; }, sort = (a, b) => a.groupOrder - b.groupOrder || rank(a) - rank(b) || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id;
   let small = null, into = null, level = 1; const m4 = new T.Matrix4();
   mesh.onBeforeRender = r => {
     if (!into) return; const gl = r.getContext(), pr = r.properties.get(into), w = into.width, h = into.height; if (pr.__webglMultisampledFramebuffer) { r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, pr.__webglMultisampledFramebuffer); r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, pr.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); }
@@ -50,7 +64,7 @@ export function makeAir() {
   return { mesh, u, get small() { return small; },
     before(r, rt, camera, q = 1) {                                      // the mesh stands 14 m in front of the eye: see-through things behind that are painted first and vanish in the fog, nearer ones stay clear
       level = q; const k = q ? 2 : 3, w = Math.ceil(rt.width / k), h = Math.ceil(rt.height / k); if (!small || small.width !== w || small.height !== h) { small?.dispose(); small = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); u.tA.value = small.texture; }
-      into = rt; u.tD.value = rt.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far; const t = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uSpan.value.set(t * camera.aspect, t); camera.updateMatrixWorld(); u.uRot.value.setFromMatrix4(m4.extractRotation(camera.matrixWorld)); mesh.position.set(0, 0, -14).applyMatrix4(camera.matrixWorld); mesh.updateMatrixWorld(); mesh.visible = true;
-    }, after() { mesh.visible = false; into = null; } };
+      into = rt; u.tD.value = rt.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far; const t = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uSpan.value.set(t * camera.aspect, t); camera.updateMatrixWorld(); u.uRot.value.setFromMatrix4(m4.extractRotation(camera.matrixWorld)); mesh.position.set(0, 0, -14).applyMatrix4(camera.matrixWorld); mesh.updateMatrixWorld(); mesh.visible = true; limit = p4.set(0, 0, -14, 1).applyMatrix4(camera.projectionMatrix).z; r.setTransparentSort(sort); sorted = r;
+    }, after() { mesh.visible = false; sorted?.setTransparentSort(null); into = null; } };
 }
 export const REPEAT = REP;

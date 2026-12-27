@@ -102,7 +102,8 @@ const TOUCHF = HEAD + `
 export const hush = { value: 0 };                                       // 1: no desert dust in the air and on the horizon. The unmade world is black
 export const plain = { value: 0 };                                      // 1: thick fog of the plain kind, nothing may shine through from behind
 const GRITF = 'uniform sampler2D tA,tF;uniform float uHush,uPlain;' + HEAD + `
-  void main(){vec2 uv=vUv;vec3 c=texture2D(tC,uv).rgb;float z=zz(uv);bool sky=z>uFar*.9;float open=(1.-texture2D(tF,uv).a)*(1.-uPlain);                  // open: how much of what stands there is not hidden by fog
+  float veil(vec2 u){vec2 s=vec2(textureSize(tF,0)),c=floor(u*s+.5);return .25*(texture2D(tF,(c+vec2(-1.,-1.))/s).a+texture2D(tF,(c+vec2(1.,-1.))/s).a+texture2D(tF,(c+vec2(-1.,1.))/s).a+texture2D(tF,(c+vec2(1.,1.))/s).a);}      // the 16 neighbours together, or their grain shows
+  void main(){vec2 uv=vUv;vec3 c=texture2D(tC,uv).rgb;float z=zz(uv);bool sky=z>uFar*.9;float open=(1.-veil(uv))*(1.-uPlain);                  // open: how much of what stands there is not hidden by fog
     if(z<60.){vec2 s=vec2(textureSize(tA,0)),a=floor(uv*s-1.5)+.5;float o=0.,k=0.;for(int i=0;i<16;i++){vec2 t=texture2D(tA,(a+vec2(float(i%4),float(i/4)))/s).rg;float w=max(1.-abs(t.g-z)/(z*.06),0.)+1e-4;o+=t.r*w;k+=w;}c*=1.-o/k*open;}
     vec3 bl=textureLod(tC,uv,3.).rgb*.45+textureLod(tC,uv,4.).rgb*.35+textureLod(tC,uv,5.).rgb*.3;float bk=smoothstep(.50,.95,lm(bl));
     float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24*(1.-uHush)*open);

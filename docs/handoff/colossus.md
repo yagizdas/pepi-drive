@@ -17,4 +17,6 @@
 ## Storm, fog bank and horn (27 December 2026)
 - Around the machine there is always a storm at night (`G.fog.storm`, used by `weather()` in world.js), and a fog bank 1750 m wide.
 - `HORN` in src/mods/colossus.js: when somebody is 500 m away (the metres on the screen), the horn blows for certain and pushes the fog out to 800 m in 17 s. It creeps back; when it stands at 500 m again the next blast comes, every `HORN.every` seconds. The host writes `t0`, `every`, `from` into the machine's state, everybody works out the rest (`front()`). Everybody farther than 1500 m away: the bank closes and it starts over.
+- The pattern of the bank is wound round the machine (4, 10 and 28 times round, whole numbers or there is a seam) and measured from its front, so it travels with it; `uF1..3` let it roll inwards. Low fog (`lead()`) runs up to 280 m ahead over the ground.
+- `G.weather.sea` 0..1: squalls, slanted rain, spray and more lightning near the machine; on its decks the view rolls a little.
 - Developer mode: weather, how fog is drawn, places in front of and on the machine, blow the horn, how often.

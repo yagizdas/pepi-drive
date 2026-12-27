@@ -34,4 +34,6 @@
 - One see-through mesh in the scene. When its turn comes, everything solid is drawn: it takes the depth so far, walks through two or three copies of one 48³ pattern at half size (a third on Fast) and lays the result over the picture. It is sorted as if it stood 14 m in front of the eye, so glass, rain and dust near you stay in front of it. Glowing things with a high `renderOrder` far away would shine through: multiply them by `G.fog.through(place)`.
 - Only the big picture has it. Mirrors get the plain kind; `before` and `after` swap the two.
 - The last pass adds dust and a pale sky to what is far away. It asks the fog first (`tF`, `uPlain`), or hidden hills would come back.
+- The order of see-through things while the fog is on: `sort` in src/art/fog.js. Windows and lamps farther than 14 m come before the fog whatever their `renderOrder` says, and so does anything with `userData.behind` (smoke of the train) in thick weather.
+- Weather fog never thins out below half (`.50` in `way=`): with real holes in it, dark things like rails stand out 40 m away.
 - How thick: `BANK` in src/mods/fog.js. A `//` comment in the middle of a long line switches the rest of it off; that has cost an hour here.
