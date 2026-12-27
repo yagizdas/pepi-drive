@@ -21,7 +21,7 @@
 - Cargo loop works with real keys in the full game: mallow (starter), muckle, wattle, grub, pip: load, drive 520 m at 55 km/h, park at depot 2, unload, paid (35-50 tokens). Lofty's hoist is now a real pendulum (cable spring + jointed crate, `hoistStep`, gains from test/places/crane.mjs), about 15 s per crate; it lets go when somebody drives off with the crate.
 - Machine: `noSpit` in goal.js caps what an overlap spits out, `crush` = stampers hit bodies below them with 62 kN. test/goal/jump.js: 20 parked cars x 3, max 4.5 m/s (only when pushed). All dead = the edge runs on at 45.
 ## The depot is one building now (2026-12-24, later)
-- `robots.js`: `layoutOf(n, lay)` decides which wing is where (`mirror`), the rooms, colours and roof things; `station()` draws, `stationShapes()` collides. `lay` is in the state of the depot and says which machines stand there; 0 (old saves) gives the plain order. Crane, shelf, belt and hatch never move, the robots drive by those numbers.
+- `robots.js`: `layoutOf(n, lay)` decides which wing is where (`mirror`), the rooms, colours and roof things. The building itself is `src/art/station.js` since 2026-12-28 (see the end of this file). `lay` is in the state of the depot and says which machines stand there; 0 (old saves) gives the plain order. Crane, shelf, belt and hatch never move, the robots drive by those numbers.
 - Lofty: closing the hand used to count as a knock (slip ignored for .5 s), and he tries goods three times.
 
 ## Cargo with addresses, side roads (2026-12-25)
@@ -69,3 +69,11 @@
 - **Dust has the colour of the ground**: `DUST` in buildings.js, turned by places.js while driving. No fixed sand colour on anything that touches the ground, it looks pasted on in snow and marsh.
 - Signs say what a sign would say. The ones that winked at the player are gone, also from the things between the houses.
 - `test/places/doors.js` walks through every way in. It reports some that start inside a chair or a bed; the ways themselves are wide enough.
+
+## The same for everything that is not a house (2026-12-28)
+- **Depots**: `src/art/station.js` draws the building with the kit of the houses. It is a place of its own (`stationOf` in places.js, id `y<number of the depot>`, type `station`), so doors, cupboards, lamps, loot and breaking walls work as in a house. Rooms: `ROOM` (shop, toilets, office, canteen, store, plant, lounge), each with holes, inside and outside; behind the hatch there is a sorting hall. Measures: x = depot z, z = -depot x. Nothing loose may stand in front of a door: free wall is only at 13.05 and 17.35, between two rooms, because every room can be in every place.
+- **Casino, car parts, hospital**: `src/art/services.js`. Each has a wing with rooms and a toilet. `skin` (cladding cut round the openings), `lining` (lower half of the inner walls) and `counter` are made there. No situations yet, the user wants them later (`sit` is undefined there).
+- **Caravan, bus shelter, toll booth**: `src/art/roadside.js` puts the new drawings over the empty ones in buildings.js (`again`). The caravan can be entered.
+- **Paint**: `mesh('paint')` is for cars, it takes the colour of the material and turns painted machines white with rust. Machines use `mesh('enamel')`.
+- **Lamps**: only three real lamps burn at once. `lights()` in places.js now prefers the near ones to the strong ones, otherwise a small room stays dark beside a bright hall.
+- Checks: `test/places/lookdepot.js` (pictures), `test/places/doors.js` with `window.LIST = ['y3', 'casino']`, `test/places/service.js`, `test/cargo/toilets.js`.
