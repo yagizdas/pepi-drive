@@ -5,10 +5,10 @@ import { G, STEP, LAYER, layers, define, system, on, emit, spawn, remove, mount,
 import { grab, drop } from '../player.js';
 import { unhang } from '../bonds.js';
 import { rng, hash, pick, clamp, lerp, damp, PI, TAU } from '../lib.js';
+import { wc, flush } from './utilities.js';
 import * as A from '../art/robots.js';
 import { wares } from '../wares.js';
 import { LIQUID } from '../words.js';
-import { propModel } from '../art/props.js';
 
 // our word: theirs, and how much higher or lower
 const SOUND = { bot_lofty: ['robot_talk', .62], bot_clause: ['robot_talk', 1.05], bot_shuffle: ['robot_talk', 1.55], bot_halt: ['robot_talk', .82], bot_trader: ['robot_talk', .92], barrierUp: ['servo', .8], cablesPurr: ['snore', 1.7], cablesWrithe: ['spark', .6], haltMunch: ['bite', .7], nozzleHang: ['place', 1.2], plateFlip: ['swing', .8], reelStop: ['clank', 1.3], reelDoom: ['robot_alarm', .5], reelJackpot: ['chime', 1], slipPrint: ['printer', 1.2], tokenClunk: ['coin', .7], tokenPocket: ['coins', 1], traderDeal: ['good', .9], vendThump: ['thud', .8], vendWhirr: ['servo', 1.1], clocksJangle: ['bell', 1.4], coinRefused: ['robot_no', 1.3], reelPull: ['lever', 1], stampThud: ['stamp', .8], grabClose: ['latch', .8], grabOpen: ['latch', 1.1], cardsFall: ['paper', 1], forkKnock: ['knock', 1.2], springBoing: ['bounce', 1.6], vendDrop: ['thud', 1.2], hatchFlap: ['rubber', .7], hatchThump: ['thud', .6], tyrePress: ['piston', .9] };
@@ -439,8 +439,8 @@ define('medbed', { ...kiosk, state: { n: 0 },      /* broken: seconds from the l
     else if (id === 'heal' && p && !p.dead && p.hp < 99 && (free || afford(e, CARE.heal))) { if (free) s.left = 0; s.broken = 1.2; s.n++; touch(e); p.hp = 100; sfx('serum', e.p, .6); } },
   view(e, dt) { const u = e.mesh.userData, s = e.state; if (s.n !== e.sn) { if (e.sn !== undefined) e.busy = s.broken || 3; e.sn = s.n; } e.busy = Math.max(0, (e.busy || 0) - dt); const out = (s.broken || s.left === 0) && !e.busy; if (out && e.fall === undefined) { e.fall = e.sn0 === undefined ? 1 : 0; if (!e.fall) { sfx('crash_small', e.p, .7, 1.3); sfx('clang', e.p, .4, .8); W(e, -.2, 1.3, .3, v1); puff(v1, 14, { c: ['#ffd27a', '#fff1c4', '#8a8a86'], size: .03, up: 1.2, speed: 1.2, g: 4, life: .8, grow: .2 }); } } e.sn0 = 1; if (out) { e.fall = Math.min(1, e.fall + dt * 3.4); u.collapse(e.fall * e.fall); if (e.fall === 1 && Math.random() < dt * .22) { W(e, -.2, 1.3, .3, v1); puff(v1, 3, { c: ['#ffd27a', '#fff1c4'], size: .02, up: .8, speed: .6, g: 4, life: .5, grow: .2 }); } } u.beat.scale.y = e.busy ? 1 + Math.sin(G.time * 22) * .7 : .35 + Math.max(0, Math.sin(G.time * 5)) * .8; u.lamp.visible = u.beat.visible = !out; u.lamp.scale.setScalar(gone4().length ? 1 + Math.max(0, Math.sin(G.time * 5)) : 1); } });
 /* ---------- the toilets: an ordinary door (place_door, places.js: a leaf on a hinge, pushed with a shoulder, pulled by hand, or E) and a bowl to sit on (F). What one does there is in needs.js ---------- */
-define('wcseat', { nosave: true, fixed: true, loo: true, tags: ['nograb', 'notug'], layer: LAYER.GROUND, state: { n: 0, k: 0 }, model: () => propModel('toilet'), shape: [{ t: 'box', w: .38, h: .4, d: .5, at: [0, -.18, .06] }, { t: 'box', w: .42, h: .38, d: .18, at: [0, .2, -.24] }], seats: () => [{ at: [0, .84, .08], out: [0, .5, .85] }],
-  actions: () => [{ id: 'flush', icon: 'drop', text: 'Flush' }], act(e, id) { if (id !== 'flush' || (e.next || 0) > G.time) return; e.next = G.time + 4; sfx('flush', e.p, .9); emit('noise', e.p, .3, null); } });
+define('wcseat', { nosave: true, fixed: true, loo: true, tags: ['nograb', 'notug'], layer: LAYER.GROUND, state: { n: 0, k: 0 }, model: () => wc(), shape: [{ t: 'box', w: .38, h: .4, d: .5, at: [0, -.18, .06] }, { t: 'box', w: .42, h: .38, d: .18, at: [0, .2, -.24] }], seats: () => [{ at: [0, .84, .08], out: [0, .5, .85] }],
+  actions: () => [{ id: 'flush', icon: 'drop', text: 'Flush' }], act(e, id) { if (id === 'flush') flush(e); } });
 
 /* ---------- wash, paint, luck and tyres ---------- */
 const timer = (e, dt, f) => { if (e.state.on && (e.t = (e.t ?? 0) - dt) <= 0) { e.state.on = 0; touch(e); f?.(); } }, local = (e, o, w, z) => { L(e, o.p, v1); return Math.abs(v1.x) < w && Math.abs(v1.z) < z; };

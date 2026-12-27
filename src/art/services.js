@@ -2,11 +2,11 @@
 // Built with the same builder as every other house (buildings.js), furnished with realistic pieces (models.js). The machines in them are entities: b.serve(kind, …), made by mods/places.js.
 // These are not in BUILDINGS: the road of a trip is drawn from that bag, and trips that are already under way would get another road.
 import * as T from 'three';
-import { C, F, apron, mast, hail } from './buildings.js';
+import { C, F, apron, mast, hail, settleIn } from './buildings.js';
 import { PI, TAU } from '../lib.js';
 
 export const SERVICES = {};
-const place = (id, o, build) => { SERVICES[id] = { id, r: 16, off: 18, w: 1, ...o, build: b => { if (o.skin) b.skin = o.skin; build(b); hail(b, id); return b; } }; };
+const place = (id, o, build) => { SERVICES[id] = { id, r: 16, off: 18, w: 1, ...o, build: b => { if (o.skin) b.skin = o.skin; build(b); hail(b, id); settleIn(b); return b; } }; };
 const tube = (b, x, y, z, w, c = '#fff3d6') => { b.box(w, .05, .12, '#6f6a60', x, y - .05, z); b.box(w - .1, .035, .07, c, x, y - .085, z, { m: 'glow' }); };      // a strip light under the ceiling
 const bulbs = (b, pts, c = ['#ffce73', '#ff8a5c']) => pts.forEach(([x, y, z], i) => b.ball(.05, c[i % c.length], x, y, z, { m: 'glow', seg: 8, rows: 6 }));
 const cross = (b, x, y, z, s, c, o = {}) => b.group(x, y, z, o.ry || 0, () => { b.box(s * .32, s, .05, c, 0, 0, 0, { m: o.m || 'glow' }); b.box(s, s * .32, .05, c, 0, s * .34, .001, { m: o.m || 'glow' }); });

@@ -325,8 +325,11 @@ define('cableweed', { mass: 1.4, scenery: true, tags: ['junk', 'round'], drag: .
 
 /* ---------- nothing may fall through ground that is not there yet ---------- */
 const parked = new Set(), readyAt = z => (chunks.get(floor(z / CH))?.stage || 0) >= 2, loose = e => e.body && !e.def.fixed && !e.mount && !e.def.rails;
-const park = e => { if (!G.host || parked.has(e.id) || !loose(e)) return; e.body.setEnabled(false); parked.add(e.id); };
-function release(i) { for (const id of [...parked]) { const e = get(id); if (!e) { parked.delete(id); continue; } if (floor((e.p.z + G.origin.z) / CH) !== i) continue; parked.delete(id); if (e.body && !e.mount) { e.body.setEnabled(true); } } }
+// A body on a joint (a door, a drawer, something on a rope) must never be switched off: the physics engine goes on using the joint and falls over ("unreachable" in interaction_groups.rs). It is nailed down instead.
+const nail = (b, on) => { b.nailed = on; b.lockTranslations(on, !on); b.lockRotations(on, !on); };
+const park = e => { if (!G.host || parked.has(e.id) || !loose(e)) return; if (e.body.jointed) nail(e.body, true); else e.body.setEnabled(false); parked.add(e.id); };
+system({ name: 'joints', order: -90, init() { const make = G.phys.createImpulseJoint; G.phys.createImpulseJoint = function (d, x, y, w) { for (const b of [x, y]) if (b.isDynamic()) { b.jointed = true; if (!b.isEnabled()) { b.setEnabled(true); nail(b, true); } } return make.call(this, d, x, y, w); }; } });
+function release(i) { for (const id of [...parked]) { const e = get(id); if (!e) { parked.delete(id); continue; } if (floor((e.p.z + G.origin.z) / CH) !== i) continue; parked.delete(id); if (e.body && !e.mount) { e.body.setEnabled(true); if (e.body.nailed) nail(e.body, false); } } }
 on('spawn', e => { if (loose(e) && !readyAt(e.p.z + G.origin.z)) park(e); }); on('mount', e => parked.delete(e.id)); on('unmount', e => { if (!readyAt(e.p.z + G.origin.z)) park(e); }); on('grab', (p, e) => { e.keep = true; });
 
 /* ---------- streaming ---------- */

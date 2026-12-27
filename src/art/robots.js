@@ -137,7 +137,7 @@ export function trader() {
 export const PAD = { x0: -5.4, x1: 17, z: 22 }, BELT = { x0: 5.9, x1: 10.7, y: .52, z: 2.2 }, PLATE = [5.05, .5, 2.2], SHELF = [[4.3, -5.8], [4.3, -4.5], [4.3, -3.2], [4.3, -1.9], [5.9, -5.8], [5.9, -4.5], [5.9, -3.2], [5.9, -1.9]], SHELF_Y = .3, LEVER = [];
 // One station building per depot: a high hall over the crane in the middle, a wing on both sides. Which wing is which, what the rooms are, what the walls
 // are made of and what stands on the roof is shuffled per depot. `lay` holds what stands there (0 for depots from old saves: the plain order).
-const HALL = { x0: -4.9, x1: 16.8, z: 8.6, y: 7.5 }, BACK = 11, WING = { x0: -3.5, z1: 21.9, y: 5.35, h: 5.95 }, ROOMS = [10.9, 15.2, 19.5];
+export const HALL = { x0: -4.9, x1: 16.8, z: 8.6, y: 7.5 }, BACK = 11, WING = { x0: -3.5, z1: 21.9, y: 5.35, h: 5.95 }, ROOMS = [10.9, 15.2, 19.5];
 // The toilets are two small rooms in the wing, each behind a door of its own (`place_door` in places.js, `wcseat` in cargo.js). WC: how deep, half the width of both together, height, where the doors are and how wide and high. holes(...) is the block of the wing without them; the drawing and the walls both come from it.
 export const WC = { deep: 3.1, half: 1.9, h: 2.7, door: 1, w: .95, tall: 2.12 };
 export const toiletsAt = Y => { const i = Y.a.indexOf('toilets'); return i < 0 ? null : -ROOMS[i] * Y.mirror; };

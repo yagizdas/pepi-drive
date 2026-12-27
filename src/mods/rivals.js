@@ -15,11 +15,11 @@ const swag = car => { let best = null, bs = 0; for (const e of G.ents.values()) 
 const BODIES = [['mallow', 'engineBasso'], ['shiv', 'engineBasso'], ['muckle', 'engineBasso'], ['pantry', 'engineClatter']];
 const fitting = (body, k) => G.partKinds.engine.includes(k) && (CARS[body].engine.size >= (k === 'engineBasso' ? 3 : 2)) ? k : undefined;
 function come(o = {}) {                                                 // o: { near, back, body }
-  const p = o.near || [...G.players.values()].find(p => !p.dead); if (!p) return null; const t = carOf(p) || p, z0 = (t.p || t.pos).z + G.origin.z, km = z0 / 1000, z = Math.max(30, z0 - (o.back ?? 170)), x = G.roadX(z), yaw = Math.atan2(G.roadX(z + 4) - G.roadX(z - 4), 8), [body, eng] = BODIES.find(b => b[0] === o.body) || BODIES[Math.floor(rand() * Math.min(BODIES.length, 2 + km / 6))], n = clamp(Math.floor(km / 9) + (rand() < .5 ? 1 : 0), 0, 3);
+  const p = o.near || [...G.players.values()].find(p => !p.dead); if (!p) return null; const t = carOf(p) || p, z0 = (t.p || t.pos).z + G.origin.z, km = z0 / 1000, z = o.at ? o.at.z + G.origin.z : Math.max(30, z0 - (o.back ?? 170)), x = o.at ? o.at.x + G.origin.x : G.roadX(z), yaw = o.yaw ?? Math.atan2(G.roadX(z + 4) - G.roadX(z - 4), 8), [body, eng] = BODIES.find(b => b[0] === o.body) || BODIES[Math.floor(rand() * Math.min(BODIES.length, 2 + km / 6))], n = clamp(Math.floor(km / 9) + (rand() < .5 ? 1 : 0), 0, 3);
   const lx = x - G.origin.x, lz = z - G.origin.z, e = G.spawnCar(body, { pos: [lx, G.height(x, z) + .15, lz], yaw, paint: ['#2c2622', '#4a2a20', '#3a3a34'][Math.floor(rand() * 3)], wear: .45, parts: { engine: fitting(body, eng) }, fuel: 16, missing: ['hood', 'lampR', 'mirror'].filter(() => rand() < .5), state: { dirt: .06, rust: .3, weld: { n: Math.min(3, 1 + n), t: Math.min(2, n), l: Math.min(3, n), r: Math.min(3, n) } } });
-  e.nosave = true; const s = e.state; s.on = s.key = true; s.auto = true; s.gear = 2; s.park = false; s.lights = G.weather.night > .3; const v0 = clamp(Math.abs(t.body?.linvel?.().z || 0) + 6, 14, 26); e.body.setLinvel({ x: Math.sin(yaw) * v0, y: 0, z: Math.cos(yaw) * v0 }, true); if (e.rt) { e.rt.we = 260; for (const k in e.rt.wheels) e.rt.wheels[k].w = v0 / .33; e.rt.dirty = e.rt.undressed = true; } touch(e);
+  e.nosave = true; const s = e.state; s.on = s.key = !o.at; s.auto = true; s.gear = 2; s.park = false; s.lights = G.weather.night > .3; const v0 = o.at ? 0 : clamp(Math.abs(t.body?.linvel?.().z || 0) + 6, 14, 26); e.body.setLinvel({ x: Math.sin(yaw) * v0, y: 0, z: Math.cos(yaw) * v0 }, true); if (e.rt && !o.at) { e.rt.we = 260; for (const k in e.rt.wheels) e.rt.wheels[k].w = v0 / .33; e.rt.dirty = e.rt.undressed = true; } touch(e);
   const at = CARS[body].sit[0], d = spawn('raider', { pos: e.p.toArray() }); mount(d, e, 'crew', [at[0], at[1] - EYE * .74, at[2] - .10]); e.crew = d;
-  gang.set(e.id, { e, d, t: 0, md: 'chase', side: rand() < .5 ? 1 : -1, mt: 0, stuck: 0, back: 0, hits: 0, want: o.want ?? 3, cmd: { bot: true, steer: 0, gas: 1, brake: 0, hand: 0 }, honk: 1.5 }); return e;
+  gang.set(e.id, { e, d, t: 0, md: o.at ? 'wait' : 'chase', see: o.see ?? 26, then: o.then || 'away', side: rand() < .5 ? 1 : -1, mt: 0, stuck: 0, back: 0, hits: 0, want: o.want ?? 3, cmd: { bot: true, steer: 0, gas: 1, brake: 0, hand: 0 }, honk: 1.5 }); return e;
 }
 /* the driver's head: guns.js asks who else can be hit */
 (G.marks ||= []).push(function* () { for (const r of gang.values()) if (!r.d.gone) { const c = CARS[r.e.state.body].sit[0]; a.set(c[0], c[1] - .06, c[2] - .02).applyQuaternion(r.e.q).add(r.e.p); yield { e: r.d, at: a, r: .36, car: r.e }; } });
@@ -38,6 +38,8 @@ function steal(r, car) {
 }
 function brain(r) {
   const { e, cmd } = r, s = e.state, v = e.rt?.v || 0, C = CARS[s.body]; r.t += STEP; r.mt += STEP; r.honk -= STEP; let best = null, bd = 1e9; for (const p of G.players.values()) if (!p.dead) { const c = carOf(p), at = c?.p || p.pos, d = Math.hypot(at.x - e.p.x, at.z - e.p.z); if (d < bd) { bd = d; best = { p, car: c, at }; } }
+  // parked at somebody's house (mods/situations.js), until they see or hear you
+  if (r.md === 'wait') { r.t = 0; if (!e.body || e.gone) return void gang.delete(e.id); for (const p of G.players.values()) if (p.seat?.to === e.id && p.seat.i === 0) return dead(r, 'out'); cmd.gas = cmd.steer = 0; cmd.brake = 0; cmd.hand = 1; if (!r.up && best && (bd < r.see || r.d.state.hp < 55)) { r.up = 1.6; snd('slam', e.p, 1); snd('mob_huff', e.p, .8, .8); } if (r.up && (r.up -= STEP) <= .1) { s.on = s.key = true; e.rt.we = 200; e.rt.dirty = true; touch(e); snd('engine_catch', e.p, 1); go(r, r.then); r.off = 0; } return; }
   if (!e.body || e.gone) return void gang.delete(e.id); for (const p of G.players.values()) if (p.seat?.to === e.id && p.seat.i === 0) return dead(r, 'out'); a.set(0, 1, 0).applyQuaternion(e.q); r.over = a.y < .35 ? (r.over || 0) + STEP : 0; if (r.over > 2.5 || !e.rt.slots.engine || r.still > 14) return dead(r, 'wreck'); const wheels = Object.keys(e.rt.slots).filter(k => k.startsWith('wheel')).length; if (wheels < 3) r.still = (r.still || 0) + STEP;
   if (!best || bd > 420 || (r.md === 'away' && bd > 230)) { for (const k of [r.d, r.loot]) if (k && !k.gone) remove(k); gang.delete(e.id); return remove(e); } if (r.t > 95 && r.md !== 'away') go(r, 'away');
   const f = b.set(0, 0, 1).applyQuaternion(e.q), yaw = Math.atan2(f.x, f.z), T0 = best, tv = T0.car?.body.linvel() || T0.p.vel, tz = T0.at.z + G.origin.z, ez = absZ(e), dz = tz - ez, tu = T0.at.x + G.origin.x - G.roadX(tz), eu = absX(e) - G.roadX(ez), tsp = Math.max(0, tv.z), W = ((T0.car && CARS[T0.car.state.body].W) || .6) / 2 + C.W / 2; let lane = clamp(tu, -2.6, 2.6), want = 30, look = 9 + v * .75;
@@ -54,4 +56,6 @@ const go = (r, md) => { r.md = md; r.mt = 0; };
 const drv = e => gang.get(e.id)?.cmd;
 on('ready', () => { const was = G.driver; G.driver = e => drv(e) || was?.(e); });
 system({ name: 'rivals', order: 11.5, fixed() { if (G.host) for (const r of [...gang.values()]) brain(r); } });
-G.rivals = { come, gang, swag };
+// a crate on their roof from the start
+const loaded = (r, o) => { const C = CARS[r.e.state.body], h = (o.def.shape?.[0]?.h || .5) / 2; mount(o, r.e, 'booty', [0, C.H + h * .9, C.bed ? (C.bed.z0 + C.bed.z1) / 2 : -.2]); o.nosave = true; r.loot = o; };
+G.rivals = { come, gang, swag, load: loaded };

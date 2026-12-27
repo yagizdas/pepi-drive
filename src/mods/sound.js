@@ -189,7 +189,7 @@ shot('spit', .4, .12, 1.5, () => { shake(33, .8, () => hiss(1500, 1000, .24, .8,
 shot('gag', .9, .16, 2.5, () => { mouth(140, 92, .3, .5, UH, { air: .7, a: .03 }); tone(230, 100, .1, .3, { at: .32 }); shake(24, .8, () => mouth(112, 150, .36, .5, OH, { air: 1, at: .42, a: .06 }), 'triangle'); }, 3);
 shot('strain', .8, .11, 1.5, () => shake(22, .4, () => mouth(150, 178, .7, .45, NG, { a: .12, s: .15 })), 3);
 shot('fart', .8, .19, 5, () => { const n = floor(RR(9, 17)); for (let i = 0; i < n; i++) { const k = i / n; tone(RR(120, 210) * (1 + k * .5), RR(80, 120), .06, .7 - k * .3, { type: 'sawtooth', at: k * .55 + RR(0, .01) }); } hiss(700, 1100, .5, .18, { q: 2 }); }, 6);
-shot('flush', 3.6, .2, 5, () => { ring(620, 'bar', .06, .5); hiss(700, 1500, .9, .9, { q: .7, a: .12 }); hiss(1500, 420, 1.7, .8, { q: 1.6, at: .8, a: .2 }); scatter(16, 1.6, a => tone(RR(180, 420), RR(90, 200), .09, .22, { at: 1 + a })); hiss(2600, 3000, 1.2, .18, { q: 3, at: 2.2, a: .3 }); }, 1);
+shot('flush', 9.1, .26, 5, () => hiss(900, 400, 3, .8, { q: .7, a: .1 })); shot('gen_start', 3.4, .5, 12, () => hiss(300, 600, 3, .8, { q: .7 })); shot('phone_ring', 1.5, .34, 26, () => ring(1500, 'bar', 1, .6), 1);      // recordings too
 shot('plop', .35, .17, 2.2, () => { tone(280, 92, .08, .9, { a: .004 }); tone(120, 430, .1, .4, { at: .075, a: .02 }); hiss(500, 260, .08, .4); });
 shot('zip', .28, .08, 1.2, () => shake(95, .8, () => hiss(1800, 4200, .2, .9, { q: 3, a: .02 }), 'square'));
 // far away
@@ -270,6 +270,7 @@ const loop = (name, len, loud, reach, make, o = {}) => { track(name, len, loud, 
 for (const [n, len, loud, reach, big] of [['colossus_engine', 7, .2, 45, 'engine'], ['limbo_well', 8, .11, 1, 'well']]) { TRACK[n] = { len, loud, big }; LOOP[n] = { reach, parts: [n], mix(s, g, r) { g[0] = 1; r[0] = s.pitch; return s.load === undefined ? 18000 : lerp(500, 16000, s.load); } }; }
 loop('spray', 1.6, .12, 2.5, () => { hiss(3600, 3600, 3, .6, { q: .5, s: .01 }); hiss(1400, 1400, 3, .25, { q: 1, s: .01 }); shake(13, .3, () => hiss(6200, 6200, 3, .3, { q: 1, s: .01 })); });
 loop('hose', 2, .16, 3, () => { hiss(1500, 1500, 3, .5, { q: .4, s: .01 }); shake(9, .4, () => hiss(800, 800, 3, .5, { q: .7, s: .01, vib: [5, 220] })); hiss(4300, 4300, 3, .2, { q: .6, s: .01 }); });
+loop('gen', 1.6, .3, 15, () => hiss(300, 300, 3, .8, { q: .7, s: .01 })); loop('tap', 1.6, .13, 3, () => hiss(2200, 2200, 3, .5, { q: .5, s: .01 })); loop('firebell', 1.6, .42, 40, () => hiss(2600, 2600, 3, .5, { q: 6, s: .01 }));
 loop('grinder', 1.6, .2, 7, () => drive(2.5, () => { shake(48, .35, () => { [420, 843, 1690, 2530].forEach((f, i) => tone(f, f, 3, .25 / (1 + i * .4), { type: 'sawtooth', s: .01, vib: [7, f * .006] })); hiss(4700, 4700, 3, .6, { q: .7, s: .01 }); }); }), { dark: 1500 });
 loop('sander', 1.6, .15, 5, () => { shake(31, .6, () => { hiss(2300, 2300, 3, .6, { q: .7, s: .01 }); tone(178, 178, 3, .3, { type: 'sawtooth', s: .01 }); }); });
 loop('scrub', 1.1, .1, 1.8, () => { for (let i = 0; i < 6; i++) { hiss(900, 1900, .16, .8, { at: i * .275, q: 1.2, a: .06 }); hiss(1700, 800, .14, .6, { at: i * .275 + .14, q: 1.2, a: .05 }); scatter(3, .2, a => tone(RR(500, 900), RR(900, 1500), .03, .1, { at: i * .275 + a })); } });
@@ -543,7 +544,7 @@ on('impact', (e, f, other) => {                                        // the pu
   if (G.time < (e.hush || 0) && k < (e.said || 0) * 1.35) return; e.hush = G.time + .12; e.said = k; purse--; const m = max(.1, e.def.mass), p = clamp(1.25 - Math.log10(m) * .22 - k * .08, .55, 1.5);
   if (limb(e)) { play('body_thud', e.p, k * .7, 1.1); return; } const own = stuffOf(e); play(own, e.p, k, p); if (f > 5200 && m > 12 && !HARD[own]) play('crash_small', e.p, k * .6, p); if (is(e, 'box') && f > 700) play('clatter', e.p, k * .5, p);
   if (other && !other.def.parts && !is(other, 'car') && !limb(other)) { if (G.time > (other.hush || 0)) { other.hush = G.time + .12; other.said = k; play(stuffOf(other), other.p, k * .7, clamp(1.25 - Math.log10(max(.1, other.def.mass)) * .22, .55, 1.5)); } } else if (other && k > .3) play(k > .75 ? 'crash_small' : 'metal', e.p, k * .55, 1.1);
-  if (k > .42 && m > .3) emit('noise', e.p, clamp(k * .45), e);
+  if (k > .42 && m > .3 && !(e.state.at && G.time - e.born < 6)) emit('noise', e.p, clamp(k * .45), e);
 });
 let creakT = 0; on('tug', (e, p, f) => { if (f < 330 || G.time < creakT || limb(e)) return; const s = stuffOf(e), k = clamp((f - 330) / 420); creakT = G.time + lerp(.75, .3, k) * RR2(Math.random, .8, 1.3); play(partly(e) || HARD[s] === undefined && s !== 'wood' ? (e.def.mass > 11 ? 'metal_groan' : 'tin_creak') : 'wood_creak', e.p, .35 + k * .8, .85 + k * .35); });
 on('tear', (part, to, slot) => { if (slot === 'limb') return play('squish', part.p, .8); if (!partly(part) || part.rip > G.time) return; part.rip = G.time + .3; const m = part.def.mass; play(/glass/.test(stuffOf(part)) ? 'glass_crack' : stuffOf(part) === 'wood' ? 'wood_snap' : 'metal_tear', part.p, clamp(.5 + m / 30, .5, 1.2), clamp(1.25 - Math.log10(max(.2, m)) * .22, .7, 1.4)); });

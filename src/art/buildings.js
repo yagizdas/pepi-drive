@@ -2,7 +2,7 @@
 // Local frame of a place: origin on the ground, +z looks at the road, +x is to the right when you stand on the road and look at it. y is always the BOTTOM of a part.
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SIZE, DAY, put, load } from './models.js';
+import { SIZE, MOVES, DAY, put, load } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
 import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js';
 
 export const F = .12;                                                  // floor height above the ground
@@ -22,10 +22,13 @@ function grimy(inside, o = {}) {
     if (inside) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', DAY);
   }; m.customProgramCacheKey = () => inside ? 'placeIn' : 'placeOut'; return m;
 }
-const OUT = dress(grimy(false), 'wall'), METAL = dress(grimy(false, { roughness: .5, metalness: .55 }), 'metal'), PAVE = dress(grimy(false, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), 'pave');
-const mats = { out: OUT, metal: METAL, pave: PAVE, glass: MAT.glass, glow: MAT.glow };
+const OUT = dress(grimy(false), 'wall'), METAL = dress(grimy(false, { roughness: .5, metalness: .55 }), 'metal'), PAVE = dress(grimy(false, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), 'pave'), SAND = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -10 }), 'sand');
+export { PAVE, SAND };
+const mats = { out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass, glow: MAT.glow };
 
 /* ---------- the builder ---------- */
+// asphalt and sand have a fourth colour, how much of it there is: worn edges let the ground through (KIND.pave and KIND.sand in look.js)
+const FLAT = { pave: -2, sand: -1 }, alpha = (g, f = () => 1) => { const c = g.attributes.color; if (c.itemSize === 4) return g; const n = c.count, a = new Float32Array(n * 4), P = g.attributes.position; for (let i = 0; i < n; i++) { a.set([c.getX(i), c.getY(i), c.getZ(i), f(P.getX(i), P.getZ(i))], i * 4); } g.setAttribute('color', new T.BufferAttribute(a, 4)); return g; };
 const mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), dim = (c, k) => new T.Color(c).multiplyScalar(k);
 const fade = (c, h, lo = .74) => { const a = dim(c, lo), b = new T.Color(c); return p => p.y < h * .5 ? a : b; };           // darker feet, lighter heads
 export function plot(seed, ctx = {}) {
@@ -34,12 +37,12 @@ export function plot(seed, ctx = {}) {
   const at = (x, y, z, o = {}) => m4.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), _s.set(1, 1, 1)).premultiply(S.at(-1));
   const spot = (x, y, z, o) => { at(x, y, z, o).decompose(_p, _q, _s); return { p: _p.toArray(), q: _q.toArray() }; };
   b.spot = spot; b.chance = k => r() < k; b.pick = l => pick(r, l); b.jit = (n = 1) => (r() - .5) * 2 * n;
-  b.raw = (g, x = 0, y = 0, z = 0, o = {}) => { g.applyMatrix4(at(x, y, z, o)); if (o.fr !== undefined) g.fr = o.fr; const m = o.m || b.mat; (b.kits[m] ||= []).push(g); if (o.big) b.big.push(g); return b; };
+  b.raw = (g, x = 0, y = 0, z = 0, o = {}) => { g.applyMatrix4(at(x, y, z, o)); if (o.fr !== undefined) g.fr = o.fr; const m = o.m || b.mat; if (FLAT[m]) alpha(g); (b.kits[m] ||= []).push(g); if (o.big) b.big.push(g); return b; };
   b.add = (g, c, x, y, z, o = {}) => { if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); return b.raw(dye(g, c), x, y, z, o); };
   b.group = (x, y, z, ry, f, o = {}) => { S.push(at(x, y, z, { ry, ...o }).clone()); const r = f(); S.pop(); return r; };
   b.in = f => { const w = b.mat; b.mat = 'in'; f(); b.mat = w; };
   b.solid = (w, h, d, x, y, z, o = {}) => { const s = spot(x, y, z, o); _p.set(0, h / 2, 0).applyQuaternion(_q).toArray(s.p2 = []); b.solids.push({ w, h, d, p: s.p.map((v, i) => v + s.p2[i]), q: s.q, k: o.k, c: typeof o.c === 'function' ? '#b3a284' : o.c, m: o.m }); return b; };
-  b.skin = null;                                                        // 'wood' or 'tin': walls of this place are thin boards and give way
+  b.slabs = []; b.holes = []; b.skin = null;                                                        // 'wood' or 'tin': walls of this place are thin boards and give way
   b.box = (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => b.add(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), typeof c === 'function' ? c : h > .7 ? fade(c, h) : c, x, y, z, { big: Math.max(w, h, d) > 1.7 && w * h * d > .04 && b.mat !== 'in' && !o.m, ...o });
   b.block = (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => { b.box(w, h, d, c, x, y, z, { ...o, fr: b.solids.length }); return b.solid(w, h, d, x, y, z, { c, ...o }); };
   b.pane = (w, h, x, y, z, o = {}) => { b.box(w, h, .02, o.c || '#bcd3cf', x, y, z, { ...o, m: 'glass', fr: b.solids.length }); return b.solid(w, h, .05, x, y, z, { c: o.c || '#bcd3cf', ...o, k: 'glass' }); };
@@ -65,6 +68,8 @@ export function plot(seed, ctx = {}) {
   b.seat = (t, x, y, z, o = {}) => { b.seats.push({ t, ...spot(x, y, z, o) }); return b; };
   b.car = (x, z, ry, wreck = .7, o = {}) => { b.cars.push({ wreck, body: 'any', ...o, ...spot(x, o.y || 0, z, { ry }) }); return b; };
   b.loot = (table, x, y, z, k = 1, front) => { const roll = r(), s = Math.floor(r() * 1e9); if (roll < k) b.spots.push({ table, seed: s, p: spot(x, y + .06, z).p, front: front && spot(...front).p }); return b; };
+  // one certain thing instead of a table: kind, and what it is like. inside: the piece of furniture (its number) it lies in
+  b.put = (kind, x, y, z, state = {}, o = {}) => { b.spots.push({ table: '=' + kind, state, seed: 1, p: spot(x, y + .06, z).p, ry: o.ry || 0, inside: o.inside }); return b; };
   b.lamp = (x, y, z, o = {}) => { b.lamps.push({ color: '#ffd9a0', power: 14, far: 12, mode: 'on', ...o, p: spot(x, y, z).p }); return b; };
   b.ladder = (x, y, z, h, o = {}) => b.group(x, y, z, o.ry || 0, () => { const c = o.c || C.steel; for (const s of [-.24, .24]) b.box(.05, h + (o.top ?? .9), .05, c, s, 0, 0, { m: 'metal' }); for (let i = .3; i < h; i += .32) b.cyl(.018, .018, .48, c, -.24, i, 0, { rz: -PI / 2, m: 'metal', seg: 6 }); if (!o.open) b.solid(.5, h - .12, .05, 0, 0, 0, { k: h < 5 ? 'board' : 'steel', c }); const s = spot(0, 0, 0), n = new T.Vector3(0, 0, 1).applyQuaternion(_q); b.ladders.push({ p: s.p, n: n.toArray(), h, fr: o.open ? -1 : b.solids.length - 1 }); });
 
@@ -80,15 +85,15 @@ export function plot(seed, ctx = {}) {
     const { x, y, w, h, t, trim = '#f0e6cd' } = q, f = .07; if (q.trim !== false) { for (const s of [-1, 1]) b.box(f, h, t + .08, trim, x + s * (w / 2 - f / 2 + .01), y, 0, { m: q.m }); b.box(w + .1, f, t + .1, trim, x, y + h - f + .01, 0); if (y > 0) b.box(w + .16, .06, t + .16, trim, x, y - .03, 0); }
     if (!q.dark) { const s = spot(x, y + h / 2, 0); b.opens.push([...s.p, w * h * (q.door ? .55 : q.glass ? .75 : 1)]); }
     if (q.glass) { b.box(w - .06, h - .06, .02, q.tint || '#bcd3cf', x, y + .03, 0, { m: 'glass', fr: b.solids.length }); b.solid(w, h, .06, x, y, 0, { k: 'glass', c: q.tint || '#bcd3cf' }); const nx = q.nx ?? Math.max(1, Math.round(w / 1.1)); for (let i = 1; i < nx; i++) b.box(.04, h, .05, trim, x - w / 2 + w * i / nx, y, 0); if (q.boards) for (let i = 0; i < q.boards; i++) b.box(w + .3, .17, .035, C.wood, x, y + h * (i + .5) / q.boards, t / 2 + .05, { rz: b.jit(.12) }); }
-    if (q.door) { b.door(x, y, 0, { w: w - .1, h: h - .08, style: q.door === true ? 'wood' : q.door, c: q.c, side: q.side }); } if (q.door || q.open) b.gate(x, y, 0, w);
+    if (q.door) { b.door(x, y, 0, { w: w - .1, h: h - .08, style: q.door === true ? 'wood' : q.door, c: q.c, side: q.side, lock: q.lock, hp: q.hp }); } b.holes.push({ x, y, w, h, t, m: at(0, 0, 0).clone(), door: q.door ? b.doors.length - 1 : -1, glass: !!q.glass, out: b.mat !== 'in' }); if (q.door || q.open) b.gate(x, y, 0, w);
   };
   b.gate = (x, y, z, w = 1, ry = 0) => { const s = spot(x, y, z, { ry }), n = new T.Vector3(0, 0, 1).applyQuaternion(_q); b.gates.push({ p: s.p, n: n.toArray(), w }); return b; };          // tests walk through these
-  b.door = (x, y, z, o = {}) => { const { w = .88, h = 2.02, ry = 0 } = o; b.doors.push({ w, h, style: o.style || 'wood', c: o.c || b.pick([C.teal, C.terra, C.mustard, C.wood, C.sky, C.pink]), side: o.side || 1, spring: o.spring || 0, trick: o.trick, ...spot(x, y + h / 2 + .02, z, { ry }) }); return b; };
+  b.door = (x, y, z, o = {}) => { const { w = .88, h = 2.02, ry = 0 } = o; b.doors.push({ w, h, style: o.style || 'wood', c: o.c || b.pick([C.teal, C.terra, C.mustard, C.wood, C.sky, C.pink]), side: o.side || 1, spring: o.spring || 0, trick: o.trick, lock: o.lock, hp: o.hp, ...spot(x, y + h / 2 + .02, z, { ry }) }); return b; };
   // a box you can walk into. holes per side: f(ront) b(ack) l(eft, seen from the road) r(ight)
   b.room = o => {
     const { x = 0, y = 0, z = 0, w, d, h = 2.9, t = .2, c = C.cream, ci = '#cdbf9f', fl = '#7d6a54', top = '#6e655c', over = .25, holes = {}, roof = true, base = '#8a8278' } = o;
     b.group(x, y, z, 0, () => {
-      if (o.floor !== false) { b.block(w + .12, F + .7, d + .12, base, 0, -.7, 0, { big: false }); b.floor(w - .02, d - .02, fl, o.fl2); }
+      if (o.floor !== false) { if (b.up()) b.slabs.push({ m: at(0, 0, 0).clone(), w, d, top: F, wall: 1 }); b.block(w + .12, F + .7, d + .12, base, 0, -.7, 0, { big: false }); b.floor(w - .02, d - .02, fl, o.fl2); }
       b.wall(w, h, { y: F, z: d / 2 - t / 2, c, ci, t, holes: holes.f }); b.wall(w, h, { y: F, z: -d / 2 + t / 2, ry: PI, c, ci, t, holes: holes.b });
       b.wall(d - 2 * t, h, { y: F, x: w / 2 - t / 2, ry: PI / 2, c, ci, t, holes: holes.r }); b.wall(d - 2 * t, h, { y: F, x: -w / 2 + t / 2, ry: -PI / 2, c, ci, t, holes: holes.l });
       if (roof) { b.block(w + over * 2, .2, d + over * 2, top, 0, F + h, 0, { big: true }); b.box(w - .1, .03, d - .1, o.cl || '#b9ad97', 0, F + h - .03, 0, { m: 'in' }); }
@@ -140,10 +145,14 @@ export function plot(seed, ctx = {}) {
     if (extra || b.signs.length > was[3] || b.things.length > was[4] || b.seats.length > was[5] || up < -.2 || args.some(q => typeof q === 'function' || q?.isColor)) { const n = b.solids.length; for (const m in mine[0]) for (const g of mine[0][m]) { if (g.fr >= 0) g.fr += n; (b.kits[m] ||= []).push(g); } b.solids.push(...mine[1]); b.big.push(...mine[2]); return b; }
     b.furn.push({ f: k, a: args, p: _p.toArray(), q: _q.toArray(), in: b.mat === 'in' ? 1 : 0 }); return b;
   };
+  // real furniture (art/real.js): loose, and its drawers and doors open. o: { y, loot: table or list of tables (one for each place inside, round and round), k: how often, only: which places inside }
+  f.real = (name, x, z, ry = 0, o = {}) => { const s = spot(x, o.y ?? F, z, { ry, rx: o.rx, rz: o.rz }), D = REAL[name]; b.furn.push({ f: 'real', a: [name, o.a || 0], ...s, in: b.mat === 'in' ? 1 : 0, ajar: o.ajar }); const n = b.furn.length - 1; if (o.loot) b.group(x, o.y ?? F, z, ry, () => { const l = [].concat(o.loot); (o.only ? o.only.map(i => D.hold[i]) : D.hold).forEach((h, i) => { const t = l[i % l.length], k = b.spots.length, m = h[3] && D.moves?.[h[3]] || h[3] && MOVES[name]?.[h[3]]; if (t) b.loot(t, h[0] + (m ? m.mid[0] : 0) + b.jit(.03), h[1] + (m ? m.mid[1] : 0) - .06, h[2] + (m ? m.mid[2] : 0) + b.jit(.03), o.k ?? .6); if (b.spots.length > k) b.spots.at(-1).inside = n + 1; }); }, { rx: o.rx, rz: o.rz }); return b; };
   return b;
 }
 // the piece of furniture a recipe describes: { group, solids }, origin at its foot
-export function furniture(d, inside) { const b = plot(7); if (d.in) b.mat = 'in'; b.furnish.raw[d.f](...d.a); const g = new T.Group(); for (const k in b.kits) { const m = new T.Mesh(mergeGeometries(b.kits[k]), k === 'in' ? inside || OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow'; m.receiveShadow = true; g.add(m); } return { group: g, solids: b.solids, inside: d.in }; }
+export function furniture(d, inside, m4) {
+  if (d.f === 'real') { const name = d.a[0], D = REAL[name], g = thingOf(name, inside?.userData, m4), e = new T.Euler(), q = new T.Quaternion(); return { group: g, real: D, forget: g.userData.forget, inside: d.in, solids: D.solid.map(([w, h, l, x, y, z, ry = 0]) => ({ w, h, d: l, p: [x, y + h / 2, z], q: q.setFromEuler(e.set(0, ry, 0)).toArray(), c: D.c })) }; }
+  const b = plot(7); if (d.in) b.mat = 'in'; b.furnish.raw[d.f](...d.a); const g = new T.Group(); for (const k in b.kits) { const m = new T.Mesh(mergeGeometries(b.kits[k]), k === 'in' ? inside || OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow'; m.receiveShadow = true; g.add(m); } return { group: g, solids: b.solids, inside: d.in }; }
 export { OUT, METAL };
 
 /* ---------- from a plan to meshes ---------- */
@@ -165,23 +174,23 @@ export function atlas(signs) {
 function belong(b) {
   if (b.owned) return; b.owned = true; const c = new T.Vector3(), l = new T.Vector3(), q = new T.Quaternion(), S = b.solids.map((s, i) => ({ s, i, q: new T.Quaternion(...s.q).invert(), v: s.w * s.h * s.d }));
   const near = (c, most = .32) => { let best = -1, bd = 1e9; for (const { s, i, q, v } of S) { l.set(c.x - s.p[0], c.y - s.p[1], c.z - s.p[2]); if (Math.abs(l.x) + Math.abs(l.z) > 14) continue; l.applyQuaternion(q); const d = Math.hypot(Math.max(0, Math.abs(l.x) - s.w / 2), Math.max(0, Math.abs(l.y) - s.h / 2), Math.max(0, Math.abs(l.z) - s.d / 2)); if (d > most) continue; const k = d + Math.min(.2, v * .02); if (k < bd) { bd = k; best = i; } } return best; };
-  for (const k in b.kits) if (k !== 'pave') for (const g of b.kits[k]) if (g.fr === undefined) { g.boundingBox || g.computeBoundingBox(); g.fr = near(g.boundingBox.getCenter(c)); }
+  for (const k in b.kits) if (!FLAT[k]) for (const g of b.kits[k]) if (g.fr === undefined) { g.boundingBox || g.computeBoundingBox(); g.fr = near(g.boundingBox.getCenter(c)); }
   for (const s of b.signs) s.fr = near(c.set(0, s.h / 2, 0).applyMatrix4(s.m), .4);
 }
 // The slow parts of realise() ahead of time, a piece at a time.
 export function* prepare(b) { belong(b); yield; for (const m of new Set(b.models.map(m => m.name))) { load(m); yield; } if (b.sheet === undefined) b.sheet = atlas(b.signs); yield; for (const k in b.kits) { if (!b.merged?.[k]) (b.merged ||= {})[k] = mergeGeometries(b.kits[k]); yield; } }
 export function realise(b) {                                          // meshes to hang in the scene, and a way to forget them
-  belong(b); const g = new T.Group(), junk = [], ranges = [], keep = o => (junk.push(o), o); let lit = null; const inside = keep(grimy(true)); b.opens.sort((a, c) => c[3] - a[3]).slice(0, 8).forEach((o, i) => inside.userData.open.value[i].set(...o)); inside.userData.base.value = b.base; const kinds = {}; for (const m of b.models) (kinds[m.name + (m.in ? 1 : 0)] ||= []).push(m); const forget = Object.values(kinds).map(l => put(g, l[0].name, l.map(m => m.m), l[0].in && inside.userData));
-  for (const k in b.kits) { const m = new T.Mesh(keep(b.merged?.[k] || mergeGeometries(b.kits[k])), k === 'in' ? inside : mats[k]); { let at = 0; for (const s of b.kits[k]) { const n = s.attributes.position.count; if (s.fr >= 0) (ranges[s.fr] ||= []).push([m, at, n, s]); at += n; } } m.castShadow = k !== 'glass' && k !== 'glow' && k !== 'pave'; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; g.add(m); }
-  b.merged = null; const a = b.sheet === undefined ? atlas(b.signs) : b.sheet; b.sheet = undefined; if (a) { keep(a.tex); const by = {}; if (a.dull) g.add(by.dull = Object.assign(new T.Mesh(keep(a.dull), keep(new T.MeshStandardMaterial({ map: a.tex, roughness: .85 }))), { receiveShadow: true })); if (a.lit) { lit = keep(new T.MeshBasicMaterial({ map: a.tex, toneMapped: false })); g.add(by.lit = new T.Mesh(keep(a.lit), lit)); } const n = { dull: 0, lit: 0 }; for (const s of b.signs) { const k = s.lit ? 'lit' : 'dull', at = n[k]; n[k] += 4; if (s.fr >= 0) (ranges[s.fr] ||= []).push([by[k], at, 4, null]); } }
+  belong(b); const g = new T.Group(), junk = [], ranges = [], keep = o => (junk.push(o), o); let lit = null; const inside = keep(dress(grimy(true), 'room')); b.opens.sort((a, c) => c[3] - a[3]).slice(0, 8).forEach((o, i) => inside.userData.open.value[i].set(...o)); inside.userData.base.value = b.base; const kinds = {}; for (const m of b.models) (kinds[m.name + (m.in ? 1 : 0)] ||= []).push(m); const forget = Object.values(kinds).map(l => put(g, l[0].name, l.map(m => m.m), l[0].in && inside.userData));
+  for (const k in b.kits) { const m = new T.Mesh(keep(b.merged?.[k] || mergeGeometries(b.kits[k])), k === 'in' ? inside : mats[k]); { let at = 0; for (const s of b.kits[k]) { const n = s.attributes.position.count; if (s.fr >= 0) (ranges[s.fr] ||= []).push([m, at, n, s]); at += n; } } m.castShadow = k !== 'glass' && k !== 'glow' && !FLAT[k]; m.renderOrder = FLAT[k] || 0; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; g.add(m); }
+  b.merged = null; const a = b.sheet === undefined ? atlas(b.signs) : b.sheet; b.sheet = undefined; if (a) { keep(a.tex); const by = {}; if (a.dull) g.add(by.dull = Object.assign(new T.Mesh(keep(a.dull), keep(new T.MeshStandardMaterial({ map: a.tex, roughness: .85, alphaTest: .4 }))), { receiveShadow: true })); if (a.lit) { lit = keep(new T.MeshBasicMaterial({ map: a.tex, toneMapped: false, alphaTest: .4 })); g.add(by.lit = new T.Mesh(keep(a.lit), lit)); } const n = { dull: 0, lit: 0 }; for (const s of b.signs) { const k = s.lit ? 'lit' : 'dull', at = n[k]; n[k] += 4; if (s.fr >= 0) (ranges[s.fr] ||= []).push([by[k], at, 4, null]); } }
   for (const l of b.lamps) if (l.bulb) { l.mesh = new T.Mesh(BULB, keep(new T.MeshBasicMaterial({ color: l.color, toneMapped: false }))); l.mesh.scale.setScalar(l.bulb); l.mesh.position.set(...l.p); g.add(l.mesh); }
   return { group: g, lit, ranges, inside, forget: () => { g.removeFromParent(); junk.forEach(j => j.dispose()); forget.forEach(f => f()); } };
 }
 // The same place in six handfuls (floor, walls, roof, and the rest in three) for when it is only just being built. Kits stay as they are.
 export function pieces(b) {
-  const box = new T.Box3(), bins = Array.from({ length: 6 }, () => ({})); for (const k in b.kits) b.kits[k].forEach((g, i) => { g.boundingBox || g.computeBoundingBox(); box.copy(g.boundingBox); const h = box.max.y - box.min.y, wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z), n = k === 'pave' || box.max.y < .3 ? 0 : box.min.y > 2.1 && wide > 1.2 ? 2 : h > 1.7 || (wide > 1.1 && k !== 'glass' && h > .5 && b.big.includes(g)) || k === 'in' && wide > 1 ? 1 : 3 + i % 3; (bins[n][k] ||= []).push(g); });
-  const out = bins.map(q => { const g = new T.Group(); for (const k in q) { const m = new T.Mesh(mergeGeometries(q[k]), k === 'in' ? OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow' && k !== 'pave'; g.add(m); } return g; });
-  const a = atlas(b.signs); if (a) for (const k of ['dull', 'lit']) if (a[k]) { const m = new T.Mesh(a[k], k === 'lit' ? new T.MeshBasicMaterial({ map: a.tex, toneMapped: false }) : new T.MeshStandardMaterial({ map: a.tex, roughness: .85 })); m.userData.own = true; out[5].add(m); } return out;
+  const box = new T.Box3(), bins = Array.from({ length: 6 }, () => ({})); for (const k in b.kits) b.kits[k].forEach((g, i) => { g.boundingBox || g.computeBoundingBox(); box.copy(g.boundingBox); const h = box.max.y - box.min.y, wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z), n = FLAT[k] || box.max.y < .3 ? 0 : box.min.y > 2.1 && wide > 1.2 ? 2 : h > 1.7 || (wide > 1.1 && k !== 'glass' && h > .5 && b.big.includes(g)) || k === 'in' && wide > 1 ? 1 : 3 + i % 3; (bins[n][k] ||= []).push(g); });
+  const out = bins.map(q => { const g = new T.Group(); for (const k in q) { const m = new T.Mesh(mergeGeometries(q[k]), k === 'in' ? OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow' && !FLAT[k]; m.renderOrder = FLAT[k] || 0; g.add(m); } return g; });
+  const a = atlas(b.signs); if (a) for (const k of ['dull', 'lit']) if (a[k]) { const m = new T.Mesh(a[k], k === 'lit' ? new T.MeshBasicMaterial({ map: a.tex, toneMapped: false, alphaTest: .4 }) : new T.MeshStandardMaterial({ map: a.tex, roughness: .85, alphaTest: .4 })); m.userData.own = true; out[5].add(m); } return out;
 }
 const BULB = new T.SphereGeometry(1, 10, 8);
 export const silhouette = b => { if (!b.big.length) return new T.Mesh(); const m = new T.Mesh(mergeGeometries(b.big), OUT); m.matrixAutoUpdate = false; return m; };
@@ -189,11 +198,32 @@ export const silhouette = b => { if (!b.big.length) return new T.Mesh(); const m
 /* ================= BUILDINGS =================
    r: radius of ground to flatten, off: how far the origin sits from the middle of the road, fuel: has its own fuel source, w: tickets in the shuffle bag */
 export const BUILDINGS = {}, EVENTS = {};
-const place = (id, o, build) => { BUILDINGS[id] = { id, r: 15, off: 17, w: 1, ...o, build: o.skin ? b => { b.skin = o.skin; build(b); } : build }; };
-const drape = (b, w, z0, z1, c, x) => { const n = Math.max(1, Math.round(w)), m = Math.max(1, Math.round((z1 - z0) / .8)), g = new T.PlaneGeometry(w, z1 - z0, n, m).rotateX(-PI / 2).translate(x, 0, (z0 + z1) / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-.6, b.ctx.ground(p.getX(i), p.getZ(i))) + .045); g.computeVertexNormals(); return b.add(g, c, 0, 0, 0, { m: 'pave' }); };
-export const apron = (b, w, z0, c = C.asphalt, x = 0) => { const z1 = b.ctx.off - b.ctx.roadW / 2 + .6; drape(b, w, z0, z1, c, x); for (let i = 0; i < 5; i++) { const X = x + b.jit(w * .4), Z = lerp(z0 + 1, z1 - 3, b.r()); b.pave(.5 + b.r(), .6 + b.r() * 1.6, dim(c, .85 + b.r() * .2), X, Z, { ry: b.r() * 3 }); } };
-export const mast = (b, x, z, h, text, w, sh, o = {}) => { b.block(.28, h, .28, C.steel, x, 0, z); if (o.legs) b.block(.28, h, .28, C.steel, x + o.legs, 0, z); b.group(x + (o.legs || 0) / 2, h, z, o.ry ?? PI / 2, () => { b.block(w + .2, sh + .2, .3, o.box || C.terra, 0, 0, 0, { big: true }); for (const s of [0, PI]) b.sign(text, w, sh, 0, .1, 0, { ry: s, ...o }); b.signs.slice(-2).forEach(q => q.m.multiply(new T.Matrix4().makeTranslation(0, 0, .13))); }); };
-const tally = n => (g, w, h) => { g.strokeStyle = '#4b3b2f'; g.lineWidth = Math.max(1.5, h / 70); let i = 0; for (let y = h * .08; y < h * .92; y += h / 9) for (let x = w * .05; x < w * .9 && i < n; x += w / 13, i++) { for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + k * w / 80, y); g.lineTo(x + k * w / 80 + 1, y + h / 13); g.stroke(); } g.beginPath(); g.moveTo(x - 2, y + h / 15); g.lineTo(x + w / 20, y + h / 60); g.stroke(); } };
+export const place = (id, o, build) => { BUILDINGS[id] = { id, r: 15, off: 17, w: 1, ...o, build: o.skin ? b => { b.skin = o.skin; build(b); } : build }; };
+const drape = (b, w, z0, z1, c, x) => { const n = Math.max(1, Math.round(w)), m = Math.max(1, Math.round((z1 - z0) / .8)), g = new T.PlaneGeometry(w, z1 - z0, n, m).rotateX(-PI / 2).translate(x, 0, (z0 + z1) / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-.6, b.ctx.ground(p.getX(i), p.getZ(i))) + .045); g.computeVertexNormals();
+  const q = dye(g, c); alpha(q, (X, Z) => clamp(Math.min(w / 2 - Math.abs(X - x), Z - z0) / 1.7)); return b.raw(q, 0, 0, 0, { m: 'pave' }); };
+// Nothing stands on the desert like a box on a table: sand has blown against every wall and over every slab. Called once a place is drawn (mods/places.js).
+export function settleIn(b) {
+  if (b.settled) return; b.settled = true; const v = new T.Vector3(), q = new T.Quaternion();
+  const flat = b.solids.filter(s => s.k !== 'glass' && s.p[1] + s.h / 2 > .03 && s.p[1] + s.h / 2 < .32 && s.p[1] - s.h / 2 < .1 && s.w > 1 && s.d > .8 && Math.abs(s.q[0]) + Math.abs(s.q[2]) < .01 && !b.slabs.some(r => { v.set(...s.p).applyMatrix4(r.m.clone().invert()); return Math.abs(v.x) < r.w / 2 + .1 && Math.abs(v.z) < r.d / 2 + .1; })).slice(0, 14).map(s => ({ m: new T.Matrix4().compose(new T.Vector3(s.p[0], 0, s.p[2]), q.set(...s.q), new T.Vector3(1, 1, 1)), w: s.w, d: s.d, top: s.p[1] + s.h / 2 }));
+  const l = drifts([...b.slabs, ...flat], { gates: b.gates, ground: b.ctx.ground, sand: b.ctx.sand, seed: b.seed }); if (l.length) (b.kits.sand ||= []).push(...l);
+}
+// slabs: { m, w, d, top, wall (sand climbs up it), k(x, z) => how much of it here }. Back come the pieces of sand
+export function drifts(slabs, { gates = [], ground, sand, seed }) {
+  const c = sand, out = [], v = new T.Vector3(), h = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233 + seed % 997) * 43758.5; return s - Math.floor(s); }, soft = (t, j) => { const i = Math.floor(t), f = t - i, k = f * f * (3 - 2 * f); return h(i, j) * (1 - k) + h(i + 1, j) * k; };
+  let j = 0; for (const s of slabs) {
+    j++; const A = s.w / 2, D = s.d / 2, line = [], step = (x0, z0, x1, z1, nx, nz) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / .42)); for (let i = 0; i <= n; i++) line.push([lerp(x0, x1, i / n), lerp(z0, z1, i / n), nx, nz]); };
+    step(-A, D, A, D, 0, 1); line.push([A, D, .7, .7]); step(A, D, A, -D, 1, 0); line.push([A, -D, .7, -.7]); step(A, -D, -A, -D, 0, -1); line.push([-A, -D, -.7, -.7]); step(-A, -D, -A, D, -1, 0); line.push([-A, D, -.7, .7]); line.push(line[0]);
+    const P = [], K = [], I = [], M = 5, N = line.length; line.forEach(([x, z, nx, nz], i) => {
+      const t = (i % (N - 1)) * .33, n = soft(t, j), n2 = soft(t * 2.3 + 40, j); v.set(x, 0, z).applyMatrix4(s.m); let door = 1; for (const g of gates) door = Math.min(door, clamp((Math.hypot(g.p[0] - v.x, g.p[2] - v.z) - g.w * .5) / 1.1)); const some = s.k ? s.k(x, z) : 1, wide = (.45 + 1.5 * n * n) * (.45 + .55 * door), up = s.wall ? (.03 + .30 * n * n) * door : 0, full = (.62 + .38 * n2) * (.25 + .75 * door) * some;
+      const rows = s.wall ? [[-.03, s.top * .9 + up, full], [.12, s.top * .8 + up * .72, full], [.34 * wide + .1, s.top * .42 + up * .34, full], [.68 * wide + .1, .05 + up * .08, full * .7], [wide + .12, -.03, 0]] : [[-.15 - .75 * n2, s.top + .012, 0], [-.08, s.top + .018, full * .85], [.05, s.top * .78 + .01, full], [.5 * wide, s.top * .28 + .02, full * .8], [wide, -.03, 0]];
+      for (const [o, y, a] of rows) { v.set(x + nx * o, 0, z + nz * o).applyMatrix4(s.m); const g = s.wall && o < .2 ? 0 : Math.max(-.6, ground(v.x, v.z)); P.push(v.x, y + (o < .2 ? 0 : g), v.z); K.push(a); } });
+    for (let i = 0; i < N - 1; i++) for (let k = 0; k < M - 1; k++) { const p = i * M + k, o = p + M; I.push(p, p + 1, o, o, p + 1, o + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const col = new T.Color(c), rgba = new Float32Array(K.length * 4); K.forEach((a, i) => rgba.set([col.r, col.g, col.b, a], i * 4)); g.setAttribute('color', new T.BufferAttribute(rgba, 4)); out.push(g.toNonIndexed());
+  } return out;
+}
+export const apron = (b, w, z0, c = C.asphalt, x = 0) => { c = '#' + mix(c, b.ctx.sand, .5).getHexString(); const z1 = b.ctx.off - b.ctx.roadW / 2 + .6; drape(b, w, z0, z1, c, x); for (let i = 0; i < 5; i++) { const X = x + b.jit(w * .4), Z = lerp(z0 + 1, z1 - 3, b.r()); b.pave(.5 + b.r(), .6 + b.r() * 1.6, dim(c, .85 + b.r() * .2), X, Z, { ry: b.r() * 3 }); } };
+export const mast = (b, x, z, h, text, w, sh, o = {}) => { b.block(.28, h, .28, C.steel, x, 0, z); if (o.legs) b.block(.28, h, .28, C.steel, x + o.legs, 0, z); b.group(x + (o.legs || 0) / 2, h, z, o.ry ?? PI / 2, () => { b.block(w + .2, sh + .2, .3, o.box || C.terra, 0, 0, 0, { big: true }); for (const s of [0, PI]) b.sign(text, w, sh, 0, .1, 0, { ...o, ry: s }); b.signs.slice(-2).forEach(q => q.m.multiply(new T.Matrix4().makeTranslation(0, 0, .13))); }); };
+export const tally = n => (g, w, h) => { g.strokeStyle = '#4b3b2f'; g.lineWidth = Math.max(1.5, h / 70); let i = 0; for (let y = h * .08; y < h * .92; y += h / 9) for (let x = w * .05; x < w * .9 && i < n; x += w / 13, i++) { for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + k * w / 80, y); g.lineTo(x + k * w / 80 + 1, y + h / 13); g.stroke(); } g.beginPath(); g.moveTo(x - 2, y + h / 15); g.lineTo(x + w / 20, y + h / 60); g.stroke(); } };
 
 place('filling', { skin: 'tin', w: 3, fuel: true, r: 17, off: 18 }, b => {
   const [c1, c2] = b.pick([[C.terra, C.cream], [C.teal, C.white], [C.mustard, C.cream]]), full = b.ctx.fuel, side = b.pick([-1, 1]); apron(b, 22, -5);
@@ -534,7 +564,7 @@ export const SHAPE = {
 };
 export const PROP = {                                                 // loose, light, and yours if you want them
   cone: { mass: 1.6, shape: [{ t: 'cyl', r: .15, h: .5, at: [0, .27, 0] }, { w: .36, h: .04, d: .36, at: [0, .02, 0] }], model: () => kit().box(.38, .04, .38, '#33302e', 0, .02, 0).cyl(.03, .14, .5, '#d9622b', 0, .29, 0).cyl(.075, .1, .12, C.white, 0, .32, 0).mesh('matte') },
-  pillow: { mass: .4, shape: [{ w: .52, h: .13, d: .34 }], model: () => kit().ball(.3, '#efe6d4', 0, 0, 0, [.95, .26, .62]).mesh('matte') },
+  pillow: { mass: .4, shape: [{ w: .52, h: .13, d: .34 }], model: () => R3.partOf([(g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / .3, z = p.getZ(i) / .19, e = Math.max(Math.abs(x), Math.abs(z)); p.setY(i, p.getY(i) * (1.15 - .75 * e ** 4) - .012 * Math.exp(-(x * x + z * z) * 4)); } g.computeVertexNormals(); return g; })(R3.rb(.58, .15, .36, .06, '#b3aa94', 0, 0, 0, { n: 5 }))], 'matte') },
   duck: { mass: .2, shape: [{ t: 'ball', r: .08, bounce: .7 }], model: () => kit().ball(.08, '#f0c43a', 0, 0, 0, [1, .8, 1.25]).ball(.055, '#f0c43a', 0, .085, .05).box(.04, .015, .04, '#d9622b', 0, .08, .11).ball(.01, '#14110f', .03, .1, .09).ball(.01, '#14110f', -.03, .1, .09).mesh('paint') },
   sock: { mass: .1, shape: [{ w: .12, h: .05, d: .3 }], model: e => kit().box(.1, .04, .22, e.state.c || C.red, 0, 0, -.04).box(.18, .04, .1, e.state.c || C.red, .04, 0, .1).mesh('matte') },
   photo: { mass: .1, shape: [{ w: .24, h: .02, d: .3 }], model: e => all([kit().box(.24, .012, .3, C.white, 0, 0, 0).mesh('matte'), at(label(e.state.text || 'YOU.\nPROBABLY.', .2, .2, { bg: '#4b4744', fg: C.cream, font: 'hand' }), 0, .008, -.03, -PI / 2)]) },
@@ -548,9 +578,12 @@ export const SEAT = {
   sofa: { at: [0, 1.18, .05], out: [0, .9, 1], shape: [B(1.9, .5, .8, 0, 0, 0), B(1.9, .5, .2, 0, .45, -.34)], model: () => { const k = kit(), c = C.mustard; k.box(1.9, .3, .8, dim(c, .75), 0, .27, 0).box(.76, .16, .66, c, -.39, .48, .06).box(.76, .16, .66, c, .39, .48, .06).box(1.9, .56, .2, c, 0, .66, -.33, -.12); for (const s of [-1, 1]) k.box(.18, .56, .82, dim(c, .88), s * .9, .4, 0).cyl(.03, .03, .12, C.wood, s * .8, .06, .3).cyl(.03, .03, .12, C.wood, s * .8, .06, -.3); k.box(.4, .3, .1, C.red, .55, .7, -.12, -.3, 0, .3); return k.mesh('matte'); } },
 };
 export function doorModel(s) {                                        // origin in the middle of the leaf, hinge on the local -x (side 1) or +x edge
-  const { w, h, c, style, side } = s, k = kit(), d = .05, x = side * (w / 2 - .09); let glass = null; if (style === 'glass') { for (const q of [-1, 1]) k.box(.09, h, d, c, q * (w / 2 - .045), 0, 0); k.box(w, .1, d, c, 0, h / 2 - .05, 0).box(w, .3, d, c, 0, -h / 2 + .15, 0).box(w, .05, d, c, 0, 0, 0); glass = kit().box(w - .16, h - .36, .015, '#bcd3cf', 0, .1, 0).mesh('glass', false); }
-  else { k.box(w, h, d, c, 0, 0, 0); const e = '#' + dim(c, .8).getHexString(); if (style === 'metal') { k.box(w * .9, .02, d + .01, e, 0, h * .2, 0).box(w * .9, .02, d + .01, e, 0, -h * .2, 0); for (const y of [-.4, .4]) for (const q of [-1, 1]) k.cyl(.02, .02, d + .03, C.steel, q * w * .4, y * h, 0, PI / 2); } else for (const [y, hh] of [[.24, .42], [-.25, .38]]) for (const q of w > .7 ? [-1, 1] : [0]) k.box(w > .7 ? w * .36 : w * .7, h * hh, d + .014, e, q * w * .22, y * h, 0); }
-  for (const z of [-1, 1]) k.cyl(.018, .018, .05, C.steel, x, 0, z * .05, PI / 2).ball(.035, C.mustard, x, 0, z * .085); k.box(.03, .14, d + .02, C.steel, -side * (w / 2 - .015), h * .35, 0).box(.03, .14, d + .02, C.steel, -side * (w / 2 - .015), -h * .35, 0); return all([k.mesh('paint'), glass]);
+  const { w, h, c, style, side } = s, d = .044, x = side * (w / 2 - .075), { rb, cy, la, partOf } = R3, lo = '#' + dim(c, .86).getHexString(), wood = [], iron = []; let glass = null;
+  if (style === 'metal') { wood.push(rb(w, h, d, .006, c)); for (const z of [-1, 1]) { wood.push(rb(w * .84, h * .4, .008, .003, lo, 0, h * .24, z * d / 2), rb(w * .84, h * .34, .008, .003, lo, 0, -h * .22, z * d / 2)); iron.push(rb(w * .92, .2, .004, .001, '#7f8380', 0, -h / 2 + .13, z * (d / 2 + .001))); } }
+  else { const st = .1, L = style === 'glass' ? [] : [[-h / 2 + .2, h * .4 - .2 + h * .02], [h * .02 + .13 - h * .06, h * .5 - .12 - (h * .02 + .13 - h * .06)]]; for (const q of [-1, 1]) wood.push(rb(st, h, d, .006, c, q * (w - st) / 2)); wood.push(rb(w - st * 1.9, .11, d, .006, c, 0, h / 2 - .055), rb(w - st * 1.9, style === 'glass' ? .34 : .2, d, .006, c, 0, -h / 2 + (style === 'glass' ? .17 : .1)));
+    if (style === 'glass') { wood.push(rb(w - st * 1.9, .05, d, .006, c, 0, .02)); glass = kit().box(w - .18, h - .42, .012, '#bcd3cf', 0, .11, 0).mesh('glass', false); } else { wood.push(rb(w - st * 1.9, .13, d, .006, c, 0, h * .02)); const mid = .08; wood.push(rb(mid, h - .3, d - .004, .005, c, 0, .04)); for (const q of [-1, 1]) for (const [y0, y1] of [[-h / 2 + .18, h * .02 - .05], [h * .02 + .05, h / 2 - .1]]) { const pw = (w - st * 2 - mid) / 2 + .02; wood.push(rb(pw, y1 - y0, .016, .002, lo, q * (mid / 2 + pw / 2 - .01), (y0 + y1) / 2), rb(pw - .1, y1 - y0 - .1, .028, .012, c, q * (mid / 2 + pw / 2 - .01), (y0 + y1) / 2)); } } }
+  for (const z of [-1, 1]) iron.push(rb(.045, .19, .006, .003, '#8d8f88', x, -.02, z * (d / 2 + .003)), la([[0, 0], [.012, 0], [.011, .02], [.026, .032], [.029, .046], [.02, .058], [0, .06]], '#b09a62', 0, 0, 0, { seg: 16 }).rotateX(z * PI / 2).translate(x, 0, z * d / 2)); for (const y of [-.36, .36]) iron.push(cy(.009, .009, .1, '#8d8f88', -side * (w / 2 - .002), y * h, d / 2, { seg: 8 }));
+  return all([partOf(wood, 'enamel'), partOf(iron), glass]);
 }
 export function wreckModel(seed) {                                     // for when nobody answers the call for a car
   const r = rng(seed), c = '#' + mix(pick(r, [C.teal, C.terra, C.mustard, C.mint, C.white]), C.rust, .55).getHexString(), k = kit(), g = '#2b3133'; k.slab([[-2, .34], [2, .34], [2.08, .62], [1.95, .82], [.95, .92], [.4, 1.4], [-.95, 1.42], [-1.5, .95], [-2.05, .88]], 1.62, c, 0, 0, 0, .06).slab([[.46, .95], [.86, .95], [.36, 1.34], [.3, 1.34]], 1.4, g, 0, 0, 0, .01); for (const s of [-1, 1]) { k.box(.02, .36, 1.1, g, s * .815, 1.14, -.3).box(.02, .4, .04, c, s * .82, 1.14, -.25); for (const z of [-1.3, 1.3]) k.cyl(.34, .34, .1, '#1d1a18', s * .79, .4, z, 0, 0, PI / 2, 16); k.cyl(.1, .1, .05, r() > .5 ? '#efe6cf' : '#1d1a18', s * .55, .66, 2.04, PI / 2); } k.box(1.5, .05, .7, mix(c, '#000', .2), .1, 1.05, 1.6, -.5).cyl(.24, .24, .12, '#2e2c2b', -1.3, .06, 1.7); const m = k.mesh('matte'); m.rotation.z = (r() - .5) * .05; return m;

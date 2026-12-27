@@ -1,7 +1,7 @@
 // Walk through every way in with the real keys, climb every ladder.
 const res = {}; day(.45);
-for (const id of (window.LIST || Object.keys(G.places.BUILDINGS))) {
-  let p = first(id, 200); if (!p) { res[id] = 'never planned'; continue; } await warp(p.z - 30, 200); p = G.places.live.get(p.id); if (!p) { res[id] = 'not live'; continue; } stand(p, 0, p.def.off - 4, [0, 1, 0]); G.places.now(); steps(30); const bad = [];
+G.situations && (G.situations.off = true); for (const id of (window.LIST || Object.keys(G.places.BUILDINGS))) {
+  let p = first(id, 200); if (!p) { res[id] = 'never planned'; continue; } p.sit = 'quiet'; await warp(p.z - 30, 200); p = G.places.live.get(p.id); if (!p) { res[id] = 'not live'; continue; } stand(p, 0, p.def.off - 4, [0, 1, 0]); G.places.now(); steps(30); for (const e of p.ents) if (e.kind === 'place_door' && e.state.lock) { delete e.state.lock; e.joint.setLimits(-1.95, 1.95); } const bad = [];
   const pl = G.me, loc = () => { const x = pl.pos.x + G.origin.x - p.x, z = pl.pos.z + G.origin.z - p.z; return [x * p.cos - z * p.sin, pl.pos.y - p.y, x * p.sin + z * p.cos]; };
   for (const [i, g] of p.b.gates.entries()) {
     let ok = false, last; for (const dir of [1, -1]) { const s = dir * 1.7, v = at(p, g.p[0] + g.n[0] * s, g.p[1], g.p[2] + g.n[2] * s); v.y += 1.0; pl.pos.copy(v); pl.vel.set(0, 0, 0); pl.body.setTranslation(v, true); steps(12); const t = at(p, g.p[0] - g.n[0] * s, g.p[1], g.p[2] - g.n[2] * s).sub(pl.pos); pl.yaw = Math.atan2(t.x, t.z); pl.pitch = 0; press('KeyW', true); steps(70); press('KeyW', false); const l = loc(), d = (l[0] - g.p[0]) * g.n[0] + (l[2] - g.p[2]) * g.n[2]; last = d; if (dir === 1) ok = d < -.5; else if (d < .5) ok = false; }

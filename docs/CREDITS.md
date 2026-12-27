@@ -461,3 +461,69 @@ Made smaller by `tools/props.mjs` from CC0 1.0 models by Poly Haven (polyhaven.c
 | [wall_clock](https://polyhaven.com/a/wall_clock) | Wall Clock | PierreB3D |
 | [wheelchair_01](https://polyhaven.com/a/wheelchair_01) | Wheelchair 01 | Garreth Dean |
 | [wine_bottles_01](https://polyhaven.com/a/wine_bottles_01) | Wine Bottles 01 | Rico Cilliers, Jurita Burger |
+| [ArmChair_01](https://polyhaven.com/a/ArmChair_01) | Arm Chair 01 | Kirill Sannikov |
+| [Barrel_01](https://polyhaven.com/a/Barrel_01) | Barrel_01 | Jorge Camacho |
+| [GothicCommode_01](https://polyhaven.com/a/GothicCommode_01) | Gothic Commode 01 | Kirill Sannikov |
+| [SchoolChair_01](https://polyhaven.com/a/SchoolChair_01) | School Chair 01 | Ethan Place |
+| [Television_01](https://polyhaven.com/a/Television_01) | Television 01 | Gabriel Radić |
+| [WoodenTable_01](https://polyhaven.com/a/WoodenTable_01) | Wooden Table 01 | Ethan Place |
+| [alarm_clock_01](https://polyhaven.com/a/alarm_clock_01) | Alarm Clock 01 | Yann Kervran, James Ray Cock |
+| [all_purpose_cleaner](https://polyhaven.com/a/all_purpose_cleaner) | All Purpose Cleaner | Kuutti Siitonen |
+| [barrel_stove](https://polyhaven.com/a/barrel_stove) | Barrel Stove | MP |
+| [bleach_bottle](https://polyhaven.com/a/bleach_bottle) | Bleach Bottle | James Ray Cock |
+| [boombox](https://polyhaven.com/a/boombox) | Boombox | Thomas Paul Mouilleron |
+| [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01) | Cardboard Box 01 | Rahul Chaudhary |
+| [ceiling_fan](https://polyhaven.com/a/ceiling_fan) | Ceiling Fan | Ulan Cabanilla |
+| [covered_car](https://polyhaven.com/a/covered_car) | Covered Car | MP |
+| [desk_lamp_arm_01](https://polyhaven.com/a/desk_lamp_arm_01) | Desk Lamp Arm 01 | Yann Kervran, Kuutti Siitonen |
+| [electric_stove](https://polyhaven.com/a/electric_stove) | Electric Stove | Kuutti Siitonen |
+| [fire_alarm](https://polyhaven.com/a/fire_alarm) | Fire Alarm | Slinc |
+| [hanging_picture_frame_01](https://polyhaven.com/a/hanging_picture_frame_01) | Hanging Picture Frame 01 | James Ray Cock |
+| [industrial_wall_lamp](https://polyhaven.com/a/industrial_wall_lamp) | Industrial Wall Lamp | Kuutti Siitonen |
+| [korean_fire_extinguisher_01](https://polyhaven.com/a/korean_fire_extinguisher_01) | Korean Fire Extinguisher 01 | UM JOORIN |
+| [korean_public_payphone_01](https://polyhaven.com/a/korean_public_payphone_01) | Korean Public Payphone 01 | UM JOORIN |
+| [metal_office_desk](https://polyhaven.com/a/metal_office_desk) | Metal Office Desk | Ulan Cabanilla |
+| [metal_trash_can](https://polyhaven.com/a/metal_trash_can) | Metal Trash Can | GurJas Studios |
+| [modern_ceiling_lamp_01](https://polyhaven.com/a/modern_ceiling_lamp_01) | Modern Ceiling Lamp 01 | James Ray Cock |
+| [modern_wooden_cabinet](https://polyhaven.com/a/modern_wooden_cabinet) | Modern Wooden Cabinet | Patrik Pangerl |
+| [mounted_fluorescent_lights](https://polyhaven.com/a/mounted_fluorescent_lights) | Mounted Fluorescent Lights | Ulan Cabanilla |
+| [multi_cleaner_bottle](https://polyhaven.com/a/multi_cleaner_bottle) | Multi Cleaner Bottle | James Ray Cock |
+| [old_bed_frame](https://polyhaven.com/a/old_bed_frame) | Old Bed Frame | Luca B |
+| [ornate_mirror_01](https://polyhaven.com/a/ornate_mirror_01) | Ornate Mirror 01 | James Ray Cock |
+| [painted_wooden_cabinet](https://polyhaven.com/a/painted_wooden_cabinet) | Painted Wooden Cabinet | Kirill Sannikov |
+| [painted_wooden_chair_01](https://polyhaven.com/a/painted_wooden_chair_01) | Painted Wooden Chair 01 | Kuutti Siitonen |
+| [painted_wooden_nightstand](https://polyhaven.com/a/painted_wooden_nightstand) | Painted Wooden Nightstand | Kirill Sannikov |
+| [plastic_crate_01](https://polyhaven.com/a/plastic_crate_01) | Plastic Crate 01 | PierreB3D |
+| [plunger](https://polyhaven.com/a/plunger) | Plunger | James Ray Cock |
+| [portable_generator](https://polyhaven.com/a/portable_generator) | Portable Generator | James Ray Cock |
+| [power_box_01](https://polyhaven.com/a/power_box_01) | Power Box 01 | Rico Cilliers, Yann Kervran |
+| [propane_tank](https://polyhaven.com/a/propane_tank) | Propane Tank | Slinc |
+| [rollershutter_door](https://polyhaven.com/a/rollershutter_door) | Rollershutter Door | MP |
+| [rusted_spade_01](https://polyhaven.com/a/rusted_spade_01) | Rusted Spade 01 | Blemonade |
+| [security_light](https://polyhaven.com/a/security_light) | Security Light | Maximilian Schuster |
+| [side_table_01](https://polyhaven.com/a/side_table_01) | Side Table 01 | James Ray Cock |
+| [sofa_02](https://polyhaven.com/a/sofa_02) | Sofa 02 | Kirill Sannikov |
+| [standing_chalkboard_01](https://polyhaven.com/a/standing_chalkboard_01) | Standing Chalkboard 01 | ParzivalCG |
+| [steel_frame_shelves_01](https://polyhaven.com/a/steel_frame_shelves_01) | Steel Frame Shelves 01 | James Ray Cock |
+| [throw_pillows_01](https://polyhaven.com/a/throw_pillows_01) | Throw Pillows 01 | Serhii Khromov |
+| [trashbag](https://polyhaven.com/a/trashbag) | Trashbag | Benny Weimer |
+| [vintage_day_bed](https://polyhaven.com/a/vintage_day_bed) | Vintage Day Bed | Aron Łyczek |
+| [vintage_electric_kettle](https://polyhaven.com/a/vintage_electric_kettle) | Vintage Electric Kettle | SV Garip |
+| [vintage_microwave](https://polyhaven.com/a/vintage_microwave) | Vintage Microwave | Adam Nekola |
+| [vintage_suitcase](https://polyhaven.com/a/vintage_suitcase) | Vintage Suitcase | Maximilian Schuster |
+| [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01) | Wicker Basket 01 | Kuutti Siitonen |
+| [wooden_bookshelf_worn](https://polyhaven.com/a/wooden_bookshelf_worn) | Wooden Bookshelf Worn | Ulan Cabanilla |
+| [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | Wooden Crate 01 | James Ray Cock |
+| [wooden_display_shelves_01](https://polyhaven.com/a/wooden_display_shelves_01) | Wooden Display Shelves 01 | James Ray Cock |
+| [wooden_military_crate](https://polyhaven.com/a/wooden_military_crate) | Wooden Military Crate | Prabhjinder Singh |
+| [wooden_table_02](https://polyhaven.com/a/wooden_table_02) | Wooden Table 02 | Serhii Khromov |
+| [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack) | Worn Metal Rack | Luca B |
+
+## Plumbing, generator, telephone and alarm
+| Clip | Title | Uploaded by | Licence | Heard as |
+|---|---|---|---|---|
+| [209537](https://freesound.org/s/209537/) | toilet flush.wav | jackjames_tomknevitt | CC0 1.0 | flush |
+| [709272](https://freesound.org/s/709272/) | Honda Generator Start-Up. | Skybonator | CC0 1.0 | gen_start, gen |
+| [275163](https://freesound.org/s/275163/) | Phone Old Landline Ringing | robotjay | CC0 1.0 | phone_ring |
+| [336368](https://freesound.org/s/336368/) | Sink Faucet Running | JacksonML | CC0 1.0 | tap |
+| [678345](https://freesound.org/s/678345/) | fire alarm bell | msx2plus | CC0 1.0 | firebell |
