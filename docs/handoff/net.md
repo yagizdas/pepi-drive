@@ -11,3 +11,4 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 9. Developer mode works for guests: `ask` in dev.js sends the command through the satchel (`G.bagActs.dev`), the host runs it, `devsaid` brings the answer back. Travelling takes everybody along.
 - `src/input.js`, `steady`: single wild mouse jumps (a known fault of Chrome on Windows) are dropped; on Windows raw mouse movement is asked for.
 - `src/mods/far.js`: kilometres on the main screen, kept in localStorage.
+- PROTO 11 (2026-12-28): the houses were redrawn, so an old page would see other walls and furniture than a new one. Raise it whenever houses move their furniture.

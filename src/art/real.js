@@ -62,7 +62,15 @@ export const REAL = {
   old_tyre: { kg: 9, c: '#26241f', tough: Infinity, solid: [[.58, .58, .16, 0, 0, 0]], hold: [] },
   rusted_spade_01: { kg: 1.8, c: W, tough: 3e3, solid: [[.05, 1.08, .035, 0, .01, 0]], hold: [] },
   metal_tool_chest: { kg: 22, c: '#8a2b20', snd: 'metal', tough: Infinity, solid: [[.67, .64, .39, 0, 0, 0]], hold: [] },
+  tool_cart: { kg: 26, c: '#8a2b20', snd: 'metal', tough: Infinity, solid: [[1.1, .82, .66, 0, .06, 0]], hold: [] },
+  portable_welding_cart: { kg: 46, c: M, snd: 'metal', tough: Infinity, solid: [[.7, .9, .56, 0, 0, 0], [.4, .6, .3, 0, .9, 0]], hold: [] },
+  drill_press_01: { kg: 24, c: M, snd: 'metal', tough: Infinity, solid: [[.28, .05, .44, 0, 0, 0], [.1, .6, .1, 0, .05, -.16], [.24, .3, .5, 0, .58, 0]], hold: [] },
+  rusted_wheel_rim_01: { kg: 7, c: '#6a4630', snd: 'metal', tough: Infinity, solid: [[.39, .39, .14, 0, 0, 0]], hold: [] },
+  wheelchair_01: { kg: 15, c: M, snd: 'metal', tough: Infinity, solid: [[.6, .06, .5, 0, .48, 0], [.6, .5, .06, 0, .55, -.3], [.04, .56, .56, -.3, 0, 0], [.04, .56, .56, .3, 0, 0], [.4, .1, .3, 0, .06, .36]], hold: [] },
+  sofa_03: { kg: 62, c: '#4a3a30', solid: [[2.6, .4, .8, 0, .04, .04], [2.6, .6, .2, 0, .44, -.34], [.2, .3, .8, -1.24, .4, 0], [.2, .3, .8, 1.24, .4, 0]], hold: [] },
+  drawer_cabinet: { kg: 58, c: '#4a3626', solid: [[1.12, 1.86, .46, 0, 0, 0]], hold: [] },
   /* made here */
+  books: { kg: 5, c: '#5a4632', tough: 1500, size: [.46, .24, .18], solid: [[.44, .21, .16, 0, 0, 0]], hold: [] },
   mattress: { kg: 13, c: '#c9bda2', tough: Infinity, size: [.88, .2, 1.9], solid: [[.86, .17, 1.86, 0, .005, 0]], hold: [] },
   blanket: { kg: 1.5, c: '#6d5a44', tough: Infinity, size: [.94, .06, 1.2], solid: [[.84, .035, 1.1, 0, .002, 0]], hold: [] },
   old_fridge: { kg: 62, c: '#d9d5c8', snd: 'metal', tough: Infinity, size: [.7, 1.56, .66], solid: shell(.68, 1.5, .52, { t: .06, y: .05, z: -.05, floor: .05, mid: [.42, .72, 1.04] }), hold: [[-.12, .14, -.05], [.14, .14, -.05], [-.13, .45, -.05], [.13, .45, -.05], [0, .75, -.05], [0, 1.08, -.05]], light: [0, 1.36, -.02],
@@ -79,6 +87,8 @@ const cy = (r0, r1, h, c, x = 0, y = 0, z = 0, o = {}) => dye(new T.CylinderGeom
 const la = (pts, c, x = 0, y = 0, z = 0, o = {}) => dye(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), o.seg || 30).toNonIndexed().scale(o.sx || 1, 1, o.sz || 1).translate(x, y, z), c);
 const tin = '#d8d4c6', chrome = '#9aa0a0', shade = '#5b5a54';
 const MAKE = {
+  // a row of old books: thick ones, thin ones, one that leans
+  books: () => { const l = [], C = ['#6a3028', '#3f5048', '#7a6440', '#2f3a4c', '#8a7a5c', '#4c3a30', '#5a2f3c']; let x = -.225, i = 0; while (x < .19) { const w = .022 + (i * 37 % 7) * .005, h = .165 + (i * 53 % 9) * .007, d = .125 + (i * 29 % 5) * .007, k = C[(i * 5 + 2) % 7], z = .075 - d / 2, o = x > .15 ? { rz: .16 } : {}; l.push(rb(w, h, d, .004, k, x + w / 2, h / 2, z, { n: 1, ...o }), rb(w * .72, h - .012, d - .008, .002, '#c9bd9c', x + w / 2, h / 2 + .004, z - .004, { n: 1, ...o }), rb(w * 1.01, .006, .004, .001, '#b39a5a', x + w / 2, h * .8, z + d / 2 - .001, { n: 1, ...o })); x += w + .003; i++; } return { matte: l }; },
   mattress: () => ({ matte: [rb(.88, .19, 1.9, .06, p => Math.abs(p.y) > .07 && Math.floor((p.x + 2) * 14) % 3 === 0 ? '#8f9db0' : Math.hypot(p.x + .1, p.z - .3) < .3 && p.y > .05 ? '#a08a5c' : '#cfc4aa', 0, .1, 0, { n: 5, bend: (p, i) => { const x = p.getX(i), z = p.getZ(i); if (p.getY(i) > 0) p.setY(i, p.getY(i) - .035 * Math.exp(-(x * x * 8 + z * z * 2)) + .008 * Math.sin(x * 21) * Math.sin(z * 17)); } }), to(.02, .008, '#8b7d60', 0, .1, .95), ...[-.42, .42].map(x => cy(.006, .006, 1.8, '#8b7d60', x * 1.02, .185, 0, { rx: PI / 2, seg: 6 }))] }),
   blanket: () => ({ matte: [dye(((g, p) => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), e = Math.max(Math.abs(x) / .47, Math.abs(z) / .6); p.setY(i, .028 + .018 * Math.sin(x * 17 + z * 5) + .014 * Math.sin(z * 23 - x * 8) - (e > .9 ? .03 * (e - .9) * 10 : 0)); } g.computeVertexNormals(); return g; })(...(g => [g, g.attributes.position])(new T.PlaneGeometry(.94, 1.2, 20, 26).rotateX(-PI / 2))).toNonIndexed(), p => Math.floor((p.x + 3) * 9) % 4 === 0 || Math.floor((p.z + 3) * 9) % 4 === 0 ? '#5c3a30' : '#7d5a48')], two: 1 }),
   old_fridge: () => ({ enamel: [rb(.7, 1.56, .5, .05, tin, 0, .78, -.075), rb(.62, .1, .02, .01, shade, 0, .06, .18)], hole: [[.58, 1.36, .5, 0, .82, -.05, '#c9c6ba']], metal: [.44, .74, 1.06].flatMap(y => [-.2, -.1, 0, .1, .2].map(x => cy(.004, .004, .46, chrome, x, y, -.05, { rx: PI / 2, seg: 6 })).concat([-.26, .16].map(z => cy(.006, .006, .57, chrome, 0, y, z, { rz: PI / 2, seg: 6 })))) }),

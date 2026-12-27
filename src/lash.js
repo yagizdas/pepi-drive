@@ -55,9 +55,9 @@ on('ready', () => {
 });
 export function teachRope(def, boardOf) {
   loadOf = e => !held(e) && canLash(e, null, boardOf); const uses = def.uses, act = def.act;
-  def.uses = (h, p, L) => { const l = uses ? [...(uses(h, p, L) || [])] : [], e = L?.e; if (e?.rt && L.p && e.id !== h.state.tie?.a[0]) l.push({ id: 'hook', arg: [e.id, ...inCar(e, L.p)], icon: 'turn', hold: .5 }); return l; };
+  def.uses = (h, p, L) => { const l = uses ? [...(uses(h, p, L) || [])] : [], e = L?.e; const A = get(h.state.tie?.a[0]); if ((e?.rt || e?.def.ropable?.(e) && !A?.def.ropable) && L.p && e.id !== h.state.tie?.a[0]) l.push({ id: 'hook', arg: [e.id, ...inCar(e, L.p)], icon: 'turn', hold: .5 }); return l; };
   def.act = (h, id, p, arg) => {
-    if (id === 'hook') { const e = get(arg?.[0]); if (!e?.rt) return; const t = h.state.tie; G.sfx.play('rope_tie', e.p, .7); if (!t) { h.state.tie = { a: arg }; touch(h); return; } const A = get(t.a[0]); if (!A || A === e) return; const len = clamp(out(A, t.a.slice(1), a).distanceTo(out(e, arg.slice(1), b)) + .25, 3, 9); h.state.tie = { a: t.a, b: arg, len }; if (p?.held === h.id) drop(p); mount(h, A, 'rope' + h.id, t.a.slice(1)); touch(h); return; }
+    if (id === 'hook') { const e = get(arg?.[0]); if (!e?.rt && !e?.def.ropable?.(e)) return; const t = h.state.tie; G.sfx.play('rope_tie', e.p, .7); if (!t) { h.state.tie = { a: arg }; touch(h); return; } const A = get(t.a[0]); if (!A || A === e) return; const len = clamp(out(A, t.a.slice(1), a).distanceTo(out(e, arg.slice(1), b)) + .25, 3, 9); h.state.tie = { a: t.a, b: arg, len }; if (p?.held === h.id) drop(p); mount(h, A, 'rope' + h.id, t.a.slice(1)); touch(h); return; }
     act?.(h, id, p, arg);
   };
 }
@@ -68,8 +68,11 @@ export function lashStep() {
   for (const r of ropes) { const t = r.state.tie; if (!t) { if (r.joint) cut(r); continue; } const A = get(t.a[0]), B = t.b && get(t.b[0]); if (!A?.body || t.b && !B?.body) { untie(r); continue; }
     if (!t.b) { if (out(A, t.a.slice(1), a).distanceTo(r.p) > 9) { r.state.tie = null; touch(r); } continue; }
     if (!r.joint) { const [, x, y, z] = t.a, [, X, Y, Z] = t.b; r.joint = G.phys.createImpulseJoint(G.R.JointData.rope(t.len, { x, y, z }, { x: X, y: Y, z: Z }), A.body, B.body, true); r.hp = 1; r.pull = 0; }
+    // the other end is bolted to a building: a car that keeps pulling works it loose, a few seconds of it are enough
+    const wall = A.def.fixed ? A : B.def.fixed ? B : null, car = wall && (wall === A ? B : A);
     out(A, t.a.slice(1), a); out(B, t.b.slice(1), b); const gap = a.distanceTo(b), n = b.clone().sub(a).multiplyScalar(1 / Math.max(gap, .01)), va = vel(A, a, V()), vb = vel(B, b, V()), part = vb.sub(va).dot(n), jerk = gap > t.len - .1 ? Math.max(0, (r.part || 0) - part) : 0; r.part = part;
-    if (jerk > .6 && !(r.quiet > G.time)) { r.quiet = G.time + .4; G.sfx.play('rope_taut', a.lerp(b, .5), clamp(jerk / 4)); } if (jerk > 3.2) r.hp -= (jerk - 3.2) * .45; if (gap > t.len + .8 || r.hp <= 0) untie(r, true); }     // a run-up snaps it, a gentle take-up does not
+    if (jerk > .6 && !(r.quiet > G.time)) { r.quiet = G.time + .4; G.sfx.play('rope_taut', a.lerp(b, .5), clamp(jerk / 4)); } if (wall && gap > t.len - .12 && Math.abs(car.rt?.gas || 0) > .25) { r.work = (r.work || 0) + STEP * clamp(car.body.mass() / 1100, .5, 1.6) + jerk * .12; if (r.work > (r.groan || .5)) { r.groan = r.work + .7; G.sfx.play(r.work > 2 ? 'clank' : 'metal', wall.p, .9, .5 + Math.random() * .2); emit('noise', wall.p, .5, null); } if (r.work > 3.6 && wall.def.bolts) { G.giveway.loosen(wall, wall.def.heft(wall)); emit('loosened', wall, 1, null, wall.p); wall.state.lock = 0; touch(wall); r.work = 0; } }
+    if (jerk > (wall ? 5 : 3.2)) r.hp -= (jerk - (wall ? 5 : 3.2)) * .45; if (gap > t.len + .8 || r.hp <= 0) untie(r, true); }     // a run-up snaps it, a gentle take-up does not
 }
 /* ---------- drawing the rope: ten short pieces with whatever slack there is ---------- */
 const MAT = new T.MeshStandardMaterial({ color: '#c98a3a', roughness: .95 }), GEO = new T.CylinderGeometry(.016, .016, 1, 6);

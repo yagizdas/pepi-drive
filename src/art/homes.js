@@ -42,6 +42,8 @@ function bed(b, x, z, ry, o = {}) {                                      // head
   const y = o.y ?? F; real(b, 'old_bed_frame', x, z, ry, {}); if (o.bare === 2) return; real(b, 'mattress', x, z, ry, { y: F + .45 }); if (!o.bare) b.group(x, 0, z, ry, () => { real(b, 'blanket', b.jit(.06), .3 + b.jit(.12), b.jit(o.messy ? .7 : .08), { y: F + .66 }); b.prop('pillow', b.jit(.08), F + .74, -.68, { ry: b.jit(.3) }); });
 }
 const bedside = (b, x, z, ry, o = {}) => { real(b, 'painted_wooden_nightstand', x, z, ry, { loot: 'bedside', k: rich(b) + .15, ajar: aj(b) }); if (b.chance(.6)) b.group(x, 0, z, ry, () => real(b, 'alarm_clock_01', -.12, .02, b.jit(.4), { y: F + .62 })); };
+// a book case with rows of books in it, and room for what else is kept there
+const books = (b, x, z, ry, loot, k = .5, n = 3) => { real(b, 'wooden_bookshelf_worn', x, z, ry, { loot, k }); b.group(x, 0, z, ry, () => { for (const i of shuffle(b, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, n)) real(b, 'books', (i % 2 ? .3 : -.3) + b.jit(.05), .02, b.jit(.05), { y: F + [.115, .395, .675, .965, 1.285][i >> 1] }); }); };
 const cans = (b, x, z, r = .8, n = 5) => { for (let i = 0; i < n; i++) b.put(b.chance(.6) ? 'emptytin' : 'glassbottle', x + b.jit(r), F, z + b.jit(r), {}); };
 function pump(b, x, z, mix, c, o = {}) { b.thing('pump', x, o.y ?? .16, z, { style: 'post', tank: { cap: 40, mix }, c }, { ry: o.ry }); }
 function washroom(b, w, d, o = {}) {                                    // local: middle of the room, the door in +z. w wide, d deep
@@ -160,3 +162,7 @@ home('laundry', { r: 14, off: 16 }, ['quiet', 'dark', 'locked', 'robbed', 'light
   b.group(-.2 + .1, F + 1.05, zf + .02, 0, () => b.thing('phone', .45, 0, .1, { calls: 2 })); real(b, 'metal_trash_can', 3.4, zf + .8, 1, { y: .03, loot: ['junk', 'clothes'], k: .6 }); real(b, 'plastic_monobloc_chair_01', -3.6, zf + .7, b.jit(.3), { y: .06 }); b.prop('trolley', 5.4, .1, zf + 1.2, { ry: .7 }); b.model('exterior_aircon_unit', 2.4, F + H + .18, zc, { s: .9 }); b.pipe([[W / 2 + .05, 1.2, zb + 1], [W / 2 + .3, 1.3, zb + 1], [W / 2 + .3, 3.6, zb + 1]], .07, '#8d8f88', { k: .05 });
   b.inn = [[-1, zf - 1.7], [.6, zf - 3.6], [-2.6, zb + 1.7], [3.6, zb + 2.2], [3.3, zf - 1.6]]; b.hide = [[5.8, zf - 1], [-5.8, zf - .8], [4.6, zf + 1.4]]; b.back = [-10, zb, 0]; b.siren0 = [-5.0, F + 2, zf - 3.4, PI / 2]; b.front = [-2, 2.6];
 });
+export { home, dim, hex, shuffle, wavy, cloth, curtain, roof, tiles, wain, cable, real, open, aj, rich, bed, bedside, books, cans, pump, washroom, current, light, lightswitch, wallLamp, litter, board };
+// a wall between two rooms, drawn from both sides
+export const part = (b, len, H, x, z, ry, holes = [], c = '#b3a992', ci = '#aca78f', y = F) => b.wall(len, H, { y, x, z, ry, t: .12, both: true, c, ci, holes });
+export const lit = b => b.ctx.sit === 'light';
