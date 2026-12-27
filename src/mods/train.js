@@ -46,6 +46,7 @@ const project = (l, p) => { const z = p.z + G.origin.z, x = p.x + G.origin.x; le
 G.onRails = (x, z, pad = 0) => { if (z < RAIL.first[0] - 1300 || !seed && seed !== 0) return false; const k = cellOf(z); for (let i = Math.max(0, k - 1); i <= k + 1; i++) { const l = lines.get(i); if (!l || z < l.z0 - 9 || z > l.z1 + 9) continue; let lo = 0, hi = l.n; while (lo < hi) { const m = (lo + hi) >> 1; if (l.pts[m][2] < z) lo = m + 1; else hi = m; } for (let j = Math.max(l.a, lo - 6); j <= Math.min(l.b, lo + 6); j++) if (Math.hypot(l.pts[j][0] - x, l.pts[j][2] - z) < 5.5 + pad) return true; } return false; };
 
 /* ================= THE LINE IN THE WORLD: sixteen steps to a piece, only as far as one can see ================= */
+const cut = (l, a = 0, b = l.n) => { const P = G.edge?.pit; if (!P?.r) return false; for (let i = Math.max(0, a); i <= Math.min(l.n, b); i++) if (Math.hypot(l.pts[i][0] - P.x, l.pts[i][2] - P.z) < P.r * 1.3) return true; return false; };      // where the big machine left its hole there is no track, and no train on that line
 const PIECE = 16, shown = new Map(), keyOf = (l, i) => l.k + ':' + i; let poleGeo = null;
 function lay(l, i) {
   const a = Math.max(l.a - 2, 0, i * PIECE), b = Math.min(l.n, l.b + 2, (i + 1) * PIECE); const [ox, oy, oz] = l.pts[a], loc = l.pts.slice(a, b + 1).map(p => [p[0] - ox, p[1] - oy, p[2] - oz, p[3] - oy, p[4] - oy]), g = A.stretch(loc, l.k * 977 + i, d => Math.abs(a * 4 + d - l.sc) < 11, G.earth(oz));
@@ -105,7 +106,7 @@ system({ name: 'train', order: 11,
   fixed(dt) {
     if (!G.me || !G.road) return; fresh(); const L = lead(); if (!L) return; const k = cellOf(L.z); if (++scan % 3 === 0) for (const i of [k, k + 1]) if (i >= 0 && !lines.has(i)) { lineOf(i); break; }
     if (!G.host) return;
-    if (scan % 20 === 0 && !locos.size) for (const i of [k + 1, k, k - 1]) { const l = lines.get(i); if (!l || done(i) || G.edge?.past?.(l.zc + 700) > 0) continue; const d = l.zc - L.z; if (d < RAIL.far && d > RAIL.near) { build(l, l.ja < 0 ? 8 + REACH * 11 : l.ja * 4 - 14); break; } if (d < -900) finish(i); }
+    if (scan % 20 === 0 && !locos.size) for (const i of [k + 1, k, k - 1]) { const l = lines.get(i); if (!l || done(i) || G.edge?.past?.(l.zc + 700) > 0 || cut(l)) continue; const d = l.zc - L.z; if (d < RAIL.far && d > RAIL.near) { build(l, l.ja < 0 ? 8 + REACH * 11 : l.ja * 4 - 14); break; } if (d < -900) finish(i); }
     for (const loco of [...locos]) run(loco, L, dt);
   },
   frame(dt) { view(dt); } });
@@ -128,6 +129,7 @@ const say = (loco, n) => { const s = loco.state; s.cry = [n, (s.cry?.[1] || 0) +
 // When it leaves, what still stands on a flat wagon goes with it: the car nobody took, and loads on the floor ride by friction.
 const hold = e => { const c = get(e.freight); if (!c || c.gone || c.mount || [...G.players.values()].some(p => p.seat?.to === c.id)) return; q.copy(e.q).invert(); w.copy(c.p).sub(e.p).applyQuaternion(q); if (Math.abs(w.x) > 1.1 || Math.abs(w.z) > 5 || w.y < A.FLOOR - .2) return; q.multiply(c.q); mount(c, e, 'freight', w.toArray(), q.toArray()); }, letOff = e => { const c = get(e.freight); if (c?.mount?.to === e.id) unmount(c, [0, 0, 0]); };
 on('remove', e => { if (e.kind === 'loco') for (const x of [...wagons]) if (x.state.to === e.id && !x.gone) remove(x); });
+on('pit', p => { if (p && G.host) for (const e of [...locos]) { const l = lines.get(e.state.l); if (l && cut(l)) { finish(l.k); clearTrain(e); } } });
 on('rebase', (dx, dz) => { smoke?.shift(dx, dz); for (const o of shown.values()) { o.g.position.x -= dx; o.g.position.z -= dz; } for (const l of lines.values()) if (l) for (const g of [...(l.gates || []), l.sig]) if (g) { g.position.x -= dx; g.position.z -= dz; } });
 on('chunk', (i, z0, z1) => { fresh(); if (!G.road) return; const a = cellOf(z0 - 1500), b = cellOf(z1 + 1500); for (let k = Math.max(0, a); k <= b; k++) if (z1 > RAIL.first[0] + k * RAIL.every - 1300) lineOf(k, true); });      // before anything is planted there
 
@@ -139,8 +141,8 @@ function view(dt) {
   const c = G.camera.position, cz = c.z + G.origin.z, night = clamp(G.weather.night || 0), k0 = cellOf(cz); let made = 0;
   // the line itself, piece by piece
   for (const l of [lines.get(k0 - 1), lines.get(k0), lines.get(k0 + 1)]) { if (!l) continue; if (cz < l.z0 - 1100 || cz > l.z1 + 1100) { if (l.gates || [...shown.values()].some(o => o.l === l)) clear(l); continue; } const N = Math.ceil(Math.min(l.n, l.b + 2) / PIECE);
-    for (let i = Math.floor(Math.max(0, l.a - 2) / PIECE); i < N; i++) { const m = l.pts[Math.min(l.n, i * PIECE + PIECE / 2)], d = Math.hypot(m[0] - G.origin.x - c.x, m[2] - cz), id = keyOf(l, i), o = shown.get(id), past = G.edge?.past ? G.edge.past(m[2]) > 0 : false; if (o) { if (d > 980 || past) { drop(o); shown.delete(id); } else { const f = Math.min(...[...G.players.values()].map(p => Math.hypot(m[0] - G.origin.x - p.pos.x, m[2] - G.origin.z - p.pos.z))); if (f < 110) solid(o, true); else if (f > 170 && o.body) solid(o, false); } } else if (d < 900 && !past && !made) { made = 1; shown.set(id, lay(l, i)); } }
-    const near = Math.abs(cz - l.zc) < 900 && !(G.edge?.past?.(l.zc + 40) > 0); if (near && !l.gates) furnish(l); else if (!near && l.gates) { for (const g of [...l.gates, l.sig]) g.removeFromParent(); l.gates = l.sig = null; }
+    for (let i = Math.floor(Math.max(0, l.a - 2) / PIECE); i < N; i++) { const m = l.pts[Math.min(l.n, i * PIECE + PIECE / 2)], d = Math.hypot(m[0] - G.origin.x - c.x, m[2] - cz), id = keyOf(l, i), o = shown.get(id), past = G.edge?.past ? G.edge.past(m[2]) > 0 || cut(l, i * PIECE, (i + 1) * PIECE) : false; if (o) { if (d > 980 || past) { drop(o); shown.delete(id); } else { const f = Math.min(...[...G.players.values()].map(p => Math.hypot(m[0] - G.origin.x - p.pos.x, m[2] - G.origin.z - p.pos.z))); if (f < 110) solid(o, true); else if (f > 170 && o.body) solid(o, false); } } else if (d < 900 && !past && !made) { made = 1; shown.set(id, lay(l, i)); } }
+    const near = Math.abs(cz - l.zc) < 900 && !(G.edge?.past?.(l.zc + 40) > 0) && !(G.edge?.pit?.r && Math.abs(l.zc - G.edge.pit.z) < G.edge.pit.r * 1.6); if (near && !l.gates) furnish(l); else if (!near && l.gates) { for (const g of [...l.gates, l.sig]) g.removeFromParent(); l.gates = l.sig = null; }
     if (l.gates) crossing(l, dt); }
   let any = null; for (const loco of locos) { const l = lines.get(loco.state.l); any = loco; engine(loco, l, dt, night, c); }
   for (const e of wagons) { const u = e.mesh.userData; for (const m of u.doors) { const s = m.userData.zone === 'door1' ? 1 : -1, on = !!(e.state.open & bit(m.userData.zone)); m.position.z = damp(m.position.z, on ? 2.75 : 0, 3.2, dt); const i = e.panes[s]; if (i !== undefined && !e['off' + s] === on && e.body) { e['off' + s] = on; e.body.collider(i)?.setEnabled(!on); } } if (u.tail) for (const h of u.tail) h.material.opacity = .25 + night * .75; if (u.ramp) ramp(e, u, dt); }

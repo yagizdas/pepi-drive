@@ -37,7 +37,7 @@ const E = { z: PACE.start, v: PACE.far / 3.6, near: false, front: PACE.start, a:
 G.edge = { get z() { return E.z; }, get speed() { return E.v; }, stopped: false, past: z => z - E.z, get front() { return E.front; }, get work() { return paver ? paver.work || 0 : 0; }, push(z) { E.z = E.front = E.a = E.b = z; E.near = false; if (G.host) { B().dead = false; B().pit = null; if (S().trip) S().trip.pit = null; } }, get pit() { return B().dead && B().pit || null; }, get dead() { return !!B().dead; }, destroy };      // front: the same place as it looks, moving in thumps
 const machineZ = () => E.z;
 function destroy() {                                                   // the bomb (sos.js): the machine is gone, the made world ends here from now on and the way behind it stays open
-  if (!G.host || B().dead) return; const b = B(); b.dead = true; E.v = 0; b.edge = { z: +E.z.toFixed(2), v: 0, n: (E.n = (E.n || 0) + 1) }; b.pit = G.road.pitFor(E.z - 29); S().trip = { ...S().trip, edge: b.edge, dead: true, pit: b.pit }; if (paver) remove(paver); if (book) touch(book); emit('machineGone');
+  if (!G.host || B().dead) return; const b = B(); b.dead = true; E.v = 0; b.edge = { z: +E.z.toFixed(2), v: 0, n: (E.n = (E.n || 0) + 1) }; { const p = G.road.pitFor(E.z - 29); b.pit = { ...p, ...G.places?.hit?.(p) }; } S().trip = { ...S().trip, edge: b.edge, dead: true, pit: b.pit }; if (paver) remove(paver); if (book) touch(book); emit('machineGone');
 }
 function runEdge() {
   const b = B(), t = G.time; if (!E.set) { E.set = true; const s = b.edge; if (s) { E.z = s.z; E.v = s.v; } else if (testEdge) E.z = testEdge; E.front = E.a = E.b = E.z; }

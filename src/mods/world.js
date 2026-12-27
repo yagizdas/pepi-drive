@@ -70,7 +70,9 @@ function bendOf(c) {                                                   // one po
 G.roadX = z => { const b = bendOf(floor(z / BEND)); return calm(z) * (spline(z, 900, 1) * 210 + spline(z, 260, 2) * 34 + spline(z, 110, 3) * 5) + (b ? b.H * (ease((z - b.z0) / b.L) - ease((z - b.z1) / b.L)) : 0); };
 G.roadW = HALF * 2; G.earth = z => { const m = mixAt(z); return '#' + B[m.a].c1.clone().lerp(B[m.b].c1, m.k).getHexString(); };      // the colour of the ground there
 const slopeX = z => G.roadX(z + .5) - G.roadX(z - .5);
-function feat(z) {                                                     // one possible surprise per 512 m
+let pit = null, pitKey = ''; const pitR = (x, z) => pit ? hypot(x - pit.x, z - pit.z) : 1e9;      // the hole the machine leaves, see below
+function feat(z) { const f = feat0(z); return pit?.r && f?.t === 'bridge' && abs(f.z - pit.z) < f.hw + pit.r * 1.5 ? null : f; }
+function feat0(z) {                                                    // one possible surprise per 512 m
   const c = floor(z / CELL); let f = feats.get(c); if (f !== undefined) return f; const r = rng(seedOf(c, 21)), q = r(), zc = c * CELL + 130 + r() * 252; f = null;
   if (c >= 1 || c <= -2) {
     if (q < .17) f = { t: 'crest', z: zc, h: 1.5 + r() * 1.5, L: 25 + r() * 14 }; else if (q < .29) f = { t: 'dip', z: zc, h: -1.3 - r() * 1.3, L: 24 + r() * 14 }; else if (q < .43) f = { t: 'bridge', z: round(zc), n: 7 + floor(r() * 7), D: 5 + r() * 4 }; else if (q < .54) f = { t: 'rough', z: zc, L: 24 + r() * 16 }; else if (q < .68) f = { t: 'drift', z: zc, L: 26 + r() * 40 }; else if (q < .8) f = { t: 'broken', z: zc, L: 40 + r() * 60 };
@@ -151,12 +153,12 @@ G.flat = []; let flatRef = G.flat, flatN = 0, flatLast = null, flats = new Map()
 const flatReach = f => f.r + (f.soft ?? max(7, f.r * .7)) + 30;
 function syncFlats() {
   const old = flats; flats = new Map(); flatRef = G.flat; flatN = G.flat.length; flatLast = G.flat[flatN - 1]; const hit = new Set();
-  for (const f of G.flat) { f.y ??= (f.auto = 1, natural(f.x, f.z)); const q = flatReach(f); for (let i = floor((f.z - q) / CH); i <= floor((f.z + q) / CH); i++) { if (!flats.has(i)) flats.set(i, []); flats.get(i).push(f); } }
+  for (const f of G.flat) { if (pit?.r && hypot(f.x - pit.x, f.z - pit.z) - f.r < pit.r * 1.3) continue; f.y ??= (f.auto = 1, natural(f.x, f.z)); const q = flatReach(f); for (let i = floor((f.z - q) / CH); i <= floor((f.z + q) / CH); i++) { if (!flats.has(i)) flats.set(i, []); flats.get(i).push(f); } }
   for (const [i, l] of flats) { const o = old.get(i) || []; if (l.length !== o.length || l.some((f, k) => f !== o[k])) hit.add(i); } for (const i of old.keys()) if (!flats.has(i)) hit.add(i);
   for (const i of hit) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
 }
 const flatsOk = () => { if (G.flat !== flatRef || G.flat.length !== flatN || G.flat[flatN - 1] !== flatLast) syncFlats(); };
-const taken = (x, z, pad = 0) => pit && pitR(x, z) < 50 || inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
+const taken = (x, z, pad = 0) => pit && pitR(x, z) < pit.r * 1.22 || inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
 const inFlat = (x, z, pad = 0) => { for (const f of flats.get(floor(z / CH)) || []) if (hypot(x - f.x, z - f.z) < f.r + pad) return f; return null; };
 
 const gapOf = (z, d, f) => { if (f?.t !== 'bridge') return 0; const q = f.hw - insetOf(f) - abs(z - f.z), w = lerp(.68, 9, sm(4.2, 15, d)); return q <= 0 ? 0 : f.D * clamp(q / w) * (1 - sm(38, 96, d)); };
@@ -172,22 +174,36 @@ function ground(x, z, u, c, f, cell) {
   const d = abs(u); if (d > 3.95) return land(x, z, u, c, cell, true); let y = c.yr - d * .012 - (d > 3.6 ? .055 : 0);
   const swept = c.f?.t === 'bridge' ? sm(.5, 6, abs(z - c.f.z) - c.f.hw) : 1; y -= holeAt(u, z, f.holes) * swept; y += (vn(x / 1.7, z / 2.3, 23) - .5) * .05 * c.wear * swept; const cv = coverOf(u, z, c.m) * swept; y += sm(.5, .95, cv) * (.05 + .14 * vn(u / 2, z / 5, 24)); if (c.f?.t === 'rough') y += sin(z * TAU / 2.2) * .032 * sm(0, .3, wide(z, c.f)); if (flats.get(f.i)?.some(o => o.sink !== undefined && hypot(x - o.x, z - o.z) < o.r)) y = min(y, c.yr); return y - gapOf(z, d, c.f);
 }
-/* ---------- the hole the machine leaves: G.edge.pit = { x, z, r, d } (goal.js, kept in the save). r: its radius, 0 where a bridge or a house is too close, then the ground is only burnt. Gentle enough to drive through ---------- */
-let pit = null, pitKey = ''; const pitR = (x, z) => pit ? hypot(x - pit.x, z - pit.z) : 1e9;
-const dig = (x, z) => { if (!pit?.r) return 0; const q = pitR(x, z) / pit.r; if (q > 1.5) return 0; const k = q < 1 ? (1 + cos(q * PI)) / 2 : 0; return -pit.d * k + .8 * sm(.72, 1, q) * sm(1.5, 1.05, q) + (vn(x / 5, z / 5, 91) - .5) * 1.1 * sm(1.1, .8, q) * sm(0, .3, q); };
-function dug() {
-  const p = G.edge?.pit || null, key = p ? p.x + ' ' + p.z + ' ' + p.r : ''; if (key === pitKey) return; const old = pit; pitKey = key; pit = p; for (const o of [old, p]) if (o) for (let i = floor((o.z - 90) / CH); i <= floor((o.z + 90) / CH); i++) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
-  if (p && G.host) for (const e of G.ents.values()) { if (!e.body || e.mount || e.def.fixed) continue; const h = dig(e.p.x + G.origin.x, e.p.z + G.origin.z); if (h > .02) { e.p.y += h + .1; e.body.setTranslation(e.p, true); } }      // nobody ends up under the rim
+/* ---------- the hole the machine leaves: G.edge.pit = { x, z, r, d, gone, at } (goal.js, kept in the save). Always the whole hole: houses in it are gone (places.js), a bridge in it is gone (feat). Its rim is lower where the road goes in and out, one can drive through.
+   The lattice of the chunks is far too coarse for it, so the hole has a fine ground of its own (crater) and theirs lies sunk below it. H of a vertex is the ground without the hole, lookup adds it ---------- */
+const PIT = { r: 44, d: 9, end: 1.5 };                                  // end: how many radii out the rim has run out
+const dig = (x, z) => { if (!pit?.r) return 0; let q = pitR(x, z) / pit.r; if (q >= PIT.end) return 0; const a = q * pit.r > .01 ? 1 / (q * pit.r) : 0, X = (x - pit.x) * a, Z = (z - pit.z) * a, calm = sm(PIT.end, 1.1, q); q *= 1 + (vn(X * 2.6 + 9, Z * 2.6 + 9, 94) - .5) * .20 * calm; const u = abs(edgeOf(x, z)), way = lerp(.14, 1, sm(7, 19, u)); return -pit.d * (1 - sm(lerp(-.12, .14, way), 1, q)) + 4.6 * way * sm(.66, 1, q) * sm(PIT.end, 1, q) * calm ** .5 * (.7 + .6 * vn(X * 7, Z * 7, 95)) + ((vn(x / 5, z / 5, 91) - .5) * 1.2 + (vn(x / 1.9, z / 1.9, 96) - .5) * .35) * calm * lerp(.25, 1, way) * sm(0, .3, q); };
+const below = (x, z) => pit?.r ? -4 * sm(1.42, 1.2, pitR(x, z) / pit.r) : 0;
+// what the fire did to the colour of the ground: rays far out, light rubble on the rim, black glass at the bottom. c: r, g, b
+function burn(x, z, c) { if (!pit?.r) return; const R = pitR(x, z), q = R / pit.r; if (q > 4.4) return; const X = (x - pit.x) / max(R, .1), Z = (z - pit.z) / max(R, .1), ray = vn(X * 4.5 + 20, Z * 4.5 + 20, 97) * .7 + vn(X * 13 + 5, Z * 13 + 5, 98) * .3, k = sm(1.5 + ray * 2.8, .95, q + (vn(x / 6, z / 6, 92) - .5) * .3) ** .5 * .94, rim = sm(.7, .95, q) * sm(1.45, 1.02, q) * (.35 + .65 * vn(x / 3.1, z / 3.1, 99)), glass = sm(.42, .12, q) * .8, g = (c[0] + c[1] + c[2]) / 3; const to = [.052, .044, .038]; for (let i = 0; i < 3; i++) c[i] = lerp(lerp(lerp(c[i], c[i] * .10 + to[i] * .25, k), lerp(g, c[i], .5) * .27 + to[i], rim * .75), [.016, .026, .018][i], glass); }
+let hole = null; function crater() {                                    // the fine ground: rings round the middle, wearing the same material as everything else
+  if (hole) { hole.mesh.removeFromParent(); hole.mesh.geometry.dispose(); G.phys.removeRigidBody(hole.body); hole = null; } if (!pit?.r) return;
+  const A = 176, N = 50, nv = A * N + 1, P = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3), Rr = new Float32Array(nv * 4), Dd = new Float32Array(nv * 4), Ll = new Float32Array(nv * 4), Ge = new Float32Array(nv * 2), I = [], c3 = [0, 0, 0];
+  const put = (k, x, z) => { const q = pitR(x, z) / pit.r, y = lookup(x, z), m = mixAt(z), e = 1.2, ny = 1 / sqrt(1 + ((lookup(x + e, z) - y) / e) ** 2 + ((lookup(x, z + e) - y) / e) ** 2), u = edgeOf(x, z), d = abs(u), kk = tint(x, z, y, ny, m, 1, c3), a = B[m.a], b = B[m.b], raw = sm(1.15, .8, q); P[k * 3] = x - pit.x; P[k * 3 + 1] = y; P[k * 3 + 2] = z - pit.z; for (let i = 0; i < 3; i++) Cc[k * 3 + i] = c3[i]; for (let i = 0; i < 4; i++) Dd[k * 4 + i] = lerp(lerp(a.det[i], b.det[i], kk), [1, .5, 0, .8][i], raw); Rr[k * 4] = u; Rr[k * 4 + 1] = max(d < 4.7 ? coverOf(u, z, m) : 1, 2.2 * sm(1.12, .8, q + (vn(x / 3, z / 3, 93) - .5) * .25)); Rr[k * 4 + 2] = wearOf(z, m); Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk) * (1 - raw); Ll[k * 4] = lineOf('opacity', z / 1000, .25); Ge[k * 2] = roadY(z); };
+  put(0, pit.x, pit.z); for (let j = 0; j < N; j++) for (let i = 0; i < A; i++) { const q = pit.r * PIT.end * ((j + 1) / N) ** .92, a = (i + j % 2 * .5) / A * TAU; put(1 + j * A + i, pit.x + sin(a) * q, pit.z + cos(a) * q); }
+  for (let i = 0; i < A; i++) I.push(0, 1 + i, 1 + (i + 1) % A); for (let j = 0; j < N - 1; j++) for (let i = 0; i < A; i++) { const a = 1 + j * A + i, b = 1 + j * A + (i + 1) % A, o = j % 2 ? 1 : 0, c = 1 + (j + 1) * A + (i + o) % A, d = 1 + (j + 1) * A + (i + o + A - 1) % A; if (o) I.push(a, d, c, a, c, b); else I.push(a, c, b, a, d, c); }
+  const g = new T.BufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(a, s)); at('position', P, 3); at('color', Cc, 3); at('aRoad', Rr, 4); at('aDet', Dd, 4); at('aLine', Ll, 4); at('aGen', Ge, 2); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const mesh = new T.Mesh(g, M.ground), body = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(pit.x - G.origin.x, 0, pit.z - G.origin.z)); mesh.position.set(pit.x - G.origin.x, 0, pit.z - G.origin.z); mesh.receiveShadow = true; mesh.userData.ghost = true; G.scene.add(mesh); body.userData = null; G.phys.createCollider(R.ColliderDesc.trimesh(P, new Uint32Array(I), R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.9).setCollisionGroups(GROUND), body); hole = { mesh, body };
 }
-const pitFor = z => { const x = G.roadX(z); let r = 42; for (const l of flats.values()) for (const f of l) r = min(r, (hypot(f.x - x, f.z - z) - f.r - 5) / 1.5); for (const s of [-80, -40, 0, 40, 80]) { const f = feat(z + s); if (f?.t === 'bridge') r = min(r, abs(f.z - z) - f.hw - 8); } return { x: +x.toFixed(1), z: +z.toFixed(1), r: r < 20 ? 0 : +r.toFixed(1), d: +(r * .16).toFixed(1) }; };
+function dug() {
+  const p = G.edge?.pit || null, key = p ? p.x + ' ' + p.z + ' ' + p.r : ''; if (key === pitKey) return; const old = pit; pitKey = key; pit = p; for (const o of [old, p]) if (o) for (let i = floor((o.z - 205) / CH); i <= floor((o.z + 205) / CH); i++) { fields.delete(i); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; } syncFlats();
+  if (p && G.host) for (const e of G.ents.values()) { if (!e.body || e.mount || e.def.fixed) continue; const h = dig(e.p.x + G.origin.x, e.p.z + G.origin.z); if (h > .02) { e.p.y += h + .1; e.body.setTranslation(e.p, true); } }      // nobody ends up under the rim
+  crater(); emit('pit', p, old);
+}
+const pitFor = z => ({ x: +G.roadX(z).toFixed(1), z: +z.toFixed(1), r: PIT.r, d: PIT.d });
 function vh(f, t, r, c) {                                              // one vertex, worked out once
   const q = f.z[t], n = r * q.nc + c; let h = q.H[n]; if (h === h) return h;
   if (t === 0 && (c === 0 || c === q.nc - 1)) { const o = c === 0 ? 1 : 2, oc = c === 0 ? NC[1] - 1 : 0, z = q.zs[r], a = min(CH / 8 - 1, floor(z / 8)); h = lerp(vh(f, o, a, oc), vh(f, o, a + 1, oc), z / 8 - a); }
-  else { const us = q.us, cell = t === 0 ? 3 : max(9, c > 0 ? abs(us[c] - us[c - 1]) : 0, c < q.nc - 1 ? abs(us[c + 1] - us[c]) : 0); h = ground(q.X[n], f.z0 + q.zs[r], us[c], q.c[r], f, cell); if (pit) h += dig(q.X[n], f.z0 + q.zs[r]); }
+  else { const us = q.us, cell = t === 0 ? 3 : max(9, c > 0 ? abs(us[c] - us[c - 1]) : 0, c < q.nc - 1 ? abs(us[c + 1] - us[c]) : 0); h = ground(q.X[n], f.z0 + q.zs[r], us[c], q.c[r], f, cell); }
   return q.H[n] = h;
 }
 function find(a, n, v) { let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; } return lo; }
-function lookup(x, z) {
+const lookup = (x, z) => pit ? bare(x, z) + dig(x, z) : bare(x, z);
+function bare(x, z) {
   const i = floor(z / CH), f = field(i), lz = z - f.z0; let t = 0, q = f.z[0], r = find(q.zs, q.nr, lz), k = clamp((lz - q.zs[r]) / (q.zs[r + 1] - q.zs[r])); const X = (c, r0 = r) => lerp(q.X[r0 * q.nc + c], q.X[(r0 + 1) * q.nc + c], k);
   if (x < X(0) || x > X(q.nc - 1)) { t = x < X(0) ? 1 : 2; q = f.z[t]; r = min(CH / 8 - 1, floor(lz / 8)); k = lz / 8 - r; }
   x = clamp(x, X(0), X(q.nc - 1)); let lo = 0, hi = q.nc - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (X(m) <= x) lo = m; else hi = m - 1; }
@@ -217,25 +233,28 @@ G.road = { pitFor, y: z => roadY(z), heading: z => atan(slopeX(z)), off: edgeOf,
 const chunks = new Map(), idle = [], col = new T.Color(), e4 = new T.Euler(0, 0, 0, 'YXZ'), q4 = new T.Quaternion(), m4 = new T.Matrix4(), p4 = V(), s4 = V();
 export const stats = G.worldStats = { built: 0, ms: [], slice: 0, tris: 0 };
 const GROUND = layers(LAYER.GROUND, 0xffff), NET = [-14, -10, -7, -3.5, 0, 3.5, 7, 10, 14], netCol = u => { let i = 0; while (i < 7 && u > NET[i + 1]) i++; return i + (u - NET[i]) / (NET[i + 1] - NET[i]); };      // netCol: which string of the surveyor's net runs here
+// colour: the seam between two regions wanders, so nobody sees a line across the desert
+const TC = [0, 0, 0]; function tint(x, z, y, ny, m, wt, o) {
+  const kk = m.k > 0 ? smooth(.12, .88, m.k + (vn(x / 70, z / 70, 30) - .5) * .5 + (vn(x / 11, z / 11, 31) - .5) * .22) : 0, a = B[m.a], b = B[m.b], n1 = clamp(vn(x / 26, z / 26, 32) * .75 + vn(x / 7, z / 7, 33) * .45 - .1), steep = sm(.9, .68, ny);
+  col.copy(a.c1).lerp(a.c2, n1).lerp(a.c3, steep); let cr = col.r, cg = col.g, cb = col.b; if (kk > 0) { col.copy(b.c1).lerp(b.c2, n1).lerp(b.c3, steep); cr = lerp(cr, col.r, kk); cg = lerp(cg, col.g, kk); cb = lerp(cb, col.b, kk); }
+  let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); o[0] = cr * wt * low; o[1] = cg * wt * low; o[2] = cb * wt * low; if (pit) burn(x, z, o); return kk;
+}
 function* build(c) {
   const f = field(c.i), z0 = f.z0, nv = f.z.reduce((n, z) => n + z.nr * z.nc, 0), nt = f.z.reduce((n, z) => n + (z.nr - 1) * (z.nc - 1) * 2, 0), old = c.ground && { ground: c.ground, body: c.body, extra: c.extra }; let n = 0;
   for (const t of [1, 2, 0]) { const q = f.z[t]; for (let r = 0; r < q.nr; r++) { for (let j = 0; j < q.nc; j++) vh(f, t, r, j); if ((n += q.nc) > 230) { n = 0; yield; } } }
   const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3), Rr = new Float32Array(nv * 4), Dd = new Float32Array(nv * 4), Ll = new Float32Array(nv * 4), Ge = new Float32Array(nv * 2), I = new Uint32Array(nt * 3), off = [0, 0, 0]; let vi = 0, ii = 0; off[1] = 0; off[2] = f.z[1].nr * f.z[1].nc; off[0] = off[2] + f.z[2].nr * f.z[2].nc;
-  const get3 = (t, r, j) => { let g = f; if (r < 0) { g = field(c.i - 1); r += g.z[t].nr - 1; } else if (r >= f.z[t].nr) { g = field(c.i + 1); r -= f.z[t].nr - 1; } const q = g.z[t]; j = min(j, q.nc - 1); return [q.X[r * q.nc + j], vh(g, t, r, j), g.z0 + q.zs[r]]; };
+  const get3 = (t, r, j) => { let g = f; if (r < 0) { g = field(c.i - 1); r += g.z[t].nr - 1; } else if (r >= f.z[t].nr) { g = field(c.i + 1); r -= f.z[t].nr - 1; } const q = g.z[t]; j = min(j, q.nc - 1); const X = q.X[r * q.nc + j], Z = g.z0 + q.zs[r]; return [X, vh(g, t, r, j) + (pit ? dig(X, Z) : 0), Z]; };
   for (const t of [1, 2, 0]) {
     const q = f.z[t]; for (let r = 0; r < q.nr; r++) { const cx = q.c[r], m = cx.m, z = z0 + q.zs[r], km = z / 1000, op = t ? 0 : lineOf('opacity', km, .25), we = 0, fr = t ? 0 : lineOf('smooth', km, 0);
       for (let j = 0; j < q.nc; j++) {
-        const k = off[t] + r * q.nc + j; Ge[k * 2] = cx.yr; Ge[k * 2 + 1] = t === 1 ? j - q.nc + 1 : t === 2 ? j + 8 : netCol(q.us[j]); const x = q.X[r * q.nc + j], y = vh(f, t, r, j), u = q.us[j], d = abs(u); P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = q.zs[r]; let nx, ny = 1, nz;
+        const k = off[t] + r * q.nc + j; Ge[k * 2] = cx.yr; Ge[k * 2 + 1] = t === 1 ? j - q.nc + 1 : t === 2 ? j + 8 : netCol(q.us[j]); const x = q.X[r * q.nc + j], y = vh(f, t, r, j) + (pit ? dig(x, z) : 0), u = q.us[j], d = abs(u); P[k * 3] = x; P[k * 3 + 1] = y + (pit ? below(x, z) : 0); P[k * 3 + 2] = q.zs[r]; let nx, ny = 1, nz;
         if (t === 0 && (j === 0 || j === q.nc - 1)) { const o = j ? 2 : 1, b0 = off[o] + (j ? 0 : NC[1] - 1), a = min(CH / 8 - 1, floor(q.zs[r] / 8)), w = q.zs[r] / 8 - a, i0 = (b0 + a * NC[o]) * 3, i1 = i0 + NC[o] * 3; nx = lerp(Nn[i0], Nn[i1], w); ny = lerp(Nn[i0 + 1], Nn[i1 + 1], w); nz = lerp(Nn[i0 + 2], Nn[i1 + 2], w); }
         else {
           const L = t === 2 && j === 0 ? get3(0, f.z[0].at8[r], NC[0] - 2) : j > 0 ? get3(t, r, j - 1) : [x, y, z], Rg = t === 1 && j === q.nc - 1 ? get3(0, f.z[0].at8[r], 1) : j < q.nc - 1 ? get3(t, r, j + 1) : [x, y, z], A = get3(t, r - 1, j), C = get3(t, r + 1, j);
           const gx = (Rg[1] - L[1]) / max(.01, Rg[0] - L[0]), gz = (C[1] - A[1] - gx * (C[0] - A[0])) / max(.01, C[2] - A[2]), l = 1 / sqrt(1 + gx * gx + gz * gz); nx = -gx * l; ny = l; nz = -gz * l;
         }
         Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz;
-        // colour: the seam between two regions wanders, so nobody sees a line across the desert
-        const kk = m.k > 0 ? smooth(.12, .88, m.k + (vn(x / 70, z / 70, 30) - .5) * .5 + (vn(x / 11, z / 11, 31) - .5) * .22) : 0, a = B[m.a], b = B[m.b], n1 = clamp(vn(x / 26, z / 26, 32) * .75 + vn(x / 7, z / 7, 33) * .45 - .1), steep = sm(.9, .68, ny);
-        col.copy(a.c1).lerp(a.c2, n1).lerp(a.c3, steep); let cr = col.r, cg = col.g, cb = col.b; if (kk > 0) { col.copy(b.c1).lerp(b.c2, n1).lerp(b.c3, steep); cr = lerp(cr, col.r, kk); cg = lerp(cg, col.g, kk); cb = lerp(cb, col.b, kk); }
-        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1; let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); if (pit) { const e = pitR(x, z) + (vn(x / 6, z / 6, 92) - .5) * 16, b = sm(74, 26, e); low *= 1 - .9 * b; } Cc[k * 3] = cr * wt * low; Cc[k * 3 + 1] = cg * wt * low; Cc[k * 3 + 2] = cb * wt * low;
+        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1, a = B[m.a], b = B[m.b], kk = tint(x, z, y, ny, m, wt, TC); Cc[k * 3] = TC[0]; Cc[k * 3 + 1] = TC[1]; Cc[k * 3 + 2] = TC[2];
         for (let e = 0; e < 4; e++) Dd[k * 4 + e] = lerp(a.det[e], b.det[e], kk); Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
         if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; Rr[k * 4 + 1] = cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 1] = we; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (d < 5 && gapOf(z, d, cx.f) > .3 ? 1 : 0); }
       }
@@ -255,7 +274,7 @@ function* build(c) {
 // the track itself is a strip laid on the ground: the lattice out there is far too coarse to paint wheel marks on
 function track(f) {
   const t = G.road.trails(f.z0, f.z0 + CH)[0]; if (!t) return null; const P = [], Q = [], K = [], I = [], us = [-1, -.55, 0, .55, 1]; let rows = 0;
-  for (let q = 0; q <= CH; q += 2) { const z = f.z0 + q, o = t.end && z > t.z1 + 2 ? 0 : offAt(t, z); if (o < 1.2) { rows = 0; continue; } const s = slopeT(t, z), l = sqrt(1 + s * s), X = trailX(t, z), m = mixAt(z), a = smooth(1.2, 5, o) * (t.end ? smooth(t.z1 + 1, t.z1 - 14, z) : 1); col.copy(B[m.a].c1).lerp(B[m.a].c2, .4); if (m.k > 0) { col.r = lerp(col.r, B[m.b].c1.r, m.k); col.g = lerp(col.g, B[m.b].c1.g, m.k); col.b = lerp(col.b, B[m.b].c1.b, m.k); } t.v0 ??= 0;
+  for (let q = 0; q <= CH; q += 2) { const z = f.z0 + q, o = t.end && z > t.z1 + 2 ? 0 : offAt(t, z); if (o < 1.2 || pit && pitR(trailX(t, z), z) < pit.r * 1.12) { rows = 0; continue; } const s = slopeT(t, z), l = sqrt(1 + s * s), X = trailX(t, z), m = mixAt(z), a = smooth(1.2, 5, o) * (t.end ? smooth(t.z1 + 1, t.z1 - 14, z) : 1); col.copy(B[m.a].c1).lerp(B[m.a].c2, .4); if (m.k > 0) { col.r = lerp(col.r, B[m.b].c1.r, m.k); col.g = lerp(col.g, B[m.b].c1.g, m.k); col.b = lerp(col.b, B[m.b].c1.b, m.k); } t.v0 ??= 0;
     for (const u of us) { const x = X + u * HALFT / l, zz = z - u * HALFT * s / l; P.push(x, lookup(x, zz) + (abs(edgeOf(x, zz)) < 4 ? .03 : .055), zz - f.z0); Q.push((u + 1) / 2, (z - t.z0) * l / 5.4); K.push(col.r, col.g, col.b, a * (abs(edgeOf(x, zz)) < 3.7 ? 0 : 1)); }
     if (rows++) { const n = P.length / 3 - 10; for (let i = 0; i < 4; i++) I.push(n + i, n + i + 5, n + i + 1, n + i + 1, n + i + 5, n + i + 6); } }
   if (!I.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(Q, 2)); g.setAttribute('color', new T.Float32BufferAttribute(K, 4)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const w = new T.Mesh(g, M.track); w.receiveShadow = true; w.renderOrder = 1; w.userData.ghost = w.userData.own = true; return w;
@@ -359,7 +378,7 @@ function stream(budget) {
   for (const c of todo) { if (near(c.i) < 150 && c.stage < 2) { finish(c); continue; } if (performance.now() - t0 > budget) break; if (!c.gen) { c.stale = false; c.ms = 0; c.gen = build(c); } const t = performance.now(); let d; do d = c.gen.next().done; while (!d && performance.now() - t0 < budget); c.ms += performance.now() - t; if (d) { c.gen = null; if (c.stage < 3) c.stage = 3; count(c); } if (budget > 1e6) continue; if (performance.now() - t0 > budget) break; }
   if (budget < 1e6 && !todo.length && idle.length && performance.now() - t0 < .5) idle.pop()(); stats.slice = performance.now() - t0;
 }
-on('rebase', (dx, dz) => { for (const c of chunks.values()) if (c.ground) { c.ground.position.x -= dx; c.ground.position.z -= dz; } for (const m of [front, bolt]) if (m) { m.position.x -= dx; m.position.z -= dz; } cam0.x -= dx; cam0.z -= dz; });
+on('rebase', (dx, dz) => { for (const c of chunks.values()) if (c.ground) { c.ground.position.x -= dx; c.ground.position.z -= dz; } for (const m of [front, bolt, hole?.mesh]) if (m) { m.position.x -= dx; m.position.z -= dz; } cam0.x -= dx; cam0.z -= dz; });
 // Jump up the road, for tests and for ?km=40. Whoever sits in something takes it along.
 G.warp = km => { const z = km * 1000, p = G.me, k = floor(z / 1024) * 1024 - G.origin.z; if (k) rebase(0, k); const x = G.roadX(z), e = p.seat && get(p.seat.to), y = G.height(x, z); if (e) { place(e, V(x - G.origin.x, y + 1, z - G.origin.z), q4.setFromEuler(e4.set(0, atan(slopeX(z)), 0))); e.body?.setLinvel({ x: 0, y: 0, z: 0 }, true); } p.pos.set(x - G.origin.x, y + 1, z - G.origin.z); p.vel.set(0, 0, 0); sweep = 0; stream(1e9); if (e && parked.has(e.id)) release(floor(z / CH)); };
 

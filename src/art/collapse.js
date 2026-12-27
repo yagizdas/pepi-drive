@@ -2,7 +2,8 @@
 //   girder(len)       → a bent I-beam lying along x, middle at 0, .6 thick
 //   makeDebris(n)     → { mesh, shift, drop(p, v, size, floor), tick(dt, each) }: tumbling pieces, a picture only. each(p, age, piece) is called for whatever still burns
 //   makeArcs(n)       → { mesh, begin(), arc(a, b, wide, seed), end() }: crooked, forked ribbons that always face the camera, drawn anew every frame
-//   makeScars(n)      → { mesh, shift, lay(p, dir, normal, len, wide), tick(dt) }: green for a moment, black from then on
+//   makeStreams(n)    → { mesh, begin(), put(points, wide, k, time, eye, from, to), end() }: thick ropes of current, white inside, green around, each one smooth ribbon that faces the camera
+//   makeScars(n)      → { mesh, shift, wipe(x, z, r), lay(p, dir, normal, len, wide), tick(dt) }: molten for some seconds, black from then on
 //   ruin(kind)        → { mesh, boxes }: one piece of the machine, half in the ground
 import * as T from 'three';
 import { PI, TAU, clamp, lerp, hash, kit, group } from '../lib.js';
@@ -12,12 +13,12 @@ const beam = (k, len, c = RUST, s = 1) => { k.box(len, .09 * s, .56 * s, c, 0, .
 export function girder(len) { const k = kit(); beam(k, len); for (const s of [-1, 1]) { k.box(.5, .62, .64, HAZ, s * (len / 2 - .5), 0, 0).box(.7, .05, .3, IRON, s * (len / 2 + .2), .22, .1, 0, .3 * s, .5 * s).tube([[s * len / 2, .1, .1], [s * (len / 2 + .5), .3, .2], [s * (len / 2 + .7), -.1, .5]], .03, '#14110f', 8, 5); } return k.mesh('matte'); }
 
 /* ---------- what flies off it ---------- */
-export function makeDebris(n = 45) {
+export function makeDebris(n = 96) {
   const k = [kit(), kit(), kit()]; beam(k[0], 2.6, RUST, .7); k[1].box(1.7, .07, 1.2, RUST).box(1.7, .16, .08, IRON, 0, .1, .4).box(1.7, .16, .08, IRON, 0, .1, -.4).box(.5, .06, .7, HAZ, .7, .08, 0); k[2].cyl(.42, .42, 1.1, IRON, 0, 0, 0, .3, 0, 0, 12).box(.9, .5, .6, DARK, .3, -.3, .2).tube([[0, .5, 0], [.4, .9, .1], [.9, .7, .4]], .07, '#14110f', 8, 5);
   const G1 = new T.Group(), sets = k.map(x => { const m = new T.InstancedMesh(x.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .2 }), Math.ceil(n / 3)); m.frustumCulled = false; m.raycast = () => {}; m.castShadow = true; G1.add(m); return m; }), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), S = V(), L = Array.from({ length: n }, (_, i) => ({ m: sets[i % 3], i: Math.floor(i / 3), p: V(), v: V(), a: V(), w: V(), t: 99, s: 0, floor: null })); let at = 0, live = 0; M.makeScale(0, 0, 0); for (const o of L) o.m.setMatrixAt(o.i, M); G1.visible = false;
   return { mesh: G1, shift(dx, dz) { for (const o of L) { o.p.x -= dx; o.p.z -= dz; } },
     drop(p, v, size, floor) { const o = L[at = (at + 1) % n], r = Math.random; o.p.copy(p); o.v.copy(v); o.a.set(r() * 6, r() * 6, r() * 6); o.w.set(r() * 6 - 3, r() * 6 - 3, r() * 6 - 3); o.t = 0; o.s = size; o.floor = floor; o.down = 0; live = 1; return o; },
-    tick(dt, each) { G1.visible = !!live; if (!live) return; live = 0; for (const o of L) { if (o.t > 14) continue; live = 1; o.t += dt; if (!o.down) { o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.a.addScaledVector(o.w, dt); const y = o.floor(o.p.x, o.p.z) + .28 * o.s; if (o.p.y < y) { o.p.y = y; if (o.v.y < -5) { o.v.multiplyScalar(.4); o.v.y *= -.7; o.w.multiplyScalar(.6); each(o.p, o.t, o, true); } else o.down = o.t; } }
+    tick(dt, each) { G1.visible = !!live; if (!live) return; live = 0; for (const o of L) { if (o.t > 14) continue; live = 1; o.t += dt; if (!o.down) { o.v.y -= 15 * dt; o.p.addScaledVector(o.v, dt); o.a.addScaledVector(o.w, dt); const y = o.floor(o.p.x, o.p.z) + .28 * o.s; if (o.p.y < y) { o.p.y = y; if (o.v.y < -5) { o.v.multiplyScalar(.4); o.v.y *= -.7; o.w.multiplyScalar(.6); each(o.p, o.t, o, true); } else o.down = o.t; } }
       if (o.t < 9) each(o.p, o.t, o, false); M.compose(o.p, q.setFromEuler(e.set(o.a.x, o.a.y, o.a.z)), S.setScalar(o.s * clamp((14 - o.t) * .8))); o.m.setMatrixAt(o.i, M); } for (const m of sets) m.instanceMatrix.needsUpdate = true; } };
 }
 
@@ -29,12 +30,27 @@ export function makeArcs(max = 900) {
       seg(p, q, w * 7 * thin, .02 * k, .16 * k, .03 * k, eye); seg(p, q, w * 2.6 * thin, .10 * k, .75 * k, .14 * k, eye); seg(p, q, w * .8 * thin, .85 * k, 1.5 * k, .8 * k, eye); if (!depth && i > 2 && i < N - 1 && rnd() < .24) { const e = q.clone().addScaledVector(dir, .06 + rnd() * .12).addScaledVector(side, (rnd() - .5) * L * .24); e.y -= rnd() * L * .10; run(q.clone(), e, w * .45, k * .7, eye, 1, rnd); } p = q; } };
   return { mesh: m, begin() { n = 0; }, arc(a, b, w, k, eye, rnd = Math.random) { run(a, b, w, k, eye, 0, rnd); }, end() { m.visible = n > 0; g.setDrawRange(0, n * 6); if (n) { g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } } };
 }
-export function makeScars(n = 360) {
+export const POINTS = 46; export function makeStreams(n = 10) {
+  const V0 = POINTS * 2, pos = new Float32Array(n * V0 * 3), dat = new Float32Array(n * V0 * 4), I = [], g = new T.BufferGeometry(); for (let s = 0; s < n; s++) for (let i = 0; i < POINTS - 1; i++) { const a = s * V0 + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(dat, 4)); g.setIndex(I);
+  const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, toneMapped: false, uniforms: { t: { value: 0 } },
+    vertexShader: 'attribute vec4 aS;varying vec4 vS;void main(){vS=aS;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec4 vS;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    void main(){float e=(n(vec2(vS.y*.16-t*9.,vS.x*1.5+vS.w))-.5)*.16+(n(vec2(vS.y*.55-t*17.,vS.x*3.+vS.w*3.))-.5)*.07,a=abs(vS.x)+e*(1.-abs(vS.x)),core=smoothstep(.36,.27,a),mid=smoothstep(.56,.30,a),halo=pow(clamp(1.-a,0.,1.),2.4),k=vS.z;
+    vec3 c=vec3(.05,.85,.16)*halo*1.1+vec3(.30,1.,.42)*mid*.8;c=mix(c,vec3(1.,1.12,1.),core);float al=max(core,mid*.55)*min(k,1.);gl_FragColor=vec4(c*k,al*.9);}` });
+  const m = new T.Mesh(g, mat); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 7; m.userData.ghost = true; m.visible = false; let c = 0; const d = V(), e = V(), s = V(), old = V(), p = V();
+  return { mesh: m, begin(t) { c = 0; mat.uniforms.t.value = t % 100; },
+    put(P, wide, k, seed, eye, from = 0, to = 1) {                        // P: POINTS vectors. from, to: which part of it is there
+      if (c >= n) return; const o = c++ * V0; let len = 0; for (let i = 0; i < POINTS; i++) { const u = i / (POINTS - 1), q = lerp(from, to, u) * (POINTS - 1), j = Math.min(POINTS - 2, Math.floor(q)); p.lerpVectors(P[j], P[j + 1], q - j); d.subVectors(P[Math.min(POINTS - 1, j + 2)], P[Math.max(0, j - 1)]); e.subVectors(eye, p); const far = e.length(); s.crossVectors(d, e).normalize(); if (i && s.dot(old) < 0) s.negate(); old.copy(s); if (i) len += p.distanceTo(P[j]) > 0 ? d.length() / 3 * (to - from) : 0;
+        const W = Math.max(wide * (.72 + .56 * hash2(q * .35 + seed)), far * .0042) * lerp(1.25, .72, u) * (to < 1 && u > .9 ? 1 + (u - .9) * 5 : 1) * Math.min(1, (1 - u) * 14 + (to < 1 ? .25 : 1)); for (let z = 0; z < 2; z++) { const v = o + i * 2 + z, w = z ? W : -W; pos[v * 3] = p.x + s.x * w; pos[v * 3 + 1] = p.y + s.y * w; pos[v * 3 + 2] = p.z + s.z * w; dat[v * 4] = z ? 1 : -1; dat[v * 4 + 1] = len; dat[v * 4 + 2] = k; dat[v * 4 + 3] = seed % 50; } } },
+    end() { m.visible = c > 0; g.setDrawRange(0, c * (POINTS - 1) * 6); if (c) g.attributes.position.needsUpdate = g.attributes.aS.needsUpdate = true; } };
+}
+export const hash2 = x => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return lerp(hash(i, 41), hash(i + 1, 41), k); };      // smooth noise along one number, 0 to 1
+export function makeScars(n = 1100) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); for (let i = 0; i < 90; i++) { const u = i / 90 * 64, w = 5 + 4 * Math.sin(i * 1.7) + 3 * Math.sin(i * .61); const g = x.createLinearGradient(0, 16 - w, 0, 16 + w); g.addColorStop(0, '#fff0'); g.addColorStop(.35, '#fffd'); g.addColorStop(.65, '#fffd'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(u, 0, 1.2, 32); }
   const map = new T.CanvasTexture(c), m = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), n), col = new T.Color(), M = new T.Matrix4(), X = V(), Z = V(), hot = new Float32Array(n), P = new Float32Array(n * 3); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 2; m.userData.ghost = true; m.setColorAt(0, col); M.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(0, 0, 0)); } let at = 0, live = 0, used = 0; m.visible = false;
-  return { mesh: m, shift(dx, dz) { const A = m.instanceMatrix.array; for (let i = 0; i < n; i++) { A[i * 16 + 12] -= dx; A[i * 16 + 14] -= dz; } m.instanceMatrix.needsUpdate = true; },
+  return { mesh: m, shift(dx, dz) { const A = m.instanceMatrix.array; for (let i = 0; i < n; i++) { A[i * 16 + 12] -= dx; A[i * 16 + 14] -= dz; } m.instanceMatrix.needsUpdate = true; }, wipe(x, z, r) { const A = m.instanceMatrix.array; for (let i = 0; i < n; i++) if (Math.hypot(A[i * 16 + 12] - x, A[i * 16 + 14] - z) < r) for (let j = 0; j < 11; j++) A[i * 16 + j] = 0; m.instanceMatrix.needsUpdate = true; },
     lay(p, dir, up, len, w) { at = (at + 1) % n; X.copy(dir).addScaledVector(up, -dir.dot(up)).normalize(); Z.crossVectors(X, up).normalize(); M.makeBasis(X.multiplyScalar(len), up, Z.multiplyScalar(w)); M.setPosition(p); m.setMatrixAt(at, M); m.instanceMatrix.needsUpdate = true; hot[at] = 1; live = 1; m.visible = true; },
-    tick(dt) { if (!live) return; live = 0; for (let i = 0; i < n; i++) { if (hot[i] <= 0) continue; live = 1; hot[i] = Math.max(0, hot[i] - dt * .55); const k = hot[i]; m.setColorAt(i, col.setRGB(.012 + 1.1 * k ** 6, .010 + 1.6 * k ** 2.4, .008 + .5 * k ** 5)); } m.instanceColor.needsUpdate = true; } };
+    tick(dt) { if (!live) return; live = 0; for (let i = 0; i < n; i++) { if (hot[i] <= 0) continue; live = 1; hot[i] = Math.max(0, hot[i] - dt * .17); const k = hot[i]; m.setColorAt(i, col.setRGB(.012 + 2.4 * k ** 1.7, .010 + 1.5 * k ** 3.4, .008 + 1.1 * k ** 14)); } m.instanceColor.needsUpdate = true; } };
 }
 
 /* ---------- what is left of it ---------- */
