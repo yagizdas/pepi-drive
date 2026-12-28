@@ -1,41 +1,10 @@
-// The end of the big machine, shapes only: girders that come down, scrap that flies, arcs of current and the lines they burn into the ground, the wreckage round the hole. What they do: src/mods/collapse.js.
-//   girder(len)       → a bent I-beam lying along x, middle at 0, .6 thick
-//   makeDebris(n)     → { mesh, shift, drop(p, v, size, floor), tick(dt, each) }: tumbling pieces, a picture only. each(p, age, piece) is called for whatever still burns
-//   makeArcs(n)       → { mesh, begin(), arc(a, b, wide, seed), end() }: crooked, forked ribbons that always face the camera, drawn anew every frame
-//   makeScars(n)      → { mesh, shift, lay(p, dir, normal, len, wide), tick(dt) }: green for a moment, black from then on
+// The wreckage round the hole the big machine leaves. Shapes only; where they lie: src/mods/collapse.js.
 //   ruin(kind)        → { mesh, boxes }: one piece of the machine, half in the ground
 import * as T from 'three';
 import { PI, TAU, clamp, lerp, hash, kit, group } from '../lib.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), RUST = '#6b3a26', DARK = '#2b2522', IRON = '#4a4039', HAZ = '#c99a24';
 const beam = (k, len, c = RUST, s = 1) => { k.box(len, .09 * s, .56 * s, c, 0, .26 * s, 0).box(len, .09 * s, .56 * s, c, 0, -.26 * s, 0).box(len, .5 * s, .08 * s, DARK, 0, 0, 0); for (let x = -len / 2 + .4; x < len / 2; x += .95) k.box(.07 * s, .46 * s, .5 * s, IRON, x, 0, 0); };
-export function girder(len) { const k = kit(); beam(k, len); for (const s of [-1, 1]) { k.box(.5, .62, .64, HAZ, s * (len / 2 - .5), 0, 0).box(.7, .05, .3, IRON, s * (len / 2 + .2), .22, .1, 0, .3 * s, .5 * s).tube([[s * len / 2, .1, .1], [s * (len / 2 + .5), .3, .2], [s * (len / 2 + .7), -.1, .5]], .03, '#14110f', 8, 5); } return k.mesh('matte'); }
-
-/* ---------- what flies off it ---------- */
-export function makeDebris(n = 45) {
-  const k = [kit(), kit(), kit()]; beam(k[0], 2.6, RUST, .7); k[1].box(1.7, .07, 1.2, RUST).box(1.7, .16, .08, IRON, 0, .1, .4).box(1.7, .16, .08, IRON, 0, .1, -.4).box(.5, .06, .7, HAZ, .7, .08, 0); k[2].cyl(.42, .42, 1.1, IRON, 0, 0, 0, .3, 0, 0, 12).box(.9, .5, .6, DARK, .3, -.3, .2).tube([[0, .5, 0], [.4, .9, .1], [.9, .7, .4]], .07, '#14110f', 8, 5);
-  const G1 = new T.Group(), sets = k.map(x => { const m = new T.InstancedMesh(x.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .2 }), Math.ceil(n / 3)); m.frustumCulled = false; m.raycast = () => {}; m.castShadow = true; G1.add(m); return m; }), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), S = V(), L = Array.from({ length: n }, (_, i) => ({ m: sets[i % 3], i: Math.floor(i / 3), p: V(), v: V(), a: V(), w: V(), t: 99, s: 0, floor: null })); let at = 0, live = 0; M.makeScale(0, 0, 0); for (const o of L) o.m.setMatrixAt(o.i, M); G1.visible = false;
-  return { mesh: G1, shift(dx, dz) { for (const o of L) { o.p.x -= dx; o.p.z -= dz; } },
-    drop(p, v, size, floor) { const o = L[at = (at + 1) % n], r = Math.random; o.p.copy(p); o.v.copy(v); o.a.set(r() * 6, r() * 6, r() * 6); o.w.set(r() * 6 - 3, r() * 6 - 3, r() * 6 - 3); o.t = 0; o.s = size; o.floor = floor; o.down = 0; live = 1; return o; },
-    tick(dt, each) { G1.visible = !!live; if (!live) return; live = 0; for (const o of L) { if (o.t > 14) continue; live = 1; o.t += dt; if (!o.down) { o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.a.addScaledVector(o.w, dt); const y = o.floor(o.p.x, o.p.z) + .28 * o.s; if (o.p.y < y) { o.p.y = y; if (o.v.y < -5) { o.v.multiplyScalar(.4); o.v.y *= -.7; o.w.multiplyScalar(.6); each(o.p, o.t, o, true); } else o.down = o.t; } }
-      if (o.t < 9) each(o.p, o.t, o, false); M.compose(o.p, q.setFromEuler(e.set(o.a.x, o.a.y, o.a.z)), S.setScalar(o.s * clamp((14 - o.t) * .8))); o.m.setMatrixAt(o.i, M); } for (const m of sets) m.instanceMatrix.needsUpdate = true; } };
-}
-
-/* ---------- current looking for the ground ---------- */
-export function makeArcs(max = 900) {
-  const pos = new Float32Array(max * 18), col = new Float32Array(max * 18), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false })); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 7; m.userData.ghost = true; let n = 0; const d = V(), s = V(), c = V(), a1 = V(), b1 = V(), up = V(), sd = V();
-  const seg = (a, b, w, r, gr, bl, eye) => { if (n >= max) return; d.copy(b).sub(a); c.copy(eye).sub(a); s.crossVectors(d, c).normalize(); const far = c.length(), W = Math.max(w, far * .0011) * .5, o = n++ * 18; s.multiplyScalar(W); const P = [a.x - s.x, a.y - s.y, a.z - s.z, a.x + s.x, a.y + s.y, a.z + s.z, b.x + s.x, b.y + s.y, b.z + s.z, a.x - s.x, a.y - s.y, a.z - s.z, b.x + s.x, b.y + s.y, b.z + s.z, b.x - s.x, b.y - s.y, b.z - s.z]; pos.set(P, o); for (let i = 0; i < 18; i += 3) { col[o + i] = r; col[o + i + 1] = gr; col[o + i + 2] = bl; } };
-  const run = (a, b, w, k, eye, depth, rnd) => { const L = a.distanceTo(b), N = Math.max(5, Math.min(depth ? 7 : 26, Math.round(L / (depth ? 2.5 : 5)))), dir = b.clone().sub(a), side = V().crossVectors(dir, V(0, 1, 0)).normalize(), ph = rnd() * TAU, wave = L * .035 + .3; up.crossVectors(side, dir).normalize(); let p = a.clone(); const lift = V().copy(up); for (let i = 1; i <= N; i++) { const t = i / N, f = Math.sin(t * PI) ** .6, q = a.clone().addScaledVector(dir, t); q.addScaledVector(side, (Math.sin(t * 11 + ph) * .7 + (rnd() - .5) * 1.7) * wave * f).addScaledVector(lift, ((rnd() - .5) * 1.7 + Math.sin(t * 7 + ph * 2) * .6) * wave * f); q.y += depth ? 0 : Math.sin(t * PI) * L * .05; const thin = lerp(1, .55, t);
-      seg(p, q, w * 7 * thin, .02 * k, .16 * k, .03 * k, eye); seg(p, q, w * 2.6 * thin, .10 * k, .75 * k, .14 * k, eye); seg(p, q, w * .8 * thin, .85 * k, 1.5 * k, .8 * k, eye); if (!depth && i > 2 && i < N - 1 && rnd() < .24) { const e = q.clone().addScaledVector(dir, .06 + rnd() * .12).addScaledVector(side, (rnd() - .5) * L * .24); e.y -= rnd() * L * .10; run(q.clone(), e, w * .45, k * .7, eye, 1, rnd); } p = q; } };
-  return { mesh: m, begin() { n = 0; }, arc(a, b, w, k, eye, rnd = Math.random) { run(a, b, w, k, eye, 0, rnd); }, end() { m.visible = n > 0; g.setDrawRange(0, n * 6); if (n) { g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } } };
-}
-export function makeScars(n = 360) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); for (let i = 0; i < 90; i++) { const u = i / 90 * 64, w = 5 + 4 * Math.sin(i * 1.7) + 3 * Math.sin(i * .61); const g = x.createLinearGradient(0, 16 - w, 0, 16 + w); g.addColorStop(0, '#fff0'); g.addColorStop(.35, '#fffd'); g.addColorStop(.65, '#fffd'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(u, 0, 1.2, 32); }
-  const map = new T.CanvasTexture(c), m = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), n), col = new T.Color(), M = new T.Matrix4(), X = V(), Z = V(), hot = new Float32Array(n), P = new Float32Array(n * 3); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 2; m.userData.ghost = true; m.setColorAt(0, col); M.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(0, 0, 0)); } let at = 0, live = 0, used = 0; m.visible = false;
-  return { mesh: m, shift(dx, dz) { const A = m.instanceMatrix.array; for (let i = 0; i < n; i++) { A[i * 16 + 12] -= dx; A[i * 16 + 14] -= dz; } m.instanceMatrix.needsUpdate = true; },
-    lay(p, dir, up, len, w) { at = (at + 1) % n; X.copy(dir).addScaledVector(up, -dir.dot(up)).normalize(); Z.crossVectors(X, up).normalize(); M.makeBasis(X.multiplyScalar(len), up, Z.multiplyScalar(w)); M.setPosition(p); m.setMatrixAt(at, M); m.instanceMatrix.needsUpdate = true; hot[at] = 1; live = 1; m.visible = true; },
-    tick(dt) { if (!live) return; live = 0; for (let i = 0; i < n; i++) { if (hot[i] <= 0) continue; live = 1; hot[i] = Math.max(0, hot[i] - dt * .55); const k = hot[i]; m.setColorAt(i, col.setRGB(.012 + 1.1 * k ** 6, .010 + 1.6 * k ** 2.4, .008 + .5 * k ** 5)); } m.instanceColor.needsUpdate = true; } };
-}
 
 /* ---------- what is left of it ---------- */
 export const RUINS = 5;

@@ -92,7 +92,7 @@ function walk(p, i) {
 }
 function eyes(p, crouch) {
   const e = p.seat && get(p.seat.to); p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
-  if (e) { const s = e.def.seats(e)[p.seat.i]; v.set(...s.at); v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
+  if (e) { const s = e.def.seats(e)[p.seat.i]; v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
   else { p.duck = damp(p.duck || 0, crouch ? .55 : 0, 12, STEP); p.eye.copy(p.pos); p.eye.y += EYE - p.duck; }
   p.dir.set(0, 0, -1).applyQuaternion(p.camq);
 }
