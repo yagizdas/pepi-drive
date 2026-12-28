@@ -237,7 +237,7 @@ function grope(m, p, l, run) {                                         // eyes s
 function bite(m) {                                                     // the moment the arms come down
   const e = m.e, k = m.k, what = e.state.what, p = m.who; m.cool = m.kind === 'heaver' ? 1.5 : .75; e.state.what = what;
   if (what === 'car') { const r = p?.seat && cars.get(p.seat.to); if (!r || m.gap > .9) return; b.copy(r.e.p).sub(e.p).setY(0).normalize(); r.e.body.applyImpulseAtPoint({ x: b.x * k.mass * 1.2, y: 0, z: b.z * k.mass * 1.2 }, { x: e.p.x, y: e.p.y, z: e.p.z }, true); G.sfx.play('mobThumpCar', e.p, .9, .9 + R3() * .25); emit('hit', r.e, 3, b.clone(), e, null); m.blows = (m.blows || 0) + 1; const S = seatsOf(r.e)[p.seat.i], side = Math.sign(m.lx || 1) === Math.sign(S?.at[0] || 1), slots = G.cars?.[r.e.state.body]?.slots, slot = 'door' + (S?.at[0] > 0 ? 'L' : 'R'), gone = slots?.[slot] && ![...G.ents.values()].some(o => o.mount?.to === r.e.id && o.mount.slot === slot); if (side && (gone || m.blows % 3 === 0)) emit('hurt', p, k.dmg * (gone ? .9 : .45), 'mob'); return; }
-  if (!p || p.seat) return; const l = flat(p.pos, e.p), dy = Math.abs(p.pos.y - e.p.y);
+  if (!p || p.seat && !get(p.seat.to)?.def.ride) return; const l = flat(p.pos, e.p), dy = Math.abs(p.pos.y - e.p.y);
   if (m.kind === 'heaver') { G.sfx.play('mobSlam', e.p, 1); emit('noise', e.p, .5, e); puff(m, 'dust', 14); puff(m, 'sand', 12); if (l < 3 && p.grounded && dy < 1.6) { emit('hurt', p, k.dmg * clamp(1.25 - l / 4), 'mob'); shove(p, e.p, 5, 3.5); } return; }
   if (l < k.reach + .4 && dy < 1.7) { emit('hurt', p, k.dmg, 'mob'); shove(p, e.p, 1.7, 0); G.sfx.play('mobSwipe', e.p, .8); }
 }
@@ -336,7 +336,7 @@ on('tugged', (p, e) => { const m = e.sag; if (!m || !G.host || m.mode === 'dead'
 on('tug', (e, p, f) => { const m = e.sag; if (m && G.host && !LOOSE.has(m.mode) && !m.e.state.cling && f > 260) m.wob = Math.min(.96, m.wob + f / m.k.mass / 9.81 * STEP * 2.4); });
 on('tear', part => { for (const m of sags) if (m.snag?.part === part) { free(m); m.grace = .6; if (m.mode === 'dead') continue; if (m.kind === 'pilfer') { m.prey = part.id; go(m, 'pry', 'item'); } else { sound(m, 'mobCheer', .8); if (LOOSE.has(m.mode)) continue; m.wob = Math.min(.9, m.wob + .6); go(m, 'cheer'); } } });
 on('mount', part => { for (const m of sags) if (m.snag?.part === part) free(m); });
-on('crash', (e, sp, p, other) => { if (mine || !G.host) return; if (other?.sag && !other.gone && cars.has(e?.id) && other.sag.grace <= 0 && !other.state.cling) rammed(other.sag, e, Math.max(sp, cars.get(e.id).sp * .8), true); });
+on('crash', (e, sp, p, other) => { if (mine || !G.host) return; if (other?.sag && !other.gone && (cars.has(e?.id) || e?.def.ride) && other.sag.grace <= 0 && !other.state.cling) rammed(other.sag, e, Math.max(sp, (cars.get(e.id)?.sp || 0) * .8), true); });
 on('noise', (p, loud, by) => {
   if (!G.host || !p || (by?.def && is(by, 'mob'))) return; p = p.p || p; loud = clamp(loud || 0); if (loud > .5) stir += loud * .3; const far = (9 + 82 * loud) * (1 - wet() * .4) * (1 - dusty() * .35);
   for (const m of sags) { const l = flat(p, m.e.p); if (l > far) continue; if (m.mode === 'sleep') { m.doze += loud * 1.3 * (1 - l / far) + .01; if (m.doze >= 1) { m.hear = V().copy(p); m.hearT = 7; } continue; } if (m.kind === 'pilfer' || m.mode === 'dead') continue; if (!m.hear) m.hear = V(); m.hear.set(p.x, p.y, p.z); m.hearT = Math.max(m.hearT, 4 + loud * 7); }

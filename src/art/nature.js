@@ -12,7 +12,7 @@ const val = v => ({ value: v });
 export const U = {
   uTime: val(0), uTop: val(C('#4a82a8')), uMid: val(C('#9fbccb')), uHor: val(C('#e6c79a')), uGlow: val(C('#000')), uSun: val(V(0, 1, 0)), uMoon: val(V(0, -1, 0)), uDisc: val(1), uNight: val(0),
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
-  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
+  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uSkew: val(0), uLag: val(0), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
   uOn: val(0), uShip: val(new T.Matrix4()), uInn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
   // something far heavier than the land (art/hole.js): where it is, how long it pulls already (0..1). What it has swallowed (all within 200 m) stays away: world.js makes that land bare
@@ -41,17 +41,23 @@ export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
+   Ending A (src/ending.js, uLag 0):
    ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   -24 noise   -13 real colour
    things   -14 wire   0 plaster   11 dipped in paint           road, line: right behind the machine (uEnd)
+   Ending B (uLag = LAG, uEx 1):
+   ground   the same up to -52 flat colour blocks   LAG-38 the real ground without its colour   LAG-24 done, before it comes out behind the machine
+   things   LAG-14 wire   LAG plaster   LAG+6 dipped in paint, all of it with up to 7 m of delay           road: from the roller on (uEnd)   lines: 5.1 m behind it, where the brush is (ROLL in art/exhaust.js)
+   LAG: the machine is 80 m long, so the last steps happen just behind its back, where people drive
    Everything jumps with uBeat and every cell has its own small delay, so it arrives piece by piece. Around players the true shape always shows as lattice. ---------- */
-const BAND = '\nuniform float uOn,uBeat,uHit,uLit;uniform vec3 uVoid,uLattice,uChalk,uHaze,uWho[6];uniform vec2 uFogD;float h21(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nearWho(vec3 p){float d=1e9;for(int i=0;i<6;i++)d=min(d,distance(p.xz,uWho[i].xz));return smoothstep(44.,20.,d);}\n';
+export const LAG = 82;
+const BAND = '\n#define uEx (uLag/82.)\nuniform float uLag,uOn,uBeat,uHit,uLit;uniform vec3 uVoid,uLattice,uChalk,uHaze,uWho[6];uniform vec2 uFogD;float h21(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nearWho(vec3 p){float d=1e9;for(int i=0;i<6;i++)d=min(d,distance(p.xz,uWho[i].xz));return smoothstep(44.,20.,d);}\n';
 const NET = f => `vec2 q=vec2(vLp.y,(vLp.x-vLp.z)*.71)*${f}+.31;vec2 fw=fwidth(q);vec2 a=abs(fract(q-.5)-.5)/max(fw,1e-4);float l=max(1.-min(min(a.x,a.y)/1.3,1.),.25*step(.4,max(fw.x,fw.y)));gl_FragColor.rgb=mix(uVoid*1.6,mix(uLattice,uChalk,.45),l*(.75+.4*uHit));`;
 const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform float uInn;', POP = `vLp=position;vPs=1e3;if(uOn>.5){vec4 ap=vec4(0.,0.,0.,1.);
   #ifdef USE_INSTANCING
   ap=instanceMatrix*ap;
   #endif
-  ap=modelMatrix*ap;vPs=uBeat-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*14.;float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
-`, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
+  ap=modelMatrix*ap;vPs=uBeat-uLag-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*(14.-7.*uEx);float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
+`, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.-5.*uEx+max(vLp.y,0.)*(1.5-.6*uEx);if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
 const SUCK = `#include <project_vertex>
   if(uSuck.w>0.){vec4 sp=vec4(0.,0.,0.,1.);
   #ifdef USE_INSTANCING
@@ -62,7 +68,7 @@ const SUCK = `#include <project_vertex>
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
 // Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
 const PUFF = 'float puff(vec2 q,float up,float l){float b=textureLod(uN,q/6.,l).r*.70-(.90-uFair*.52+up);return b<-.30?0.:smoothstep(0.,.20,b+textureLod(uN,q/1.5,l+2.).r*.30);}\n', SHADE = 'if(uShade>.01){float cs=1.-uShade*smoothstep(-.04,.24,textureLod(uN,((vWp.xz+uSun.xz/max(uSun.y,.25)*900.)/900.+uDrift)/6.,3.).r*.70+.15-(.90-uFair*.52));reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}\n';
-const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uFlash,uNight,uFair,uShade;uniform vec2 uDrift;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n' + PUFF;
+const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uSkew,uFlash,uNight,uFair,uShade;uniform vec2 uDrift;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n' + PUFF;
 const FOG = (mirage = '', stage = '') => `
   #ifdef USE_FOG
   vec3 fd=vWp-cameraPosition;float fl=length(fd);fd/=fl;float ff=smoothstep(uFogD.x,uFogD.y,fl);
@@ -98,8 +104,8 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     float peb=vDet.x>.001?smoothstep(.55,.8,texture2D(uN,P/9.+.37).b)*vDet.x:0.;c=mix(c,c*(.62+1.*n2.r),peb*.8);gH+=peb*.05;
     float cr=vDet.y>.001?1.-smoothstep(.02,.16,texture2D(uN,P/22.+n1.r*.02).a):0.;c*=1.+cr*vDet.y*.42;gH+=cr*vDet.y*.03;
     float rp=sin((P.x*.32+P.y*.95)*5.6+n0.r*22.+n1.r*5.);c*=1.+rp*.085*vDet.z*(1.-smoothstep(25.,110.,ds));gH+=rp*.02*vDet.z*nr;
-    float u=vRoad.x,au=abs(u),old=uEnd-vWp.z,neu=1.-smoothstep(120.,650.,old),wear=vRoad.z*(1.-neu),fresh=max(vLine.z,neu),wetp=.45*smoothstep(900.,700.,old)+.55*smoothstep(330.,250.,old);
-    float edge=3.52-(n2.r*.55+n1.r*.5)*(.08+wear*.75)*(1.-fresh);float rd=smoothstep(edge+.05,edge-.05,au)*step(vWp.z,uEnd);
+    float u=vRoad.x,au=abs(u),old=uEnd-vWp.z-uSkew*u,neu=1.-smoothstep(120.,650.,old),wear=vRoad.z*(1.-neu),fresh=max(vLine.z,neu),wetp=.45*smoothstep(900.,700.,old)+.55*smoothstep(330.,250.,old);
+    float edge=3.52-(n2.r*.55+n1.r*.5)*(.08+wear*.75)*(1.-fresh);float rd=smoothstep(edge+.05,edge-.05,au)*step(0.,old);
     if(au<9.){
       vec3 as=mix(vec3(.118,.108,.098),vec3(.245,.222,.196),n0.r*.6+n2.r*.25+wear*.25);as*=.8+.45*n3.g;as*=1.-.13*smoothstep(.5,.0,abs(abs(au-1.75)-.78));
       vec2 cell=floor(vec2((u+3.5)/1.75,vWp.z/6.));float pat=step(.9,fract(sin(dot(cell,vec2(12.98,78.23)))*43758.5));as=mix(as,vec3(.052,.05,.05)*(1.+n3.g),pat*.75);
@@ -107,10 +113,10 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
       as=mix(as,vec3(.036,.036,.04)*(.8+.5*n3.g),fresh);
       float cov=smoothstep(.42,.58,vRoad.y+(n1.r-.5)*.42+(n2.g-.5)*.16)*smoothstep(15.,420.,old);cov=max(cov,smoothstep(1.35,1.65,vRoad.y+(n1.r-.5)*.3));float hole=clamp(vLine.w,0.,1.),gone=smoothstep(1.3,1.5,vRoad.y);
       vec3 dirt=base*(.55+.5*n2.g);as=mix(as,dirt*.62,smoothstep(.12,.5,hole));
-      float gr=smoothstep(4.9,3.6,au)*(1.-rd);c=mix(c,base*(.6+.5*n2.g),gr*.55);float past=step(uEnd,vWp.z)*smoothstep(4.6,3.4,au);c=mix(c,base*vec3(.72,.68,.64)*(.75+.5*n2.g)*(1.-.25*smoothstep(.45,.1,abs(abs(au-1.75)-.78))),past);
+      float gr=smoothstep(4.9,3.6,au)*(1.-rd);c=mix(c,base*(.6+.5*n2.g),gr*.55);float past=step(old,0.)*smoothstep(4.6,3.4,au);c=mix(c,base*vec3(.72,.68,.64)*(.75+.5*n2.g)*(1.-.25*smoothstep(.45,.1,abs(abs(au-1.75)-.78))),past);
       c=mix(c,as,rd*(1.-cov));
       float op=max(vLine.x,neu),ln=smoothstep(.095,.065,au)*step(fract(vWp.z/8.),.5)*rd*step(5.1,old),pn=n3.g*.35+n2.r*.4+n1.g*.25,amt=max(smoothstep(.95-op,1.15-op,pn+.18)*(.45+.55*op),.10+.3*op);
-      float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn);amt*=1.-cov*.55*(1.-op);
+      float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn)*step(5.1*uEx,old);amt*=1.-cov*.55*(1.-op);
       c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op))*(1.-gone));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
     }else{gRd=0.;gSpec=0.;}
     gPud=0.;if(uWet>=.12){float pn2=texture2D(uN,P/32.).r*.72+texture2D(uN,P/8.).r*.28;gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;}
@@ -118,15 +124,15 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     float sn=uSnow*smoothstep(.55,.9,nW.y)*smoothstep(1.-uSnow*1.1,1.25-uSnow*1.1,n0.r*.5+n1.r*.5+.42);sn*=1.-gRd*.55*smoothstep(.55,.0,abs(abs(au-1.75)-.78));c=mix(c,vec3(.80,.85,.92)*(.9+.15*n2.g),sn);
     diffuseColor.rgb=c;`),
   spec: 'clamp(gSpec*.8+gPud*1.2+uWet*(.12+.4*gRd)*(1.-uFreeze),0.,1.6)',
-  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k);normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
+  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k*(1.-gRd*mix(.45,.93,uWet)));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze));
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
-  stage: `{float s=uBeat-vWp.z;if(s<8.){float au=abs(vRoad.x),cz=au<14.?4.:au<36.?8.:au<106.?16.:32.,zz=mod(vWp.z,1024.);vec2 g=vec2(vCol,zz/cz),id=floor(g+1e-3);float h=h21(id+vec2(40.,0.)),sc=uBeat-(floor(vWp.z/cz)+.5)*cz-h*9.;
-    if(sc<-13.){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
+  stage: `{float s=uBeat-vWp.z;if(s<uLag+8.&&!(uEx>.5&&abs(vRoad.x)<3.75&&vWp.z+uSkew*vRoad.x<uEnd)){float au=abs(vRoad.x),cz=au<14.?4.:au<36.?8.:au<106.?16.:32.,zz=mod(vWp.z,1024.);vec2 g=vec2(vCol,zz/cz),id=floor(g+1e-3);float h=h21(id+vec2(40.,0.)),sc=uBeat-(floor(vWp.z/cz)+.5)*cz-h*9.;
+    if(sc<mix(-13.,58.,uEx)){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
       if(sc<-52.){vec2 p=vWp.xz/16.,pw=max(fwidth(p),1e-5),q=abs(fract(p-.5)-.5),px=q/pw;float dt=(step(q.x,.04)*step(px.y,1.)+step(q.y,.04)*step(px.x,1.)+step(max(px.x,px.y),1.1))*(1.-smoothstep(.12,.45,max(pw.x,pw.y)));float tw=.35+.65*step(.45,fract(h21(floor(mod(vWp.xz,1024.)/16.+.5))+uTime*.13));o=V+uChalk*min(dt,1.)*.42*tw;
         float lit=step(-160.,sc),on=max(lit,nw*.55),hot=smoothstep(-150.,-160.,sc)*lit,rise=smoothstep(-112.,-60.,sc);o=mix(o,mix(uLattice,uChalk,hot*.8+rise*.25),l*on*(.62+.38*uHit));o+=uLattice*on*(.035+.10*hot+.05*uHit*rise);if(sc<-160.)o=mix(o,V+uLattice*.55*l,on);}
-      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(sc>-24.){float n=texture2D(uN,vWp.xz/16.).r*.55+texture2D(uN,vWp.xz/2.5).g*.45;bl=mix(bl,vec3(n*n*2.1)*sh,.7);}o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
+      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(uEx>.5){if(sc>uLag-38.)bl=mix(bl,vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11)))*vec3(1.05,1.,.93),.85);}else if(sc>-24.){float n=texture2D(uN,vWp.xz/16.).r*.55+texture2D(uN,vWp.xz/2.5).g*.45;bl=mix(bl,vec3(n*n*2.1)*sh,.7);}o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
       gl_FragColor.rgb=o;}
     }}`,
 });
@@ -146,7 +152,7 @@ export const M = {
     norm: 'normal=normalize(normal+vec3(w1-.5,0.,w2-.5)*(.18+.3*uRain));', spec: '(1.-alg)',
     emis: '{vec3 vd=normalize(cameraPosition-vWp);float fr=.08+.92*pow(1.-clamp(vd.y+(w2-.5)*.22,0.,1.),4.);vec3 sk=mix(uHor,uMid,.4+.5*vd.y);totalEmissiveRadiance+=sk*sk*fr*.85*(1.-alg*.8);}' }),
   lamp: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, decl: 'uniform vec4 uSuck;', color: 'if(uSuck.w>0.&&length(vWp.xz-uSuck.xz)<200.*smoothstep(0.,.6,uSuck.w))discard;', stage: 'if(uBeat-vWp.z<26.)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
+  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, decl: 'uniform vec4 uSuck;', color: 'if(uSuck.w>0.&&length(vWp.xz-uSuck.xz)<200.*smoothstep(0.,.6,uSuck.w))discard;', stage: 'if(uBeat-uLag-vWp.z<26.-6.*uEx)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
   // a gravel track: two wheel marks, a rough middle, edges that fade into whatever lies beside it
   track: patch(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: (() => {
     const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h), n = (a, b, s) => vnoise(a, b, s); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = i / (w - 1) * 2 - 1, tj = j / h, wrap = f => { const k = tj; return f(j) * (1 - k) + f(j - h) * k; }, big = wrap(q => n(i / 19, q / 23, 1)), fine = wrap(q => n(i / 2.3, q / 2.3, 2)), rut = Math.exp(-(((Math.abs(u) - .47 + (big - .5) * .06) / .15) ** 2)), stone = fine > .74 ? .28 : 0, v = .92 + (big - .5) * .22 + (fine - .5) * .3 - rut * .24 + stone * (1 - rut), a = Math.min(1, Math.max(0, (1 - Math.abs(u) - .02 - big * .24) / .16)), k = (j * w + i) * 4; d.data[k] = Math.min(255, v * 255); d.data[k + 1] = Math.min(255, v * 243); d.data[k + 2] = Math.min(255, v * 226); d.data[k + 3] = a * 235; }
@@ -217,13 +223,15 @@ export function makeFront() {                                              // me
       gl_FragColor=vec4(c,a*e*uA*smoothstep(-2.,mix(9.,30.,far),hm));}` })); m.frustumCulled = false; m.renderOrder = 5; m.userData.ghost = true; m.visible = false; return m;
 }
 /* ---------- things that fall or blow: one mesh for drops and flakes, one for dust and mist ---------- */
+// uDry: where no rain gets in, as boxes of the size 1 (world.js fills them: rooms nearby, the big machine)
+export const ROOFS = { value: Array.from({ length: 6 }, () => new T.Matrix4()) }, ROOFN = { value: 0 };
 export function makeFall(max, soft) {
   const g = new T.InstancedBufferGeometry(), r = rng(soft ? 5 : 6), b = new Float32Array(max * 4); for (let i = 0; i < b.length; i++) b[i] = r(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aB', new T.InstancedBufferAttribute(b, 4)); g.instanceCount = 0;
-  const box = soft ? [64, 14, 64] : [32, 16, 32], u = { uN: U.uN, uOff: val(V()), uCam: val(V()), uStreak: val(V(0, -.4, 0)), uSize: val(.006), uCol: val(C('#fff')), uAl: val(.5), uIn: val(0), uFl: val(0), uTime: U.uTime };
+  const box = soft ? [64, 14, 64] : [32, 16, 32], u = { uN: U.uN, uOff: val(V()), uCam: val(V()), uStreak: val(V(0, -.4, 0)), uSize: val(.006), uCol: val(C('#fff')), uAl: val(.5), uIn: val(0), uFl: val(0), uTime: U.uTime, uDry: ROOFS, uDryN: ROOFN };
   const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide, uniforms: u,
-    vertexShader: `attribute vec4 aB;uniform vec3 uOff,uCam,uStreak;uniform float uSize,uIn,uFl,uTime;varying vec2 vU;varying float vA;void main(){vec3 bx=vec3(${box.map(v => v.toFixed(1)).join()});vec3 p=aB.xyz*bx+uOff;p.xz+=uFl*vec2(sin(uTime*1.3+aB.w*40.),cos(uTime*1.1+aB.w*70.))*.5;p=mod(p-uCam+bx*.5,bx)-bx*.5;
+    vertexShader: `attribute vec4 aB;uniform mat4 uDry[6];uniform int uDryN;uniform vec3 uOff,uCam,uStreak;uniform float uSize,uIn,uFl,uTime;varying vec2 vU;varying float vA;void main(){vec3 bx=vec3(${box.map(v => v.toFixed(1)).join()});vec3 p=aB.xyz*bx+uOff;p.xz+=uFl*vec2(sin(uTime*1.3+aB.w*40.),cos(uTime*1.1+aB.w*70.))*.5;p=mod(p-uCam+bx*.5,bx)-bx*.5;
       float d=length(p);vec3 vd=p/max(d,.001);vec3 ax=uStreak*(.7+.6*aB.w);vec3 up=${soft ? 'vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*uSize*(1.+aB.w)' : 'ax'};vec3 rt=normalize(cross(${soft ? 'up' : 'length(ax)<uSize*3.?vec3(0.,1.,0.):ax'},vd));${soft ? '' : 'if(length(ax)<uSize*3.)up=normalize(cross(vd,rt))*uSize*2.;'}
-      float k=uSize*(${soft ? '1.+aB.w' : '.6+.8*aB.w'});vec3 q=p+rt*position.x*k+up*(position.y-.5)*${soft ? '2.' : '1.'};if(uIn>.01&&length(p.xz)<uIn&&p.y<uIn*1.2)q=vec3(0.,-500.,0.);vU=vec2(position.x,position.y*2.-1.);vA=smoothstep(${soft ? '30.,16.' : '16.,9.'},d)*smoothstep(${soft ? '1.,5.' : '.25,1.2'},d);gl_Position=projectionMatrix*viewMatrix*vec4(uCam+q,1.);}`,
+      float k=uSize*(${soft ? '1.+aB.w' : '.6+.8*aB.w'});vec3 q=p+rt*position.x*k+up*(position.y-.5)*${soft ? '2.' : '1.'};if(uIn>.01&&length(p.xz)<uIn&&p.y<uIn*1.2)q=vec3(0.,-500.,0.);for(int i=0;i<6;i++){if(i>=uDryN)break;vec3 b=abs((uDry[i]*vec4(uCam+p,1.)).xyz);if(max(b.x,max(b.y,b.z))<1.){q=vec3(0.,-500.,0.);break;}}vU=vec2(position.x,position.y*2.-1.);vA=smoothstep(${soft ? '30.,16.' : '16.,9.'},d)*smoothstep(${soft ? '1.,5.' : '.25,1.2'},d);gl_Position=projectionMatrix*viewMatrix*vec4(uCam+q,1.);}`,
     fragmentShader: `uniform vec3 uCol;uniform float uAl;varying vec2 vU;varying float vA;void main(){float r=${soft ? 'length(vU)' : 'max(abs(vU.x),abs(vU.y)*.9)'};float a=${soft ? 'smoothstep(1.,.0,r)' : 'smoothstep(1.,.3,length(vU))'};gl_FragColor=vec4(uCol,a*uAl*vA);}` })); m.frustumCulled = false; m.renderOrder = 6; m.userData.ghost = true; m.visible = false; return m;
 }
 export function makeBolt(r, H = 260) {                                  // a crooked ribbon from the clouds to the ground

@@ -47,7 +47,8 @@ export function plot(seed, ctx = {}) {
   // the foot of a round house, for the sand that lies against it. The boxes of its floor are bare: 1
   b.foot = (x, z, R, n = 16) => { for (let i = 0; i < n; i++) b.slabs.push({ m: at(x, 0, z, { ry: i / n * TAU }).clone().multiply(new T.Matrix4().makeTranslation(0, 0, R - .3)), w: 2 * R * Math.tan(PI / n), d: .6, top: F, wall: 1, k: (X, Z) => Z > .25 ? 1 : 0 }); };
   b.slabs = []; b.holes = []; b.skin = null;                                                        // 'wood' or 'tin': walls of this place are thin boards and give way
-  b.box = (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => b.add(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), typeof c === 'function' ? c : h > .7 ? fade(c, h) : c, x, y, z, { big: Math.max(w, h, d) > 1.7 && w * h * d > .04 && b.mat !== 'in' && !o.m, ...o });
+  b.bands = [];      // long thin things on a wall (stripes, panels, tiles): they stop at a doorway, whoever nails them on (clearDoors)
+  b.box = (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => { b.add(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), typeof c === 'function' ? c : h > .7 ? fade(c, h) : c, x, y, z, { big: Math.max(w, h, d) > 1.7 && w * h * d > .04 && b.mat !== 'in' && !o.m, ...o }); if (d < .06 && w > 1 && o.fr === undefined && !o.rx && !o.rz && o.m !== 'glass') { const k = o.m || b.mat; b.bands.push({ w, h, d, c, m: at(x, y, z, o).clone(), k, g: b.kits[k].at(-1) }); } return b; };
   b.block = (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => { b.box(w, h, d, c, x, y, z, { ...o, fr: b.solids.length }); return b.solid(w, h, d, x, y, z, { c, ...o }); };
   b.pane = (w, h, x, y, z, o = {}) => { b.box(w, h, .02, o.c || '#bcd3cf', x, y, z, { ...o, m: 'glass', fr: b.solids.length }); return b.solid(w, h, .05, x, y, z, { c: o.c || '#bcd3cf', ...o, k: 'glass' }); };
   b.cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, o = {}) => b.add(new T.CylinderGeometry(r0, r1, h, o.seg || 12, 1, !!o.open).translate(0, h / 2, 0), c, x, y, z, { big: h > 2.2 && b.mat !== 'in', ...o });
@@ -97,7 +98,7 @@ export function plot(seed, ctx = {}) {
   b.room = o => {
     const { x = 0, y = 0, z = 0, w, d, h = 2.9, t = .2, c = C.cream, ci = '#cdbf9f', fl = '#7d6a54', top = '#6e655c', over = .25, holes = {}, roof = true, base = '#8a8278' } = o;
     b.group(x, y, z, 0, () => {
-      if (o.floor !== false) { if (b.up()) b.slabs.push({ m: at(0, 0, 0).clone(), w, d, top: F, wall: 1 }); b.block(w + .12, F + .7, d + .12, base, 0, -.7, 0, { big: false }); b.floor(w - .02, d - .02, fl, o.fl2); }
+      if (o.floor !== false) { if (b.up()) b.slabs.push({ m: at(0, 0, 0).clone(), w, d, top: F, wall: 1, dry: h }); b.block(w + .12, F + .7, d + .12, base, 0, -.7, 0, { big: false }); b.floor(w - .02, d - .02, fl, o.fl2); }
       const up = h + .09; b.wall(w, up, { y: F, z: d / 2 - t / 2, c, ci, t, holes: holes.f }); b.wall(w, up, { y: F, z: -d / 2 + t / 2, ry: PI, c, ci, t, holes: holes.b });      // a little into the roof: no line of sun between them
       b.wall(d - 2 * t, up, { y: F, x: w / 2 - t / 2, ry: PI / 2, c, ci, t, holes: holes.r }); b.wall(d - 2 * t, up, { y: F, x: -w / 2 + t / 2, ry: -PI / 2, c, ci, t, holes: holes.l });
       if (roof) { b.block(w + over * 2, .2, d + over * 2, top, 0, F + h, 0, { big: true }); b.box(w - .1, .03, d - .1, o.cl || '#b9ad97', 0, F + h - .03, 0, { m: 'in' }); }
@@ -205,9 +206,17 @@ export const BUILDINGS = {}, EVENTS = {};
 export const place = (id, o, build) => { BUILDINGS[id] = { id, r: 15, off: 17, w: 1, ...o, build: o.skin ? b => { b.skin = o.skin; build(b); } : build }; };
 const drape = (b, w, z0, z1, c, x) => { const n = Math.max(1, Math.round(w)), m = Math.max(1, Math.round((z1 - z0) / .8)), g = new T.PlaneGeometry(w, z1 - z0, n, m).rotateX(-PI / 2).translate(x, 0, (z0 + z1) / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-.6, b.ctx.ground(p.getX(i), p.getZ(i))) + .045); g.computeVertexNormals();
   const q = dye(g, c); alpha(q, (X, Z) => clamp((Math.min(w / 2 - Math.abs(X - x), Z - z0) - .9 + .9 * Math.sin(Z * .9 + b.seed) * Math.sin(Z * .37 + X * .5 + 1)) / 1.7)); return b.raw(q, 0, 0, 0, { m: 'pave' }); };
+// A stripe or a panel along a wall is made in one piece. Where a doorway is, that piece is cut: called when a place is complete, so it does not matter what was built first.
+function clearDoors(b) {
+  const inv = new T.Matrix4(), rel = new T.Matrix4(), p = new T.Vector3(), n = new T.Vector3(); let cut = 0;
+  for (const s of b.bands) { const old = s.g; inv.copy(s.m).invert(); const gaps = []; for (const q of b.holes) { if (q.glass || !(q.door >= 0 || q.y < .1)) continue; rel.multiplyMatrices(inv, q.m); n.set(0, 0, 1).transformDirection(rel); if (Math.abs(n.z) < .95) continue; p.set(q.x, q.y, 0).applyMatrix4(rel); if (Math.abs(p.z) > q.t / 2 + .22 || Math.abs(p.x) > (s.w + q.w) / 2 || p.y >= s.h - .01 || p.y + q.h <= .01) continue; gaps.push([p.x - q.w / 2 - .01, p.x + q.w / 2 + .01, p.y + q.h]); }
+    if (!gaps.length) continue; const l = b.kits[s.k], no = l ? l.indexOf(old) : -1; if (no < 0) continue; gaps.sort((a, c) => a[0] - c[0]); const out = [], piece = (x0, x1, y0) => { if (x1 - x0 < .015 || s.h - y0 < .01) return; const g = dye(new T.BoxGeometry(x1 - x0, s.h - y0, s.d).translate((x0 + x1) / 2, (s.h + y0) / 2, 0), typeof s.c === 'function' ? s.c : s.h > .7 ? fade(s.c, s.h) : s.c); g.applyMatrix4(s.m); if (FLAT[s.k]) alpha(g); out.push(g); }; let at = -s.w / 2; for (const [x0, x1, top] of gaps) { piece(at, Math.max(at, x0), 0); piece(Math.max(at, x0), Math.min(s.w / 2, x1), Math.max(0, top)); at = Math.max(at, x1); } piece(at, s.w / 2, 0);
+    const g = out.length ? mergeGeometries(out) : null; if (g) { if (old.fr !== undefined) g.fr = old.fr; l[no] = g; } else l.splice(no, 1); const i = b.big.indexOf(old); if (i >= 0) g ? b.big[i] = g : b.big.splice(i, 1); cut++; }
+  b.bands = []; return cut;
+}
 // Nothing stands on the desert like a box on a table: sand has blown against every wall and over every slab. Called once a place is drawn (mods/places.js).
 export function settleIn(b) {
-  if (b.settled) return; b.settled = true; const v = new T.Vector3(), q = new T.Quaternion();
+  if (b.settled) return; b.settled = true; clearDoors(b); const v = new T.Vector3(), q = new T.Quaternion();
   const flat = b.solids.filter(s => s.k !== 'glass' && !s.bare && s.p[1] + s.h / 2 > .03 && s.p[1] + s.h / 2 < .32 && s.p[1] - s.h / 2 < .1 && s.w > 1 && s.d > .8 && Math.abs(s.q[0]) + Math.abs(s.q[2]) < .01 && !b.slabs.some(r => { v.set(...s.p).applyMatrix4(r.m.clone().invert()); return Math.abs(v.x) < r.w / 2 + .1 && Math.abs(v.z) < r.d / 2 + .1; })).slice(0, 14).map(s => ({ m: new T.Matrix4().compose(new T.Vector3(s.p[0], 0, s.p[2]), q.set(...s.q), new T.Vector3(1, 1, 1)), w: s.w, d: s.d, top: s.p[1] + s.h / 2 }));
   const l = drifts([...b.slabs, ...flat], { gates: b.gates, ground: b.ctx.ground, sand: b.ctx.sand, seed: b.seed }); if (l.length) (b.kits.sand ||= []).push(...l);
 }

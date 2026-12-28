@@ -29,7 +29,7 @@ function advice(p, h, car, L) {
 }
 function think(p) {
   const L = p.look, h = p.held && get(p.held), seat = p.seat && get(p.seat.to), job = G.bench?.(), inCar = seat?.def.parts ? seat : null, driver = inCar && p.seat.i === 0;
-  G.hud.top = !job && L?.e && !(inCar && (L.e === inCar || L.e.mount?.to === inCar.id)) && L.e !== h ? about(L.e, L.zone) : null;
+  G.hud.top = !job && L?.e && !(inCar && (L.e === inCar || L.e.mount?.to === inCar.id)) && !(G.chase && L.e === seat) && L.e !== h ? about(L.e, L.zone) : null;
   put(bench, job ? `<strong>${esc(repairName(job.f))}</strong><em>${esc(step(job))}</em><small>${key('KeyE')} Stop. What you did stays done.</small>` : ''); target = null; if (job) G.hud.hint([]);
   if (job || p.dead) { put(coach, ''); put(held, ''); return; }
   const n = h && about(h), can = h && is(h, 'can') && h.state.tank; if (h && h !== was) { was = h; since = G.time; if (n) shownKeys++; } if (!h) was = null; const keys1 = shownKeys < 3; put(held, n && (can || G.time - since < (keys1 ? 6 : 2.5)) ? `<strong>${esc(n.name)}</strong>${n.line ? `<em>${esc(n.line)}</em>` : ''}${keys1 ? `<div class="do"><span>${key('KeyG')} ${h.def.melee ? 'Drop, hold to throw' : 'Drop'}</span><span><kbd>Right click</kbd> ${h.def.gun ? 'Aim' : h.def.melee ? 'Kick' : 'Throw'}</span></div>` : ''}` : '');      // the name for a moment, the two keys only for the first things you pick up
@@ -41,7 +41,7 @@ function think(p) {
 system({ name: 'tell', order: 4, frame(dt) {
   const p = G.me, on1 = G.hud?.words !== false && !!p && !G.view; box.style.display = on1 ? '' : 'none'; if (!on1) { if (G.hud) G.hud.top = null; return; } if (toastT > 0 && document.body.classList.contains('playing') && (toastT -= dt) <= .5) { toast.style.opacity = 0; if (toastT <= 0) toast.hidden = true; }
   if (document.body.classList.contains('playing') && !began && !p.dead) { began = true; if (!(G.host && G.keep?.found) && !(G.origin.z > 200)) G.tell('Get this car running, then follow the road.<br>Far ahead a huge machine is building it. Catch it.<br>This car carries the bomb for it.', 11); }
-  const c = p.seat?.i === 0 && get(p.seat.to), running = !!c?.def?.parts && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(`${duo('KeyB', 'Headlights')} ${duo('KeyL', 'Light inside')}`, 8); } if (running && !dirty && (c.state.screen?.d || 0) > .4 && !c.state.wipe) { dirty = true; G.tell(duo('KeyP', 'Wipers'), 8); }
+  const c = p.seat?.i === 0 && get(p.seat.to), running = !!(c?.def?.parts || c?.def?.ride) && c.state.on; if (running && !wasOn && !drove) { drove = true; G.tell(`${duo('KeyW', 'Gas')} ${duo('KeyS', 'Brake, then reverse')} ${duo('Space', c.def.ride ? 'Rear brake' : 'Handbrake')} ${duo('KeyV', 'Outside view')} ${duo('KeyF', c.def.ride ? 'Get off' : 'Get out')}`, 9); } wasOn = running; if (running && !dark && !c.state.lights && (G.weather?.night ?? 0) > .55) { dark = true; G.tell(duo('KeyB', 'Headlights') + (c.def.ride ? '' : ' ' + duo('KeyL', 'Light inside')), 8); } if (running && !dirty && (c.state.screen?.d || 0) > .4 && !c.state.wipe) { dirty = true; G.tell(duo('KeyP', 'Wipers'), 8); }
   if (G.time - next > .15 || G.time < next) { next = G.time; think(p); }
 } });
 system({ name: 'tell.mark', order: 95, frame() {

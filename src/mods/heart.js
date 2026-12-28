@@ -7,10 +7,11 @@ import { G, STEP, LAYER, layers, place, define, spawn, remove, touch, get, on, i
 import { clamp, damp, lerp, smooth, PI } from '../lib.js';
 import { drop } from '../player.js';
 import { CARS } from '../cardata.js';
+import { part } from '../ending.js';
 import { reactor, engine } from '../art/cores.js';
 import { heart, core, wound, veins, panel, gate, hatch, TIP } from '../art/heart.js';
 
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), u = V(), q = new T.Quaternion(), r4 = new T.Quaternion(), UP = V(0, 1, 0), rnd = Math.random, big = () => G.colossus?.e, snd = (n, p, vol = 1, pitch = 1) => G.sfx.play(n, p, vol, pitch), say = (t, s) => G.tell?.(t, s);
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), u = V(), q = new T.Quaternion(), r4 = new T.Quaternion(), UP = V(0, 1, 0), rnd = Math.random, big = () => G.ending ? null : G.colossus?.e, snd = (n, p, vol = 1, pitch = 1) => G.sfx.play(n, p, vol, pitch), say = (t, s) => G.tell?.(t, s);
 const RUN = 120, PULL = 7, STAB = 4.4, HIT = 1.75, STAND = 1.66, BIG = 3.2;      // seconds from the stab to the blast, until the bomb is out of the car, how long the stab takes until the clock runs, when in it the harpoons go in; twice the height at which it stands on the floor; the size of the heart
 const at = (a, o) => o.set(a[0], a[1], a[2]).applyQuaternion(big().mesh.quaternion).add(big().mesh.position), cores = () => [...G.ents.values()].filter(e => e.kind === 'nukecore');
 
@@ -21,6 +22,7 @@ const KIND = [{ name: 'heart of the machine' }, { name: 'reactor of the machine'
 const docked = c => !!c?.state.dock && !!big(), holds = new Set();
 const dock = e => { const m = big(); v.copy(e.p).sub(m.p).applyQuaternion(q.copy(m.q).invert()); r4.copy(q).multiply(e.q).normalize(); e.state.dock = [v.x, v.y, v.z, r4.x, r4.y, r4.z, r4.w].map(n => +n.toFixed(4)); holds.add(e); touch(e); }, free = e => { delete e.state.dock; e.dockT = 0; e.freed = G.time; holds.delete(e); touch(e); };
 function watch() {                                                     // the host: who may hold on, who lets go
+  if (G.ending) return;
   for (const e of cores()) solid(e, !e.holder);
   const m = big(); for (const e of G.ents.values()) {
     const car = is(e, 'car') && e.def.parts; if (!car && e.kind !== 'nukecore' || !e.body || e.mount) continue; const has = e.state.dock; if (!m) { if (has && G.time - (e.lost ||= G.time) > 8) { e.lost = 0; free(e); } continue; } e.lost = 0;
@@ -54,7 +56,7 @@ const key = (list, code, o) => { for (let i = list.length; i--;) if (list[i].key
 });
 const PANEL = () => PANEL.at ||= [-G.colossus.BAY.x + .10, G.colossus.BAY.y0 + 1.95, -46.5 * 1.25];      // on the wall in the middle of the bay, across from the ladder
 const room = p => { const m = big(), R = G.colossus?.ROOM; if (!m) return 0; G.colossus.local(p, u); return u.x > R.x0 && u.x < R.x1 && u.y > R.y0 - .5 && u.y < R.y1 && u.z > R.z0 && u.z < R.z1 ? 1 : 0; };
-G.heart = { RUN, STAB, docked, ready, extract, put, drop: bail, room, get left() { return armed() ? Math.max(0, big().state.slot + STAB + RUN - G.time) : null; } };
+part(0, { heart: { RUN, STAB, docked, ready, extract, put, drop: bail, room, get left() { return armed() ? Math.max(0, big().state.slot + STAB + RUN - G.time) : null; } } });
 
 /* ---------- what everybody sees and hears ---------- */
 const clock = Object.assign(document.createElement('div'), { id: 'fusebox', hidden: true }); document.body.append(clock); document.head.append(Object.assign(document.createElement('style'), { textContent: '#fusebox{position:fixed;left:50%;top:172px;transform:translateX(-50%);z-index:3;pointer-events:none;font:900 46px/1 "Arial Narrow",Impact,sans-serif;letter-spacing:.04em;color:#ff5a34;text-shadow:0 0 18px #ff3a1488,0 2px 0 #000a;font-variant-numeric:tabular-nums;text-align:center}#fusebox b{display:block;font-size:15px;letter-spacing:.18em;color:#f6e6c8;margin-bottom:4px}#fusebox.late{animation:fuse .5s steps(2) infinite}@keyframes fuse{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#fusebox.late{animation:none}}' }));
@@ -122,6 +124,6 @@ function fit(e) {
   const [zone, x, y, W, H, z] = LID[e.state.body], C = CARS[e.state.body]; const hosts = []; e.mesh.traverse(o => { if (o.isMesh && o.userData.paintable && (o.userData.zone || o.name) === zone) hosts.push(o); }); if (!hosts.length) return; e.mesh.updateWorldMatrix(true, true); const M = e.mesh.matrixWorld;
   if (z !== undefined) { from.set(x, C.H, z); dir.set(0, -1, 0); up.set(1, 0, 0); } else { from.set(x, y, -C.L / 2); dir.set(0, 0, 1); up.set(0, 1, 0); } from.applyMatrix4(M); dir.transformDirection(M); up.transformDirection(M); let b = null, host = null, far = 1e9; for (const o of hosts) { const q = hatch(o, from, dir, up, W, H); if (!q) continue; const d = o.localToWorld(q.userData.mid.clone()).sub(from).dot(dir); if (d < far) { b?.userData.off(); b = q; host = o; far = d; } else q.userData.off(); } if (!b) return; host.add(b); e.box = b; e.lidHost = host; b.userData.set(e.boxK); const rel = M.clone().invert().multiply(host.matrixWorld); e.lidAt = { p: b.userData.mid.clone().applyMatrix4(rel), n: b.userData.n.clone().transformDirection(rel) };
 }
-function lids(dt) { const c = G.camera.position; for (const e of boxed) { const d = e.mesh.position.distanceTo(c); if (d > 70) { if (e.box) e.box.visible = false; continue; } if (e.box && !within(e.lidHost, e.mesh)) unlid(e); if (!e.box) { if (G.time > e.lidT) { e.lidT = G.time + 1; fit(e); } if (!e.box) continue; } e.box.visible = true; e.box.userData.follow(); const n = e.state.nuke > 0, want = n ? smooth(.03, .16, (G.time - e.state.nuke) / PULL) : e.state.bombed ? 1 : 0; if (e.boxK === want) continue; e.boxK = clamp(e.boxK + Math.sign(want - e.boxK) * Math.min(Math.abs(want - e.boxK), dt * 1.6)); e.box.userData.set(e.boxK); } }
+function lids(dt) { if (G.ending) { for (const e of boxed) if (e.box) unlid(e); return; } const c = G.camera.position; for (const e of boxed) { const d = e.mesh.position.distanceTo(c); if (d > 70) { if (e.box) e.box.visible = false; continue; } if (e.box && !within(e.lidHost, e.mesh)) unlid(e); if (!e.box) { if (G.time > e.lidT) { e.lidT = G.time + 1; fit(e); } if (!e.box) continue; } e.box.visible = true; e.box.userData.follow(); const n = e.state.nuke > 0, want = n ? smooth(.03, .16, (G.time - e.state.nuke) / PULL) : e.state.bombed ? 1 : 0; if (e.boxK === want) continue; e.boxK = clamp(e.boxK + Math.sign(want - e.boxK) * Math.min(Math.abs(want - e.boxK), dt * 1.6)); e.box.userData.set(e.boxK); } }
 let told = false; system({ name: 'heart', order: 60, fixed() { if (!G.host) return; watch(); for (const c of holds) if (c.state.nuke > 0 && G.time - c.state.nuke > PULL) deliver(c); }, after() { if (G.host) pin(); }, frame(dt) { if (!G.me) return; show(dt); if (sag > .001) { sag = damp(sag, 0, 7, dt); if (!G.view) { G.camera.position.y -= .035 * sag; G.camera.rotateX(-.011 * sag); G.camera.rotateZ(.004 * sag * Math.sin(G.time * 3)); } } const c = G.me.seat && get(G.me.seat.to); if (!told && c && ready(c)) { told = true; say('Parked. The machine holds on to the car.<br>The button in the roof is green now.', 9); } else if (told && !c && !big()) told = false; } });
 on('remove', e => { holds.delete(e); });

@@ -16,7 +16,7 @@ let used = [], job = null, last = 0, clock = 0, slot = 'a', serial = 0, pending 
 
 /* ---------- choosing ---------- */
 const root = e => { for (let i = 0; e?.mount && i < 9; i++) e = get(e.mount.to); return e; };
-on('sit', (p, e) => { if (!G.host || !e.def.parts && !e.def.tags.includes('car')) return; used = used.filter(i => i !== e.id && get(i)); used.push(e.id); if (used.length > USED) used.shift(); }); on('remove', e => { used = used.filter(i => i !== e.id); });
+on('sit', (p, e) => { if (!G.host || !e.def.parts && !e.def.ride && !e.def.tags.includes('car')) return; used = used.filter(i => i !== e.id && get(i)); used.push(e.id); if (used.length > USED) used.shift(); }); on('remove', e => { used = used.filter(i => i !== e.id); });
 function choose() {                                                   // [thing, how easily it is given up: 0 never .. 2 first]
   const ps = [...G.players.values()], cars = used.map(get).filter(Boolean), list = [];
   for (const e of G.ents.values()) {

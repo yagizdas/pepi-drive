@@ -62,6 +62,8 @@
 - **Never `sleep()` or `setEnabled(false)` a body that hangs on a joint**: Rapier dies with "unreachable" (interaction_groups.rs) and the whole game with it. world.js nails such bodies down instead (`nail`).
 - Things that settle in the first seconds make no noise and break nothing (`e.born`), else sleepers wake.
 - The ground: `apron`, `settleIn`, `drifts` in buildings.js, `src/mods/depotsand.js` for depots. No slab may end in a clean edge on the sand.
+- **Doorways**: stripes, panels and tiles on a wall are one long thin box each. `settleIn` cuts them at every doorway (`clearDoors`), whoever nails them on. `test/places/doorways.js` shoots rays through every door of every kind; only boarded-up houses and the upside-down one may be blocked. `window.HALF` = 1 or 2 does half.
+- **Dry inside**: rain and snow leave out up to six boxes (`ROOFS` in art/nature.js), filled by `roofs()` in mods/world.js from `b.room` within 60 m, plus one for the big machine.
 - Checks: `sh test/places/use.sh out [water power locks events fire]` uses everything; `sh test/places/stress.sh out` goes through every house in every situation; `sh test/places/look.sh out "[['motel','nest',.42,['front','corner','in']]]"` takes pictures; `test/places/open.js` opens every drawer.
 - Saves: `G.save.plans` in places.js (`PLANS`) forgets what old trips remember about houses that were redrawn. Raise it when houses change their furniture.
 - **The bank**: its vault opens with a key (sometimes on the clerk's desk) or with a tow rope between the door and a car, and a few seconds of gas (`ropable` in places.js, `r.work` in lash.js). Check: `test/places/vault.js`.

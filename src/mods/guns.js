@@ -42,7 +42,7 @@ function land(p, g, t, o, dmg, J, hard) {
   if (is(t, 'mob')) { const look = p.look; p.look = { e: t, p: at }; emit('hit', t, dmg, dir, p, null, J); p.look = look; return; }
   const b = t.body; if (b && !t.def.fixed && !t.mount) b.applyImpulseAtPoint({ x: dir.x * J * .7, y: dir.y * J * .7 + J * .12, z: dir.z * J * .7 }, at, true);
   if (t.def.parts) { const c = t.rt?.cols?.get(o.col.handle), P = c?.slot?.startsWith('wheel') && t.rt.slots[c.slot]; G.sfx.play('metal_dent', at, .6, 1.4); glass(t, p.eye, dir, hard, at.distanceTo(p.eye) + 1.5); if (P && !P.state.flat && 'faults' in t.state && P.def.tags.includes('part')) { P.state.flat = 1; touch(P); (t.state.faults ||= {})['puncture:' + c.slot] = 1; touch(t); G.sfx.play('valve', at, .8); } return; }
-  if (!t.def.fixed) emit('hit', t, dmg, dir, p, null);
+  if (!t.def.fixed || t.def.shot) { const look = p.look; p.look = { e: t, p: at }; emit('hit', t, dmg, dir, p, null); p.look = look; }
 }
 /* the click, for the one who clicked: no waiting for the host */
 function boom(e, p, dir, seed) {

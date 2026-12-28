@@ -5,7 +5,7 @@ import { G, STEP, LAYER, system, define, on, emit, spawn, remove, get, touch, pl
 import { stand } from '../player.js';
 import { clamp, lerp, smooth, damp, hash, rng, kit, vnoise, PI, TAU } from '../lib.js';
 import * as A from '../art/goal.js';
-import { U, M } from '../art/nature.js';
+import { U, M, LAG } from '../art/nature.js';
 
 /* ---------- the numbers of the chase: km/h and metres ----------
    far: its pace in game time, always, also while everybody sleeps. near: what is left of it once somebody can watch, because the heavy work starts then. walk: for whoever honks. */
@@ -161,7 +161,7 @@ function runPaver() {                                                  // host a
     if ((e.scan = (e.scan || 0) - 1) < 0) { e.scan = 6; for (const c of cars()) { if (c.state.horn && !c.tooted && c.p.distanceToSquared(e.p) < 32000) horn(c); c.tooted = !!c.state.horn; } }
   }
   pose(e); e.body.setNextKinematicTranslation(e.p); e.body.setNextKinematicRotation(e.q); if (G.host && (e.sent = (e.sent || 0) + 1) % 40 === 0) touch(e);
-  const was = clock; clock += STEP * clamp(Math.sqrt(E.v / 2.8), .6, 1.7); for (let i = 0; i < 2; i++) { const f = ((clock / BEAT + i * .5) % 1 + 1) % 1, g = ((was / BEAT + i * .5) % 1 + 1) % 1; lift[i] = f < .66 ? smooth(0, .62, f) : f < .7 ? 1 - ((f - .66) / .04) ** 2 : 0; if (f >= .7 && g < .7) thump(e, i); }
+  const was = clock; if (!((G.bay?.left ?? 9) < 2.6)) clock += STEP * clamp(Math.sqrt(E.v / 2.8), .6, 1.7); for (let i = 0; i < 2; i++) { const f = ((clock / BEAT + i * .5) % 1 + 1) % 1, g = ((was / BEAT + i * .5) % 1 + 1) % 1; lift[i] = f < .66 ? smooth(0, .62, f) : f < .7 ? 1 - ((f - .66) / .04) ** 2 : 0; if (f >= .7 && g < .7) thump(e, i); }
 }
 const next = (e, mode) => { e.state.mode = mode; e.state.k = 0; if (G.host) touch(e); };
 function thump(e, i) {                                                 // the whole weight comes down: everything around it feels that, and the light jumps to new places
@@ -201,13 +201,13 @@ function dress(o, st) {                                                // 0 noth
   const m = st === 1 ? M.draft : st === 2 ? M.plaster : null; o.traverse(c => { if (!c.isMesh || c.userData.lamp !== undefined) return; if (c.userData.mat0 === undefined) { if (!m) return; c.userData.mat0 = c.material; c.userData.cast0 = c.castShadow; } if (m) { c.material = m; c.castShadow = st === 2 && c.userData.cast0; } else { c.material = c.userData.mat0; c.castShadow = c.userData.cast0; delete c.userData.mat0; } });
   if (st === 3) veils.delete(o); else veils.set(o, st);
 }
-const free = e => e.mount || e.holder || e.def.beyond || e.keep || e.thrown || e.kind === 'paver' || e.kind === 'roadbook' || e.kind === 'weather' || e.kind === 'amberLamp' || is(e, 'car') || is(e, 'body') || is(e, 'player') || is(e, 'paver');
-const stageAt = (s, x, z) => { if (s > 26) return 3; if (s > 13) return 2; if (s > 4) return 1; for (const p of G.players.values()) if (Math.abs(p.pos.x - x) < 26 && Math.abs(p.pos.z - z) < 26) return 1; return 0; };
-// Nothing stands where the machine still is: what it made comes out from under it at the back.
+const free = e => e.mount || e.holder || e.def.beyond || e.keep || e.thrown || e.kind === 'satchel' || e.kind === 'paver' || e.kind === 'roadbook' || e.kind === 'weather' || e.kind === 'amberLamp' || is(e, 'car') || is(e, 'body') || is(e, 'player') || is(e, 'paver');
+const real = new WeakSet(), lag = () => G.ending ? LAG : 0, stageAt = (s, x, z) => { const b = G.ending; s -= lag(); if (s > (b ? 14 : 26)) return 3; if (s > (b ? 5 : 13)) return 2; if (s > (b ? -6 : 4)) return 1; for (const p of G.players.values()) if (Math.abs(p.pos.x - x) < 26 && Math.abs(p.pos.z - z) < 26) return 1; return 0; };
+// Nothing stands where the machine still is: what it made comes out from under it at the back, in ending B half done, LAG metres behind the front (nature.js). What somebody has had in the hand or on a car stays itself, also in there (real).
 const late = (s, x, z, r = 0) => G.colossus?.over?.(x, z, r) ? 0 : s;
 function veil() {
   const f = E.front - G.origin.z, on = f - G.camera.position.z < 1500; if (!on) { if (veiled) { for (const o of [...veils.keys()]) dress(o, 3); veiled = false; } return; } veiled = true;
-  for (const e of G.ents.values()) { const o = e.mesh; if (free(e)) { if (veils.has(o)) dress(o, 3); continue; } const s = f - e.p.z - (e.id * 7 % 10), st = is(e, 'mob') && s < 26 ? 0 : late(stageAt(s, e.p.x, e.p.z), e.p.x, e.p.z); if (st < 3 || veils.has(o)) { if (veils.get(o) !== st && st > 0 && (veils.get(o) ?? 3) < st && (e.def.fixed || e.def.scenery)) e.popT = G.time; dress(o, st); } if (e.popT !== undefined) { const t = (G.time - e.popT) / .5; if (t >= 1 || t < 0) { delete e.popT; o.scale.setScalar(1); } else { const p = t - 1; o.scale.setScalar(Math.max(.05, 1 + 2.7 * p * p * p + 1.7 * p * p)); } } }
+  for (const e of G.ents.values()) { const o = e.mesh; if (real.has(e)) continue; if (free(e)) { if (veils.has(o)) dress(o, 3); if (e.mount || e.holder || e.thrown) real.add(e); continue; } const s = f - e.p.z - (e.id * 7 % 10), st = is(e, 'mob') ? s < 26 ? 0 : late(3, e.p.x, e.p.z) : late(stageAt(s, e.p.x, e.p.z), e.p.x, e.p.z); if (st === 3 && !is(e, 'mob') && s > lag() + 60) real.add(e); if (st < 3 || veils.has(o)) { if (veils.get(o) !== st && st > 0 && (veils.get(o) ?? 3) < st && (e.def.fixed || e.def.scenery)) e.popT = G.time; dress(o, st); } if (e.popT !== undefined) { const t = (G.time - e.popT) / .5; if (t >= 1 || t < 0) { delete e.popT; o.scale.setScalar(1); } else { const p = t - 1; o.scale.setScalar(Math.max(.05, 1 + 2.7 * p * p * p + 1.7 * p * p)); } } }
   for (const o of G.scene.children) if (o.userData.absZ !== undefined) { const st = late(stageAt(E.front - o.userData.absZ, o.position.x, o.position.z), o.position.x, o.position.z); if (st < 3 || veils.has(o)) dress(o, st); }
   if (G.places?.live) for (const p of G.places.live.values()) if (p.root) { const st = late(stageAt(E.front - p.z + 4, p.root.position.x, p.root.position.z), p.root.position.x, p.root.position.z, (p.def?.r || 6) * .7); if (st < 3 || veils.has(p.root)) dress(p.root, st); }
   if (veils.size > 400) for (const o of veils.keys()) if (!o.parent) veils.delete(o);
@@ -218,7 +218,7 @@ if (G.host) on('spawn', e => { if (G.host && is(e, 'mob') && !e.def.beyond && G.
 const sideOf = new Map(); let noticed = false;
 function showEdge() {
   const c = G.camera.position, o = G.origin.z, gap = E.front - o - c.z, b = B(); U.uOn.value = gap < 1500 ? 1 : 0; U.uSkyOn.value = smooth(9000, 5500, gap); U.uBeat.value = Math.min(1e7, E.front - o); U.uHit.value = hitK();
-  U.uEnd.value = (paver ? paver.mesh.position.z : E.z - o) + A.PAVER.chute; U.uDab.value = b.color ? b.dabZ - o : 1e9; if (b.color) U.uLine2.value.set(b.color); G.line.color = b.prev || A.INK.white;
+  U.uLag.value = lag(); if (!G.ending) U.uSkew.value = 0; U.uEnd.value = G.ending ? G.colossus?.layZ?.() ?? E.z - o - 74 : (paver ? paver.mesh.position.z : E.z - o) + A.PAVER.chute; U.uDab.value = b.color ? b.dabZ - o : 1e9; if (b.color) U.uLine2.value.set(b.color); G.line.color = b.prev || A.INK.white;
   let i = 0; for (const p of G.players.values()) if (i < 6) U.uWho.value[i++].copy(p.pos); for (; i < 6; i++) U.uWho.value[i].set(0, 0, -1e5);
   for (const p of G.players.values()) { const s = G.edge.past(p.pos.z + o), was = sideOf.get(p.id); if (was === undefined) { sideOf.set(p.id, s > 0); continue; } if (was ? s < -4 : s > 4) { sideOf.set(p.id, !was); emit('edgeCross', p, !was); } } if (!noticed && G.me && Math.abs(G.edge.past(G.me.pos.z + o)) < PACE.notice) { noticed = true; emit('edgeNear'); }
 }
