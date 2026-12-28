@@ -6,7 +6,7 @@ import './quick.js';
 import { clamp } from './lib.js';
 
 export const STEP = 1 / 60, REBASE = 1024;
-export const LAYER = { GROUND: 1, CAR: 2, ITEM: 4, PLAYER: 8, MOB: 16, SENSOR: 32, PART: 64 };
+export const LAYER = { GROUND: 1, CAR: 2, ITEM: 4, PLAYER: 8, MOB: 16, SENSOR: 32, PART: 64, WALK: 128 };      // WALK: people walk against it, although it feels nothing of them. A car is like that: whoever leans on it does not push it
 export const layers = (is, hits) => ((is << 16) | hits) >>> 0;
 const HITS = { [LAYER.GROUND]: 0xffff, [LAYER.CAR]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PLAYER | LAYER.MOB, [LAYER.ITEM]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB, [LAYER.PLAYER]: LAYER.GROUND | LAYER.CAR, [LAYER.MOB]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB };
 

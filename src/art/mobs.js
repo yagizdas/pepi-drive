@@ -95,17 +95,15 @@ export function scrapMesh(slot, tier) { const g = new T.Group(); for (const s of
 const M = Array.from({ length: BONES }, () => new T.Matrix4()), _m = new T.Matrix4(), _r = new T.Matrix4(), _e = new T.Euler(), _q = new T.Quaternion(), _s = new T.Vector3(), white = new T.Color(1, 1, 1);
 export class Herd {
   constructor(scene) {
-    this.data = new Float32Array(BONES * 3 * ROWS * 4); this.tex = new T.DataTexture(this.data, BONES * 3, ROWS, T.RGBAFormat, T.FloatType); uBones.value = this.tex; this.kinds = {}; this.scrap = {}; this.fit = {}; const mat = herdMaterial(), depth = shadowMaterial(T.MeshDepthMaterial, 'sagdepth'), dist = shadowMaterial(T.MeshDistanceMaterial, 'sagdist');
+    this.data = new Float32Array(BONES * 3 * ROWS * 4); this.tex = new T.DataTexture(this.data, BONES * 3, ROWS, T.RGBAFormat, T.FloatType); uBones.value = this.tex; this.kinds = {}; const mat = herdMaterial(), depth = shadowMaterial(T.MeshDepthMaterial, 'sagdepth'), dist = shadowMaterial(T.MeshDistanceMaterial, 'sagdist');
     for (const k of KINDS) {
       const src = weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
       const mesh = new T.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, n: 0, tris: (src.index || src.attributes.position).count / 3 };
-      const R = RIG[k], f = this.fit[k] = {}; for (const slot of ['head', 'chest']) { const [at, dim, tilt] = R[slot]; f[slot] = new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...tilt)), new T.Vector3(...dim)); } const [at, dim] = R.foot; f.footL = new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion(), new T.Vector3(...dim)); f.footR = new T.Matrix4().compose(new T.Vector3(-at[0], at[1], at[2]), new T.Quaternion(), new T.Vector3(...dim));
     }
-    for (const slot of ['head', 'chest', 'foot']) for (let t = 1; t < 5; t++) { const im = new T.InstancedMesh(piece(slot, t), scrapMat, ROWS * (slot === 'foot' ? 2 : 1)); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false; im.raycast = () => {}; scene.add(im); this.scrap[slot + t] = im; }
   }
-  begin(night) { uNight.value = night; for (const k in this.kinds) this.kinds[k].n = 0; for (const k in this.scrap) this.scrap[k].count = 0; }
-  // root: where the feet are and how it is turned; pose: BONES x 7 numbers (rotation, offset, scale); worn: { head, chest, foot } tiers
-  add(kind, row, root, pose, worn, tint = white) {
+  begin(night) { uNight.value = night; for (const k in this.kinds) this.kinds[k].n = 0; }
+  // root: where the feet are and how it is turned; pose: BONES x 7 numbers (rotation, offset, scale)
+  add(kind, row, root, pose, tint = white) {
     const K = this.kinds[kind], R = RIG[kind], d = this.data; let o = row * BONES * 12;
     for (let b = 0; b < BONES; b++) {
       const i = b * 7, p = R.pivot[b], s = pose[i + 6], par = b === EXTRA ? R.extra ?? CHEST : PARENT[b]; _r.makeRotationFromEuler(_e.set(pose[i], pose[i + 1], pose[i + 2])); const e = _r.elements; for (let j = 0; j < 11; j++) e[j] *= s;
@@ -113,12 +111,9 @@ export class Herd {
       const m = M[b].multiplyMatrices(par < 0 ? root : M[par], _r).elements; d[o++] = m[0]; d[o++] = m[4]; d[o++] = m[8]; d[o++] = m[12]; d[o++] = m[1]; d[o++] = m[5]; d[o++] = m[9]; d[o++] = m[13]; d[o++] = m[2]; d[o++] = m[6]; d[o++] = m[10]; d[o++] = m[14];
     }
     K.row.array[K.n] = row; tint.toArray(K.tint.array, K.n * 3); K.n++;
-    if (worn) { const f = this.fit[kind]; if (worn.head) this.put('head', worn.head, HEAD, f.head); if (worn.chest) this.put('chest', worn.chest, CHEST, f.chest); if (worn.foot) { this.put('foot', worn.foot, FOOTL, f.footL); this.put('foot', worn.foot, FOOTR, f.footR); } }
   }
-  put(slot, tier, bone, fit) { const im = this.scrap[slot + tier]; im.setMatrixAt(im.count++, _m.multiplyMatrices(M[bone], fit)); }
   end() {
     let any = false; for (const k in this.kinds) { const K = this.kinds[k]; K.g.instanceCount = K.n; K.mesh.visible = K.n > 0; if (K.n) { any = true; K.row.needsUpdate = K.tint.needsUpdate = true; } } if (any) this.tex.needsUpdate = true;
-    for (const k in this.scrap) { const im = this.scrap[k]; im.visible = im.count > 0; if (im.count) im.instanceMatrix.needsUpdate = true; }
   }
 }
 

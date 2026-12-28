@@ -1,5 +1,5 @@
 // The Sags. Seven ways for old upholstery to ruin your afternoon. Shapes and poses live in art/mobs.js; this file is appetite, manners and physics.
-// Everything visible follows from e.state: { hp, mode, what, armour: null | { head, chest, foot, hp, set }, cling: null | { to, at, q }, loot }.
+// Everything visible follows from e.state: { hp, mode, what, cling: null | { to, at, q }, loot }.
 import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, get, on, emit, mount, unmount, touch, is, ray, place } from '../core.js';
 import { drop, stand } from '../player.js';
@@ -7,28 +7,28 @@ import { hang, unhang } from '../bonds.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, weighted } from '../lib.js';
 import { Herd, Fluff, KINDS, RIG, SCRAP, TIERS, scrapMesh, pose, P, BONES, ROWS, HIPS, CHEST, HEAD, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR } from '../art/mobs.js';
 
-/* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch; worn: chance per armour slot; tier: 1 tin, 2 road sign, 3 fridge, 4 safe;
+/* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch;
    bold: what night does to their number, eyesight and speed. The rest is the mix of types. Between rows everything is blended. ---------- */
 const CURVE = [
-  // km  crowd  speed tough  worn tier  bold   dawdler skitter heaver limpet pilfer napper trundle
-  [   0,    2,   .85,  .8,    0,   0,   .5,      1,     0,     0,     0,     0,     0,     0 ],
-  [ 4.5,    9,   .9,   .85,   0,   0,   .65,     1,     0,     0,     0,     0,     0,     0 ],   // from here on somebody new every five to ten kilometres: napper
-  [   9,   17,   .93,  .93,  .04,  1,   .8,      1,     0,     0,     0,     0,    .25,    0 ],   // pilfer
-  [  14,   26,   .96, 1,     .1,   1,   .9,      1,     0,     0,     0,    .25,   .3,     0 ],   // skitter
-  [  21,   38,  1,    1.1,   .18,  1.3, 1,       1,    .4,     0,     0,    .3,    .35,    0 ],   // limpet
-  [  29,   50,  1.06, 1.25,  .28,  1.7, 1.12,    1,    .6,     0,    .3,    .35,   .35,    0 ],   // trundle
-  [  38,   64,  1.11, 1.45,  .4,   2.4, 1.25,   .85,   .75,    0,    .45,   .35,   .35,   .35 ],  // heaver
-  [  48,   78,  1.17, 1.7,   .5,   3,   1.38,   .7,    .9,    .2,    .55,   .35,   .35,   .6 ],
-  [  70,   92,  1.23, 2,     .6,   4,   1.5,    .6,   1,      .38,   .65,   .35,   .35,   .75 ],
-  [  97,  100,  1.3,  2.3,   .7,   4,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [  98,    0,  1.3,  2.3,   .7,   4,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],   // nobody comes near the end of the road
-  [ 102,    0,  1.3,  2.3,   .7,   4,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [ 103,  100,  1.3,  2.3,   .7,   4,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [ 250,  130,  1.45, 3.5,   .85,  4,   1.8,    .5,   1,      .6,    .8,    .4,    .4,   1 ],
+  // km  crowd  speed tough  bold   dawdler skitter heaver limpet pilfer napper trundle
+  [   0,    2,   .85,  .8,   .5,      1,     0,     0,     0,     0,     0,     0 ],
+  [ 4.5,    9,   .9,   .85,   .65,     1,     0,     0,     0,     0,     0,     0 ],   // from here on somebody new every five to ten kilometres: napper
+  [   9,   17,   .93,  .93,   .8,      1,     0,     0,     0,     0,    .25,    0 ],   // pilfer
+  [  14,   26,   .96, 1,   .9,      1,     0,     0,     0,    .25,   .3,     0 ],   // skitter
+  [  21,   38,  1,    1.1, 1,       1,    .4,     0,     0,    .3,    .35,    0 ],   // limpet
+  [  29,   50,  1.06, 1.25, 1.12,    1,    .6,     0,    .3,    .35,   .35,    0 ],   // trundle
+  [  38,   64,  1.11, 1.45, 1.25,   .85,   .75,    0,    .45,   .35,   .35,   .35 ],  // heaver
+  [  48,   78,  1.17, 1.7,   1.38,   .7,    .9,    .2,    .55,   .35,   .35,   .6 ],
+  [  70,   92,  1.23, 2,   1.5,    .6,   1,      .38,   .65,   .35,   .35,   .75 ],
+  [  97,  100,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
+  [  98,    0,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],   // nobody comes near the end of the road
+  [ 102,    0,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
+  [ 103,  100,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
+  [ 250,  130,  1.45, 3.5,   1.8,    .5,   1,      .6,    .8,    .4,    .4,   1 ],
 ];
 const QUIET = [1.3, .4, .6], CELL = 64, CAP = 58, AHEAD = 230, BEHIND = 150;     // calm and busy stretches alternate about every 1.3 km
-const COLS = ['crowd', 'speed', 'tough', 'worn', 'tier', 'bold'];
-export function curve(km) { let i = 0; while (i < CURVE.length - 2 && km > CURVE[i + 1][0]) i++; const a = CURVE[i], b = CURVE[i + 1], k = clamp((km - a[0]) / (b[0] - a[0])), o = { mix: {} }; COLS.forEach((c, j) => { o[c] = lerp(a[j + 1], b[j + 1], k); }); KINDS.forEach((c, j) => { o.mix[c] = lerp(a[j + 7], b[j + 7], k); }); return o; }
+const COLS = ['crowd', 'speed', 'tough', 'bold'];
+export function curve(km) { let i = 0; while (i < CURVE.length - 2 && km > CURVE[i + 1][0]) i++; const a = CURVE[i], b = CURVE[i + 1], k = clamp((km - a[0]) / (b[0] - a[0])), o = { mix: {} }; COLS.forEach((c, j) => { o[c] = lerp(a[j + 1], b[j + 1], k); }); KINDS.forEach((c, j) => { o.mix[c] = lerp(a[j + 5], b[j + 5], k); }); return o; }
 const swell = km => lerp(.1, .3, clamp(km / 30)) + .86 * smooth(QUIET[1], QUIET[2], vnoise(km / QUIET[0], 3.7, G.seed + 5));
 
 //              hit points, kilograms, radius, strolling, hurrying, push, eyesight, arm, damage, windup, steps per metre
@@ -42,19 +42,19 @@ const K = {
   trundle: { hp: 65, mass: 95, r: .46, walk: .9, run: 13, acc: 30, see: 50, reach: 1.1, dmg: 18, wind: .5, stride: 4.4 },
 };
 // how long the short performances last
-const LAST = { notice: .5, strike: .3, stagger: .6, blush: 1.7, cheer: 2.6, shrug: 1.6, wake: .95, dig: 1.7, curl: .78, dizzy: 2.5, cower: 1.3, rise: .75, leap: .75 };
-const ABSORB = [0, .3, .45, .6, .75], WEAR = [0, 12, 26, 46, 80], HEFT = { tin: 1.2, sign: 2.6, fridge: 6, safe: 11 }, SLOTS = ['head', 'chest', 'foot'];
-const LYING = new T.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), LOOSE = new Set(['flop', 'dead']), BUSY = new Set(['windup', 'strike', 'stagger', 'blush', 'wake', 'dig', 'curl', 'dizzy', 'cheer', 'shrug', 'cower', 'warm', 'notice', 'pry', 'freeze', 'heave', 'sleep', 'idle', 'yank']);
+const LAST = { notice: .5, strike: .3, stagger: .6, cheer: 2.6, shrug: 1.6, wake: .95, dig: 1.7, curl: .78, dizzy: 2.5, cower: 1.3, rise: .75, leap: .75 };
+const HEFT = { tin: 1.2, sign: 2.6, fridge: 6, safe: 11 }, SLOTS = ['head', 'chest', 'foot'];
+const LYING = new T.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), LOOSE = new Set(['flop', 'dead']), BUSY = new Set(['windup', 'strike', 'stagger', 'wake', 'dig', 'curl', 'dizzy', 'cheer', 'shrug', 'cower', 'warm', 'notice', 'pry', 'freeze', 'heave', 'sleep', 'idle', 'yank']);
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), c = V(), d = V(), UP = V(0, 1, 0), ONE = V(1, 1, 1), q = new T.Quaternion(), q2 = new T.Quaternion(), m4 = new T.Matrix4(), s4 = new T.Matrix4(), tint = new T.Color(), R3 = Math.random;
 const sags = [], cars = new Map(), torches = [], fires = [], missiles = [], scraps = [], cells = new Map(), rows = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); let herd, fluff, ticks = 0, mine = false, stir = 0, last = 0;
 const night = () => clamp(G.weather?.night || 0), wet = () => clamp(G.weather?.rain || 0), dusty = () => clamp(G.weather?.dust || 0), floorAt = p => G.height(p.x + G.origin.x, p.z + G.origin.z), flat = (p, o) => Math.hypot(p.x - o.x, p.z - o.z);
 const sound = (m, name, vol = .7, pitch = 1) => G.sfx.play(name, m.e.p, vol, pitch * (.92 + (m.e.id * 37 % 17) / 100) * (m.kind === 'heaver' ? .8 : 1));
-const api = G.mobs = { list: sags, curve, ms: { fixed: 0, frame: 0 }, auto: true, spawn: (kind, pos, state) => birth(kind, pos, state), pack: (pos, n = 4, km = kmOf(pos)) => { const w = curve(km), out = []; for (let i = 0; i < n; i++) { const an = R3() * TAU, l = 1 + R3() * (1.5 + n * .4); out.push(birth(weighted(R3, w.mix), a.set(pos.x + Math.sin(an) * l, pos.y, pos.z + Math.cos(an) * l), dress(w, R3))); } return out; } };
+const api = G.mobs = { list: sags, curve, ms: { fixed: 0, frame: 0 }, auto: true, spawn: (kind, pos, state) => birth(kind, pos, state), pack: (pos, n = 4, km = kmOf(pos)) => { const w = curve(km), out = []; for (let i = 0; i < n; i++) { const an = R3() * TAU, l = 1 + R3() * (1.5 + n * .4); out.push(birth(weighted(R3, w.mix), a.set(pos.x + Math.sin(an) * l, pos.y, pos.z + Math.cos(an) * l))); } return out; } };
 const kmOf = p => Math.max(0, p.z + G.origin.z) / 1000;
 
-/* ---------- things: seven bodies and twelve bits of armour ---------- */
-for (const kind of KINDS) { const k = K[kind], h = RIG[kind].c; define('sag_' + kind, { mass: k.mass, tags: ['mob', 'nograb'], layer: LAYER.MOB, hits: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB | LAYER.PLAYER, shape: [{ t: 'cap', r: k.r, h: Math.max(.04, 2 * (h - k.r)), friction: .3 }], drag: .1, spin: 1.6, feel: k.mass * 9.81 * 2.4, sag: kind, state: { hp: k.hp, mode: 'idle', what: '', armour: null, cling: null, loot: 0 }, spawned: wakeUp, removed: e => { const i = sags.indexOf(e.sag); if (i >= 0) sags.splice(i, 1); if (e.sag) { rows.push(e.sag.row); e.sag.hum?.stop?.(); } } }); }
+/* ---------- things: seven bodies. They wear nothing: the armour of scrap they once had was not wanted. Its pieces stay known, because old trips may have some lying in a boot ---------- */
+for (const kind of KINDS) { const k = K[kind], h = RIG[kind].c; define('sag_' + kind, { mass: k.mass, tags: ['mob', 'nograb'], layer: LAYER.MOB, hits: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB | LAYER.PLAYER, shape: [{ t: 'cap', r: k.r, h: Math.max(.04, 2 * (h - k.r)), friction: .3 }], drag: .1, spin: 1.6, feel: k.mass * 9.81 * 2.4, sag: kind, state: { hp: k.hp, mode: 'idle', what: '', cling: null, loot: 0 }, spawned: wakeUp, removed: e => { const i = sags.indexOf(e.sag); if (i >= 0) sags.splice(i, 1); if (e.sag) { rows.push(e.sag.row); e.sag.hum?.stop?.(); } } }); }
 for (const slot of SLOTS) for (let t = 1; t < 5; t++) {
   const [w, h, l] = SCRAP[slot], n = TIERS[t], disc = slot === 'chest' && n === 'sign', kg = HEFT[n] * { head: .8, chest: 1.4, foot: .7 }[slot];
   // the road sign breastplate is a disc: turned sideways it goes on a hub, and drives exactly as well as you would think
@@ -62,15 +62,12 @@ for (const slot of SLOTS) for (let t = 1; t < 5; t++) {
 }
 
 function wakeUp(e) {                                                   // a new or loaded sag gets its head back; half-finished business is forgotten
-  const kind = e.def.sag, s = e.state, k = K[kind], m = e.sag = { e, kind, k, c: RIG[kind].c, row: rows.pop() ?? 0, mode: s.mode, t: 0, yaw: R3() * TAU, vx: 0, vz: 0, gx: 0, gz: 0, want: 0, face: null, who: null, car: null, gap: 9, hear: null, hearT: 0, home: V().copy(e.p), rove: R3() * 5, cool: 0, grace: .5, stuck: 0, side: 0, sideT: 0, floor: -1e9, doze: 0, bored: 0, prey: 0, look: 0, heat: 0, pull: 0, grip: 1, snag: null, still: 0, shame: '', watched: 0, spd: 1,
+  const kind = e.def.sag, s = e.state, k = K[kind], m = e.sag = { e, kind, k, c: RIG[kind].c, row: rows.pop() ?? 0, mode: s.mode, t: 0, yaw: R3() * TAU, vx: 0, vz: 0, gx: 0, gz: 0, want: 0, face: null, who: null, car: null, gap: 9, hear: null, hearT: 0, home: V().copy(e.p), rove: R3() * 5, cool: 0, grace: .5, stuck: 0, side: 0, sideT: 0, floor: -1e9, doze: 0, bored: 0, prey: 0, look: 0, heat: 0, pull: 0, grip: 1, snag: null, still: 0, watched: 0, spd: 1,
     pose: new Float32Array(BONES * 7), spin: new Float32Array(BONES * 3), shown: '', st: R3() * 9, ph: R3() * 9, gs: 0, was: V().copy(e.p), vel: V(), acc: V(), flash: 0, jig: 9, squash: 0, cq0: new T.Quaternion(), loose: null, tint: .84 + hash(e.id, 3) * .26, warm: hash(e.id, 4) * .1 - .05 };
   e.sag = m; for (let i = 0; i < BONES; i++) m.pose[i * 7 + 6] = i === 13 ? 0 : 1; sags.push(m); m.yaw = 2 * Math.atan2(e.q.y, e.q.w) || m.yaw; if (!G.host || !e.body) return;
   s.cling = null; grip(m); m.wob = 0; m.tilt = 0; m.Jc = 0; s.loot = 0; s.mode = m.mode = s.hp <= 0 ? 'dead' : s.mode === 'sleep' ? 'sleep' : 'idle'; m.st = R3() * 9; if (m.mode === 'sleep') { bury(m); } else if (m.mode === 'dead') limp(m); m.spd = curve(kmOf(e.p)).speed;
 }
 function birth(kind, pos, state = {}) { const z = pos.z + G.origin.z; if (edgeOf(z) > UNMADE) pos.z -= edgeOf(z) - UNMADE; const k = K[kind], y = Math.max(pos.y ?? -1e9, floorAt(pos)) + RIG[kind].c + .02, h = R3() * PI, w = curve(kmOf(pos)); return spawn('sag_' + kind, { pos: [pos.x, y, pos.z], rot: [0, Math.sin(h), 0, Math.cos(h)], state: { hp: k.hp * w.tough, ...(kind === 'napper' && { mode: 'sleep' }), ...state } }); }
-function dress(w, r) {                                                 // what the wasteland's tailor had in stock at this distance
-  const full = w.tier >= 1.8 && r() < .07, tier = () => clamp(Math.round(w.tier - .75 + r() * 1.1), 1, 4), t0 = tier(), ar = { hp: {} }; let any = false; for (const s of SLOTS) { ar[s] = full ? t0 : r() < w.worn ? tier() : 0; ar.hp[s] = WEAR[ar[s]]; any ||= ar[s] > 0; } ar.set = full; return any ? { armour: ar } : {};
-}
 
 /* ---------- moods and bodies ---------- */
 function go(m, mode, what = '') { const s = m.e.state; m.mode = s.mode = mode; s.what = what; m.t = 0; touch(m.e); if (BUSY.has(mode)) m.want = 0; if (mode === 'chase' || mode === 'seek') m.cool = Math.max(m.cool, .15); }
@@ -95,20 +92,8 @@ function unroll(m) { capsule(m); const B = m.e.body; grip(m); m.hum?.stop?.(); m
 function puff(m, kind, n, v) { fluff?.puff(m.e.p, kind, n, v, m.floor > -1e8 ? m.floor : m.e.p.y - m.c); }
 
 /* ---------- being hit ---------- */
-function shed(m, slot, dir, sp = 3) {                                  // a piece comes off, and somebody feels very seen
-  const s = m.e.state, ar = s.armour, t = ar?.[slot]; if (!t) return null; s.armour = { ...ar, [slot]: 0, set: false }; if (!SLOTS.some(k => s.armour[k])) s.armour = null; touch(m.e);
-  const at = RIG[m.kind][slot][0]; a.set(at[0] * (slot === 'foot' ? 0 : 1), at[1] - m.c, at[2]).applyQuaternion(m.e.q).add(m.e.p); if (scraps.length > 16) { const old = scraps.find(e => !e.holder && !e.mount && !e.kept); if (old) remove(old); }
-  const e = spawn(`scrap_${slot}_${TIERS[t]}`, { pos: [a.x, a.y + .1, a.z], rot: [m.e.q.x, m.e.q.y, m.e.q.z, m.e.q.w], vel: [(dir?.x || 0) * sp + (R3() - .5) * 2, 2.5 + sp * .35, (dir?.z || 0) * sp + (R3() - .5) * 2] }); e.body.setAngvel({ x: (R3() - .5) * 14, y: (R3() - .5) * 14, z: (R3() - .5) * 14 }, true); sound(m, 'mobArmourDrop', .9, 1.25 - t * .13); fluff?.puff(a, 'bolt', 5, null, m.floor); m.shame = slot; return e;
-}
-/* Armour is fastened with one bolt at the end: beaten half through it comes loose and dangles from the body on a real joint, rattling and still in the way, until something tears it off. */
-const BOLT = [0, 420, 800, 1500, 2900]; let dangling = 0;
-function dangle(m, slot, dir) { if (dangling > 11) return shed(m, slot, dir, 2); const t = m.e.state.armour[slot], e = shed(m, slot, dir, 0), R = RIG[m.kind][slot]; if (!e) return null; m.shame = ''; e.body.setLinvel(m.e.body.linvel(), true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true); const sd = m.e.id & 1 ? 1 : -1; if (hang(e, m.e, { at: [R[0][0] * (slot === 'foot' ? 0 : 1) + sd * R[1][0] * .34, R[0][1] - m.c + R[1][1] * .3, R[0][2] + R[1][2] * .3], own: [sd * SCRAP[slot][0] * .42, SCRAP[slot][1] * .4, SCRAP[slot][2] * .2], strength: BOLT[t], slot: 'armour:' + slot })) { dangling++; (m.loose ||= {})[slot] = e; sound(m, 'boltPop', .8, 1.2 - t * .1); } return e; }
-function fallen(part, to, slot) { if (!slot?.startsWith?.('armour:')) return; dangling = Math.max(0, dangling - 1); const m = to?.sag; if (!m) return; const k = slot.slice(7); if (m.loose) m.loose[k] = null; if (!m.e.gone && m.e.state.hp > 0 && !LOOSE.has(m.mode) && !m.e.state.cling && m.mode !== 'sleep') { go(m, 'blush', k); sound(m, 'mobGasp', .9); } }
-on('tear', fallen); on('unhang', fallen);
-function harm(m, n, dir, slot, sp = 3) {                               // armour first, then stuffing
-  const s = m.e.state, ar = s.armour, t = ar?.[slot] || 0, L = m.loose?.[slot]; m.flash = .1; m.jig = 0; if (m.mode === 'dizzy') n *= 2; if (m.mode === 'roll') n *= .25;
-  if (t) { ar.hp[slot] -= n; sound(m, 'mobClank', .8, 1.3 - t * .13); fluff?.puff(m.e.p, 'bolt', 2, dir, m.floor); if (ar.hp[slot] <= -WEAR[t] * .5) shed(m, slot, dir, sp); else if (ar.hp[slot] <= WEAR[t] * .5) dangle(m, slot, dir); n *= 1 - ABSORB[t]; }
-  else if (L?.hang) { L.hang.hp -= n / 34; sound(m, 'mobClank', .8, 1.4); if (L.hang.hp <= 0) unhang(L, true); n *= .75; } else { sound(m, 'mobThud', .7); puff(m, 'stuffing', 3 + Math.min(9, n / 4), dir); if (slot === 'head') n *= 1.3; }
+function harm(m, n, dir, slot) {
+  const s = m.e.state; m.flash = .1; m.jig = 0; if (m.mode === 'dizzy') n *= 2; if (m.mode === 'roll') n *= .25; sound(m, 'mobThud', .7); puff(m, 'stuffing', 3 + Math.min(9, n / 4), dir); if (slot === 'head') n *= 1.3;
   s.hp -= n; touch(m.e); if (s.hp <= 0 && m.mode !== 'dead') die(m, dir); return n;
 }
 function die(m, dir) { letGo(m); giveBack(m, dir); m.e.state.hp = 0; limp(m); go(m, 'dead'); m.still = 0; sound(m, 'mobDeflate', .8); puff(m, 'stuffing', 14, dir); puff(m, 'dust', 5); puff(m, 'goo', 4, dir); doll(m); emit('sagdown', m.e, dir); }
@@ -128,16 +113,16 @@ const slotAt = (m, by) => { const L = by?.look; if (L?.e === m.e && L.p) { const
 function struck(m, n, dir, by, weapon, J) {
   if (!G.host) return; const D = a.copy(dir || UP).clone(); if (D.lengthSq() < 1e-6) D.set(0, 1, 0); D.normalize(); const real = J !== undefined, j = real ? J : (n / 2.6) ** 1.67, slot = slotAt(m, by), B = m.e.body, was = m.mode, k = m.k, hy = { head: .8, chest: .35, foot: -.75 }[slot] * m.c, extra = j * (real ? .55 : 1.3);
   const shoveIt = () => B.applyImpulseAtPoint({ x: D.x * extra, y: extra * .22, z: D.z * extra }, b.set(0, LOOSE.has(m.mode) ? 0 : hy, 0).applyQuaternion(m.e.q).add(m.e.p), true); if (was === 'dead') { puff(m, 'stuffing', 3, dir); m.jig = 0; shoveIt(); return; }
-  m.shame = ''; harm(m, n, D, slot, 3 + n * .08); emit('noise', m.e.p, .18, m.e); if (by?.pos) { m.hear = V().copy(by.pos); m.hearT = 9; m.bored = 0; } if (was === 'sleep') { m.doze = 9; return; } giveBack(m, D); if (m.e.state.cling) { m.grip -= .3 + n * .012; if (m.grip <= 0 || m.mode === 'dead') fallOff(m, D); return; } if (m.snag?.part && j > 18) free(m);
+  harm(m, n, D, slot); emit('noise', m.e.p, .18, m.e); if (by?.pos) { m.hear = V().copy(by.pos); m.hearT = 9; m.bored = 0; } if (was === 'sleep') { m.doze = 9; return; } giveBack(m, D); if (m.e.state.cling) { m.grip -= .3 + n * .012; if (m.grip <= 0 || m.mode === 'dead') fallOff(m, D); return; } if (m.snag?.part && j > 18) free(m);
   if (was === 'roll') return void B.applyImpulse({ x: D.x * extra, y: 0, z: D.z * extra }, true); shoveIt(); m.grace = .3; if (m.mode === 'dead' || LOOSE.has(was)) return;
-  m.wob = Math.min(1, m.wob + j / k.mass * ({ head: 1.5, chest: 1.05, foot: 1.9 }[slot])); if (m.wob > .97) return flop(m, null, 0, .7); if (m.kind === 'heaver' && m.wob < .2 && !m.shame) return; if (m.shame) go(m, 'blush', m.shame); else if (j > 5) go(m, 'stagger'); m.shame = '';
+  m.wob = Math.min(1, m.wob + j / k.mass * ({ head: 1.5, chest: 1.05, foot: 1.9 }[slot])); if (m.wob > .97) return flop(m, null, 0, .7); if (m.kind === 'heaver' && m.wob < .2) return; if (j > 5) go(m, 'stagger');
 }
 // A car, or something else with an engine's worth of momentum, arrives.
 function rammed(m, car, rel, told) {
   if (m.grace > 0 && !told) return; const e = m.e, r = cars.get(car.id), cv = r?.v || a.set(0, 0, 0), sp = rel, mass = m.k.mass, light = clamp(1.12 - mass / 620, .55, 1.08); m.grace = .5; b.copy(e.p).sub(car.p); b.y = 0; b.normalize(); const dir = c.copy(cv).setY(0); if (dir.lengthSq() < 1) dir.copy(b); dir.normalize(); const D = dir.clone(), out = b.clone(), side = D.x * out.z - D.z * out.x;
-  letGo(m); giveBack(m, D); m.shame = ''; const before = m.mode; if (before === 'sleep') unbury(m); if (sp > 5) for (const s of SLOTS) if (R3() < sp / 11) sp > 11 ? shed(m, s, D, sp * .4) : m.e.state.armour?.[s] && dangle(m, s, D); const iron = G.weld?.toward(car, out) || 0; harm(m, Math.max(0, sp - 3) * 8 * (1 + iron * .3), D, 'chest', sp * .5); G.sfx.play('mobRunOver', e.p, clamp(sp / 14, .3, 1), clamp(1.3 - mass / 400, .6, 1.3)); puff(m, 'stuffing', Math.min(18, 3 + sp), D); puff(m, 'dust', 4);
+  letGo(m); giveBack(m, D); const before = m.mode; if (before === 'sleep') unbury(m); const iron = G.weld?.toward(car, out) || 0; harm(m, Math.max(0, sp - 3) * 8 * (1 + iron * .3), D, 'chest'); G.sfx.play('mobRunOver', e.p, clamp(sp / 14, .3, 1), clamp(1.3 - mass / 400, .6, 1.3)); puff(m, 'stuffing', Math.min(18, 3 + sp), D); puff(m, 'dust', 4);
   flop(m, null, clamp(sp * .5, 1, 8), clamp(sp * .16, .7, 2.4)); if (sp > 4) e.body.applyImpulse({ x: (cv.x - e.body.linvel().x) * mass * .25, y: mass * Math.min(3.2, sp * .17) * light, z: (cv.z - e.body.linvel().z) * mass * .25 }, true);       // the bumper did the rest
-  if (!told) { mine = true; emit('crash', car, sp * clamp(Math.sqrt(mass / 1100) * .85, .1, .5) * (e.state.armour ? 1.25 : 1) * (1 - iron * .2), e.p.clone(), e); mine = false; } emit('noise', e.p, clamp(sp / 24, .1, .5), e);
+  if (!told) { mine = true; emit('crash', car, sp * clamp(Math.sqrt(mass / 1100) * .85, .1, .5) * (1 - iron * .2), e.p.clone(), e); mine = false; } emit('noise', e.p, clamp(sp / 24, .1, .5), e);
   if (sp > 3.5 && sp < 17 && Math.abs(side) < .55 && mass < 90 && R3() < .28) hook(m, car);
 }
 function hook(m, car) {                                                // caught on the bumper by the belt loops: comes along for a while
@@ -243,8 +228,8 @@ function bite(m) {                                                     // the mo
 }
 const shove = (p, from, h, y) => { const l = flat(p.pos, from) || 1; p.vel.x += (p.pos.x - from.x) / l * h; p.vel.z += (p.pos.z - from.z) / l * h; if (y) { p.vel.y = Math.max(p.vel.y, y); p.grounded = false; } };      // a slap does not lift you off your feet
 const NEXT = {
-  notice: m => { m.mem = Math.max(m.mem || 0, 4); go(m, 'chase'); }, strike: m => go(m, 'chase'), stagger: m => go(m, 'chase'), blush: m => go(m, m.kind === 'pilfer' ? 'flee' : 'chase'), cheer: m => { go(m, 'idle'); m.cool = 1; }, shrug: m => go(m, 'idle'), dizzy: m => go(m, 'chase'), leap: m => go(m, 'chase'),
-  wake: m => { m.cool = 0; m.hearT = Math.max(m.hearT, 5); if (!m.hear) { const p = nearest(m.e.p); m.hear = V().copy(p ? p.pos : m.e.p); } go(m, 'chase'); }, dig: m => { bury(m); go(m, 'sleep'); }, curl: curlUp, cower: m => go(m, 'flee'), rise: m => { const w = m.shame; m.shame = ''; go(m, w ? 'blush' : 'chase', w); if (w) sound(m, 'mobGasp', .9); },
+  notice: m => { m.mem = Math.max(m.mem || 0, 4); go(m, 'chase'); }, strike: m => go(m, 'chase'), stagger: m => go(m, 'chase'), cheer: m => { go(m, 'idle'); m.cool = 1; }, shrug: m => go(m, 'idle'), dizzy: m => go(m, 'chase'), leap: m => go(m, 'chase'),
+  wake: m => { m.cool = 0; m.hearT = Math.max(m.hearT, 5); if (!m.hear) { const p = nearest(m.e.p); m.hear = V().copy(p ? p.pos : m.e.p); } go(m, 'chase'); }, dig: m => { bury(m); go(m, 'sleep'); }, curl: curlUp, cower: m => go(m, 'flee'), rise: m => go(m, 'chase'),
 };
 function act(m, dt) {
   const e = m.e, s = e.state, B = e.body, k = m.k; m.t += dt; m.cool -= dt; m.grace -= dt; m.hearT -= dt; m.bored -= dt; if (m.mem) m.mem -= dt; m.runT -= dt;
@@ -313,11 +298,11 @@ function director() {
   if (!api.auto) return; const awake = sags.filter(m => m.mode !== 'dead').length, w = curve(hi / 1000), cap = Math.min(CAP, 9 + w.crowd * .62 * (1 + night() * .4)); let room = cap - awake;
   for (let i = Math.floor((lo - 60) / CELL); i <= Math.floor((hi + AHEAD) / CELL) && room > 0; i++) { if (i < 0 || G.time - (cells.get(i) ?? -1e9) < 700) continue; const mid = (i + .5) * CELL; if (edgeOf((i + 1) * CELL) > UNMADE || burnt(mid)) continue; let close = 1e9; for (const p of G.players.values()) close = Math.min(close, Math.abs(mid - p.pos.z - G.origin.z)); if (close < (G.time < 3 ? 40 : 85)) { if (G.time >= 3) cells.set(i, G.time); continue; } cells.set(i, G.time); room -= populate(i); }
   if (cells.size > 400) for (const k of cells.keys()) { if (k * CELL < lo - 3000) cells.delete(k); }
-  stir = Math.max(0, stir - .02); if (stir > 1 && !burnt(hi) && night() > .5 && room > 0 && w.crowd > 4 && edgeOf(hi + 110) < UNMADE) { stir = 0; const p = [...G.players.values()][0], an = Math.atan2(p.dir.x, p.dir.z) + PI + (R3() - .5) * 2.4, l = 75 + R3() * 30, n = 1 + Math.floor(R3() * (1 + w.crowd / 20)); for (let i = 0; i < n; i++) { const e = birth(weighted(R3, { ...w.mix, napper: 0 }), a.set(p.pos.x + Math.sin(an) * l + R3() * 6, -1e9, p.pos.z + Math.cos(an) * l + R3() * 6), dress(w, R3)); e.sag.hear = V().copy(p.pos); e.sag.hearT = 25; } }
+  stir = Math.max(0, stir - .02); if (stir > 1 && !burnt(hi) && night() > .5 && room > 0 && w.crowd > 4 && edgeOf(hi + 110) < UNMADE) { stir = 0; const p = [...G.players.values()][0], an = Math.atan2(p.dir.x, p.dir.z) + PI + (R3() - .5) * 2.4, l = 75 + R3() * 30, n = 1 + Math.floor(R3() * (1 + w.crowd / 20)); for (let i = 0; i < n; i++) { const e = birth(weighted(R3, { ...w.mix, napper: 0 }), a.set(p.pos.x + Math.sin(an) * l + R3() * 6, -1e9, p.pos.z + Math.cos(an) * l + R3() * 6)); e.sag.hear = V().copy(p.pos); e.sag.hearT = 25; } }
 }
 function populate(i) {
-  const r = rng(hash(i, 77, G.seed) * 4294967296), k = (i + .5) * CELL / 1000, w = curve(k); let n = 0; const put = (kind, off, dz, extra) => { const z = i * CELL + dz, x = G.roadX(z) + off; birth(kind, a.set(x - G.origin.x, -1e9, z - G.origin.z), { ...dress(w, r), ...extra }); n++; };
-  if (i === Math.floor(1300 / CELL)) { put('dawdler', (G.roadW || 7) / 2 + 2.5, 20, { armour: null }); return n; }                  // the first one just stands there. That is the whole scene.
+  const r = rng(hash(i, 77, G.seed) * 4294967296), k = (i + .5) * CELL / 1000, w = curve(k); let n = 0; const put = (kind, off, dz, extra) => { const z = i * CELL + dz, x = G.roadX(z) + off; birth(kind, a.set(x - G.origin.x, -1e9, z - G.origin.z), { ...extra }); n++; };
+  if (i === Math.floor(1300 / CELL)) { put('dawdler', (G.roadW || 7) / 2 + 2.5, 20); return n; }                  // the first one just stands there. That is the whole scene.
   let left = w.crowd * CELL / 1000 * swell(k) * (1 + night() * .5 * w.bold); while (left > 0) { const g = 1 + Math.floor(r() * (1 + k / 12)); if (r() < left / g) { const kind = weighted(r, w.mix), side = r() < .5 ? -1 : 1, off = kind === 'napper' ? side * ((G.roadW || 7) / 2 + .8 + r() * 9) : r() < .12 ? (r() - .5) * 5 : side * (6 + r() * r() * 48), z = r() * CELL; for (let j = 0; j < g; j++) put(j && r() < .35 ? weighted(r, w.mix) : kind === 'heaver' && j ? 'dawdler' : kind, off + (r() - .5) * 3 * Math.sqrt(g), z + (r() - .5) * 3 * Math.sqrt(g)); } left -= g; } return n;
 }
 function scan() {
@@ -350,12 +335,12 @@ function flying(dt) { for (let i = missiles.length - 1; i >= 0; i--) { const x =
 on('sit', (p, e) => { if (e.def.parts || is(e, 'car')) p.ride = e.id; });
 
 /* ---------- drawing ---------- */
-const A = { kind: '', mode: '', t: 0, ph: 0, go: 0, run: 0, id: 0, what: '', proud: false };
+const A = { kind: '', mode: '', t: 0, ph: 0, go: 0, run: 0, id: 0, what: '' };
 function show(m, dt) {
   const e = m.e, s = e.state, mode = s.mode, k = m.k; if (mode !== m.shown) { m.shown = mode; if (mode !== 'idle') m.st = 0; } m.st += dt; const pos = a.copy(e.mesh.position), rot = q.copy(e.mesh.quaternion), car = s.cling && get(s.cling.to); let gone = 0;
   if (car) { car.mesh.updateWorldMatrix(true, false); (m.cat ||= V().fromArray(s.cling.at)).lerp(b.fromArray(s.cling.at), 1 - Math.exp(-9 * dt)); (m.cq ||= new T.Quaternion().fromArray(s.cling.q)).slerp(q2.fromArray(s.cling.q), 1 - Math.exp(-7 * dt)); pos.copy(m.cat).applyMatrix4(car.mesh.matrixWorld); rot.copy(car.mesh.quaternion).multiply(m.cq); } else m.cat = m.cq = null;
   c.copy(pos).sub(m.was).divideScalar(Math.max(dt, .001)); if (c.lengthSq() > 3600) c.set(0, 0, 0); m.was.copy(pos); if (car) { const r = m.crawling || !G.host ? .5 : 0; c.set(0, 0, r); } m.acc.copy(c).sub(m.vel).divideScalar(Math.max(dt, .004)); m.vel.lerp(c, 1 - Math.exp(-14 * dt)); const sp = car ? c.z : Math.hypot(m.vel.x, m.vel.z); m.gs = damp(m.gs, sp, 12, dt); m.ph += m.gs * dt * k.stride;
-  const lies = mode === 'sleep' && s.lie; A.kind = m.kind; A.mode = lies ? 'idle' : mode === 'flee' && s.loot ? 'carry' : mode; A.t = m.st; A.ph = m.ph; A.go = mode === 'heave' ? Math.max(0, Math.sin(m.st * TAU * .85)) : clamp(m.gs / (k.walk * 1.1)); A.run = mode === 'cling' || mode === 'knock' ? (s.what === 'slip' ? 1 : 0) : clamp((m.gs - k.walk) / Math.max(.5, k.run - k.walk) * (mode === 'chase' || mode === 'seek' ? 1.4 : .6)); if (mode === 'yank') A.go = Math.max(0, Math.sin(m.st * 7.5)); A.id = e.id; A.what = s.what; A.proud = !!s.armour?.set;
+  const lies = mode === 'sleep' && s.lie; A.kind = m.kind; A.mode = lies ? 'idle' : mode === 'flee' && s.loot ? 'carry' : mode; A.t = m.st; A.ph = m.ph; A.go = mode === 'heave' ? Math.max(0, Math.sin(m.st * TAU * .85)) : clamp(m.gs / (k.walk * 1.1)); A.run = mode === 'cling' || mode === 'knock' ? (s.what === 'slip' ? 1 : 0) : clamp((m.gs - k.walk) / Math.max(.5, k.run - k.walk) * (mode === 'chase' || mode === 'seek' ? 1.4 : .6)); if (mode === 'yank') A.go = Math.max(0, Math.sin(m.st * 7.5)); A.id = e.id; A.what = s.what;
   const X = m.pose, rate = pose(A), bits = LOOSE.has(mode) ? bitsOf.get(e.id) : null;
   if (m.stiff && mode === 'dead') { /* lies as it lay */ } else if (LOOSE.has(mode)) {                                               // limbs on springs, dragged about by whatever the body is doing
     c.copy(m.acc).applyQuaternion(q2.copy(rot).invert()).clampLength(0, 70); const S = m.spin, h = Math.min(dt, .033); d.copy(m.vel); const w = Math.min(1, d.length() / 6); for (let i = 0; i < BONES; i++) { const j = i * 7, t = i * 3, sg = i & 2 ? 1 : -1; for (let n = 0; n < 3; n++) { const drive = (n === 0 ? c.z : n === 2 ? -c.x : 0) * (i > 3 ? 1.5 : .7) + Math.sin(m.st * (7 + i * 1.7) + i * 2.1 + n) * 46 * w, rest = i < 1 || i > 11 ? 0 : i >= 8 ? (n === 0 ? (i & 1 ? .5 : -.25) : 0) : i >= 4 ? (n === 2 ? (i < 6 ? .9 : -.9) * (i & 1 ? .3 : 1) : 0) : .15 * sg; S[t + n] += (-34 * (X[j + n] - rest) - 5 * S[t + n] + drive) * h; X[j + n] = clamp(X[j + n] + S[t + n] * h, -2.4, 2.4); } X[j + 3] *= .9; X[j + 4] *= .9; X[j + 5] *= .9; X[j + 6] = damp(X[j + 6], i === 13 ? 0 : 1, 14, dt); }
@@ -364,7 +349,7 @@ function show(m, dt) {
   if (lies) { rot.multiply(LYING); pos.y += .12 + k.r * .55; }                                  // on the floor of a house, not under the sand
   const cy = mode === 'sleep' && !lies ? .05 : mode === 'roll' ? .56 : m.c; b.set(0, -cy, 0); if (car) b.set(0, 0, 0); b.applyQuaternion(rot).add(pos); m4.compose(b, rot, ONE);
   m.jig += dt; if (mode === 'dead' && s.what === 'flat') m.squash = Math.min(1, m.squash + dt / 2.2); if (m.jig < .6 || m.squash) { const y0 = pos.y - k.r, w = Math.sin(m.jig * 34) * Math.exp(-m.jig * 9) * .16, sy = (1 + w) * (1 - .8 * smooth(0, 1, m.squash)), sx = 1 - w * .6 + m.squash * .22; s4.makeScale(sx, sy, sx); s4.setPosition(pos.x * (1 - sx), y0 * (1 - sy), pos.z * (1 - sx)); m4.premultiply(s4); }
-  m.flash -= dt; const f = m.flash > 0 ? 1.9 : 1; tint.setRGB((m.tint + m.warm) * f, m.tint * f, (m.tint - m.warm) * f); herd.add(m.kind, m.row, m4, X, s.armour, tint);
+  m.flash -= dt; const f = m.flash > 0 ? 1.9 : 1; tint.setRGB((m.tint + m.warm) * f, m.tint * f, (m.tint - m.warm) * f); herd.add(m.kind, m.row, m4, X, tint);
 }
 
 system({ name: 'mobs', order: 40,

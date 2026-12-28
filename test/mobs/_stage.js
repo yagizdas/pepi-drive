@@ -4,5 +4,5 @@ if (!G.roadW) { const b = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTran
 let cam = null; const look = (x, y, z, tx, ty, tz, fov = 40) => { cam = [x, y, z, tx, ty, tz, fov]; }; const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 G.systems.push({ name: 'testcam', order: 99, frame() { if (cam) { G.camera.position.set(cam[0], cam[1], cam[2]); G.camera.fov = cam[6]; G.camera.updateProjectionMatrix(); G.camera.lookAt(cam[3], cam[4], cam[5]); } } });
 const me = G.me, tele = (x, z) => { me.pos.set(x, .86, z); me.vel.set(0, 0, 0); me.body.setTranslation(me.pos, true); };
-const suit = t => ({ head: t, chest: t, foot: t, hp: { head: 99, chest: 99, foot: 99 }, set: true }), KINDS = ['dawdler', 'skitter', 'heaver', 'limpet', 'pilfer', 'napper', 'trundle'];
+const KINDS = ['dawdler', 'skitter', 'heaver', 'limpet', 'pilfer', 'napper', 'trundle'];
 const freeze = m => { m.e.body.setBodyType(R.RigidBodyType.Fixed, true); };

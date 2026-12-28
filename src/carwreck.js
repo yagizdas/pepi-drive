@@ -111,7 +111,7 @@ on('impact', (e, f, o, hit) => {
 export const glassOf = (e, name) => e.state.glass?.[name]?.[0] || 0;
 
 /* ================= colliders: the shell plus whatever is bolted to it right now ================= */
-const CAR_HITS = LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB, SOLO = { bumper: 1, lamp: 1, mirror: 1, exhaust: 1, hood: 1, trunk: 1 };
+const CAR_HITS = LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB | LAYER.WALK, SOLO = { bumper: 1, lamp: 1, mirror: 1, exhaust: 1, hood: 1, trunk: 1 };
 const cham = (w, h, d, c) => { const o = [], x = w / 2, y = h / 2; c = Math.min(c, x * .9, y * .9); for (const z of [-d / 2, d / 2]) for (const [i, j] of [[x - c, y], [x, y - c], [x, -y + c], [x - c, -y]]) o.push([i, j, z], [-i, j, z]); return o; };
 const shapeOf = b => ({ ...(b.r ? { t: 'cyl', r: b.r, h: b.size[0], rot: [0, 0, PI / 2] } : b.cut ? { t: 'hull', pts: cham(...b.size, b.cut) } : { t: 'box', w: b.size[0], h: b.size[1], d: b.size[2] }), at: b.at, friction: b.r ? 0 : .38, bounce: .06 });
 export const shellShape = body => CARS[body].boxes.filter(b => !b.slot).map(b => ({ ...shapeOf(b), mass: 0 }));
