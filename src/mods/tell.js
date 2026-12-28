@@ -24,7 +24,7 @@ function fillWith(car, can) { const k = mainOf(can.state.tank), E = car.rt.slots
 // liquid in the hand, near a car: does it belong where it is pointed, or anywhere in this car at all?
 const HOLE = { capFuel: 'fuel', filler: 'fuel', capOil: 'oil', capCool: 'cool' };
 function advice(p, h, car, L) {
-  const k = h.state.k || mainOf(h.state.tank); if (!k || h.state.tank && amount(h.state.tank) < .05) return null; const at = h.state.k ? L?.e?.def.parts && HOLE[L.zone] ? { car: L.e, f: HOLE[L.zone] } : null : G.pourAt?.(p); if (at) return suits(at.car, at.f, k);
+  const k = h.state.k || mainOf(h.state.tank); if (!k || h.state.tank && amount(h.state.tank) < .05) return null; const at = h.state.k ? L?.e?.def.parts && HOLE[L.zone] ? { car: L.e, f: HOLE[L.zone] } : null : G.pourAt?.(p); if (at) return at.car.def?.parts && !G.capOff(at.car, at.f) ? { t: 'The cap is closed', how: 'Open it with E, and close it afterwards.' } : suits(at.car, at.f, k);
   return car && ['petrol', 'diesel', 'bio', 'acid'].includes(k) && (a1 => a1?.bad ? a1 : null)(suits(car, 'fuel', k));
 }
 function think(p) {

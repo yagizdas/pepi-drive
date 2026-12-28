@@ -39,7 +39,7 @@ const toMachine = d => { D.fuse = 0; if (G.edge.dead) G.edge.push(G.edge.z); go(
 /* The machine once more, as it was before the blast: what the end has left behind goes, the ground is whole again, and you sit in a car whose bomb has not been used, with the machine in front of you */
 function afresh() {
   D.fuse = 0; const p = me(), old = rideOf(), body = old && !G.cars[old.state.body]?.escape ? old.state.body : 'mallow', gone = e => { for (const o of G.players.values()) if (o.seat?.to === e.id) stand(o); for (const k of [...G.ents.values()]) if (k.mount?.to === e.id) remove(k); remove(e); };
-  if (p.dead || G.beyond?.book?.wake) return tell('Not from here.'); for (const e of [...G.ents.values()]) if (!e.gone && (e.kind === 'sos' || e.kind === 'ruin' || e.kind === 'marble' || G.cars[e.state.body]?.escape && e.def.parts)) gone(e); if (old && !old.gone) gone(old);
+  if (p.dead || G.beyond?.book?.wake) return tell('Not from here.'); for (const e of [...G.ents.values()]) if (!e.gone && (e.kind === 'sos' || e.kind === 'ruin' || e.kind === 'slab' || e.kind === 'marble' || G.cars[e.state.body]?.escape && e.def.parts)) gone(e); if (old && !old.gone) gone(old);
   for (const k of ['ride', 'marble', 'horned', 'plate', 'fan']) delete (G.save ||= {})[k]; if (G.edge.dead) G.edge.push(G.edge.z); else if (G.colossus?.e) remove(G.colossus.e);
   go(Math.max(4, G.edge.z - 260), null, true); const c = G.cars[body], z = p.pos.z, x = p.pos.x, e = G.spawnCar(body, { pos: [x, ground(x, z) + .1, z], yaw: Math.atan2(G.roadX(z + G.origin.z + 8) - G.roadX(z + G.origin.z), 8), wear: 0, fuel: c.tank * .95, charge: 1 }); sit(p, e, 0); p.yaw = 0; p.pitch = 0; tell('Everything is as it was before the blast. The machine is in front of you.');
 }

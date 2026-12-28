@@ -2,6 +2,7 @@
 // and get back what changed near any player, 20 times a second. Guests see everything about 0.1 s late, which hides the gaps between packets.
 // Meeting: PeerJS' public broker passes sealed envelopes between two random ids, then the browsers talk directly (WebRTC). If they cannot,
 // a public MQTT relay carries encrypted packets. Nobody types a name, so there is none to leak.
+import { toApp, stayHere } from '../toapp.js';
 import * as T from 'three';
 import { G, STEP, LAYER, REBASE, system, spawn, remove, mount, unmount, place, get, on, emit, ray, rebase, tick } from '../core.js';
 import * as P from '../player.js';
@@ -460,13 +461,13 @@ function connect(code) {                                              // resolve
   });
 }
 function quit(why) { if (!me || me.over) return; me.over = true; jot('gave up: ' + why); S.note = why; me.link?.send({ t: 'bye' }); me.link?.close(); me.dial?.cancel?.(); if (!me.booted) { S.online = false; me.hi?.(null); me.hi = null; return; } paint(); setTimeout(() => { history.replaceState(null, '', location.pathname + location.search); location.reload(); }, why === 'leave' ? 0 : 2600); }
-S.diary = diary; S.open = openRoom; S.close = closeRoom; S.leave = () => { if (G.host) closeRoom(); else quit('leave'); }; S.guests = guests; S.join = code => { code = cleanCode(code); if (code.length === 5) { location.hash = code; location.reload(); } };
+S.diary = diary; S.open = openRoom; S.close = closeRoom; S.leave = () => { if (G.host) closeRoom(); else quit('leave'); }; S.guests = guests; S.join = code => { code = cleanCode(code); if (code.length === 5) { stayHere(code); location.hash = code; location.reload(); } };
 S.link2 = () => location.href.split('#')[0] + '#' + S.code; __TEST__ && (S.test = { me: () => me, moving, VERSION, diff, patch, copy });
 
 /* ================= steps ================= */
 system({ name: 'net', order: -1000,
   async init() {                                                      // a code in the address means: wait for that world before building one
-    G.save ||= {}; const code = cleanCode(location.hash.slice(1)); document.body.append(ui); if (code.length !== 5) return paint(); document.body.classList.add('joining'); paint(); const hi = await connect(code);
+    G.save ||= {}; const code = cleanCode(location.hash.slice(1)); document.body.append(ui); if (code.length !== 5) return paint(); await toApp(code); document.body.classList.add('joining'); paint(); const hi = await connect(code);
     if (!hi) { me = null; S.code = ''; document.body.classList.remove('joining'); history.replaceState(null, '', location.pathname + location.search); return paint(); }
     G.host = false; S.slot = hi.slot; G.seed = hi.seed; G.time = hi.time; G.loaded = false; if (vec(hi.at)) { me.spot = hi.at; } if (Array.isArray(hi.g.o) && hi.g.o.every(N)) { G.origin.x = hi.g.o[0]; G.origin.z = hi.g.o[1]; } said = true; world([0, hi.g]); said = false;
   },

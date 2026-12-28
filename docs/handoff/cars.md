@@ -79,3 +79,6 @@ User: no white tyre prints, nothing wrapped round the tyre, marks only on the ro
 - **Only junk trembles** (`shaky(e)`: starter car or rust over .2). In all others engine and loose parts sit still.
 - **Under a roof** (`G.sheltered` in world.js: the machine, dry rooms, anything solid within 9 m above) the windscreen gets no rain, dust or snow, and dries.
 - Checks: `node test/net/windows.mjs` (guest sees crank and mirrors).
+- **Caps** (28 December, vehicles.js): fuel, oil and cooling water each have a cap, closed by default. `state.caps[f]` = off; `G.capOff(car, f)`, act `cap`, E opens and closes. Nothing goes in while it is on (cans, pump nozzle, rain). Left open, it spills when the car leans far enough: `runs(car, f, quat)` in litres per second. The rings round the necks are gone; `ui.mouths` holds an unseen disc to aim at. Checks: `test/vehicles/caps.js`, `node test/net/caps.mjs`.
+- **Torn cars** (art/chunks.js, mods/slabs.js): `G.slabs.blow(car, from)` cuts the drawing of any car into real, light pieces and is used by every blast near the machine. People walk through them, cars push them, they never hurt anybody. Tidied beyond 420 m or 120 pieces.
+- Snow poles are `weak('post', ...)` in world.js, registered after everything else, so the numbers of broken things in old saves stay right.

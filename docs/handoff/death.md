@@ -17,3 +17,4 @@ Sounds asked for without a recipe when last checked: oof bodyThud strapSnap buck
 
 ## What the trip was made of (27 December 2026)
 - `src/mods/tally.js` counts on the host for everybody (`G.save.tally`); `credits()` in death.js rolls it up over the last picture. Space skips. To count something new: `on(event, () => add('name'))` and a line in `lines()`.
+- **Last page** (28 December): it rolls, Space held makes it seven times faster, then the text stays in the middle until Enter. Only the host's Enter starts the next trip. Check: `test/death/page.js`.

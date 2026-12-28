@@ -290,7 +290,7 @@ system({ name: 'items', order: 9,
   init() { stage(); },
   fixed() {
     if (!G.host) return;
-    for (const p of G.players.values()) { const e = get(p.held); if (p.rest > 0) p.rest -= STEP; if (!e?.def.cap || !p.camq) continue; p.tilt = clamp((p.tilt || 0) + (p.pouring ? .85 : -2.4) * STEP); if (p.turned && !p.pouring) continue;       // cans stay upright in the hand however you look, until you tip them
+    for (const p of G.players.values()) { const e = get(p.held); if (p.rest > 0) p.rest -= STEP; if (!e?.def.cap || !p.camq) continue; p.tilt = clamp((p.tilt || 0) + (p.pouring && !p.shutCap ? .85 : -2.4) * STEP); if (p.turned && !p.pouring) continue;       // cans stay upright in the hand however you look, until you tip them
       eu.set(-smooth(0, 1, p.tilt) * 2.05, Math.atan2(p.dir.x, p.dir.z) + PI, 0); upright.setFromEuler(eu); p.grip.q.copy(p.camq).invert().multiply(upright); }
     const tick = ++beat % 60 === 0; for (const e of mine) { if (e.def.cap && !e.mount && (e.holder || e.def.open || e.state.pouring)) pouring(e); if (tick) { slow(e); if (e.def.cap && e.body) weigh(e); } if (e.state.wind > 0 && !e.holder && !e.mount && e.body) crawl(e); }
   },

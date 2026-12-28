@@ -14,7 +14,10 @@ app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appe
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');   // whoever hosts keeps the world running behind other windows
 if (!app.requestSingleInstanceLock()) app.quit();
 let win = null, from = '';
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+// An invite link opened in the browser hands over to this program with pepi-drive://join/CODE (src/toapp.js). Windows starts the program again with that as its last word; nothing but a room code is ever taken from it.
+const room = argv => argv.map(x => /^pepi-drive:\/\/join\/([a-z]{5})\/?$/i.exec(x)?.[1]).find(Boolean)?.toUpperCase();
+app.on('second-instance', (e, argv) => { if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const code = room(argv); if (code) win.loadURL(HOME + '#' + code); });      // the page notices the new code by itself and joins
+if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient('pepi-drive');
 
 function old() { const b = read(kept()); if (b && whole(b)) { from = 'kept'; return b; } from = 'packed'; return read(packed); }
 // Which version a page is; what the menu shows about the one on its way: { v, at: percent } while it loads, { v, ready } when it is on this computer, null when there is no telling
@@ -50,7 +53,7 @@ function make() {
   c.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   c.on('will-navigate', (e, u) => { if (!mayLoad(u)) e.preventDefault(); }); c.on('will-attach-webview', e => e.preventDefault()); c.on('zoom-changed', () => c.setZoomFactor(1));
   c.on('render-process-gone', (e, d) => { if (d.reason !== 'clean-exit' && !make.again) { make.again = true; c.reload(); } });      // the graphics driver gave up once: the trip is saved, open it again
-  ipcMain.handle('full', () => { full(!win.isFullScreen()); }); ipcMain.handle('is-full', () => win.isFullScreen()); ipcMain.handle('quit', () => app.quit()); win.on('closed', () => { win = null; }); win.loadURL(HOME);
+  ipcMain.handle('full', () => { full(!win.isFullScreen()); }); ipcMain.handle('is-full', () => win.isFullScreen()); ipcMain.handle('quit', () => app.quit()); win.on('closed', () => { win = null; }); const code = room(process.argv); win.loadURL(HOME + (code ? '#' + code : ''));
 }
 app.whenReady().then(() => {
   const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));

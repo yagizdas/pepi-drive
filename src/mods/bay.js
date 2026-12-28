@@ -28,8 +28,10 @@ function pin() { const m = big(); if (!m) return; for (const e of holds) { if (e
 system({ name: 'bayHold', order: 5.2, frame(dt, a) { const m = big(); for (const e of G.ents.values()) { const d = m && e.state.dock; if (!d || e.mount || e.holder) continue; e.mesh.position.set(d[0], d[1], d[2]).applyQuaternion(m.mesh.quaternion).add(m.mesh.position); e.mesh.quaternion.set(d[3], d[4], d[5], d[6]).premultiply(m.mesh.quaternion); } } });
 
 /* ---------- the button. It is green because this time there is nothing to guess: it is the bomb ---------- */
-const ready = c => docked(c) && !CARS[c.state.body]?.escape && !armed() && !c.state.bombed;
-function arm(c) { const m = big(); if (!G.host || !ready(c)) return false; c.state.bombed = 2; c.state.votes = null; touch(c); m.state.slot = +G.time.toFixed(2); touch(m); spawn('sos', { pos: m.p.toArray(), state: { m: 'end', slot: 1, car: c.id, t0: G.time - G.sos.TIME.think, run: RUN, a: 0 } }); return true; }
+// Ready from the moment it is in the chamber, not only once it stands still and is held: a button that turned green late looked as if opening its glass had done it (user)
+const at0 = c => { const m = big(), R = G.colossus.ROOM; if (!m || c.p.distanceToSquared(m.p) > 22000) return false; G.colossus.local(c.p, w); return G.colossus.inRoom(c.p) && w.z > R.z0 + 1 && w.x < R.x1 - 1 && u.copy(UP).applyQuaternion(c.q).y > .85; };
+const ready = c => !!big() && !CARS[c.state.body]?.escape && !armed() && !c.state.bombed && (docked(c) || at0(c));
+function arm(c) { const m = big(); if (!G.host || !ready(c)) return false; if (!docked(c)) dock(c); c.state.bombed = 2; c.state.votes = null; touch(c); m.state.slot = +G.time.toFixed(2); touch(m); spawn('sos', { pos: m.p.toArray(), state: { m: 'end', slot: 1, car: c.id, t0: G.time - G.sos.TIME.think, run: RUN, a: 0 } }); return true; }
 G.bay = { RUN, docked, ready, arm, get left() { return armed() ? Math.max(0, big().state.slot + RUN - G.time) : null; } };
 
 /* ---------- the way out: a Foreman, with room for six, its nose to the running fan. One in every trip ---------- */
