@@ -81,6 +81,14 @@ export function groundGLSL(c) {
   return c;
 }
 export const rockGLSL = GRIT ? '{vec3 q=pow(abs(normalize(vWn)),vec3(4.));q/=q.x+q.y+q.z;vec3 e=texture2D(t_earth,vWp.zy*.55).rgb*q.x+texture2D(t_earth,vWp.xz*.55).rgb*q.y+texture2D(t_earth,vWp.xy*.55).rgb*q.z;diffuseColor.rgb=mix(vec3(lm(diffuseColor.rgb)),diffuseColor.rgb,.62)*dt(e)*.85;}' : '';
+// dead cars (art/hulks.js): photographs from three sides by the car's own metres. vColor.a says how much paint there was; rust eats it from the edges of its flakes, runs down, and where it is worst the sheet has holes
+export const hulkU = GRIT ? texU('rusty', 'rust', 'chips', 'steel') : {}, hulkDecl = GRIT ? decl(['rusty', 'rust', 'chips', 'steel']) + 'varying vec3 vHn;\n#define HT(t,s) (texture2D(t,vLp.zy*(s)).rgb*hq.x+texture2D(t,vLp.xz*(s)+.37).rgb*hq.y+texture2D(t,vLp.xy*(s)+.71).rgb*hq.z)\n' : '';
+export const hulkGLSL = GRIT ? `{vec3 hq=pow(abs(normalize(vHn)),vec3(5.));hq/=hq.x+hq.y+hq.z;vec3 b=diffuseColor.rgb,ch=HT(t_chips,.55),r1=cl(HT(t_rusty,1.05)),r2=cl(HT(t_rust,.62)),st=HT(t_stain,.41);float big=lm(HT(t_stain,.17)),sheet=step(.2,vColor.a),paint=clamp(vColor.a,0.,1.)*sheet;
+  float flake=lm(ch)*.55+big*.55+(paint-.5)*.62,keep=smoothstep(.50,.60,flake)*step(.52,vColor.a+.2),edge=smoothstep(.40,.50,flake)*(1.-keep);
+  vec3 ru=mix(r1,r2,.45);ru=mix(vec3(lm(ru)),ru,.80)*vec3(1.05,.86,.74)*1.35*dt(st);ru=mix(ru,ru*vec3(.42,.36,.34),smoothstep(.55,.30,big));vec3 pa=b*dt(st)*mix(.75,1.1,lm(ch));pa=mix(pa,pa*vec3(.72,.55,.42),smoothstep(.62,.45,lm(HT(t_rusty,.4))*1.6));
+  vec3 inn=b*dt(HT(t_steel,1.3))*mix(vec3(1.),ru*3.,.45);vec3 o=mix(ru,pa,keep);o=mix(o,ru*.55,edge*.7);o=mix(inn,o,smoothstep(.55,.62,vColor.a+.0));if(vColor.a>.4&&vColor.a<.51)o=mix(inn,ru*.62,.55);
+  float hole=lm(HT(t_stain,.93))*.6+lm(HT(t_rust,1.7))*.5+smoothstep(.75,.1,vLp.y)*.10;if(sheet>.5&&hole>.80)discard;o*=1.-.65*smoothstep(.70,.80,hole)*sheet;
+  o=mix(o,vec3(.31,.24,.165)*dt(st),smoothstep(.35,.95,normalize(vWn).y)*.42*smoothstep(.35,.6,big)+.38*smoothstep(.45,.0,vLp.y)*smoothstep(.3,.6,lm(st)));diffuseColor.rgb=o;}` : '';
 
 // the washable, scratchable skin of car panels (mods/work.js): photo rust and flaking paint where it had noise, or one flat colour with cut-out rust
 export const panelU = GRIT ? texU('chips', 'rusty', 'rust', 'stain') : {};

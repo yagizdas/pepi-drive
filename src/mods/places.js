@@ -5,7 +5,7 @@ import { G, STEP, LAYER, layers, system, define, spawn, remove, ray, get, on, em
 import { input } from '../input.js';
 import * as P from '../player.js';
 import { clamp, lerp, damp, rng, hash, pick, weighted, PI, TAU } from '../lib.js';
-import * as A from '../art/buildings.js';
+import * as A from '../art/buildings.js'; import { M, shape } from '../art/nature.js'; import { STANDING, hulk } from '../art/hulks.js';
 import { SERVICES } from '../art/services.js'; import { STATION } from '../art/station.js'; import { sitOf } from '../sits.js'; import { ajar, flapsOf } from './cabinets.js'; import '../art/homes.js'; import '../art/homes2.js'; import '../art/homes3.js'; import '../art/homes4.js'; import '../art/roadside.js';
 
 /* ================= PACING: every number that decides how worried people get (km, litres in art/buildings.js) ================= */
@@ -321,7 +321,8 @@ define('place_thing', { nosave: true, fixed: true, bolts, heft, layer: LAYER.GRO
 on('hit', t => { if (t?.kind === 'place_thing') thing(t).kick?.(t); });
 define('place_seat', { nosave: true, fixed: true, bolts, heft, layer: LAYER.GROUND, tags: ['place'], state: { t: 'bench' }, model: e => A.SEAT[e.state.t].model(), shape: e => A.SEAT[e.state.t].shape, seats: e => [A.SEAT[e.state.t]] });
 export const props = () => { for (const k in A.PROP) if (!G.defs['place_' + k]) define('place_' + k, { mass: A.PROP[k].mass, tags: ['junk'], shape: A.PROP[k].shape.map(s => ({ ...s })), model: A.PROP[k].model }); }; props();
-define('place_wreck', { nosave: true, fixed: true, layer: LAYER.CAR, tags: ['place'], state: { seed: 1, n: 0 }, model: e => A.wreckModel(e.state.seed), shape: [{ w: 1.6, h: .62, d: 4, at: [0, .62, 0] }, { w: 1.4, h: .5, d: 1.9, at: [0, 1.15, -.2] }],
+const hulkOf = e => e.state.h || STANDING[e.state.seed % STANDING.length];                 // for when nobody answers the call for a car
+define('place_wreck', { nosave: true, fixed: true, layer: LAYER.CAR, tags: ['place'], state: { seed: 1, n: 0 }, model(e) { const m = new T.Mesh(shape(hulkOf(e)).geo, M.hulk); m.castShadow = m.receiveShadow = true; return m; }, shape: e => hulk(hulkOf(e)).boxes.map(b => ({ w: b.w, h: b.h, d: b.d, at: b.p, rot: new T.Euler().setFromQuaternion(new T.Quaternion(...b.q)).toArray().slice(0, 3) })),
   actions: e => e.state.n < 2 ? [{ id: 'strip', icon: 'wrench', hold: 1.6 }] : [], act(e, id) { if (id !== 'strip' || e.state.n > 1) return; e.state.n++; touch(e); (rec(e.state.at).s ||= {})[e.state.k] = { n: e.state.n }; sfx('unbolt', e.p, .8); give(e, 'parts', 1.2, 1, 1.4 - e.state.n, .5); } });
 function film(g, w, h, t) {                                             // tonight: the road, again
   const c = t % 46, ink = '#2b2622'; g.fillStyle = '#d9cfae'; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = ink; g.textAlign = 'center'; if (c < 4) { const n = 4 - Math.floor(c); g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h / 2, h * .36, 0, 7); g.stroke(); g.beginPath(); g.moveTo(w / 2, h / 2); g.arc(w / 2, h / 2, h * .36, -PI / 2, -PI / 2 + (c % 1) * TAU); g.fillStyle = 'rgba(43,38,34,.3)'; g.fill(); g.fillStyle = ink; g.font = `900 ${h * .5}px sans-serif`; g.fillText(n, w / 2, h * .68); }

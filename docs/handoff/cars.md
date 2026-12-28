@@ -62,3 +62,12 @@ User: no white tyre prints, nothing wrapped round the tyre, marks only on the ro
 - `w.rub` (vehicles.js) = how hard a wheel slides, 0 off the asphalt. The first 2.2 m/s sideways do not count, or every quick bend with A and D would leave marks; a slide also has to last `LONG` (.12 s).
 - Guests have only the skid of the whole car (`state.live`): the rear wheels mark, the front ones too while braking.
 - Checks: `QUERY='?seed=7' node test/shot.mjs test/vehicles/skids.js <out>` (all cars, slow: set `globalThis.CARS_` for some), `skids-bike.js` the same way, `node test/net/skids.mjs`.
+
+## Dead cars by the road
+
+`src/art/hulks.js`: five wrecks baked from the bodies, doors and lids of real cars, so there is no second, boxy car style any more. `LIST` says per wreck what is still on it and how far it stands open, which wheels are left, what lies beside it, how it lies (`pose`, `down`), dents and how far the roof came down. The ones that lie on their side or roof get an underside (`belly`). Colliders are the shell boxes of the same car.
+- Placed by `furnish` in world.js (along the slope, with some of the biome's weeds and stones), and by `place_wreck` in places.js when nobody answers the call for a car (`STANDING`: only upright ones).
+- Surface: `hulkGLSL` in look.js. The alpha of the vertex colour says how much paint is left; the shader makes flakes, rust, holes and dirt from it.
+- About 20,000 triangles each, built in 45-80 ms, one per frame right after the start.
+- `finer` cuts long triangles so sheets can bend; its corners are shared until the last line copies them. Bending shared corners twice tears the sheet into spikes.
+- Check: `test/vehicles/hulks.js` (all five stop people and cars), pictures with `test/shot.mjs`.

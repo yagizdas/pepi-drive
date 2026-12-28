@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL } from '../look.js';
+import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -77,9 +77,9 @@ const FOG = (mirage = '', stage = '') => `
   vec3 fc=uHaze+uGlow*pow(max(dot(fd,uSun),0.),6.);${mirage}
   gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);
   #endif`;
-const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', emis = '', mirage = '', stage = '', inst = true, pop = '1.7', decl = '', key = '' }) => {
+const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', emis = '', mirage = '', stage = '', inst = true, pop = '1.7', decl = '', key = '', tex = null }) => {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, groundU); const im = inst ? '\n#ifdef USE_INSTANCING\n' + WP('instanceMatrix*') + '\n#else\n' + WP('') + '\n#endif\n' : WP('');
+    Object.assign(s.uniforms, U, groundU, tex); const im = inst ? '\n#ifdef USE_INSTANCING\n' + WP('instanceMatrix*') + '\n#else\n' + WP('') + '\n#endif\n' : WP('');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im); if (inst) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSuck;').replace('#include <project_vertex>', SUCK);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + groundDecl + FOGF + BAND + (inst ? POPV : '') + decl).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHADE).replace('#include <fog_fragment>', FOG(mirage, inst ? POPF(pop) : stage));
     if (spec) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength=' + spec + ';'); if (norm) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', norm); if (emis) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', emis);
@@ -142,6 +142,8 @@ const SWAY = 'vec4 rp=vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\nrp=instanceMatr
 export const M = {
   ground: groundMat(),
   solid: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'solid', color: TOPS, pop: '1.3' }),
+  // dead cars: rust, flakes of paint and holes, and the same wet and snow as everything else
+  hulk: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'hulk', tex: hulkU, vs: 'varying vec3 vHn;', vbegin: 'vHn=normal;', decl: hulkDecl, color: hulkGLSL + TOPS.slice(rockGLSL.length), pop: '1.3' }),
   small: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'small', color: TOPS, pop: '4.', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);' }),
   leaf: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'leaf', color: TOPS, pop: '4.', vs: 'uniform vec3 uGust;', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);float hh=max(position.y,0.);transformed.xz+=min(hh*hh,hh)*uGust.xz*(.10+.07*sin(uTime*(1.4+uGust.y*2.)+ro.x*.35+ro.z*.27)+.035*sin(uTime*5.3+ro.x*1.9));' }),
   // sun-followers: everything above the hinge at y 2.1 turns about the z axis with the sun
@@ -317,16 +319,13 @@ flask: ['solid', k => {
   pole: ['solid', k => { limb(k, [[0, -.6, 0], [.05, 3.5, 0], [.1, 7.4, 0]], .14, .09, 4, 7, rise('#2f241d', '#7d6a57', 7)); k.box(2.3, .13, .12, '#5d4c3e', .1, 6.8, .08); k.box(1.5, .11, .1, '#5d4c3e', .1, 6.2, .08); for (const x of [-.95, .15, 1.1]) k.cyl(.05, .07, .16, '#7fa59b', x, 6.95, .08, 0, 0, 0, 7); }],
   pylon: ['solid', k => { const c = p => mixc('#4a4440', '#a19a8d', p.y / 26 + v3(p.x, p.y, p.z) * .15), H = 24; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) limb(k, [[x * 2.6, -1, z * 2.6], [x * 1.3, H * .5, z * 1.3], [x * .45, H, z * .45]], .13, .09, 4, 4, c); for (let i = 0; i < 7; i++) { const y = 1 + i * 3.3, w = lerp(2.5, .5, i / 7), w2 = lerp(2.5, .5, (i + 1) / 7), l = hypot(w + w2, 3.3), a = Math.atan2(w + w2, 3.3); for (const s of [-1, 1]) { k.box(.07, l, .07, c, 0, y + 1.65, s * (w + w2) / 2, 0, 0, a * (i % 2 ? 1 : -1)); k.box(.07, l, .07, c, s * (w + w2) / 2, y + 1.65, 0, a * (i % 2 ? 1 : -1)); } } for (const [y, w] of [[16.5, 5.6], [20.5, 4.2]]) { k.box(w * 2, .2, .2, c, 0, y, 0); k.box(w * 2, .1, .1, c, 0, y + .7, 0, 0, 0, 0); for (const s of [-1, 1]) k.cyl(.09, .12, 1.1, '#8c5a3f', s * w * .94, y - .6, 0, 0, 0, 0, 6); } }],
   rail: ['solid', k => { for (const z of [-1.9, 1.9]) k.box(.12, .95, .14, '#6b5c50', .06, .36, z); k.slab([[-2, .5], [2, .5], [2, .56], [-2, .56]], .05, '#a49c8f', -.03, 0, 0, 0); k.box(.05, .1, 4.02, '#b1a898', -.04, .72, 0); k.box(.05, .1, 4.02, '#b1a898', -.04, .5, 0); k.box(.03, .14, 4.02, '#847a6e', -.02, .61, 0); k.box(.02, .08, .12, '#e08a32', -.075, .62, 0); }],
-  // wrecks: nobody's in particular
-  hauler: ['solid', k => { const c = (p, n) => mixc('#5a2f1f', '#a8643c', v3(p.x * 1.3, p.y * 1.3, p.z * 1.3) * .5 + .5 - n.y * .1); k.slab([[-2.6, .3], [2.4, .3], [2.6, .9], [2.3, 1.2], [1.6, 1.3], [1.3, 2.3], [-.2, 2.35], [-.35, 1.25], [-2.6, 1.2]], 2, c, 0, -.12, 0, .05); k.box(1.7, .7, .06, '#17120f', 0, 1.6, 1.52, -.28); for (const s of [-1, 1]) k.box(.05, .65, 1.05, '#17120f', s * 1, 1.62, .6); for (const [x, z] of [[-1, 1.7], [1, 1.7], [1, -1.7]]) k.cyl(.42, .42, .26, '#2a2320', x, .14, z, 0, 0, PI / 2, 12); k.box(1.8, .5, 2, '#33241d', 0, 1.15, -1.5); k.box(1.2, .04, 1.4, '#8b5135', 1.7, .1, 2, .1, .5, .1); }],
-  bubble: ['solid', k => { const c = (p, n) => mixc('#6c4a35', '#b9a27c', v3(p.x * 1.6, p.y * 1.6, p.z * 1.6) * .6 + .45); k.ball(1, c, 0, .55, 0, [1, .85, 1.75], 16); k.ball(.8, '#1b1512', 0, 1.05, .25, [1, .75, 1.15], 14); for (const s of [-1, 1]) { k.torus(.42, .12, '#241d1a', s * .86, .22, 1, 0, PI / 2, 0, 12); k.cyl(.13, .13, .08, '#d8c89a', s * .5, .75, 1.52, PI / 2 - .4, 0, 0, 10); } k.box(1.5, .1, .1, '#8f8778', 0, .4, 1.72); }],
-  walker: ['solid', k => { k.box(1.5, 1.1, 1.9, p => mixc('#4b4a46', '#b6a57f', p.y * .7 + .4), 0, .75, 0, .25, 0, .35); k.box(1.1, .3, .05, '#121518', -.1, 1, 1, .25, 0, .35); k.cyl(.16, .16, .08, '#6a2a20', .3, .95, 1.03, PI / 2 + .25, 0, 0, 10); for (const [x, z, a] of [[-1, .8, .9], [1.1, .7, -.6], [-1, -.8, 1.2], [1.2, -.7, -1]]) { limb(k, [[x * .6, .8, z], [x * 1.3, 1.3 - abs(a) * .3, z * 1.3], [x * 1.9, .05, z * 1.5]], .12, .08, 6, 6, '#6f665a'); k.cyl(.2, .26, .14, '#3b3632', x * 1.9, .05, z * 1.5, 0, 0, 0, 9); } k.cyl(.02, .02, 1.2, '#6f665a', -.6, 1.9, -.5, 0, 0, .5, 4); }],
   billboard: ['solid', k => { for (const x of [-2.9, 2.9]) { k.box(.24, 5.4, .24, rise('#3e342d', '#8a7a68', 5), x, 2.2, .1); k.box(.12, 4.2, .12, '#5f5247', x, 1.9, .9, .42); } k.box(7.6, .1, .7, '#5f5247', 0, 2.55, -.3); k.box(7.7, 3.95, .1, '#6a5c4f', 0, 4.65, .1); for (const x of [-2.4, 0, 2.4]) { limb(k, [[x, 2.6, -.5], [x, 2.75, -1.1], [x, 2.95, -1.25]], .03, .03, 4, 4, '#3a332e'); k.box(.5, .12, .2, '#3a332e', x, 2.95, -1.25, .6); } }],
   // bridge parts: a 3.96 m plank of the deck, a trestle and a kerb
   plank: ['solid', k => k.box(7, .32, 3.94, (p, n) => mixc('#6d665c', '#a39a8a', .35 + n.y * .3 + v3(p.x * 2, p.y, p.z * 2) * .3), 0, -.16, 0)], halfplank: ['solid', k => { k.box(3.4, .32, 3.94, (p, n) => mixc('#6d665c', '#a39a8a', .35 + n.y * .3 + v3(p.x * 2, p.y, p.z * 2) * .3), 0, -.16, 0); for (const z of [-1.2, -.3, .7, 1.4]) k.cyl(.02, .02, .7, '#8a4a2c', 1.9, -.15, z, 0, 0, PI / 2 + z * .2, 4); }],
   trestle: ['solid', k => { for (const x of [-2.8, 2.8]) k.box(.5, 9, .5, rise('#4c453d', '#968c7c', 9, -9), x, -4.8, 0); k.box(7, .5, .7, '#7f7668', 0, -.62, 0); k.box(.2, 7.6, .2, '#6a4a36', 0, -4.6, 0, 0, 0, .75); }], kerb: ['solid', k => { k.box(.2, .3, 3.9, '#8f8574', 0, .13, 0); for (const z of [-1.6, 1.6]) k.box(.1, .9, .1, '#6a4a36', 0, .5, z); k.box(.07, .07, 3.96, '#8a5a3e', 0, .92, 0); }],
 };
-const made = {}; export const shape = n => made[n] ||= (() => { const k = kit(), [mat, f] = SHAPES[n]; f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
+for (const n of HULKS) SHAPES[n] = ['hulk'];
+const made = {}; export const shape = n => made[n] ||= (() => { if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const k = kit(), [mat, f] = SHAPES[n]; f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
 
 /* ---------- the sign shop: one sheet with every board in it ---------- */
 const SIGNS = {
