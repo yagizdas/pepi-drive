@@ -289,10 +289,11 @@ export function runOver(e) {
 }
 
 /* ================= people inside ================= */
+const FLY = 5;      // m/s lost at once. The nose of the car folds and takes the rest, so this is a crash at about 30 km/h: whoever wears no belt goes through the windscreen
 function people(e, W, dV, dv) {
   const s = e.state, c = CARS[s.body]; a.copy(dV).applyQuaternion(qa.copy(e.q).invert()); const stop = -a.z; for (const p of [...G.players.values()]) if (p.seat?.to === e.id) {
-    const held = !!s.buckled?.[p.id], at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < 10.5 || !at) continue;
-    const front = at[2] > c.cabin[1] - 1.5; if (!front) { emit('hurt', p, stop * 1.2, 'crash'); continue; } if (stop > 11.5 && glassOf(e, 'windscreen') < 2) smashGlass(e, 'windscreen', stop > 13.5 ? 2 : 1); if (panes(e).some(m => m.name === 'windscreen') && glassOf(e, 'windscreen') < 2) continue;
+    const held = !!s.buckled?.[p.id] || !!c.escape, at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < FLY || !at) continue;
+    const front = at[2] > c.cabin[1] - 1.5; if (!front) { emit('hurt', p, stop * 1.2, 'crash'); continue; } if (glassOf(e, 'windscreen') < 2) smashGlass(e, 'windscreen', 2); if (panes(e).some(m => m.name === 'windscreen') && glassOf(e, 'windscreen') < 2) continue;
     const v = W.v0.clone().multiplyScalar(.82); v.y += 1.6; emit('thrown', p, e, v); if (p.seat?.to === e.id) { stand(p); K.worldOf(e, [at[0], c.H * .85, c.cabin[1] + .5]); p.pos.copy(K.v3); p.vel.copy(v); p.grounded = false; }                 // death.js may do better; without it you simply fly
   }
 }

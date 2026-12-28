@@ -1,0 +1,12 @@
+// QUERY='?seed=7' node test/shot.mjs test/vehicles/holes.js out     Every filler hole stands clear of the bodywork: how many mm something of the car covers it, looked at along its own direction. 3 or 4 mm is the neck of the hole itself; the oil of the choir sits under its tail panel by design.
+const { G } = P, T = G.T, me = G.me, V = (...a) => new T.Vector3(...a); G.mobs.auto = false; if (G.surprises) G.surprises.off = true; await wait(500); if (me.seat) P.stand(me);
+const rc = new T.Raycaster(), out = [], Z0 = me.pos.z + 50; rc.camera = G.camera; const R = { fuel: .04, oil: .033, cool: .032 };
+const ent = o => { while (o && o.userData.ent === undefined) o = o.parent; return o && G.ents.get(o.userData.ent); }, zone = o => { while (o) { if (o.userData.zone) return o.userData.zone; if (o.userData.ent !== undefined) return ''; o = o.parent; } return ''; };
+for (const b of Object.keys(G.cars).filter(k => !G.cars[k].escape && G.cars[k].L)) {
+  const x = G.roadX(Z0 + G.origin.z) - G.origin.x, e = G.spawnCar(b, { pos: [x, G.height(x + G.origin.x, Z0 + G.origin.z) + .3, Z0], wear: 0, charge: 1 }); steps(40); await wait(150); e.mesh.updateMatrixWorld(true);
+  for (const f in R) { const F = G.cars[b].fillers[f], n = V(...F.n).normalize(), O = V(...F.at), u = Math.abs(n.y) > .9 ? V(1, 0, 0) : V(0, 1, 0).cross(n).normalize(), w = n.clone().cross(u).normalize(); u.crossVectors(w, n).normalize(); const q = e.mesh.getWorldQuaternion(new T.Quaternion()); let top = -9, who = '', lid = 9;
+    for (const k of [0, .7, 1.25]) for (let a = 0; a < (k ? 12 : 1); a++) { const p = O.clone().addScaledVector(u, Math.cos(a / 12 * 6.283) * k * R[f]).addScaledVector(w, Math.sin(a / 12 * 6.283) * k * R[f]).addScaledVector(n, .4); rc.set(e.mesh.localToWorld(p), n.clone().negate().applyQuaternion(q)); rc.far = .5;
+      for (const h of rc.intersectObject(e.mesh, true)) { if (!h.object.visible || h.object.userData.ghost || h.object.material?.visible === false) continue; const y = .4 - h.distance, E = ent(h.object), z = zone(h.object); if (/^cap/.test(z)) continue; if (E !== e && /hood|trunk/.test(E?.kind || '')) { if (h.distance > 0) lid = Math.min(lid, y); continue; } if (y > top) { top = y; who = (E === e ? 'body' : E?.kind) + ':' + (h.object.name || h.object.material?.name || ''); } break; } }
+    out.push([b, f, +(top * 1000).toFixed(0), who, lid < 9 ? 'lid ' + (lid * 1000).toFixed(0) : '-'].join(' ')); }
+  for (const k of [...G.ents.values()]) if (k.mount?.to === e.id) P.remove(k); P.remove(e); }
+console.log(out.join('\n')); return 1;

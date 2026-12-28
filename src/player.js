@@ -120,9 +120,9 @@ const owner = o => { while (o && o.userData.ent === undefined) o = o.parent; ret
 export function findLook(p) {                                          // hoses and wires of the car itself do not hide the machine right behind them
   const h = ray(p.eye, p.dir, REACH, 0xffff & ~LAYER.PLAYER & ~LAYER.SENSOR, get(p.held)); let best = null, wires = 0; const roots = new Set(); if (h?.e) roots.add(h.e); if (p.seat) roots.add(get(p.seat.to));
   for (const e of G.ents.values()) if (e.def.parts && !e.mount && e.p.distanceToSquared(p.eye) < 64) roots.add(e);
-  caster.set(p.eye, p.dir); caster.far = Math.min(REACH, h && !h.e?.def.parts ? h.d + .05 : REACH); caster.camera = G.camera;
+  caster.set(p.eye, p.dir); caster.far = Math.min(REACH, h && !h.e?.def.parts ? h.d + (h.e?.def.deep || .05) : REACH); caster.camera = G.camera;
   for (const r of roots) if (r && !(wires = 0)) for (const x of caster.intersectObject(r.mesh, true)) { if (x.object.userData.ghost || !x.object.visible) continue; if (wires) { if (x.distance > wires + .22) break; const e = owner(x.object); if (!e || !/^(engine|battery|radiator|alternator)/.test(e.kind)) continue; } if (!best || x.distance < best.d || wires) { let o = x.object, zone = o.userData.zone; while (o && o.userData.ent === undefined) { o = o.parent; zone ??= o?.userData.zone; } const e = o && get(o.userData.ent); if (e && e.id !== p.held) best = { e, d: x.distance, p: x.point, n: x.face ? x.face.normal.clone().transformDirection(x.object.matrixWorld) : null, mesh: x.object, uv: x.uv, zone }; if (!wires && e === r && r.def.parts && !zone) { wires = x.distance; continue; } } break; }
-  if (best?.zone === 'gearbox' && best.e.def.parts) best.e = best.e.rt?.slots.gearbox || best.e;      // its hood stands for it
+  if ((best?.zone === 'gearbox' || best?.zone === 'gear' && best.e.state.noCover) && best.e.def.parts) best.e = best.e.rt?.slots.gearbox || best.e;      // its hood stands for it
   if (!best && h) best = { e: h.e, d: h.d, p: h.p, n: h.n, mesh: null, zone: undefined }; return best;
 }
 
@@ -153,16 +153,16 @@ function pick(p, e, any) {
   const i = any && G.cars?.[e.state.body]?.escape && !e.state.bare && !taken(e, 0) ? 0 : aim >= 0 ? aim : any ? near : -1; /* the clock runs and nobody sees in: the first one drives */ return i < 0 ? null : [e, i];
 }
 
-// Actions: def.actions(e, player, held) => [{ id, key: 'KeyE', icon: 'hand', hold: seconds, tap: { id } }]; carried out by def.act on the host.
+// Actions: def.actions(e, player, held) => [{ id, key: 'KeyE', icon: 'hand', hold: seconds, tap: { id, t: how long still counts as a tap }, shown: only a line of help, what it says is done by the next one with the same key }]; carried out by def.act on the host.
 let holding = null;
 function hands(p) {
-  const L = p.look, held = get(p.held), list = []; const add = (e, src) => { for (const a of src || []) if (!list.some(b => b.key === (a.key || 'KeyE'))) list.push({ key: 'KeyE', ...a, e }); };
+  const L = p.look, held = get(p.held), list = []; const add = (e, src) => { for (const a of src || []) if (!list.some(b => b.key === (a.key || 'KeyE') && !(b.shown && b.e === e))) list.push({ key: 'KeyE', ...a, e }); };
   if (held?.def.uses) add(held, held.def.uses(held, p, L)); if (L?.e) add(L.e, L.e.def.actions?.(L.e, p, held, L));
   if (!p.seat && !p.load && !list.some(a => a.key === 'KeyF')) { const Z = G.perchAt?.(p, L), S = !Z && seatAt(p, L); if (Z) list.push(Z); if (S) list.push({ key: 'KeyF', icon: 'seat', e: S[0], id: 'sit', arg: S[1] }); }
   for (const f of G.handy || []) f(p, L, held, list);                                            // pockets, boots, fists: [{ key, icon, text, run or e + id }]
   const full = G.shoulder?.(p, L); if (full) list.splice(0, 99, ...full);                       // somebody lies over your shoulder: no hands for anything else
   const fire = a => { if (a.id === 'sit') { if (G.host) sit(p, a.e, a.arg); else emit('ask', { e: a.e.id, id: 'sit', arg: a.arg }); } else if (a.run) a.run(); else act(a.e, a.id, a.arg); };
-  let bar = 0; for (const a of list) { if (a.shown) continue; if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) { const t = a.tap && !holding.done && G.time - holding.t < .3; holding = null; if (t) fire({ e: a.e, ...a.tap }); } } else if (input.pressed(a.key)) fire(a); }      // tap: what the same key does when it is let go at once
+  let bar = 0; for (const a of list) { if (a.shown) continue; if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) { const t = a.tap && !holding.done && G.time - holding.t < (a.tap.t || .3); holding = null; if (t) fire({ e: a.e, ...a.tap }); } } else if (input.pressed(a.key)) fire(a); }      // tap: what the same key does when it is let go at once
   const lmb = list.some(a => a.key === 'Mouse0'), rmb = list.some(a => a.key === 'Mouse2');
   if (full) return G.hud.hint(list, bar, false);
   if (p.held) { if (input.pressed('Mouse2') && !rmb) G.host ? drop(p, 14) : emit('ask', { id: 'throw' }); else if (input.pressed('KeyG') && !held?.def.melee && !list.some(a => a.key === 'KeyG') || (input.pressed('Mouse0') && !lmb && !held?.def.uses)) G.host ? drop(p) : emit('ask', { id: 'drop' }); }

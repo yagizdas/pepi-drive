@@ -4,6 +4,7 @@ import * as T from 'three';
 import { G, STEP, system, get, on, emit, touch } from '../core.js';
 import { clamp, smooth, damp, PI, TAU } from '../lib.js';
 import * as A from '../art/buildings.js';
+import { post, count } from '../art/pumps.js';
 import * as R3 from '../art/real.js'; const { rb, cy } = R3;
 import { LOGIC, BOLTS, keep, live, rec, props } from './places.js';
 
@@ -35,15 +36,8 @@ G.mains = p => !p || p.mains !== false;
 
 // the telephone on the wall, and a pump with a counter that runs
 BOLTS.phone = [1.4e4, 14]; A.MODEL.phone = () => { const h = new T.Group(); return all([at(R3.thingOf('korean_public_payphone_01'), 0, -.12, 0), h], { hand: h }); }; A.SHAPE.phone = () => [box(.4, .72, .28, 0, -.12, 0)];
-const pumpWas = A.MODEL.pump, shapeWas = A.SHAPE.pump, CR = '#e2d7bb'; A.SHAPE.pump = s => s.style === 'post' ? [box(.62, 1.66, .46, 0, 0, 0), box(.3, .4, .18, 0, 1.66, 0)] : shapeWas(s);
-A.MODEL.pump = s => {
-  if (s.style !== 'post') return pumpWas(s); const c = s.c || '#a84a30', { rb, cy, to } = R3, D = '#24221f', face = z => [rb(.44, .3, .02, .012, D, 0, 1.36, z), rb(.46, .5, .014, .01, new T.Color(c).multiplyScalar(.82), 0, .72, z), ...[.52, .56, .6].map(y => rb(.3, .012, .01, .004, D, 0, y, z + Math.sign(z) * .008))];
-  const g = [R3.partOf([rb(.6, 1.5, .4, .05, c, 0, .83, 0, { n: 4 }), rb(.64, .1, .46, .03, '#4a4844', 0, .05, 0), rb(.62, .05, .42, .02, CR, 0, 1.12, 0), rb(.56, .06, .38, .025, CR, 0, 1.6, 0), ...face(.196), ...face(-.196), cy(.17, .17, .1, CR, 0, 1.86, 0, { rx: PI / 2, seg: 28 }), rb(.12, .1, .1, .02, CR, 0, 1.66, 0), rb(.05, .26, .14, .015, D, -.318, 1.04, .1)], 'enamel'), R3.partOf([to(.17, .012, '#9aa0a0', 0, 1.86, .05), to(.17, .012, '#9aa0a0', 0, 1.86, -.05), rb(.46, .02, .012, .005, '#9aa0a0', 0, 1.52, .206), rb(.46, .02, .012, .005, '#9aa0a0', 0, 1.2, .206)]), R3.partOf([new T.TubeGeometry(new T.CatmullRomCurve3([[-.33, 1.2, .06], [-.5, .95, .16], [-.52, .4, .2], [-.4, .14, .2], [-.36, .45, .22], [-.36, .84, .2]].map(p => new T.Vector3(...p))), 30, .017, 8).toNonIndexed()].map(g => { const n = g.attributes.position.count, k = new Float32Array(n * 3).fill(.025); g.setAttribute('color', new T.BufferAttribute(k, 3)); return g; }), 'matte')];
-  const cr = at(R3.partOf([cy(.022, .022, .06, '#9aa0a0', .03, 0, 0, { rz: PI / 2 }), rb(.02, .15, .03, .008, '#9aa0a0', .06, .06, 0), cy(.016, .016, .07, '#8d2a1e', .1, .13, 0, { rz: PI / 2 })]), .3, 1.04, 0), liq = at(new T.Mesh(new T.CylinderGeometry(.03, .03, 1, 14), new T.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .92 })), .16, .8, .2), glass = at(new T.Mesh(new T.CylinderGeometry(.036, .036, .3, 16), wetM({ opacity: .25 })), .16, .8, .2), k = [0, 1, 2, 3].map(i => { const m = new T.Mesh(DRUM, new T.MeshStandardMaterial({ map: digits(), roughness: .6 })); m.position.set(-.135 + i * .09, 1.37, .178); return m; });
-  return all([...g, cr, liq, glass, ...k], { liq, y0: .66, h: .28, crank: cr, digits: k });
-};
-const DRUM = new T.CylinderGeometry(.045, .045, .08, 20, 1, true).rotateZ(PI / 2); let dg = null; const digits = () => dg ||= (() => { const c = document.createElement('canvas'); c.width = 320; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#e6dec8'; g.fillRect(0, 0, 320, 40); g.fillStyle = '#1c1a18'; g.font = '700 30px "Arial Narrow",sans-serif'; g.textAlign = 'center'; for (let i = 0; i < 10; i++) { g.save(); g.translate(16 + i * 32, 20); g.rotate(PI / 2); g.fillText(i, 0, 11); g.restore(); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; })();
-const oldFrame = LOGIC.pump.frame; LOGIC.pump.frame = (e, dt) => { oldFrame(e, dt); const u = e.mesh.userData, d = u.digits; if (!d) return; if (e.state.on || (e.state.dry && G.time - e.state.dry < .8)) u.n = (u.n || 0) + dt * 9; const n = u.n || 0; d.forEach((m, i) => { const p = 10 ** (3 - i), v = n / p; m.rotation.x = -(i === 3 ? v : Math.floor(v) + clamp((v % 1 - .9) * 10)) * TAU / 10; }); };
+const pumpWas = A.MODEL.pump, shapeWas = A.SHAPE.pump; A.SHAPE.pump = s => s.style === 'post' ? [box(.62, 1.66, .46, 0, 0, 0), box(.3, .4, .18, 0, 1.66, 0), box(.12, .56, .36, -.38, .64, .16)] : shapeWas(s); A.MODEL.pump = s => s.style === 'post' ? post(s) : pumpWas(s);
+const oldFrame = LOGIC.pump.frame; LOGIC.pump.frame = (e, dt) => { oldFrame(e, dt); const u = e.mesh.userData, d = u.digits; if (!d) return; if (e.state.on || (e.state.dry && G.time - e.state.dry < .8)) u.n = (u.n || 0) + dt * 9; count(d, u.n || 0); };
 
 /* ---------- water ---------- */
 const streamG = new T.CylinderGeometry(.0065, .0095, 1, 8, 6).translate(0, -.5, 0), tapAct = (e, on) => { e.state.on = on ? 1 : 0; e.t0 = G.time; snd('squeak', e.p, .35, 1.2); if (e.state.dry && on) snd('dry_mouth', e.p, .5, .8); keep(e); };

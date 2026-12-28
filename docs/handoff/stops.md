@@ -79,3 +79,4 @@
 - **Paint**: `mesh('paint')` is for cars, it takes the colour of the material and turns painted machines white with rust. Machines use `mesh('enamel')`.
 - **Lamps**: only three real lamps burn at once. `lights()` in places.js now prefers the near ones to the strong ones, otherwise a small room stays dark beside a bright hall.
 - Checks: `test/places/lookdepot.js` (pictures), `test/places/doors.js` with `window.LIST = ['y3', 'casino']`, `test/places/service.js`, `test/cargo/toilets.js`.
+- **Pumps**: `src/art/pumps.js` has one body for all: `post` for filling stations, `row` for depots (one slim pump per liquid, name on the front and on the round head, price, sight glass, drums that run while it pours). Places in a row: `spotOf`. The nozzle hangs beside the pump; `deep` on a definition says how far behind its collision box the crosshair still looks for things on it. Check: `test/cargo/pumps.js`.
