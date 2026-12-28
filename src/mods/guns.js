@@ -6,7 +6,7 @@ import { G, STEP, LAYER, layers, spawn, remove, system, on, emit, get, is, touch
 import { drop } from '../player.js';
 import { input } from '../input.js';
 import { clamp, lerp, damp } from '../lib.js';
-import { panes, smashGlass } from '../carwreck.js';
+import { panes, smashGlass, isDown } from '../carwreck.js';
 import { spread, streak, muzzle, kicked } from './gunview.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), d = V(), q = new T.Quaternion(), rand = Math.random, loading = new Set(), guns = new Set(), spare = (p, g) => G.pockets?.bag(p)?.state.ammo[g.ammo] || 0;
@@ -56,7 +56,7 @@ function out(p) { const c = aims(p) && carOf(p), s = c && c.def.seats(c)[p.seat.
 const ry = new T.Ray(), im = new T.Matrix4(), hitAt = V();
 function glass(c, from, dir, hard, far) {                               // the nearest pane on the way
   let best = null, bd = far; c.mesh.updateWorldMatrix(true, true);
-  for (const own of [c, ...Object.values(c.rt.slots)]) for (const m of own?.mesh ? panes(own) : []) { if ((own.state.glass?.[m.name]?.[0] || 0) > 1) continue; m.geometry.boundingBox || m.geometry.computeBoundingBox(); ry.origin.copy(from); ry.direction.copy(dir); ry.applyMatrix4(im.copy(m.matrixWorld).invert()); if (!ry.intersectBox(m.geometry.boundingBox, hitAt)) continue; const l = hitAt.applyMatrix4(m.matrixWorld).distanceTo(from); if (l < bd) { bd = l; best = [own, m.name]; } }
+  for (const own of [c, ...Object.values(c.rt.slots)]) for (const m of own?.mesh ? panes(own) : []) { if ((own.state.glass?.[m.name]?.[0] || 0) > 1 || isDown(m)) continue; m.geometry.boundingBox || m.geometry.computeBoundingBox(); ry.origin.copy(from); ry.direction.copy(dir); ry.applyMatrix4(im.copy(m.matrixWorld).invert()); if (!ry.intersectBox(m.geometry.boundingBox, hitAt)) continue; const l = hitAt.applyMatrix4(m.matrixWorld).distanceTo(from); if (l < bd) { bd = l; best = [own, m.name]; } }
   if (best) smashGlass(best[0], best[1], hard || best[0].state.glass?.[best[1]]?.[0] ? 2 : 1);
 }
 function ownGlass(p, dir, hard) { const c = carOf(p), s = c?.def.seats(c)[p.seat.i]; if (c && !s.roof && Math.abs(p.lean) <= .6) glass(c, p.eye, dir, hard, 3); }

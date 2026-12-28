@@ -71,3 +71,11 @@ User: no white tyre prints, nothing wrapped round the tyre, marks only on the ro
 - About 20,000 triangles each, built in 45-80 ms, one per frame right after the start.
 - `finer` cuts long triangles so sheets can bend; its corners are shared until the last line copies them. Bending shared corners twice tears the sheet into spikes.
 - Check: `test/vehicles/hulks.js` (all five stop people and cars), pictures with `test/shot.mjs`.
+
+## Windows, mirrors, gear cover, trembling (2026-12-28, notes from a play evening)
+- **Window crank**: zone `winder` on every door with a window (art/cars.js). E turns it, `state.down` on the door part, 0 to 1; `windows()` in vehicles.js moves glass and handle. `isDown(m)` in carwreck.js: a wound-down pane neither stops bullets nor breaks. Open windows let the wind in (`G.draught`), so rain and dust get through as with a broken pane.
+- **Mirrors by hand**: look at one, hold the left mouse button and move the mouse (mods/mirrors.js, `G.adjust` in player.js). Outside mirrors keep `turn` and `tip` on their part, the inner one `mir` on the car. Works from the seat through the side window.
+- **Gear cover**: `gearcover` in `cockpit` (art/cars.js), with a leather gaiter unless the stick is a stub; looking at it means the gearbox.
+- **Only junk trembles** (`shaky(e)`: starter car or rust over .2). In all others engine and loose parts sit still.
+- **Under a roof** (`G.sheltered` in world.js: the machine, dry rooms, anything solid within 9 m above) the windscreen gets no rain, dust or snow, and dries.
+- Checks: `node test/net/windows.mjs` (guest sees crank and mirrors).

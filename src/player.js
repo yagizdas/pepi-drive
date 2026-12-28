@@ -122,6 +122,7 @@ export function findLook(p) {                                          // hoses 
   for (const e of G.ents.values()) if (e.def.parts && !e.mount && e.p.distanceToSquared(p.eye) < 64) roots.add(e);
   caster.set(p.eye, p.dir); caster.far = Math.min(REACH, h && !h.e?.def.parts ? h.d + .05 : REACH); caster.camera = G.camera;
   for (const r of roots) if (r && !(wires = 0)) for (const x of caster.intersectObject(r.mesh, true)) { if (x.object.userData.ghost || !x.object.visible) continue; if (wires) { if (x.distance > wires + .22) break; const e = owner(x.object); if (!e || !/^(engine|battery|radiator|alternator)/.test(e.kind)) continue; } if (!best || x.distance < best.d || wires) { let o = x.object, zone = o.userData.zone; while (o && o.userData.ent === undefined) { o = o.parent; zone ??= o?.userData.zone; } const e = o && get(o.userData.ent); if (e && e.id !== p.held) best = { e, d: x.distance, p: x.point, n: x.face ? x.face.normal.clone().transformDirection(x.object.matrixWorld) : null, mesh: x.object, uv: x.uv, zone }; if (!wires && e === r && r.def.parts && !zone) { wires = x.distance; continue; } } break; }
+  if (best?.zone === 'gearbox' && best.e.def.parts) best.e = best.e.rt?.slots.gearbox || best.e;      // its hood stands for it
   if (!best && h) best = { e: h.e, d: h.d, p: h.p, n: h.n, mesh: null, zone: undefined }; return best;
 }
 
@@ -134,7 +135,7 @@ system({ name: 'player', order: 10,
   },
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
   frame(dt) {
-    const p = G.me; if (!p) return; const look = !input.owner;
+    const p = G.me; if (!p) return; const look = !input.owner && !G.adjust?.(p, input.dx, input.dy);      // adjust: the mouse is turning a mirror (mirrors.js)
     if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { const k = .0022 / (G.camera.zoom || 1) ** .85; p.yaw -= input.dx * k; p.pitch = clamp(p.pitch + input.dy * k, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
     if (p.held && input.wheel) p.grip.dist = clamp(p.grip.dist - input.wheel * .12, .6, 2.1); p.lean = damp(p.lean, p.seat ? G.guns?.out(p) || input.axis('KeyQ', 'KeyZ') * -Math.sign(get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i].at[0] || 1) : 0, 9, dt);
     eyes(p, input.held('ControlLeft') || input.held('KeyC')); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();

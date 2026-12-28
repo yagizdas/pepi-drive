@@ -105,9 +105,11 @@ const bb = new T.Box3(), touchy = new Map(); on('drop', (p, e) => { if (G.host &
 on('impact', (e, f, o, hit) => {
   if (!G.host || !o?.body || o.rt || o.eye || !(o.def.mass < 90) || !(e.rt?.cols || e.kind === 'door' || e.kind === 'trunk') || e.mount || o.hang || is(o, 'mob')) return; const J = f * STEP; if (J < 2) return; const id = e.id * 1e5 + o.id, was = touchy.get(id), now = G.time; if (was && now - was.last < .09) { was.last = now; if (now - was.from > .07) return; } else { if (touchy.size > 60) touchy.clear(); touchy.set(id, { from: now, last: now }); }
   const P = V(); let n = 0; try { G.phys.contactPair(hit.col, hit.otherCol, m => { for (let i = 0; i < m.numSolverContacts(); i++) { const q = m.solverContactPoint(i); if (q) { P.add(q); n++; } } }); } catch {} if (n) P.multiplyScalar(1 / n); else P.copy(o.p);
-  let best = null, bd = .16; for (const own of [e, ...Object.values(e.rt?.slots || {})]) for (const m of panes(own)) { if ((own.state.glass?.[m.name]?.[0] || 0) > 1) continue; bb.setFromObject(m); const d = bb.distanceToPoint(P); if (d < bd) { bd = d; best = [own, m, bb.clone()]; } } if (!best) return;
+  let best = null, bd = .16; for (const own of [e, ...Object.values(e.rt?.slots || {})]) for (const m of panes(own)) { if ((own.state.glass?.[m.name]?.[0] || 0) > 1 || isDown(m)) continue; bb.setFromObject(m); const d = bb.distanceToPoint(P); if (d < bd) { bd = d; best = [own, m, bb.clone()]; } } if (!best) return;
   const [own, m, B] = best, h = own.paneHurt ||= {}, all = h[m.name] = (h[m.name] || 0) + J; if (all < 4) return; const s = B.getSize(c3), k = s.x > s.z ? 'x' : 'z', at = [+clamp((P[k] - B.min[k]) / s[k], .05, .95).toFixed(2), +clamp((P.y - B.min.y) / s.y, .05, .95).toFixed(2)]; if (all > 17) h[m.name] = 0; smashGlass(own, m.name, all > 17 ? 2 : 1, at);
 });
+// a side window wound down (state.down on the door, vehicles.js) is out of the way of everything
+export const isDown = m => (m.userData.at || 0) > .6;
 export const glassOf = (e, name) => e.state.glass?.[name]?.[0] || 0;
 
 /* ================= colliders: the shell plus whatever is bolted to it right now ================= */

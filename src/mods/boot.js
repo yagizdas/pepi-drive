@@ -29,7 +29,7 @@ export function pack(car, e) {
 }
 const LIMIT = 60, may = e => e.def.mass <= LIMIT && !is(e, 'nograb') && !is(e, 'ammo') && e.kind !== 'token', cars = () => { const l = []; for (const e of G.ents.values()) if (e.def.parts && e.rt?.slots && !e.mount && e.body) l.push(e); return l; };
 function at(p) {                                                       // the car whose load space is in reach and in front of you
-  let best = null, bd = 1.75; for (const c of cars()) { if (c.p.distanceToSquared(p.eye) > 49) continue; const L = room(c.state.body).load; if (!L) continue; toCar(c, p.eye, v); c3.set(clamp(v.x, L.x0, L.x1), clamp(v.y, L.y0, L.y1), clamp(v.z, L.z0, L.z1)); const l = c3.distanceTo(v); if (l > bd) continue; c3.set((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2, (L.z0 + L.z1) / 2).sub(v).normalize(); w.copy(p.dir).applyQuaternion(q.copy(c.q).invert()); if (l > .2 && c3.dot(w) < .45) continue; bd = l; best = c; } return best;
+  let best = null, bd = 1.75; for (const c of cars()) { if (c.state.bare || c.p.distanceToSquared(p.eye) > 49) continue; const L = room(c.state.body).load; if (!L) continue; toCar(c, p.eye, v); c3.set(clamp(v.x, L.x0, L.x1), clamp(v.y, L.y0, L.y1), clamp(v.z, L.z0, L.z1)); const l = c3.distanceTo(v); if (l > bd) continue; c3.set((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2, (L.z0 + L.z1) / 2).sub(v).normalize(); w.copy(p.dir).applyQuaternion(q.copy(c.q).invert()); if (l > .2 && c3.dot(w) < .45) continue; bd = l; best = c; } return best;
 }
 const shutIn = (c, L) => L.solid || !L.open && (!L.lid || closed(c, L));                // nothing can fall out of here
 function lay(e, c, to) { place(e, v.set(...to.pos).applyQuaternion(c.q).add(c.p), q2.copy(c.q).multiply(q.set(...to.rot))); const l = c.body.velocityAtPoint(e.p); e.body?.setLinvel(l, true); e.body?.setAngvel(c.body.angvel(), true); }
@@ -43,7 +43,7 @@ function fix(e, c, pos, rot) { mount(e, c, 'boot:' + e.id, pos.map(k => +k.toFix
 /* ---------- what lies in a car stays in it ---------- */
 const calm = new Map(); let n = 0;
 system({ name: 'boot', order: 93, after() {
-  if (!G.host || ++n % 8) return; for (const c of cars()) {
+  if (!G.host || ++n % 8) return; for (const c of cars()) { if (c.state.bare) continue;
     const l = c.body.linvel(), sp = Math.hypot(l.x, l.y, l.z), R = room(c.state.body), up = 1 - 2 * (c.q.x ** 2 + c.q.z ** 2), lid = R.load && closed(c, R.load); if (up < .15) { if (R.load && !lid && !(R.load.lid && shut(c, R.load.lid))) spill(c, 0); continue; } const served = [...G.depots?.values() || []].some(d => d.car === c); if (served && !R.load?.solid) for (const e of [...G.ents.values()]) if (e.def.goods && e.mount?.to === c.id && inBoot(e)) { unmount(e, [0, 0, 0]); e.calm = G.time + 1; } const all = sp > .6 || !!seated(c, 0); if (!all && !lid) continue;              // somebody at the wheel: whatever lies still is made fast before the car moves
     for (const e of G.ents.values()) {
       if (!e.body || e.mount || e.holder || e.hang || e.def.fixed || e.def.parts || e.sag || e.limbo || !may(e) || is(e, 'mob') || is(e, 'body') || is(e, 'cargo') && !R.load || (e.outT || 0) > G.time || e.p.distanceToSquared(c.p) > 25) continue; toCar(c, e.p, v); const load = inside(R.load, v, .04); if (load && !shutIn(c, R.load)) { calm.delete(e.id); continue; } if (!load && !(all && inside(R.cabin, v))) { calm.delete(e.id); continue; } if (e.def.goods && (served || !load)) continue;

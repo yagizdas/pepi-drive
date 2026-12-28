@@ -41,6 +41,8 @@ function out(s, i, v) {                                                // takes 
   const f = s.frags[i]; if (!f || s.gone.has(i)) return; s.gone.set(i, v || 0); f.keepsake?.(); f.hide(); for (const x of [f, ...(f.more || [])]) if (x.col) { byCol.delete(x.col.handle); if (s.body.isValid?.() !== false) G.phys.removeCollider(x.col, true); x.col = null; }
   if (v && f.geo) { const g = look(f, true); if (!g) return; a.set(0, -f.h / 2, 0).applyQuaternion(f.q).add(f.p); q.setFromAxisAngle(b.set(Math.cos(v[0]), 0, -Math.sin(v[0])), v[1]); const h = new T.Group(); h.position.copy(f.p).sub(a).applyQuaternion(q).add(a); h.quaternion.copy(q).multiply(f.q); h.add(g); f.home?.add(h); s.bent.push(h); }
 }
+// it goes without a sound and without pieces: the machine has come past (exhaust.js). The host tells everybody
+function take(s, i) { if (s.frags[i]?.twin) i = s.frags.indexOf(s.frags[i].twin); if (s.gone.has(i) || !s.frags[i]) return; s.frags[i].quiet = true; out(s, i); if (G.host) write(s); }
 const apply = (s, t) => { for (const [i, v] of parse(t)) out(s, i, v); };
 
 /* ---------- pieces ---------- */
@@ -157,4 +159,4 @@ system({ name: 'giveway', order: 88,
   fixed() { if (!G.host) return; if (fall.length) drop(); if (soft.size) clear(); sweep(); if (++beat % 30) return; for (const e of rubble) { const d = range(e.p); if (d > 120 * 120 || G.time - e.born > (e.state.k === 'glass' ? 25 : 240) && d > 900) { settle(e); remove(e); } else if (e.bend && (e.body.isSleeping() || G.time - e.born > 12)) settle(e); } },
   frame() { if (G.host || ++beat % 20) return; for (const e of G.ents.values()) { if (e.kind === 'stump') { const s = sites.get(e.state.s); if (s && s.seen !== e.state.b) { s.seen = e.state.b; apply(s, e.state.b); } } if (e.state.loose && e.def.fixed) loosen(e); } } });
 function settle(e) { const B = e.bend; if (!B || !e.hang) return; const { s, i, yaw } = B, f = s.frags[i]; if (!sites.has(s.id)) return; const r = s.body.rotation(); b.copy(UP).applyQuaternion(e.q).applyQuaternion(q.set(-r.x, -r.y, -r.z, r.w)); s.gone.set(i, [Math.atan2(b.x, b.z), Math.acos(clamp(b.y, -1, 1))]); write(s); }
-G.giveway = { site, close, give, loosen, sites, rubble, STRENGTH, kindOf, FURN };
+G.giveway = { site, close, give, take, loosen, sites, rubble, STRENGTH, kindOf, FURN };

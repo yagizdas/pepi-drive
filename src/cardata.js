@@ -118,7 +118,7 @@ export const CARS = {
     name: 'Pip', era: 'old', look: 'a bread bin on casters: rounded box, one huge visor-like front window, engine under a slatted lid at the back', paint: '#e3a72f',
     L: 2.5, W: 1.26, H: 1.42, clear: .18, belt: .82, cabin: [-.52, .78], hoodY: .74, tailY: .80, rake: [.12, .3], tuck: .16, track: 1.06, wheelR: .23, axles: [['F', .86], ['B', -.80]], wheel: 'wheelCrumb',
     mass: 225, com: [0, .46, -.05], drive: 'B', steer: .62, travel: .1, hz: 2.0, damp: .3, brake: 5200, drag: .95, side: 2.6, box: 'fourSpeed',
-    dial: 120, engine: { at: [0, .44, -.90], size: 1, stock: 'engineSputnip' }, battery: [.36, .42, 1.02], stockBattery: 'batteryPebble', radiator: [-.36, .50, -.98], alternator: [.32, .40, -.82],
+    dial: 120, engine: { at: [0, .44, -.90], size: 1, stock: 'engineSputnip' }, battery: [.36, .42, 1.02], stockBattery: 'batteryPebble', radiator: [0, .47, -1.165], alternator: [.32, .40, -.82],
     hood: { at: [0, .80, -.88], size: [1.02, .04, .62], hinge: { at: [0, 0, .31], axis: 'x', angle: 1.1 } }, trunk: { at: [0, .75, 1.0], size: [1.0, .04, .42], hinge: { at: [0, 0, -.21], axis: 'x', angle: -1.1 } },
     doors: [[-.38, .62]], seats: [['seatL', .28, .56, -.12], ['seatR', -.28, .56, -.12]], seatSize: [.42, .72, .46], sit: [[.28, 1.13, .02], [-.28, 1.13, .02]],
     bumperY: .34, lamp: [.42, .60, 1.23], exhaust: [-.30, .20, -1.05], fillers: { fuel: { at: [.60, .72, -.72], n: [1, .35, 0] }, oil: { at: [.10, .68, -.86], n: [0, 1, 0] }, cool: { at: [-.36, .73, -.98], n: [0, 1, 0] } },
