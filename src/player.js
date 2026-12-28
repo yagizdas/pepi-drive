@@ -149,7 +149,7 @@ function seatAt(p, L) {
 }
 function pick(p, e, any) {
   let aim = -1, ad = .42, near = -1, nd = 9; e.mesh.updateWorldMatrix(true, false); e.def.seats(e).forEach((c, i) => { if (taken(e, i)) return; e.mesh.localToWorld(S1.set(c.at[0], c.at[1] - .5, c.at[2])).sub(p.eye); const l = S1.length(), t = S1.dot(p.dir), off = t > 0 ? S2.copy(S1).addScaledVector(p.dir, -t).length() : 9; if (off < ad && l < 3.2) { ad = off; aim = i; } if (l < nd) { nd = l; near = i; } });
-  const i = aim >= 0 ? aim : any ? near : -1; return i < 0 ? null : [e, i];
+  const i = any && G.cars?.[e.state.body]?.escape && !e.state.bare && !taken(e, 0) ? 0 : aim >= 0 ? aim : any ? near : -1; /* the clock runs and nobody sees in: the first one drives */ return i < 0 ? null : [e, i];
 }
 
 // Actions: def.actions(e, player, held) => [{ id, key: 'KeyE', icon: 'hand', hold: seconds, tap: { id } }]; carried out by def.act on the host.

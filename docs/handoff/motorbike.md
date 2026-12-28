@@ -20,8 +20,7 @@
 
 ## Who else knows about it
 - `def.ride` = "a seat in the open", `G.rides` = all of them. chase.js, save.js, mobs.js, tell.js, dev.js, vehicles.js (lamps, filler) and net.js ask for that.
-- **bay.js** owns the two on the big machine. `state.dock` set: no physics here at all, bay.js places it. It lets go on `e.cmd.gas` or `e.cmd.brake`; `cmd.gas` stays 0 while the engine is off, the brake does not.
-- `G.save.bikes` is the pair on the machine (bay.js), `G.save.rides` the ones beside the road (motorbike.js). Each place gives one bike once per trip.
+- The big machine has none any more (28 December); `G.save.rides` are the ones beside the road (motorbike.js). Each place gives one bike once per trip.
 - By the road: first one after `FIRST` 3.2 km, then one per `EVERY` 8 km give or take, always beside a building or depot. `G.motorbike.found(i)` tells where.
 - Nothing new goes over the wire: `state.live` carries speed, steering and springs for the guests' picture.
 
@@ -30,7 +29,7 @@ Own tank, 9 l, .12 l/km with its own engine: about 75 km. Same liquids, cans and
 
 ## Checks
 `QUERY='?seed=7' node test/shot.mjs test/vehicles/bike-parts.js <out>` (parts, pushing, sliding, crash; `&part=hands`, `ride1`, `ride2`, `foot` to split it), `node test/net/things.mjs` (a guest takes a wheel off).
-`QUERY='?seed=7' node test/shot.mjs test/vehicles/motorbike.js <out>` (all of the riding), `node test/net/motorbike.mjs <out>` (the guest drives), `node test/vehicles/motorbike-keep.mjs` (can, save, reload), `test/colossus/away.js` with `WHAT = 'bike'` (out of the machine).
+`QUERY='?seed=7' node test/shot.mjs test/vehicles/motorbike.js <out>` (all of the riding), `node test/net/motorbike.mjs <out>` (the guest drives), `node test/vehicles/motorbike-keep.mjs` (can, save, reload).
 Measured: 0 to 80 in 6.1 s (two people 7.3), top 110 on asphalt, 103 on dirt, 99 to 0 in 30 m.
 
 ## Open

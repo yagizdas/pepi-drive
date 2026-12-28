@@ -12,11 +12,9 @@ const val = v => ({ value: v });
 export const U = {
   uTime: val(0), uTop: val(C('#4a82a8')), uMid: val(C('#9fbccb')), uHor: val(C('#e6c79a')), uGlow: val(C('#000')), uSun: val(V(0, 1, 0)), uMoon: val(V(0, -1, 0)), uDisc: val(1), uNight: val(0),
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
-  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uSkew: val(0), uLag: val(0), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
+  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uSkew: val(0), uLag: val(82), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
   uOn: val(0), uShip: val(new T.Matrix4()), uInn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
-  // something far heavier than the land (art/hole.js): where it is, how long it pulls already (0..1). What it has swallowed (all within 200 m) stays away: world.js makes that land bare
-  uSuck: val(new T.Vector4(0, 0, 0, 0)) /* the last number of a new Vector4 is 1, not 0 */,
 };
 U.uVoid.value.copy(raw('#080a12')); U.uLattice.value.copy(raw('#ff6a35')); U.uChalk.value.copy(raw('#f3e6c8'));
 
@@ -41,16 +39,13 @@ export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
-   Ending A (src/ending.js, uLag 0):
-   ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   -24 noise   -13 real colour
-   things   -14 wire   0 plaster   11 dipped in paint           road, line: right behind the machine (uEnd)
-   Ending B (uLag = LAG, uEx 1):
-   ground   the same up to -52 flat colour blocks   LAG-62 the real ground without its colour   LAG-52 done, long before it comes out behind the machine
+   ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   LAG-62 the real ground without its colour   LAG-52 done, long before it comes out behind the machine
    things   -10 wire, on ground that is not real either   LAG-62 themselves, in one step and with their colour, up to 7 m later: no plaster, nothing that grows or is dipped (user: whatever the machine has gone past is finished). Under the hull: hidden           road: from the roller on (uEnd)   lines: 5.1 m behind it, where the brush is (ROLL in art/exhaust.js)
+   uEx is always 1; the other branches are how it looked with the first machine (uLag 0)
    LAG: the machine is 80 m long, so the last steps happen just behind its back, where people drive
    Everything jumps with uBeat and every cell has its own small delay, so it arrives piece by piece. Around players the true shape always shows as lattice. ---------- */
 export const LAG = 82;
-const BAND = '\n#define uEx (uLag/82.)\nuniform float uLag,uOn,uBeat,uHit,uLit;uniform vec3 uVoid,uLattice,uChalk,uHaze,uWho[6];uniform vec2 uFogD;float h21(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nearWho(vec3 p){float d=1e9;for(int i=0;i<6;i++)d=min(d,distance(p.xz,uWho[i].xz));return smoothstep(44.,20.,d);}\n';
+const BAND = '\n#define uEx 1.\nuniform float uLag,uOn,uBeat,uHit,uLit;uniform vec3 uVoid,uLattice,uChalk,uHaze,uWho[6];uniform vec2 uFogD;float h21(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nearWho(vec3 p){float d=1e9;for(int i=0;i<6;i++)d=min(d,distance(p.xz,uWho[i].xz));return smoothstep(44.,20.,d);}\n';
 const NET = f => `vec2 q=vec2(vLp.y,(vLp.x-vLp.z)*.71)*${f}+.31;vec2 fw=fwidth(q);vec2 a=abs(fract(q-.5)-.5)/max(fw,1e-4);float l=max(1.-min(min(a.x,a.y)/1.3,1.),.25*step(.4,max(fw.x,fw.y)));gl_FragColor.rgb=mix(uVoid*1.6,mix(uLattice,uChalk,.45),l*(.75+.4*uHit));`;
 const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform float uInn;', POP = `vLp=position;vPs=1e3;if(uOn>.5){vec4 ap=vec4(0.,0.,0.,1.);
   #ifdef USE_INSTANCING
@@ -58,13 +53,6 @@ const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform floa
   #endif
   ap=modelMatrix*ap;vPs=uBeat-uLag*(20./82.)-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*(14.-7.*uEx);float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=uEx>.5?max(step(-30.,vPs),nearWho(ap.xyz)):max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=uEx>.5?max(step(25.,si.x),step(44.,si.z)):max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
 `, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=uEx>.5?-1.:11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
-const SUCK = `#include <project_vertex>
-  if(uSuck.w>0.){vec4 sp=vec4(0.,0.,0.,1.);
-  #ifdef USE_INSTANCING
-  sp=instanceMatrix*sp;
-  #endif
-  sp=modelMatrix*sp;vec3 to=uSuck.xyz-sp.xyz;float dd=length(to.xz),k=dd<200.?clamp((uSuck.w-dd*.0025-h21(floor(mod(sp.xz,1024.)*3.))*.17)*3.6,0.,1.):0.;k*=k;if(k>0.){float a=k*7.,ca=cos(a),sa=sin(a);vec3 mid=(viewMatrix*sp).xyz,rel=(mvPosition.xyz-mid)*(1.-k*k);rel.xy=mat2(ca,sa,-sa,ca)*rel.xy;mvPosition.xyz=mid+rel+(viewMatrix*vec4(to*k+vec3(-to.z,0.,to.x)*k*(1.-k)*1.1,0.)).xyz;gl_Position=projectionMatrix*mvPosition;}}
-`;
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
 // Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
 const PUFF = 'float puff(vec2 q,float up,float l){float b=textureLod(uN,q/6.,l).r*.70-(.90-uFair*.52+up);return b<-.30?0.:smoothstep(0.,.20,b+textureLod(uN,q/1.5,l+2.).r*.30);}\n', SHADE = 'if(uShade>.01){float cs=1.-uShade*smoothstep(-.04,.24,textureLod(uN,((vWp.xz+uSun.xz/max(uSun.y,.25)*900.)/900.+uDrift)/6.,3.).r*.70+.15-(.90-uFair*.52));reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}\n';
@@ -80,7 +68,7 @@ const FOG = (mirage = '', stage = '') => `
 const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', emis = '', mirage = '', stage = '', inst = true, pop = '1.7', decl = '', key = '' }) => {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, groundU); const im = inst ? '\n#ifdef USE_INSTANCING\n' + WP('instanceMatrix*') + '\n#else\n' + WP('') + '\n#endif\n' : WP('');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im); if (inst) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSuck;').replace('#include <project_vertex>', SUCK);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + groundDecl + FOGF + BAND + (inst ? POPV : '') + decl).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHADE).replace('#include <fog_fragment>', FOG(mirage, inst ? POPF(pop) : stage));
     if (spec) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength=' + spec + ';'); if (norm) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', norm); if (emis) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', emis);
   }; mat.customProgramCacheKey = () => 'world' + key; return mat;
@@ -152,7 +140,7 @@ export const M = {
     norm: 'normal=normalize(normal+vec3(w1-.5,0.,w2-.5)*(.18+.3*uRain));', spec: '(1.-alg)',
     emis: '{vec3 vd=normalize(cameraPosition-vWp);float fr=.08+.92*pow(1.-clamp(vd.y+(w2-.5)*.22,0.,1.),4.);vec3 sk=mix(uHor,uMid,.4+.5*vd.y);totalEmissiveRadiance+=sk*sk*fr*.85*(1.-alg*.8);}' }),
   lamp: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, decl: 'uniform vec4 uSuck;', color: 'if(uSuck.w>0.&&length(vWp.xz-uSuck.xz)<200.*smoothstep(0.,.6,uSuck.w))discard;', stage: 'if(uBeat-vWp.z<26.)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
+  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, stage: 'if(uBeat-vWp.z<26.)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
   // a gravel track: two wheel marks, a rough middle, edges that fade into whatever lies beside it
   track: patch(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: (() => {
     const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h), n = (a, b, s) => vnoise(a, b, s); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = i / (w - 1) * 2 - 1, tj = j / h, wrap = f => { const k = tj; return f(j) * (1 - k) + f(j - h) * k; }, big = wrap(q => n(i / 19, q / 23, 1)), fine = wrap(q => n(i / 2.3, q / 2.3, 2)), rut = Math.exp(-(((Math.abs(u) - .47 + (big - .5) * .06) / .15) ** 2)), stone = fine > .74 ? .28 : 0, v = .92 + (big - .5) * .22 + (fine - .5) * .3 - rut * .24 + stone * (1 - rut), a = Math.min(1, Math.max(0, (1 - Math.abs(u) - .02 - big * .24) / .16)), k = (j * w + i) * 4; d.data[k] = Math.min(255, v * 255); d.data[k + 1] = Math.min(255, v * 243); d.data[k + 2] = Math.min(255, v * 226); d.data[k + 3] = a * 235; }

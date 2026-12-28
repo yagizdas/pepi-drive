@@ -1,4 +1,4 @@
-// QUERY='?seed=7&edge=21&km=20.7&ending=1' node test/shot.mjs test/colossus/plate.js out     The damper in the cold exhaust: bullets, blows, a rope and a gentle push take it down. The cars themselves: park.js.
+// QUERY='?seed=7&edge=21&km=20.7' node test/shot.mjs test/colossus/plate.js out     The damper in the cold exhaust: bullets, blows, a rope and a gentle push take it down. The cars themselves: park.js.
 const { G } = P, T = G.T, me = G.me, o = {}, bad = [], raf = (n = 30) => new Promise(r => setTimeout(r, n)), ok = (n, v, x) => { o[n] = x ?? !!v; if (!v) bad.push(n); };
 G.dev.allow(1); G.dev.god = true; if (G.surprises) G.surprises.off = true; G.mobs.auto = false; await raf(800); G.paused = true; if (me.seat) P.stand(me); G.dev.go(G.edge.z - 150, null, true); await raf(400); for (let i = 0; i < 20; i++) { steps(30); await raf(6); } G.dev.fly = false; if (me.seat) P.stand(me);
 const m = G.colossus.e, B = G.colossus.BAY, loc = p => G.colossus.local(p, new T.Vector3()), W = (x, y, z) => new T.Vector3(x, y, z).applyQuaternion(m.q).add(m.p), gy = v => G.height(v.x + G.origin.x, v.z + G.origin.z);

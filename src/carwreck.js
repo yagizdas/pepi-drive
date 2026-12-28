@@ -65,7 +65,7 @@ function bend(mesh, D, C, rel, root) {
     const f = (Q, o) => { const ax = Q[i + 3] - Q[i], ay = Q[i + 4] - Q[i + 1], az = Q[i + 5] - Q[i + 2], bx = Q[i + 6] - Q[i], by = Q[i + 7] - Q[i + 1], bz = Q[i + 8] - Q[i + 2]; o.set(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx); const l = o.length(); return l > 1e-9 ? o.divideScalar(l) : o; }; f(pos, o1); f(P, o2); const dx = o2.x - o1.x, dy = o2.y - o1.y, dz = o2.z - o1.z; for (let k = i; k < i + 9; k += 3) { const x = nor[k] + dx, y = nor[k + 1] + dy, z = nor[k + 2] + dz, l = Math.hypot(x, y, z); if (l < .2) { N[k] = o2.x; N[k + 1] = o2.y; N[k + 2] = o2.z; } else { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } } }
   g.attributes.position.needsUpdate = true; if (N) g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); g.boundingBox = null;
 }
-const SKIP = /^(steer|gear|key|needle|lamp:|pedal|beam|hubs)/;
+const SKIP = /^(steer|tread|gear|key|needle|lamp:|pedal|beam|hubs)/;
 /* Drawing bent metal is the dear part of a crash, not the physics: so it has a purse, a few milliseconds of every picture. A car is bent sheet by sheet, and goes on
    where it stopped in the next picture. The nearest crash is served first, what is far off or behind it catches up when there is time. */
 const PURSE = 4.5; let spent = 0, queueN = [], turn = 0;
@@ -124,7 +124,7 @@ const sig = b => [b.r || 0, ...b.size, ...b.at].map(v => Math.round(v * 200)).jo
 function panePts(e, m) { if (m.userData.hull) return m.userData.hull; const l = [], M = new T.Matrix4(); m.updateWorldMatrix(true, false); e.mesh.updateWorldMatrix(true, false); M.copy(e.mesh.matrixWorld).invert().multiply(m.matrixWorld); const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { a.fromBufferAttribute(p, i).applyMatrix4(M); l.push([a.x, a.y, a.z], [a.x, a.y - .02, a.z - .035 * Math.sign(a.z)]); } return m.userData.hull = l; }
 export function dress(e) {
   const r = e.rt, c = CARS[e.state.body], D = e.state.dents, C = shapeOfCar(e), want = {}; r.undressed = false; if (!e.body || !r.cols) return; const has = s => { const P = r.slots[s]; return P && !P.state.open; }, boxed = new Set();
-  c.boxes.forEach((b, i) => { if (b.slot) { boxed.add(b.slot); if (!has(b.slot)) return; } want['b' + i] = { slot: b.slot || null, box: squash(D, b, C) }; });
+  if (e.state.bare) want.bare = { slot: null, box: c.bare }; else c.boxes.forEach((b, i) => { if (b.slot) { boxed.add(b.slot); if (!has(b.slot)) return; } want['b' + i] = { slot: b.slot || null, box: squash(D, b, C) }; });
   for (const s in r.slots) { const S = c.slots[s], k = kindOf(s); if (!S || boxed.has(s) || !has(s)) continue; if (k === 'wheel') { const R = r.slots[s].def.round; if (R) want[s] = { slot: s, box: { r: R.r * ((e.state.hubs?.[s] || 0) >= FOLD ? .42 : .52), size: [Math.min(R.w, .24), 0, 0], at: S.at } }; } else if (SOLO[k]) { shift(e, ...S.at, o1.set(0, 0, 0)); const z = k === 'exhaust' && c.stack ? [S.size[0], S.size[2], S.size[1]] : S.size; want[s] = { slot: s, box: { size: z, at: [S.at[0] + o1.x, S.at[1] + o1.y, S.at[2] + o1.z] } }; } }
   if (e.mesh) for (const m of panes(e)) if ((m.name === 'windscreen' || m.name === 'rearwindow') && glassOf(e, m.name) < 2) want['g' + m.name] = { slot: null, sig: 'glass', pts: panePts(e, m) };   // things bounce off a window, or go through it once it is out
   r.hull = Object.values(want).flatMap(({ slot, box }) => !box || box.r || slot && SOLO[kindOf(slot)] ? [] : [-.5, .5].flatMap(x => [-.5, .5].flatMap(y => [-.5, .5].map(z => [box.at[0] + box.size[0] * x * .96, box.at[1] + box.size[1] * y, box.at[2] + box.size[2] * z * .96])))); r.reach = Math.max(1, ...r.hull.map(p => Math.hypot(...p)));      // corners, for rise() in vehicles.js
@@ -145,6 +145,7 @@ on('impact', (e, f, other, hit) => {
 export function feelStep(e) { const r = e.rt, W = r.crash; if (!W || ++W.t < 3) return; r.crash = null; if (W.en > .8) wreck(e, W); }
 
 function wreck(e, W) {
+  if (e.state.bare) return;                                            // seats on two rails: nothing left to break
   const r = e.rt, s = e.state, c = CARS[s.body], l = e.body.linvel(), dV = V(l.x - W.v0.x, l.y - W.v0.y, l.z - W.v0.z), dv = dV.length(), groups = [];
   for (const h of W.list) { let g = groups.find(g => g.d.dot(h.d) > .55 * g.d.length() && g.p.distanceTo(h.p) < 1.6); if (!g) groups.push(g = { p: V(), d: V(), en: 0, hits: {}, lo: V(9, 9, 9), hi: V(-9, -9, -9), w: 0 }); g.p.multiplyScalar(g.en).addScaledVector(h.p, h.en).multiplyScalar(1 / (g.en + h.en)); g.d.addScaledVector(h.d, h.en); g.en += h.en; g.lo.min(h.p); g.hi.max(h.p); g.w = Math.max(g.w, h.w); if (h.slot) g.hits[h.slot] = (g.hits[h.slot] || 0) + h.en; }
   const at = groups.reduce((x, g) => g.en > x.en ? g : x), p = K.worldOf(e, [at.p.x, at.p.y, at.p.z]).clone(); if (dv > 1.2) { emit('crash', e, dv, p, W.other); emit('noise', p, clamp(dv / 12, .15, 1), null); sfx(dv > 8 ? 'crash_big' : dv > 4 ? 'crash' : 'bump', p, clamp(dv / 9, .25, 1), 1.15 - Math.min(.4, r.M / 6000)); } for (let i = 0; i < Math.min(30, W.en * .7); i++) K.spark(p, W.v0.x * .3, 2, W.v0.z * .3);

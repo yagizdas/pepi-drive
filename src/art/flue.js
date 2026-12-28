@@ -1,4 +1,4 @@
-// What is behind the boiler front of the chamber (art/exhaust.js, ending B): a flue that leads some 12 units into the hull, a dark hall, and in it, far away and out of reach, a black hole between two cups with three rings round it. One sees it through the grate or not at all.
+// What is behind the boiler front of the chamber (art/exhaust.js): a flue that leads some 12 units into the hull, a dark hall, and in it, far away and out of reach, a black hole between two cups with three rings round it. One sees it through the grate or not at all.
 //   MOUTH            [x, y, z, radius] of the opening in the front, in the units of art/exhaust.js; HALL the box the hull has to leave free: [x0, x1, y0, y1, z1]
 //   flue()           → group; userData.set(t, dt). Drawn without the lights of the world: every point knows how much of the glow it gets
 //   marble()         → the thing that came loose; userData.set(t)
@@ -6,8 +6,8 @@ import * as T from 'three';
 import { TAU, PI, clamp, lerp, hash, kit, group } from '../lib.js';
 import { smallHole } from './hole.js';
 
-export const MOUTH = [6.9, 9.5, -40.1, 1.15], HALL = [2.7, 11.1, 5.2, 13.7, -12.4];
-const [MX, MY, MZ, MR] = MOUTH, Z1 = -28, HZ = -19.5, HY = MY - .15, HR = 4.1, HOLE = 2.15, FLOOR = 7.45, v = new T.Vector3(), n = new T.Vector3();
+export const MOUTH = [-5.2, 9.5, -30.5, 1.15], HALL = [-9.4, -1, 5.2, 13.7, -2.8];
+const [MX, MY, MZ, MR] = MOUTH, Z1 = -18.4, HZ = -9.9, HY = MY - .15, HR = 4.1, HOLE = 2.15, FLOOR = 7.45, v = new T.Vector3(), n = new T.Vector3();
 /* the glow of the disc, worked out once for every corner: dark iron that only shows an edge */
 function lit(g, far = 5, floor = .02) {
   const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i++) { v.set(MX - P.getX(i), HY - P.getY(i), HZ - P.getZ(i)); const d = v.length() || 1; n.fromBufferAttribute(N, i); const k = floor + 1.5 * Math.max(.06, n.dot(v) / d) / (1 + (d / far) ** 2); C.setXYZ(i, C.getX(i) * k * 1.25, C.getY(i) * k * .74, C.getZ(i) * k * .46); } return g;
@@ -27,7 +27,7 @@ export function flue() {
   const N = 90, P = new Float32Array(N * 3), dust = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(P, 3)), new T.PointsMaterial({ color: '#d8b48c', size: .04, map: mote(), transparent: true, opacity: .55, depthWrite: false, fog: false })); dust.frustumCulled = false; dust.raycast = () => {}; g.add(dust);
   let turn = 0; Object.assign(g.userData, { set(t, dt) {
     turn += dt * .34; rings[0].rotation.set(turn, turn * .6, 0); rings[1].rotation.set(.9 + turn * .5, 0, -turn * .8); rings[2].rotation.set(turn * -.35, turn * .9, .5); hole.userData.set(t, 1.7);
-    for (let i = 0; i < N; i++) { const u = (hash(i, 1) + t * (.05 + .03 * hash(i, 2))) % 1, a = hash(i, 3) * TAU, w = clamp(u / .62), far = 1 - w ** 1.7, r = lerp(MR * .8, 3.6, far) * Math.sqrt(hash(i, 4)); P[i * 3] = MX + Math.cos(a) * r + (1 - far) * Math.sin(t + i) * .05 + far * .8; P[i * 3 + 1] = Math.max(7.7, MY + Math.sin(a) * r * .8 + far * .5 + Math.sin(t * .7 + i * 2) * .08 * far); P[i * 3 + 2] = u < .62 ? lerp(-48.6, MZ, w ** 1.4) : lerp(MZ, Z1 + 2, ((u - .62) / .38) ** 1.6); }
+    for (let i = 0; i < N; i++) { const u = (hash(i, 1) + t * (.05 + .03 * hash(i, 2))) % 1, a = hash(i, 3) * TAU, w = clamp(u / .62), far = 1 - w ** 1.7, r = lerp(MR * .8, 3.6, far) * Math.sqrt(hash(i, 4)); P[i * 3] = MX + Math.cos(a) * r + (1 - far) * Math.sin(t + i) * .05 + far * .8; P[i * 3 + 1] = Math.max(7.7, MY + Math.sin(a) * r * .8 + far * .5 + Math.sin(t * .7 + i * 2) * .08 * far); P[i * 3 + 2] = u < .62 ? lerp(-39, MZ, w ** 1.4) : lerp(MZ, Z1 + 2, ((u - .62) / .38) ** 1.6); }
     dust.geometry.attributes.position.needsUpdate = true;
   } }); return g;
 }

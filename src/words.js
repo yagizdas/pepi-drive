@@ -24,7 +24,7 @@ export function suits(car, f, k) {
 
 /* ---------- names: kind: 'Name' or ['Name', 'what it is good for'] ---------- */
 const N = {
-  nukecore: 'Nuke', motorbike: 'Motorbike', hammer: 'Hammer', wrench: 'Wrench', screwdriver: 'Screwdriver', jack: 'Car jack', sponge: 'Sponge', polisher: 'Polisher', grinder: 'Grinder', wirebrush: 'Wire brush', spraycan: 'Spray paint', sprayCan: 'Spray paint',
+  motorbike: 'Motorbike', hammer: 'Hammer', wrench: 'Wrench', screwdriver: 'Screwdriver', jack: 'Car jack', sponge: 'Sponge', polisher: 'Polisher', grinder: 'Grinder', wirebrush: 'Wire brush', spraycan: 'Spray paint', sprayCan: 'Spray paint',
   boost_nitro: 'Nitro', boost_shine: 'Moonshine', boost_float: 'Float', boost_honey: 'Engine honey', boost_slick: 'Slick', boost_frost: 'Frost',
   multimeter: 'Multimeter', tyrepump: 'Tyre pump', patchkit: 'Patch kit', marble: 'Black marble', funnel: 'Funnel', jumpleads: 'Jump leads', towrope: 'Rope', ducttape: 'Duct tape', fusetin: 'Tin of fuses', rag: 'Polishing cloth', polishCloth: 'Polishing cloth', looroll: 'Toilet roll', strapRoll: 'Rope', bucket: 'Bucket',
   torch: 'Torch', lantern: 'Lantern', serum: 'Serum', puffer: 'Fire extinguisher', gasbottle: 'Gas bottle', fuelCan: 'Fuel can', oilTin: 'Oil tin', waterJug: 'Water jug', jerrycan: 'Jerrycan', flatcan: 'Flat fuel can', jug: 'Jug', petbottle: 'Plastic bottle', glassbottle: 'Glass bottle', oiltin: 'Oil tin', oilbottle: 'Oil bottle', carboy: 'Big glass jar', keg: 'Keg', fryerpot: 'Pot of frying oil', coolerbottle: 'Water cooler bottle', canteen: 'Canteen', drizzler: 'Oil drizzler', teaurn: 'Tea urn',
@@ -104,7 +104,7 @@ const PART = { engine: 'engine', battery: 'battery', radiator: 'radiator', alter
 export const shut = (car, l) => { const m = car.rt.slots[l], h = car.rt.hung[l]; return m ? !m.state.open : !!h && (G.wreck?.openness(car, h, l) ?? 1) < .3; };      // is this lid closed?
 export const lidOver = (car, slot) => { const c = G.cars[car.state.body], a = PART[slot] && c.slots[slot]?.at; let best = null, bd = 1.1; if (a) for (const l of ['hood', 'trunk']) { const h = c.slots[l]?.at; if (!h || !shut(car, l) || h[1] < a[1]) continue; const d = Math.abs(h[2] - a[2]); if (d < bd) { bd = d; best = l; } } return best; };
 export function diagnose(car) {
-  const s = car.state, r = car.rt, c = G.cars?.[s.body], out = [], add = (t, how, o = {}) => out.push({ t, how, ...o }); if (!r?.slots || !c) return out; const S = r.slots, E = S.engine?.def.engine, up = 1 - 2 * (car.q.x ** 2 + car.q.z ** 2), under = (slot, then) => { const l = lidOver(car, slot); return l ? `Open the ${l === 'hood' ? 'bonnet' : 'boot'} (tap E). ${then}` : then; };
+  const s = car.state, r = car.rt, c = G.cars?.[s.body], out = [], add = (t, how, o = {}) => out.push({ t, how, ...o }); if (!r?.slots || !c || s.bare) return out; const S = r.slots, E = S.engine?.def.engine, up = 1 - 2 * (car.q.x ** 2 + car.q.z ** 2), under = (slot, then) => { const l = lidOver(car, slot); return l ? `Open the ${l === 'hood' ? 'bonnet' : 'boot'} (tap E). ${then}` : then; };
   if (up < .5) add('The car is on its side', 'Look at it, hold E and push.', { stop: 1 });
   if (!S.engine) add('No engine', under('engine', 'Carry one to the empty bay and hold E.'), { slot: 'engine', stop: 1 }); if (!S.gearbox) add('No gearbox', 'Carry one to the gear lever and hold E.', { slot: 'gearbox', stop: 1 });
   for (const k in c.slots) if (k.startsWith('wheel') && !S[k] && !r.hung[k]) add(`The ${placeOf(k)} wheel is missing`, 'Pick up a wheel, carry it to the hub, hold E.', { slot: k, stop: 1 });
