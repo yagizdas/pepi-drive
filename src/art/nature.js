@@ -15,6 +15,8 @@ export const U = {
   uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
   uOn: val(0), uShip: val(new T.Matrix4()), uInn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
+  // something far heavier than the land (art/hole.js): where it is, how long it pulls already (0..1), and uFell: 1 while it holds what it has lifted, 0 when all of that is back on the ground
+  uSuck: val(new T.Vector4()), uFell: val(1),
 };
 U.uVoid.value.copy(raw('#080a12')); U.uLattice.value.copy(raw('#ff6a35')); U.uChalk.value.copy(raw('#f3e6c8'));
 
@@ -50,6 +52,13 @@ const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform floa
   #endif
   ap=modelMatrix*ap;vPs=uBeat-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*14.;float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
 `, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
+const SUCK = `#include <project_vertex>
+  if(uSuck.w>0.){vec4 sp=vec4(0.,0.,0.,1.);
+  #ifdef USE_INSTANCING
+  sp=instanceMatrix*sp;
+  #endif
+  sp=modelMatrix*sp;vec3 to=uSuck.xyz-sp.xyz;float hh=h21(floor(mod(sp.xz,1024.)*3.)),st=length(to.xz)/300.+hh*.35,k=step(st,1.)*smoothstep(0.,1.,(uSuck.w*1.9-st)*1.15)*(.42+.44*fract(hh*7.3))*uFell;if(k>0.){float a=uSuck.w*3.+hh*6.,ca=cos(a*k*2.),sa=sin(a*k*2.);vec3 q3=(viewMatrix*vec4(to*k+vec3(-to.z,0.,to.x)*k*.30*sin(a),0.)).xyz;vec3 mid=(viewMatrix*sp).xyz,rel=mvPosition.xyz-mid;rel.xy=mat2(ca,sa,-sa,ca)*rel.xy;mvPosition.xyz=mid+rel+q3;gl_Position=projectionMatrix*mvPosition;}}
+`;
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
 // Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
 const PUFF = 'float puff(vec2 q,float up,float l){float b=textureLod(uN,q/6.,l).r*.70-(.90-uFair*.52+up);return b<-.30?0.:smoothstep(0.,.20,b+textureLod(uN,q/1.5,l+2.).r*.30);}\n', SHADE = 'if(uShade>.01){float cs=1.-uShade*smoothstep(-.04,.24,textureLod(uN,((vWp.xz+uSun.xz/max(uSun.y,.25)*900.)/900.+uDrift)/6.,3.).r*.70+.15-(.90-uFair*.52));reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}\n';
@@ -65,7 +74,7 @@ const FOG = (mirage = '', stage = '') => `
 const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', emis = '', mirage = '', stage = '', inst = true, pop = '1.7', decl = '', key = '' }) => {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, groundU); const im = inst ? '\n#ifdef USE_INSTANCING\n' + WP('instanceMatrix*') + '\n#else\n' + WP('') + '\n#endif\n' : WP('');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FOGV + BAND + (inst ? POPV : '') + vs).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vbegin + (inst ? POP : '') + im); if (inst) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSuck;uniform float uFell;').replace('#include <project_vertex>', SUCK);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + groundDecl + FOGF + BAND + (inst ? POPV : '') + decl).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHADE).replace('#include <fog_fragment>', FOG(mirage, inst ? POPF(pop) : stage));
     if (spec) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength=' + spec + ';'); if (norm) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', norm); if (emis) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', emis);
   }; mat.customProgramCacheKey = () => 'world' + key; return mat;

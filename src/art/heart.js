@@ -76,7 +76,7 @@ export function veins(R, H, K, D) {
   const k = kit(), y = R.y0, w = '#ffffff'; for (const s of [-1, 1]) for (let z = H[2] - 3.6; z > R.z0 + .8; z -= .9) k.box(.1, .05, .5, w, H[0] + s * 2.35, y + .24, z); k.lathe([[0, 0], [1.9, 0]], w, H[0], y - 1.9, H[2], 0, 0, 0, 24); k.torus(2.62, .035, w, H[0], y + .64, H[2], PI / 2, 0, 0, 44);
   /* the same beat runs along the wall from the ladder into the corridor and up to the door, and shines out under it */ k.box(.04, .05, R.z1 - R.z0 - 6, w, R.x1 + .30, y + 1.1, (R.z0 + R.z1) / 2 - 3).box(K.x1 - D.x - D.w / 2 - .4, .03, .03, w, (K.x1 + D.x + D.w / 2 + .4) / 2, y + .95, R.z0 - .34).box(D.w - .1, .04, .05, w, D.x, y + .13, D.z);
   for (const [z, s] of [[R.z0, -1], [R.z1, 1]]) for (let i = 0; i < 6; i++) for (const o of [-.4, .4]) k.box(.16, 3.6, .06, w, lerp(R.x0 + 2.4, R.x1 - 2.4, i / 5), y + 8.4, z + s * o); for (const [x, s] of [[R.x0, -1], [R.x1, 1]]) for (let i = 0; i < 6; i++) for (const o of [-.4, .4]) k.box(.06, 3.6, .16, w, x + s * o, y + 8.4, lerp(R.z0 + 2.2, R.z1 - 2.2, i / 5));
-  const m = new T.MeshBasicMaterial({ color: '#f00', toneMapped: false, fog: false, side: T.DoubleSide }), o = new T.Mesh(k.geo(), m); o.raycast = () => {}; o.userData.set = (b, t) => { const e = .16 + 1.25 * b; m.color.setRGB(lerp(1, .30, t) * e, lerp(.17, 1, t) * e, lerp(.05, .16, t) * e); }; return o;
+  const m = new T.MeshBasicMaterial({ color: '#f00', toneMapped: false, fog: false, side: T.DoubleSide }), o = new T.Mesh(k.geo(), m); o.raycast = () => {}; o.userData.set = (b, t, [R, G, B] = [1, .17, .05]) => { const e = .16 + 1.25 * b; m.color.setRGB(lerp(R, .30, t) * e, lerp(G, 1, t) * e, lerp(B, .16, t) * e); }; return o;
 }
 /* ---------- the way out in a hurry ---------- */
 export function panel() {

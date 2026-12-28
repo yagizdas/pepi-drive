@@ -36,7 +36,7 @@ export const POINTS = 60; export function makeStreams(n = 10) {
     vertexShader: 'attribute vec4 aS;varying vec4 vS;void main(){vS=aS;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec4 vS;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){float e=(n(vec2(vS.y*.16-t*9.,vS.x*1.5+vS.w))-.5)*.16+(n(vec2(vS.y*.55-t*17.,vS.x*3.+vS.w*3.))-.5)*.07,a=abs(vS.x)+e*(1.-abs(vS.x)),core=smoothstep(.36,.27,a),mid=smoothstep(.56,.30,a),halo=pow(clamp(1.-a,0.,1.),2.4),k=vS.z;
-    vec3 c=vec3(.05,.85,.16)*halo*1.1+vec3(.30,1.,.42)*mid*.8;c=mix(c,vec3(1.,1.12,1.),core);float al=max(core,mid*.55)*min(k,1.);gl_FragColor=vec4(c*k,al*.9);}` });
+    vec3 c=vec3(.05,.85,.16)*halo*.80+vec3(.30,1.,.42)*mid*.62;c=mix(c,vec3(1.,1.12,1.),core);float al=max(core,mid*.55)*min(k,1.);gl_FragColor=vec4(c*k,al*.9);}` });
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 7; m.userData.ghost = true; m.visible = false; let c = 0; const d = V(), e = V(), s = V(), old = V(), p = V();
   return { mesh: m, begin(t) { c = 0; mat.uniforms.t.value = t % 100; },
     put(P, wide, k, seed, eye, from = 0, to = 1) {                        // P: POINTS vectors. from, to: which part of it is there

@@ -51,3 +51,10 @@
 - **Smoke of the blast**: `userData.fast` in art/nuke.js and `smoke()` in mods/sos.js, right behind the flying things. Only for the end, the bomb of a car keeps the slow ring.
 - **Lid on every car** (`LID` in mods/heart.js, `hatch` in art/heart.js): a piece of the car's own panel with the panel's own material, so paint, rust and spray come for free. A new car, or a new tail on an old one, needs a line in `LID`: a smooth place without lamp, plate or grille.
 - **After the blast**: `stillness()` in mods/beyond.js whispers every 13 to 43 s and takes all sound away between 330 and 110 m from the last machine, through `G.sfx.duck`.
+
+## Fifth round (28 December 2026)
+- **Three things can stand in the hall** (`KIND` in mods/heart.js, `state.core` of the machine: 0 heart, 1 reactor, 2 world engine; models in art/cores.js). Chosen in developer mode, "What is inside the machine", kept in `G.save.core`; without a choice it is the heart. The room is the same for all, only the tubes that grow into the heart are a mesh of their own (`rig.flesh`). The two others do not get stabbed: `lower()` sets the bomb on a stand.
+- **The reactor ends in a black hole** (`HOLE`, `FALL`, `pull`, `hole` in mods/sos.js, art/hole.js): no cloud and no wave. It lifts things, cars and people within `LIFT` metres and lets go; everything is on the ground again 3 s later. Deadly within 104 m as always. Scenery is lifted in the shader (`uSuck`, `uFell` in nature.js) and comes back to its own place, so colliders stay right.
+- **`warp`** (art/hole.js) is a pass between the picture and the last one in look.js, only while something is on: bent light, and `wire` for the world in white lines. It reads the depth, so anything drawn without depth does not show as lines.
+- `far` in a `define` says how far away friends still get a thing. The bomb had the usual 150 m, so a friend 500 m away never saw the end. PROTO 17.
+- `CORE=1 node test/net/end.mjs` (or 2) plays the ending with the others.
