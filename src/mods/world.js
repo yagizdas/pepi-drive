@@ -158,7 +158,7 @@ function syncFlats() {
   for (const i of hit) { const f = fields.get(i); if (f) for (const z of f.z) z.H.fill(NaN); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; }
 }
 const flatsOk = () => { if (G.flat !== flatRef || G.flat.length !== flatN || G.flat[flatN - 1] !== flatLast) syncFlats(); };
-const taken = (x, z, pad = 0) => pit && pitR(x, z) < pit.r * 1.22 || inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
+const taken = (x, z, pad = 0) => pit && pitR(x, z) < max(pit.r * 1.22, pit.bare || 0) || inFlat(x, z, pad) || G.onRails?.(x, z, pad) || trailGap(x, z) < HALFT + 1 + pad;                       // somebody's ground, or a track
 const inFlat = (x, z, pad = 0) => { for (const f of flats.get(floor(z / CH)) || []) if (hypot(x - f.x, z - f.z) < f.r + pad) return f; return null; };
 
 const gapOf = (z, d, f) => { if (f?.t !== 'bridge') return 0; const q = f.hw - insetOf(f) - abs(z - f.z), w = lerp(.68, 9, sm(4.2, 15, d)); return q <= 0 ? 0 : f.D * clamp(q / w) * (1 - sm(38, 96, d)); };
@@ -189,8 +189,8 @@ let hole = null; function crater() {                                    // the f
   for (let i = 0; i < A; i++) I.push(0, 1 + i, 1 + (i + 1) % A); for (let j = 0; j < N - 1; j++) for (let i = 0; i < A; i++) { const a = 1 + j * A + i, b = 1 + j * A + (i + 1) % A, o = j % 2 ? 1 : 0, c = 1 + (j + 1) * A + (i + o) % A, d = 1 + (j + 1) * A + (i + o + A - 1) % A; if (o) I.push(a, d, c, a, c, b); else I.push(a, c, b, a, d, c); }
   const g = new T.BufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(a, s)); at('position', P, 3); at('color', Cc, 3); at('aRoad', Rr, 4); at('aDet', Dd, 4); at('aLine', Ll, 4); at('aGen', Ge, 2); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const mesh = new T.Mesh(g, M.ground), body = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(pit.x - G.origin.x, 0, pit.z - G.origin.z)); mesh.position.set(pit.x - G.origin.x, 0, pit.z - G.origin.z); mesh.receiveShadow = true; mesh.userData.ghost = true; G.scene.add(mesh); body.userData = null; G.phys.createCollider(R.ColliderDesc.trimesh(P, new Uint32Array(I), R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.9).setCollisionGroups(GROUND), body); hole = { mesh, body };
 }
-function dug() {
-  const p = G.edge?.pit || null, key = p ? p.x + ' ' + p.z + ' ' + p.r : ''; if (key === pitKey) return; const old = pit; pitKey = key; pit = p; for (const o of [old, p]) if (o) for (let i = floor((o.z - 205) / CH); i <= floor((o.z + 205) / CH); i++) { fields.delete(i); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; } syncFlats();
+let bareWas = 0; function dug() {
+  const p = G.edge?.pit || null, key = p ? p.x + ' ' + p.z + ' ' + p.r : ''; const bareR = p?.bare || 0; if (key === pitKey) { if (bareR !== bareWas) { bareWas = bareR; pit = p; if (p) for (let i = floor((p.z - bareR) / CH); i <= floor((p.z + bareR) / CH); i++) { const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; } } return; } bareWas = bareR; const old = pit; pitKey = key; pit = p; for (const o of [old, p]) if (o) for (let i = floor((o.z - 205) / CH); i <= floor((o.z + 205) / CH); i++) { fields.delete(i); const c = chunks.get(i); if (c && (c.stage > 0 || c.gen)) c.stale = true; } syncFlats();
   if (p && G.host) for (const e of G.ents.values()) { if (!e.body || e.mount || e.def.fixed) continue; const h = dig(e.p.x + G.origin.x, e.p.z + G.origin.z); if (h > .02) { e.p.y += h + .1; e.body.setTranslation(e.p, true); } }      // nobody ends up under the rim
   crater(); emit('pit', p, old);
 }

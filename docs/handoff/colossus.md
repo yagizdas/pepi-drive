@@ -58,3 +58,9 @@
 - **`warp`** (art/hole.js) is a pass between the picture and the last one in look.js, only while something is on: bent light, and `wire` for the world in white lines. It reads the depth, so anything drawn without depth does not show as lines.
 - `far` in a `define` says how far away friends still get a thing. The bomb had the usual 150 m, so a friend 500 m away never saw the end. PROTO 17.
 - `CORE=1 node test/net/end.mjs` (or 2) plays the ending with the others.
+
+## Sixth round (28 December 2026, wins over the fifth)
+- **The black hole gives nothing back**: what is loose or grows within `BARE` (200 m) is gone, `G.edge.bare(r)` writes `pit.bare` and world.js leaves that land empty (`taken`). The shader hides it until the pieces of land are rebuilt. Cars: only empty ones that stood within 104 m, the others are dragged a little.
+- It closes with a last flash, and the view opens with it (`wide` in mods/sos.js, off by three quarters for people who asked their computer for less motion).
+- **Lightning**: `BOLTS` in art/collapse.js, `state.bolt` of the machine, chosen in developer mode. There is also "Last 30 seconds, from the road". PROTO 18.
+- `new T.Vector4()` ends in 1, not 0: that is why version 63 pulled up everything around the start of the road.
