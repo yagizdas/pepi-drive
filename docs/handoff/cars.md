@@ -56,3 +56,9 @@
 The ground is a thin sheet that only stops things from above. A crushed or fast car could get through and was then thrown up. `rise(e)` in vehicles.js lifts any corner of the crushed shape (`r.hull` in carwreck.js) that is under `G.height` and takes away the speed into the ground. Check: `node test/vehicles/run.mjs clip <out>`.
 
 - Wipers: `state.wipe` is 0 to 3 (off, slow with a rest, normal, fast), P goes round. Speeds in `WIPE`, src/mods/passengers.js.
+
+## Rubber on the road (2026-12-28)
+User: no white tyre prints, nothing wrapped round the tyre, marks only on the road and only when a tyre really slides. The white paint prints and the ring in goal.js are gone for wheels (shoes still carry paint). `src/mods/skids.js` lays dark streaks instead.
+- `w.rub` (vehicles.js) = how hard a wheel slides, 0 off the asphalt. The first 2.2 m/s sideways do not count, or every quick bend with A and D would leave marks; a slide also has to last `LONG` (.12 s).
+- Guests have only the skid of the whole car (`state.live`): the rear wheels mark, the front ones too while braking.
+- Checks: `QUERY='?seed=7' node test/shot.mjs test/vehicles/skids.js <out>` (all cars, slow: set `globalThis.CARS_` for some), `skids-bike.js` the same way, `node test/net/skids.mjs`.
