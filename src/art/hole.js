@@ -4,7 +4,7 @@
 //   makePulled()  → { mesh, start(p, height), at(t), stop() }: pieces of the land that spiral into it
 // Light is really bent: every ray is walked step by step round the middle (rs = 1), and where it ends up, the picture is read. The disc is hot gas that runs round it, brighter on the side that comes towards you.
 import * as T from 'three';
-import { TAU, clamp, hash, kit } from '../lib.js';
+import { TAU, clamp, hash, kit } from '../lib.js'; import { lens } from '../look.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), val = value => ({ value });
 const GAS = `
@@ -63,6 +63,7 @@ export const warp = { p: V(), rs: 0, wire: 0, disc: 1, scene: null, origin: { x:
     /* the disc is seen from a little above, whoever looks: like that it folds up over the top and under the bottom */ h.normalize(); side.crossVectors(h, n.set(0, 1, 0)).normalize(); n.crossVectors(side, h).normalize(); uW.uN.value.copy(n).multiplyScalar(Math.cos(.13)).addScaledVector(h, -Math.sin(.13)).applyAxisAngle(h, .20).normalize();
     uW.uOrg.value.set((c[12] + this.origin.x) % 1024, c[13], (c[14] + this.origin.z) % 1024); uW.uRs.value = this.rs; uW.uDisc.value = this.disc; uW.uWire.value = this.wire; uW.uT.value = performance.now() / 1000 % 600; const was = quad.material; quad.material = mat; r.setRenderTarget(rt); r.render(qs, qc); quad.material = was; return rt.texture;
   } };
+lens.warp = warp;
 
 /* ---------- what it pulls out of the ground ---------- */
 export function makePulled(N = 420) {

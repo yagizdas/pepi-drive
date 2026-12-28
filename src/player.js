@@ -97,7 +97,7 @@ function walk(p, i) {
   const rail = car && p.grounded && car.isKinematic(), was = p.grounded, fall = p.vel.y; let m;
   if (rail) { m = glide(p, (p.vel.x - gx) * STEP, (p.vel.z - gz) * STEP); m.x += gx * STEP; m.z += gz * STEP; p.grounded = m.on; if (m.got > .1) p.jam = 0; else if ((p.jam = (p.jam || 0) + 1) > 15) { p.jam = 0; if (loosen(p)) return p.body.setNextKinematicTranslation(p.pos); } }
   else {
-    const wx = p.vel.x * STEP, wz = p.vel.z * STEP, wish = wx * wx + wz * wz, hits = layers(LAYER.PLAYER, LAYER.GROUND | LAYER.CAR), move = y => { kcc.computeColliderMovement(p.col, { x: wx, y, z: wz }, undefined, hits); const r = kcc.computedMovement(); p.grounded = kcc.computedGrounded(); return { x: r.x, y: r.y, z: r.z }; }; m = move(fall * STEP);
+    const wx = p.vel.x * STEP, wz = p.vel.z * STEP, wish = wx * wx + wz * wz, hits = layers(LAYER.PLAYER | LAYER.WALK, LAYER.GROUND | LAYER.CAR), move = y => { kcc.computeColliderMovement(p.col, { x: wx, y, z: wz }, undefined, hits); const r = kcc.computedMovement(); p.grounded = kcc.computedGrounded(); return { x: r.x, y: r.y, z: r.z }; }; m = move(fall * STEP);
     // pressed down onto a perfectly flat floor the controller now and then runs in circles and answers "not a step": then the same step again without the pressing. A wall stays a wall, that gives nothing either
     if (was && fall <= 0 && wish > 1e-6) { const got = () => (m.x * wx + m.z * wz) / wish; for (const y of [0, .003]) if (got() < .5) { const old = m, g = got(), stood = p.grounded; m = move(y); if (got() < g + .05) { m = old; p.grounded = stood; } } }
   }

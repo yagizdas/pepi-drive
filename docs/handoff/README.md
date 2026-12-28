@@ -71,3 +71,8 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 **2026-12-27, later**: a motorbike to ride (two seats, beside the road and on the big machine): see motorbike.md.
 
 **2026-12-28**: the motorbike takes car wheels and engines (motorbike.md); things can be hung, stood, tied on and hung up, and held things collide with nothing (stuff.md); debris after the blast and a one-step making line in ending B (colossus.md); the road in a swamp stays above the water (`dry` in world.js). `mixAt` returns one shared object: whoever calls it while somebody else still holds the result must pass an own one (`mx0` in `feat0`). Without that the first look at a stretch with a bridge gave one wrong road height, a spike of up to 15 m on one line.
+
+**2026-12-28, later**, three faults that had crept in and what keeps them out:
+- *People walked through cars*: `walk` in player.js asks with `LAYER.PLAYER | LAYER.WALK`, and whatever stops people without feeling them (cars, `CAR_HITS` in carwreck.js) has `WALK` in its groups. Check: `test/vehicles/walls.js`.
+- *Hands and all small things were clean*: `src/look.js` must not import anything of the game. lib.js dresses its materials with it while loading; with a ring of imports `GRIT` is not set yet and everything stays bare, without an error. The black hole hands itself in (`lens` in look.js).
+- *Cars drove through the heads that paint the lines* in ending B: they and their rail are solid now (`painters` in mods/exhaust.js). Check: `test/colossus/painters.js`.
