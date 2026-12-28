@@ -201,7 +201,7 @@ function dress(o, st) {                                                // 0 noth
   const m = st === 1 ? M.draft : st === 2 ? M.plaster : null; o.traverse(c => { if (!c.isMesh || c.userData.lamp !== undefined) return; if (c.userData.mat0 === undefined) { if (!m) return; c.userData.mat0 = c.material; c.userData.cast0 = c.castShadow; } if (m) { c.material = m; c.castShadow = st === 2 && c.userData.cast0; } else { c.material = c.userData.mat0; c.castShadow = c.userData.cast0; delete c.userData.mat0; } });
   if (st === 3) veils.delete(o); else veils.set(o, st);
 }
-const free = e => e.mount || e.holder || e.def.beyond || e.keep || e.thrown || e.kind === 'paver' || e.kind === 'roadbook' || e.kind === 'weather' || e.kind === 'amberLamp' || is(e, 'car') || is(e, 'body') || is(e, 'player') || is(e, 'paver');
+const free = e => e.mount || e.holder || e.def.beyond || e.keep || e.thrown || e.kind === 'satchel' || e.kind === 'paver' || e.kind === 'roadbook' || e.kind === 'weather' || e.kind === 'amberLamp' || is(e, 'car') || is(e, 'body') || is(e, 'player') || is(e, 'paver');
 const real = new WeakSet(), stageAt = (s, x, z) => { s -= LAG; if (s > 14) return 3; if (s > 5) return 2; if (s > -6) return 1; for (const p of G.players.values()) if (Math.abs(p.pos.x - x) < 26 && Math.abs(p.pos.z - z) < 26) return 1; return 0; };
 // Nothing stands where the machine still is: what it made comes out from under it at the back, half done, LAG metres behind the front (nature.js). What somebody has had in the hand or on a car stays itself, also in there (real).
 const late = (s, x, z, r = 0) => G.colossus?.over?.(x, z, r) ? 0 : s;

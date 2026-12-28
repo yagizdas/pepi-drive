@@ -52,7 +52,7 @@ KIND.hulk = [['chips', 'rusty', 'rust', 'stain', 'steel'], `float hz=step(.9,vCo
     vec3 b=diffuseColor.rgb;if(hz>.5){float d=fract((sq.x+sq.y)*.21);b=mix(vec3(.025,.022,.02),vec3(.78,.47,.05),smoothstep(.0,.015+far*.03,abs(d-.5)-.25));b*=mix(1.,.62,run);b=mix(b,rr*.7,fl*.75);}
     b*=mix(vec3(1.),big,.75)*mix(vec3(1.),mid,.8)*mix(mix(vec3(1.),fin,.6),vec3(.9),far);b=mix(b,mix(vec3(lm(rr)),rr,.66)*vec3(1.0,.93,.84),(1.-hz)*smoothstep(.12,.34,rr.r-rr.b)*.5);b=mix(b,b*vec3(.42,.34,.30),run*.8);
     vec2 pq=vec2(sq.x/3.7,sq.y/2.6)+vec2(floor(sq.y/2.6)*.5,0.),pf=abs(fract(pq)-.5);float w=fwidth(sq.y)*.5+.012,seam=max(smoothstep(.5-w/3.7*2.,.5,pf.x),smoothstep(.5-w/2.6*2.,.5,pf.y))*side*(1.-far);b*=1.-seam*.45;vec2 rv=abs(fract(sq*2.2)-.5);float riv=smoothstep(.13,.07,length(rv))*max(step(.455,pf.x),step(.45,pf.y))*side*(1.-smoothstep(8.,40.,length(vViewPosition)));b=mix(b,b*1.9,riv*.6);
-    float cell=fract(sin(dot(floor(pq+.5),vec2(12.99,78.23)))*43758.5);b*=mix(.90,1.09,cell)*side+tw.y;b=mix(b,vec3(.40,.29,.19)*mid,tw.y*step(0.,vON.y)*.45);diffuseColor.rgb=b;`];
+    float cell=fract(sin(dot(floor(pq+.5),vec2(12.99,78.23)))*43758.5);b*=mix(.90,1.09,cell)*side+tw.y;b=mix(b,vec3(.40,.29,.19)*mid,tw.y*step(0.,vON.y)*.30);diffuseColor.rgb=b;`];
 // small things: the same dirt, finer, and wood that looks like it was once a tree
 KIND.prop = [['stain', 'skin', 'steel'], `vec3 b=diffuseColor.rgb,st=dt(tri(t_stain,3.1)),gr=dt(vec3(texture2D(t_skin,vec2(vOP.x*9.+vOP.y*7.,vOP.z*1.1)).g)),me=dt(tri(t_steel,2.6));float wood=smoothstep(.02,.10,b.r-b.g)*smoothstep(.0,.05,b.g-b.b)*step(b.r,.62);b=mix(vec3(lm(b)),b,.84)*.92;diffuseColor.rgb=b*mix(vec3(1.),st,.75)*mix(mix(vec3(1.),me,.45),gr*gr*vec3(.80,.74,.70),wood);`];
 KIND.flat = KIND.matte;

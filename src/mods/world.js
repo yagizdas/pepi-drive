@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
-import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, SHAPES, shape, face, digits, names, popDepth } from '../art/nature.js';
+import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, SHAPES, shape, face, digits, names, popDepth } from '../art/nature.js';
 
 const { abs, floor, ceil, sin, cos, min, max, hypot, sqrt, sign, atan, round } = Math, R = G.R, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const CH = 128, HALF = 3.5, NEAR = 14, FAR = 740, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
@@ -430,7 +430,7 @@ function paintSky(dt) {
 const camV2 = V();
 function showWeather(dt) {
   const c = G.camera, cp = c.position, t = clock(); sky.mesh.position.copy(cp); U.uTime.value = t % 7200; U.uWet.value = wetness; U.uRain.value = W.rain; U.uSnow.value = snowy; U.uFreeze.value = climate.ice || 0; U.uHeat.value = W.heat; U.uGust.value.set(windDir.x * W.speed / 9, W.speed / 28, windDir.z * W.speed / 9); let lo = 1e9; for (const q of chunks.values()) if (q.stage === 3) lo = min(lo, q.i); let back = lo; U.uBack.value = back * CH - G.origin.z + 6; const nil = 1 - outside(cp.z); U.uLine.value.set(G.line?.color || '#efe6d0');
-  camV.copy(cp).sub(cam0); if (camV.lengthSq() > 900) camV.set(0, 0, 0); camV.divideScalar(max(dt, .004)); cam0.copy(cp); if ((coverT -= dt) < 0) { coverT = .2; const r = G.me && ray(cp, { x: 0, y: 1, z: 0 }, 9, LAYER.CAR | LAYER.GROUND); cover = G.colossus?.inside(cp) ? 40 : G.me?.seat ? 1.75 : r ? 3.2 : 0; indoors(cp, !!r); }
+  camV.copy(cp).sub(cam0); if (camV.lengthSq() > 900) camV.set(0, 0, 0); camV.divideScalar(max(dt, .004)); cam0.copy(cp); if ((coverT -= dt) < 0) { coverT = .2; const r = G.me && ray(cp, { x: 0, y: 1, z: 0 }, 9, LAYER.CAR | LAYER.GROUND); const dry = roofs(cp), car = G.me?.seat && get(G.me.seat.to)?.def.parts; cover = car ? 1.75 : dry || !r ? 0 : 3.2; indoors(cp, !!r); }
   // what falls
   const sea = G.fog.storm(cp.z + G.origin.z) * nil, squall = sea * smooth(17, 31, W.speed), n = W.hail > .3 ? 'hail' : W.snow > W.rain * .6 ? 'snow' : 'rain', amt = (n === 'hail' ? W.hail : n === 'snow' ? W.snow : W.rain) * nil, u = drops.material.uniforms, D = { hail: [15, .016, .014, 1400, .95], snow: [1.9, .02, .012, 5200, .85], rain: [15, .0042 + .0022 * sea, .026 + .012 * sea, 6500, .42 + .2 * sea] }[n], ws = W.speed * (n === 'snow' ? .55 : .35 + .35 * sea);
   drops.visible = amt > .03; if (drops.visible) { p4.set(windDir.x * ws, -D[0], windDir.z * ws); u.uOff.value.addScaledVector(p4, dt); for (const [k, q] of [['x', 32], ['y', 16], ['z', 32]]) u.uOff.value[k] = ((u.uOff.value[k] % q) + q) % q; u.uCam.value.copy(cp); u.uStreak.value.copy(p4).sub(camV).multiplyScalar(D[2] * (n === 'snow' ? .5 : 1)); if (u.uStreak.value.length() > 1.6) u.uStreak.value.setLength(1.6); u.uSize.value = D[1]; u.uFl.value = n === 'snow' ? 1 : 0; u.uAl.value = D[4]; u.uCol.value.copy(cH).lerp(Q.white, n === 'rain' ? .45 : .8).multiplyScalar(n === 'rain' ? 1.15 : lerp(.35, 1.05, clamp(lum(cH) * 1.4))); u.uIn.value = cover; drops.geometry.instanceCount = floor(D[3] * clamp(amt)); }
@@ -446,6 +446,14 @@ function showWeather(dt) {
 }
 /* ---------- what the wasteland sounds like ---------- */
 /* how far from the weather you are, 0..1: something over your head, and walls around it. In a house nearly 1, under a petrol station's roof .4, in a car .5. It changes over a second or two */
+/* rooms and the machine keep the rain out as whole boxes: six nearest. true: the camera is in one of them */
+const dryM = new T.Matrix4(), dryS = V(), dryAt = [];
+function roofs(c) {
+  dryAt.length = 0; let inn = false; const add = (m, w, h, d, x, y, z) => { dryM.makeTranslation(x, y, z).premultiply(m).scale(dryS.set(w / 2, h / 2, d / 2)); const far = Math.hypot(dryM.elements[12] - c.x, dryM.elements[14] - c.z) - Math.hypot(w, d) / 2; if (far < 20) dryAt.push([far, dryM.clone().invert()]); };
+  if (G.places?.live) for (const p of G.places.live.values()) { if (!p.b?.slabs || p.far > 60) continue; p.root.updateMatrixWorld(); for (const s of p.b.slabs) if (s.dry) add(m4.multiplyMatrices(p.root.matrixWorld, s.m), s.w - .12, s.dry + .5, s.d - .12, 0, s.dry / 2, 0); }
+  const e = G.colossus?.e; if (e) add(e.mesh.matrixWorld, 28, 27, 69.5, 0, 11.5, -42.7); dryAt.sort((a, b) => a[0] - b[0]); ROOFN.value = min(6, dryAt.length);
+  for (let i = 0; i < ROOFN.value; i++) { ROOFS.value[i].copy(dryAt[i][1]); dryS.copy(c).applyMatrix4(dryAt[i][1]); if (max(abs(dryS.x), abs(dryS.y), abs(dryS.z)) < 1) inn = true; } return inn;
+}
 let shut = 0, shutT = 0; function indoors(c, roof) {
   if (!G.me) return; if (G.me.seat) { shutT = G.colossus?.inside(c) ? .8 : .5; return; } if (!roof) roof = !!ray(c, { x: 0, y: 1, z: 0 }, 14, LAYER.CAR | LAYER.GROUND); if (!roof) { shutT = 0; return; } let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (ray(c, { x: Math.sin(a), y: .12, z: Math.cos(a) }, 16, LAYER.CAR | LAYER.GROUND)) n++; } shutT = .3 + .7 * smooth(1, 7, n);
 }

@@ -39,7 +39,7 @@ export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
-   ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   LAG-24 noise   LAG-8 real colour
+   ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   LAG-38 the real ground without its colour   LAG-24 done, before it comes out behind the machine
    things   LAG-14 wire   LAG plaster   LAG+6 dipped in paint, all of it with up to 7 m of delay           road: from the roller on (uEnd)   lines: 5.1 m behind it, where the brush is (ROLL in colossus.js)
    LAG: the machine is 80 m long, so the last steps happen just behind its back, where people drive
    Everything jumps with uBeat and every cell has its own small delay, so it arrives piece by piece. Around players the true shape always shows as lattice. ---------- */
@@ -111,15 +111,15 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     float sn=uSnow*smoothstep(.55,.9,nW.y)*smoothstep(1.-uSnow*1.1,1.25-uSnow*1.1,n0.r*.5+n1.r*.5+.42);sn*=1.-gRd*.55*smoothstep(.55,.0,abs(abs(au-1.75)-.78));c=mix(c,vec3(.80,.85,.92)*(.9+.15*n2.g),sn);
     diffuseColor.rgb=c;`),
   spec: 'clamp(gSpec*.8+gPud*1.2+uWet*(.12+.4*gRd)*(1.-uFreeze),0.,1.6)',
-  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k);normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
+  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k*(1.-gRd*mix(.45,.93,uWet)));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze));
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
   stage: `{float s=uBeat-vWp.z;if(s<LAG+8.&&!(abs(vRoad.x)<3.75&&vWp.z+uSkew*vRoad.x<uEnd)){float au=abs(vRoad.x),cz=au<14.?4.:au<36.?8.:au<106.?16.:32.,zz=mod(vWp.z,1024.);vec2 g=vec2(vCol,zz/cz),id=floor(g+1e-3);float h=h21(id+vec2(40.,0.)),sc=uBeat-(floor(vWp.z/cz)+.5)*cz-h*9.;
-    if(sc<LAG-8.){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
+    if(sc<LAG-24.){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
       if(sc<-52.){vec2 p=vWp.xz/16.,pw=max(fwidth(p),1e-5),q=abs(fract(p-.5)-.5),px=q/pw;float dt=(step(q.x,.04)*step(px.y,1.)+step(q.y,.04)*step(px.x,1.)+step(max(px.x,px.y),1.1))*(1.-smoothstep(.12,.45,max(pw.x,pw.y)));float tw=.35+.65*step(.45,fract(h21(floor(mod(vWp.xz,1024.)/16.+.5))+uTime*.13));o=V+uChalk*min(dt,1.)*.42*tw;
         float lit=step(-160.,sc),on=max(lit,nw*.55),hot=smoothstep(-150.,-160.,sc)*lit,rise=smoothstep(-112.,-60.,sc);o=mix(o,mix(uLattice,uChalk,hot*.8+rise*.25),l*on*(.62+.38*uHit));o+=uLattice*on*(.035+.10*hot+.05*uHit*rise);if(sc<-160.)o=mix(o,V+uLattice*.55*l,on);}
-      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(sc>LAG-24.){float n=texture2D(uN,vWp.xz/16.).r*.55+texture2D(uN,vWp.xz/2.5).g*.45;bl=mix(bl,vec3(n*n*2.1)*sh,.7);}o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
+      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(sc>LAG-38.)bl=mix(bl,vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11)))*vec3(1.05,1.,.93),.85);o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
       gl_FragColor.rgb=o;}
     }}`,
 });
@@ -210,13 +210,15 @@ export function makeFront() {                                              // me
       gl_FragColor=vec4(c,a*e*uA*smoothstep(-2.,mix(9.,30.,far),hm));}` })); m.frustumCulled = false; m.renderOrder = 5; m.userData.ghost = true; m.visible = false; return m;
 }
 /* ---------- things that fall or blow: one mesh for drops and flakes, one for dust and mist ---------- */
+// uDry: where no rain gets in, as boxes of the size 1 (world.js fills them: rooms nearby, the big machine)
+export const ROOFS = { value: Array.from({ length: 6 }, () => new T.Matrix4()) }, ROOFN = { value: 0 };
 export function makeFall(max, soft) {
   const g = new T.InstancedBufferGeometry(), r = rng(soft ? 5 : 6), b = new Float32Array(max * 4); for (let i = 0; i < b.length; i++) b[i] = r(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aB', new T.InstancedBufferAttribute(b, 4)); g.instanceCount = 0;
-  const box = soft ? [64, 14, 64] : [32, 16, 32], u = { uN: U.uN, uOff: val(V()), uCam: val(V()), uStreak: val(V(0, -.4, 0)), uSize: val(.006), uCol: val(C('#fff')), uAl: val(.5), uIn: val(0), uFl: val(0), uTime: U.uTime };
+  const box = soft ? [64, 14, 64] : [32, 16, 32], u = { uN: U.uN, uOff: val(V()), uCam: val(V()), uStreak: val(V(0, -.4, 0)), uSize: val(.006), uCol: val(C('#fff')), uAl: val(.5), uIn: val(0), uFl: val(0), uTime: U.uTime, uDry: ROOFS, uDryN: ROOFN };
   const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide, uniforms: u,
-    vertexShader: `attribute vec4 aB;uniform vec3 uOff,uCam,uStreak;uniform float uSize,uIn,uFl,uTime;varying vec2 vU;varying float vA;void main(){vec3 bx=vec3(${box.map(v => v.toFixed(1)).join()});vec3 p=aB.xyz*bx+uOff;p.xz+=uFl*vec2(sin(uTime*1.3+aB.w*40.),cos(uTime*1.1+aB.w*70.))*.5;p=mod(p-uCam+bx*.5,bx)-bx*.5;
+    vertexShader: `attribute vec4 aB;uniform mat4 uDry[6];uniform int uDryN;uniform vec3 uOff,uCam,uStreak;uniform float uSize,uIn,uFl,uTime;varying vec2 vU;varying float vA;void main(){vec3 bx=vec3(${box.map(v => v.toFixed(1)).join()});vec3 p=aB.xyz*bx+uOff;p.xz+=uFl*vec2(sin(uTime*1.3+aB.w*40.),cos(uTime*1.1+aB.w*70.))*.5;p=mod(p-uCam+bx*.5,bx)-bx*.5;
       float d=length(p);vec3 vd=p/max(d,.001);vec3 ax=uStreak*(.7+.6*aB.w);vec3 up=${soft ? 'vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*uSize*(1.+aB.w)' : 'ax'};vec3 rt=normalize(cross(${soft ? 'up' : 'length(ax)<uSize*3.?vec3(0.,1.,0.):ax'},vd));${soft ? '' : 'if(length(ax)<uSize*3.)up=normalize(cross(vd,rt))*uSize*2.;'}
-      float k=uSize*(${soft ? '1.+aB.w' : '.6+.8*aB.w'});vec3 q=p+rt*position.x*k+up*(position.y-.5)*${soft ? '2.' : '1.'};if(uIn>.01&&length(p.xz)<uIn&&p.y<uIn*1.2)q=vec3(0.,-500.,0.);vU=vec2(position.x,position.y*2.-1.);vA=smoothstep(${soft ? '30.,16.' : '16.,9.'},d)*smoothstep(${soft ? '1.,5.' : '.25,1.2'},d);gl_Position=projectionMatrix*viewMatrix*vec4(uCam+q,1.);}`,
+      float k=uSize*(${soft ? '1.+aB.w' : '.6+.8*aB.w'});vec3 q=p+rt*position.x*k+up*(position.y-.5)*${soft ? '2.' : '1.'};if(uIn>.01&&length(p.xz)<uIn&&p.y<uIn*1.2)q=vec3(0.,-500.,0.);for(int i=0;i<6;i++){if(i>=uDryN)break;vec3 b=abs((uDry[i]*vec4(uCam+p,1.)).xyz);if(max(b.x,max(b.y,b.z))<1.){q=vec3(0.,-500.,0.);break;}}vU=vec2(position.x,position.y*2.-1.);vA=smoothstep(${soft ? '30.,16.' : '16.,9.'},d)*smoothstep(${soft ? '1.,5.' : '.25,1.2'},d);gl_Position=projectionMatrix*viewMatrix*vec4(uCam+q,1.);}`,
     fragmentShader: `uniform vec3 uCol;uniform float uAl;varying vec2 vU;varying float vA;void main(){float r=${soft ? 'length(vU)' : 'max(abs(vU.x),abs(vU.y)*.9)'};float a=${soft ? 'smoothstep(1.,.0,r)' : 'smoothstep(1.,.3,length(vU))'};gl_FragColor=vec4(uCol,a*uAl*vA);}` })); m.frustumCulled = false; m.renderOrder = 6; m.userData.ghost = true; m.visible = false; return m;
 }
 export function makeBolt(r, H = 260) {                                  // a crooked ribbon from the clouds to the ground
