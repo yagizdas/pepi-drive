@@ -1,0 +1,5 @@
+// node test/net/calm.mjs   "Weather at the machine" in the settings: the choice of the host counts for everybody
+import { lab, wait, until } from './lib.mjs';
+const L = await lab({ mods: 'all', toys: false }), { ok } = L, host = await L.page('host', '?bus&seed=7'); await wait(1500); await host.evaluate(() => { const { G } = PEPI; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; G.net.open(); }); await until(host, () => PEPI.G.net.ready); const code = await host.evaluate(() => PEPI.G.net.code), g = await L.page('guest', '?bus#' + code);
+await until(g, () => PEPI.G.net.test.me()?.full, 15000); const c = p => p.evaluate(() => PEPI.G.weather.calm);
+ok('on at first', !(await c(host)) && !(await c(g))); await g.evaluate(() => { PEPI.G.storm = false; }); await wait(1500); ok('the choice of a guest changes nothing', !(await c(host)) && !(await c(g))); await host.evaluate(() => { PEPI.G.storm = false; }); await wait(1500); ok('the host switches it off for both', await c(host) && await c(g)); await host.evaluate(() => { PEPI.G.storm = true; }); await wait(1500); ok('and on again', !(await c(host)) && !(await c(g))); await L.done();
