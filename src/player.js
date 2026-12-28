@@ -20,7 +20,7 @@ export const seated = (to, i) => { for (const p of G.players.values()) if (p.sea
 export const taken = (to, i) => seated(to, i) || mounted(to, 'seat:' + i);
 export function sit(p, e, i) { if (p.dead || taken(e, i)) return false; if (p.seat) stand(p); if (!G.stash?.(p)) drop(p); letGo(p); p.seat = { to: e.id, i }; p.col.setEnabled(false); p.yaw = 0; p.pitch = 0; emit('sit', p, e, i); return true; }
 export function stand(p) {
-  const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i]; if (e) { v.set(...(s.out || [s.at[0] + Math.sign(s.at[0] || 1) * 1.3, .6, s.at[2]])); e.mesh.localToWorld(v); const gy = G.height(v.x + G.origin.x, v.z + G.origin.z); p.pos.copy(v); p.pos.y = Math.max(p.pos.y, gy + HALF + RAD + .05); p.vel.set(0, 0, 0); if (e.body) { const l = e.body.linvel(); p.vel.set(l.x, l.y, l.z); } e3.setFromQuaternion(e.mesh.quaternion); p.yaw += e3.y; }
+  const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i] || { at: [1.2, 1, 0] }; if (e) { v.set(...(s.out || [s.at[0] + Math.sign(s.at[0] || 1) * 1.3, .6, s.at[2]])); e.mesh.localToWorld(v); const gy = G.height(v.x + G.origin.x, v.z + G.origin.z); p.pos.copy(v); p.pos.y = Math.max(p.pos.y, gy + HALF + RAD + .05); p.vel.set(0, 0, 0); if (e.body) { const l = e.body.linvel(); p.vel.set(l.x, l.y, l.z); } e3.setFromQuaternion(e.mesh.quaternion); p.yaw += e3.y; }
   const was = p.seat; p.seat = null; p.col.setEnabled(true); if (e) emit('stand', p, e, was.i);
 }
 

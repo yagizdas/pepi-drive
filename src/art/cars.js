@@ -3,7 +3,11 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
-import { CARS, ENGINES, BATTERIES, WHEELS } from '../cardata.js';
+import { CARS, ENGINES, BATTERIES, WHEELS, PARTS, SPRINGS } from '../cardata.js';
+import { springPair } from './under.js';
+import { trailerArt, drawbar } from './trailers.js';
+import { gunseat } from './gunseat.js';
+import { makeExtras } from './extras.js';
 import { bikeEngine, bikeWheel } from './motorbike.js';
 
 /* ---------- colours that are not paint ---------- */
@@ -617,7 +621,7 @@ const ENG = {
     K.slabX = 0; const V = (s, h, o = 0) => [s * (Math.sin(.8) * h + Math.cos(.8) * o), -.1 + Math.cos(.8) * h - Math.sin(.8) * o]; K.box(.26, .2, .56, greasy(blk, .35, 5), 0, -.12, 0); K.box(.2, .1, .44, greasy(C.dark, .3), 0, -.24, -.02); K.add(pillow(.2, .06, .3, .5, [2, 1, 2]), C.dark, 0, -.265, .02);
     for (const s of [1, -1]) { const a = -s * .8; let [x, y] = V(s, .13); K.box(.17, .17, .54, greasy(blk, .35, 6), x, y, s * .012, 0, 0, a); [x, y] = V(s, .25); K.box(.19, .07, .55, greasy(C.alu, .4, 7), x, y, s * .012, 0, 0, a); [x, y] = V(s, .315); pad(K, .15, .065, .52, lid, x, y, s * .012, 0, 0, a, .3, [2, 1, 3]); [x, y] = V(s, .352); for (const e of [-.03, .03]) K.box(.012, .012, .4, rib, x + Math.cos(a) * e, y + Math.sin(a) * e, s * .012, 0, 0, a); for (const z of [-.2, .2]) bolt(M, .011, .02, C.steel, x, y, z + s * .012, 0, 0, a);
       for (let i = 0; i < n; i++) { const z = -.2 + i * .405 / (n - 1) + s * .012, p = V(s, .24, .1), q = V(s, .2, .15); hose(M, [[p[0], p[1], z], [q[0], q[1], z], [s * .33, -.06, lerp(z, -.02, .35)], [s * .33, -.13, lerp(z, -.12, .55)]], .021, worn(C.rust2, .5, '#4b3a30', 9, i), 7, 6); const u = V(s, .27, .1); plug(K, [u[0] - s * .012, u[1] - .01, z + .05], [s * .035, .06, -.27], C.black); } hose(M, [[s * .33, -.12, .16], [s * .335, -.14, -.05], [s * .31, -.18, -.3]], .03, worn(C.rust2, .5, '#4b3a30'), 6, 8); }
-    K.box(.2, .08, .44, greasy(C.alu, .35, 8), 0, .07, 0); K.box(.13, .06, .14, C.brass, 0, .13, 0); if (hat) { M.lathe([[.001, 0], [.19, 0], [.205, .012], [.205, .03], [.19, .038], [.19, .06], [.205, .068], [.2, .082], [.05, .1], [.001, .1]], p => Math.abs(p.y - .049) < .013 ? '#c98d3c' : '#d6cebf', 0, .165, 0, 0, 0, 0, 22); M.cyl(.012, .012, .03, C.steel, 0, .275, 0, 0, 0, 0, 6); M.box(.05, .008, .012, C.steel, 0, .285, 0); } K.cyl(.045, .04, .09, '#8a4a32', 0, .12, -.27, 0, 0, 0, 12); K.cyl(.13, .13, .05, C.iron, 0, -.12, -.31, PI / 2, 0, 0, 14); K.cyl(.04, .04, .1, '#e6e0cf', .17, -.21, .2, .4, 0, .9, 10);
+    K.box(.2, .08, .44, greasy(C.alu, .35, 8), 0, .07, 0); K.box(.13, .06, .14, C.brass, 0, .13, 0); if (hat) { const H = kit(); H.lathe([[.001, 0], [.19, 0], [.205, .012], [.205, .03], [.19, .038], [.19, .06], [.205, .068], [.2, .082], [.05, .1], [.001, .1]], p => Math.abs(p.y - .049) < .013 ? '#c98d3c' : '#d6cebf', 0, .165, 0, 0, 0, 0, 22); H.cyl(.012, .012, .03, C.steel, 0, .275, 0, 0, 0, 0, 6); H.box(.05, .008, .012, C.steel, 0, .285, 0); K.hat = H; } K.cyl(.045, .04, .09, '#8a4a32', 0, .12, -.27, 0, 0, 0, 12); K.cyl(.13, .13, .05, C.iron, 0, -.12, -.31, PI / 2, 0, 0, 14); K.cyl(.04, .04, .1, '#e6e0cf', .17, -.21, .2, .4, 0, .9, 10);
     beltOf(K, [[0, -.17, .085], [.15, .02, .045], [0, .05, .06], [-.15, .0, .045]], .325, .024); const f = pulley(.06, C.alu); for (let i = 0; i < 6; i++) f.add(new T.BoxGeometry(.05, .1, .005).rotateY(.5).translate(0, .1, .03).rotateZ(i / 6 * TAU), C.dark, 0, 0, 0); return [spinner(pulley(.085), 'crank', 0, -.17, .325), spinner(f, 'fan', 0, .05, .325), spinner(pulley(.045), 'idlerA', .15, .02, .325), spinner(pulley(.045), 'idlerB', -.15, 0, .325)];
   },
   engineTurbo(K, M) {
@@ -629,7 +633,7 @@ const ENG = {
   },
   engineBlown(K, M) {
     const l = ENG.engineBasso(K, M, { blk: '#2f3133', lid: '#b8402a', rib: '#e0694f', hat: false }); K.box(.22, .11, .40, greasy(C.alu, .3, 4), 0, .175, 0); for (let i = 0; i < 9; i++) K.box(.235, .118, .012, '#d6d2c4', 0, .175, -.17 + i * .0425); K.box(.19, .03, .26, C.dark, 0, .243, -.02);                                                                                  // blower with ribs
-    for (const s of [1, -1]) { M.lathe([[.036, -.02], [.04, .02], [.062, .055], [.066, .058]], C.chrome, s * .055, .265, -.02, 0, 0, 0, 14); K.cyl(.05, .036, .004, C.black, s * .055, .30, -.02, 0, 0, 0, 12); M.box(.09, .004, .012, C.brass, s * .055, .308, -.02); }
+    const H = K.hat = kit(); for (const s of [1, -1]) { H.lathe([[.036, -.02], [.04, .02], [.062, .055], [.066, .058]], C.chrome, s * .055, .265, -.02, 0, 0, 0, 14); H.cyl(.05, .036, .004, C.black, s * .055, .30, -.02, 0, 0, 0, 12); H.box(.09, .004, .012, C.brass, s * .055, .308, -.02); }
     beltOf(K, [[0, -.17, .085], [0, .185, .062]], .345, .05); l.push(spinner(pulley(.062, C.alu), 'blower', 0, .185, .35)); return l;
   },
   engineTwin(K, M) {
@@ -668,7 +672,7 @@ const ENG = {
   },
 };
 function engine(id, o = {}) {
-  const K = kit(), M = kit(), extra = ENG[id](K, M, o), g = group(K.mesh('matte'), M.empty() ? null : M.mesh('metal'), ...extra); if (K.hot) { const h = tag(K.hot.mesh('glow', false), 'glow:hot'); h.visible = false; g.add(h); } for (const m of g.children) if (!m.userData.zone) m.userData.zone = m.userData.spin ? 'belt' : 'engine'; g.name = id; return g;
+  const K = kit(), M = kit(), extra = ENG[id](K, M, o), g = group(K.mesh('matte'), M.empty() ? null : M.mesh('metal'), ...extra); if (K.hat) g.add(tag(K.hat.mesh('metal'), 'hat', 'engine')); if (K.hot) { const h = tag(K.hot.mesh('glow', false), 'glow:hot'); h.visible = false; g.add(h); } for (const m of g.children) if (!m.userData.zone) m.userData.zone = m.userData.spin ? 'belt' : 'engine'; g.name = id; return g;
 }
 
 /* ---------- batteries ---------- */
@@ -691,6 +695,10 @@ const WHEEL_ART = {
 export const partArt = { door, hood: o => lid('hood', o), trunk: o => lid('trunk', o), bumper, seat, lamp, mirror, exhaust, radiator, alternator };
 partArt.wheelSpoke = () => { const g = bikeWheel(); for (const m of g.children) m.userData.zone = 'wheel'; return g; };
 partArt.engineSingle = () => { const g = bikeEngine(); for (const m of g.children) m.userData.zone = 'engine'; return g; };
+const EXTRA = makeExtras({ C, beltOf }); Object.assign(ENG, EXTRA.ENGINE_ART); Object.assign(BAT, EXTRA.BATTERY_ART);
+Object.assign(carArt, trailerArt); partArt.drawbar = drawbar; partArt.gunseat = gunseat;
+for (const k in SPRINGS) partArt[k] = () => springPair(k);
+for (const k in EXTRA.PART_ART) partArt[k] = o => { const g = EXTRA.PART_ART[k](o), z = PARTS[k]?.is || k; g.traverse(m => { if (m.userData.zone) m.userData.zone = z; }); return g; };      // another kind of radiator is still a radiator to the pump nozzle
 for (const k in ENGINES) if (ENG[k]) partArt[k] = o => engine(k, o);
 for (const k in BATTERIES) if (BAT[k]) partArt[k] = () => battery(k);
 for (const k in WHEELS) if (k !== 'wheelSpoke') partArt[k] = () => { const g = wheel({ r: WHEELS[k].round.r, w: WHEELS[k].round.w, ...WHEEL_ART[k] }); for (const m of g.children) m.userData.zone = 'wheel'; return g; };

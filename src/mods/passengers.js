@@ -12,7 +12,7 @@ import { shut } from '../words.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), UP = V(0, 1, 0), GR = 9.81, KMH = 3.6;
 const a = V(), b = V(), c = V(), d = V(), q = Q(), q2 = Q(), iq = Q(), eu = new T.Euler(), caster = new T.Raycaster();
 const me = { arms: 1, slip: 0, knock: 0, kick: 0, job: null, open: 0, rest: 0, spin: 0, seenHurt: 100, regrab: null, hand: V(), handOk: false, wind: 0, pose: null, snag: 0 };
-const isCar = e => is(e, 'car'), world = (e, v) => v.applyQuaternion(e.q).add(e.p), local = (e, v) => v.sub(e.p).applyQuaternion(iq.copy(e.q).invert());
+const isCar = e => is(e, 'car') || is(e, 'trailer'), world = (e, v) => v.applyQuaternion(e.q).add(e.p), local = (e, v) => v.sub(e.p).applyQuaternion(iq.copy(e.q).invert());
 const rideOf = p => { const e = p?.seat && get(p.seat.to); return e && isCar(e) ? e : null; }, seatOf = (p, e) => e.def.seats(e)[p.seat.i];
 const ask = (car, k, o) => act(car, 'pax', { k, ...o });
 const headOf = (p, e, o) => { const s = seatOf(p, e); return world(e, o.set(s.at[0] + p.lean * .62, s.at[1] + Math.abs(p.lean) * .06, s.at[2])); };
@@ -52,7 +52,7 @@ export function fit(e) {
   const nb = S.slice(1).find(x => Math.abs(x.at[2] - s[2]) < 1.2), px = nb ? nb.at[0] : s[0] ? -s[0] : -.4, cx = Math.abs(s[0]) < .2 ? -.32 : Math.sign(px) * .235, felt = face(cx) || face(px * .6), dash = felt || V(cx, f.steer.y - .1, f.steer.z + .16); f.px = px; f.pz = nb ? nb.at[2] : s[2]; f.radio = D.radio ? V(...D.radio) : stood(P, s, dash.clone().setX(cx)); f.dash = dash;
   f.fix = V(lerp(cx, px, .8), dash.y - .2, dash.z - .072); f.side = Math.sign(px) || -1; f.wedge = V(f.side * f.w, f.sill + .03, Math.min(f.pz + .62, D.cabin ? D.cabin[1] - .02 : 9));
   for (const [z, y] of D.cabin ? [[D.cabin[1] + .07, -.05], [D.cabin[1] + .07, -.12], [f.wedge.z, -.05], [f.wedge.z, -.14]] : []) { const h = P.cast(f.side * (f.w + .5), f.sill + y, z, -f.side, 0, 0, .9, solid); if (h && Math.abs(h.p.x) > .25) { f.wedge = h.p.setX(h.p.x - f.side * .012); break; } }      // the aerial is stuck into the metal ahead of the door, wherever that is on this body
-  if (D.fillers) { f.filler = V(...D.fillers.fuel.at); f.fn = V(...D.fillers.fuel.n).normalize(); f.native = true; } else { const z = Math.max(l0 + .35, Math.min(...S.map(x => x.at[2])) - .55), h = P.cast(f.side * 3, f.sill - .12, z, -f.side, 0, 0, 3); f.filler = h ? h.p : V(f.side * f.w, f.sill - .12, z); f.fn = V(f.side); } f.fside = Math.sign(f.filler.x) || f.side;
+  if (D.trailer) { f.filler = V(0, -40, 0); f.fn = V(1); f.native = true; } else if (D.fillers) { f.filler = V(...D.fillers.fuel.at); f.fn = V(...D.fillers.fuel.n).normalize(); f.native = true; } else { const z = Math.max(l0 + .35, Math.min(...S.map(x => x.at[2])) - .55), h = P.cast(f.side * 3, f.sill - .12, z, -f.side, 0, 0, 3); f.filler = h ? h.p : V(f.side * f.w, f.sill - .12, z); f.fn = V(f.side); } f.fside = Math.sign(f.filler.x) || f.side;
   if (felt || !D.W || (r.felt = (r.felt || 0) + 1) > 6) { if (felt || !D.W) fits.set(key, f); r.fit = f; } return f;      // a car that is not whole yet, or lies on its roof, must not decide for all others of its kind
 }
 // The radio stands on top of the dashboard, its face flush with the front edge: feel for the highest spot under it, then come back from the windscreen until the handle is clear
@@ -76,14 +76,14 @@ function feelTop(e, x0, x1, z0, z1, y) {
   const X = l.map(p => p.x), Z = l.map(p => p.z), o = { roof: l }; return { b: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], y: (x, z) => roofY(o, x, z) };
 }
 function findZone(e, k) {
-  const D = G.cars?.[e.state.body], S = D?.slots, on1 = e.rt?.slots; if (k === 'roof') { const f = fit(e); fitGlass(e, f); return f.roof ? { b: f.rb, y: (x, z) => roofY(f, x, z) } : null; } if (!S || !on1) return null;
+  if (k.startsWith('weld:')) return G.rig?.seat(e, +k.slice(5)) || null; const D = G.cars?.[e.state.body], S = D?.slots, on1 = e.rt?.slots; if (k === 'roof') { const f = fit(e); fitGlass(e, f); return f.roof ? { b: f.rb, y: (x, z) => roofY(f, x, z) } : null; } if (!S || !on1) return null;
   if (k === 'hood' || k === 'lid') { const s = k === 'lid' ? 'trunk' : k, q = S[s]; if (!q || q.size[1] > .2 || k === 'lid' && D.bed || !on1[s] || !shut(e, s)) return null; const [w, , d] = q.size, [x, y, z] = q.at; return feelTop(e, x - w / 2 + .14, x + w / 2 - .14, z - d / 2 + .08, z + d / 2 - .08, y); }
   const R = G.boot?.room(e.state.body).load; if (!R || !D.bed === (k === 'bed') || !R.open && !R.lid) return null; const m = Math.min(.24, (R.x1 - R.x0) / 4), n = Math.min(.24, (R.z1 - R.z0) / 4); return { b: [R.x0 + m, R.x1 - m, R.z0 + n, R.z1 - n], y: () => R.y0, wall: 1, top: !R.open && shut(e, R.lid) ? R.y1 - .1 : 9, closed: !R.open && shut(e, R.lid) };
 }
 const zone = (e, k = 'roof') => { const r = rt(e), Z = r.zones ||= {}, o = Z[k]; if (o && Math.abs(G.time - o.t) < .6) return o.v; const v = findZone(e, k); Z[k] = { t: G.time, v }; return v; }, highOn = (Z, x, z, lie) => Math.min(Z.y(x, z) + (lie ? LIES : SITS), Z.top || 9);
 // what F offers somebody who stands next to a car (or on it) and looks at one of these places
 G.perchAt = (p, L) => {
-  if (p.seat || !L?.e || !L.p) return null; const e = isCar(L.e) ? L.e : get(L.e.mount?.to ?? L.e.state.hang?.to); if (!e || !isCar(e) || e.mount) return null; const D = G.cars?.[e.state.body]; if (!D || (e.state.riders || []).filter(Boolean).length >= RIDERS) return null;
+  if (p.seat || !L?.e || !L.p) return null; const own = G.rig?.sits(L.e); if (own) return (own.car.state.riders || []).some(o => o?.z === own.z) ? null : { key: 'KeyF', icon: 'seat', text: 'Sit down', e: own.car, id: 'pax', arg: { k: 'weldseat', z: own.z } }; const e = isCar(L.e) ? L.e : get(L.e.mount?.to ?? L.e.state.hang?.to); if (!e || !isCar(e) || e.mount) return null; const D = G.cars?.[e.state.body]; if (!D || (e.state.riders || []).filter(Boolean).length >= RIDERS) return null;
   const l = local(e, a.copy(L.p)), x = l.x, y = l.y, z = l.z, ny = L.n?.y || 0, kind = L.e.kind, R = G.boot?.room(e.state.body).load; let k = null;
   if (kind === 'hood' && L.e.mount) k = 'hood'; else if (kind === 'trunk' && L.e.mount) k = D.bed ? 'bed' : 'lid'; else if (R && x > R.x0 - .16 && x < R.x1 + .16 && z > R.z0 - .16 && z < R.z1 + .16 && y > R.y0 - .12 && y < (R.open ? R.y0 + .62 : R.y1)) k = D.bed ? 'bed' : 'trunk';
   if (!k && !/^(door|seat)/.test(kind) && z > D.cabin[0] - .1 && z < D.cabin[1] + .1 && (y > D.H - .12 || y > D.H - .4 && ny > .6)) k = 'roof'; const Z = k && zone(e, k); return Z && !Z.closed ? { key: 'KeyF', icon: 'seat', text: PERCH[k], e, id: 'pax', arg: { k: 'perch', z: k, at: [+x.toFixed(2), +z.toFixed(2)] } } : null;
@@ -107,7 +107,7 @@ const HOST = {};
 on('spawn', e => {
   if (isCar(e) && G.host && e.state.pax) { const S = e.state; for (const k in S.hold || {}) if (S.faults?.[k]) S.faults[k] = S.hold[k].f0; for (const k of ['riders', 'belts', 'pour', 'hold', 'snag', 'strap']) delete S[k]; }
   const D = e.def; if (!isCar(e) || D.seats0 || !D.seats) return; const seats = D.seats, act0 = D.act; D.seats0 = seats;
-  D.seats = x => { const r = x.state.riders; if (!r?.some(Boolean)) return seats(x); return [...seats(x), ...r.map(o => o ? { at: o.at, roof: true, z: o.z || 'roof', lie: o.lie, id: o.id, out: [Math.sign(o.at[0] || 1) * ((x && rt(x).fit?.w) || 1) * 1.5, o.at[1] - .2, o.at[2]] } : { at: [0, -99, 0], roof: true })]; };
+  D.seats = x => { const r = x.state.riders; if (!r?.some(Boolean)) return seats(x); return [...seats(x), ...r.map(o => o ? { at: o.at, roof: true, z: o.z || 'roof', lie: o.lie, turn: o.turn, id: o.id, out: [Math.sign(o.at[0] || 1) * ((x && rt(x).fit?.w) || 1) * 1.5, o.at[1] - .2, o.at[2]] } : { at: [0, -99, 0], roof: true })]; };
   D.act = (x, id, p, o) => id === 'pax' ? HOST[o?.k]?.(x, p, o) : act0?.(x, id, p, o);
 });
 const move = (p, e, i) => { const h = get(p.held); p.held = null; const ok = sit(p, e, i); if (h) { p.held = h.id; h.holder = p.id; } return ok; };
@@ -154,6 +154,7 @@ const board = (e, p, z, x, w) => { const Z = zone(e, z); if (!Z) return false; l
   R[k] = { id: p.id, at: [x, highOn(Z, x, w), w], grip: z === 'roof' ? 1 : 0, lie: 0, z }; if (!move(p, e, baseSeats(e).length + k)) { R[k] = null; return false; } touch(e); G.sfx.play('metal', e.p, .7); return true; };
 HOST.climb = (e, p) => { const s = p.seat?.to === e.id && seatOf(p, e); if (!s || s.roof) return; const yaw = p.yaw; if (board(e, p, 'roof', s.at[0], s.at[2] - .2)) p.yaw = yaw * .3; };
 HOST.perch = (e, p, o) => { if (p.seat || p.dead || p.limp || p.load || !Object.hasOwn(PERCH, o.z) || !Array.isArray(o.at) || !o.at.every(Number.isFinite) || o.at.length !== 2 || p.eye.distanceTo(world(e, a.set(o.at[0], zone(e, o.z)?.y(...o.at) ?? 0, o.at[1]))) > 4.5 || zone(e, o.z)?.closed) return; board(e, p, o.z, o.at[0], o.at[1]); };
+HOST.weldseat = (e, p, o) => { if (p.seat || p.dead || p.limp || p.load || typeof o.z !== 'string' || !o.z.startsWith('weld:') || (e.state.riders || []).some(q => q?.z === o.z)) return; delete rt(e).zones?.[o.z]; const Z = zone(e, o.z); if (!Z || p.eye.distanceTo(world(e, a.set(Z.b[0], Z.y(), Z.b[2]))) > 4.5) return; if (board(e, p, o.z, Z.b[0], Z.b[2])) { const k = e.state.riders.find(q => q?.id === p.id); k.turn = Z.turn; k.grip = 1; if (p === G.me) p.yaw = Z.turn; touch(e); } };      // a seat somebody welded on the outside
 HOST.crawl = (e, p, o) => { const k = e.state.riders?.find(q => q?.id === p.id); if (!k) return; k.at = o.at; k.grip = o.grip; k.lie = o.lie; touch(e); };
 HOST.getin = (e, p) => { const s = seatOf(p, e), B = baseSeats(e); let bi = -1, bd = 9; if (!s?.roof) return; B.forEach((q, i) => { if (seated(e, i)) return; const n = Math.hypot(q.at[0] - s.at[0], q.at[2] - s.at[2]); if (n < bd) { bd = n; bi = i; } }); if (bi >= 0) { move(p, e, bi); G.sfx.play('metal', e.p, .5); } };
 HOST.stamp = (e, p) => { G.sfx.play('knock', headOf(p, e, V()), 1, .9 + Math.random() * .2); emit('noise', e.p, .35, p); };

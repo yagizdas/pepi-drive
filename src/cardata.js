@@ -32,6 +32,13 @@ export const ENGINES = {
   engineSix: { name: 'Modern Six', from: 12, price: 56, size: 3, weight: 152, box: [.70, .54, .70], torque: 338, idle: 700, max: 6400, inertia: .22, curve: [[0, .55], [.18, .82], [.38, .97], [.6, 1], [.8, .92], [1, .6]], fuel: { petrol: 1, bio: .3 }, oil: 'oilThin', oilCap: 5, heat: 1, sip: .31, eats: .01, smoke: .01, voice: { name: 'engine_eight', pitch: .84, rough: .15 }, look: 'six in a V under one smooth black cover' },
   engineTwin: { name: 'Twin Hum', from: 20, price: 72, size: 3, weight: 118, box: [.72, .46, .56], torque: 430, idle: 0, max: 9500, inertia: .08, curve: [[0, 1], [.32, 1], [.5, .76], [.75, .5], [1, .3]], fuel: { acid: 1 }, oil: null, oilCap: 0, heat: .7, sip: .16, eats: 0, smoke: 0, electric: true, thirst: .00006, voice: { name: 'engine_electric', pitch: 1.12, rough: 0 }, look: 'two drums side by side under a finned box, thick orange cables' },
   engineBlown: { name: 'Blown Eight', from: 24, price: 85, size: 3, weight: 238, box: [.74, .64, .76], torque: 585, idle: 720, max: 6000, inertia: .4, curve: [[0, .62], [.18, .9], [.4, 1], [.7, .97], [.88, .78], [1, .45]], fuel: { petrol: 1 }, oil: 'oilThick', oilCap: 7, heat: 2.15, sip: .6, eats: .06, smoke: .04, voice: { name: 'engine_eight', pitch: .7, rough: .5 }, look: 'eight pots in a wide V, a ribbed blower on top with two open mouths' },
+  // Air cooled ones need no radiator (heat under .8). steam: any fire will do, it needs water instead of oil or a battery. lag: seconds until it answers the pedal.
+  engineBoxer: { name: 'Flat Twin', from: 3, price: 26, size: 1, weight: 48, box: [.44, .34, .40], torque: 76, idle: 850, max: 5400, inertia: .09, curve: [[0, .5], [.2, .74], [.45, 1], [.7, .95], [.88, .76], [1, .45]], fuel: { petrol: 1, bio: .35 }, oil: 'oilThin', oilCap: 2, heat: .3, sip: .38, eats: .03, smoke: .03, voice: { name: 'engine_twostroke', pitch: .8, rough: .5 }, look: 'two big finned pots lying left and right' },
+  engineKettle: { name: 'Steam Engine', from: 7, price: 45, size: 3, weight: 290, box: [.70, .66, .78], torque: 610, idle: 260, max: 2900, inertia: .5, curve: [[0, 1], [.3, 1], [.55, .78], [.8, .5], [1, .25]], fuel: { diesel: 1, bio: 1, petrol: 1, oilThick: .9, oilThin: .9, shine: 1 }, oil: null, oilCap: 0, heat: .3, sip: .62, eats: 0, smoke: .3, pull: true, steam: true, voice: { name: 'pumping', pitch: .8, rough: .9 }, look: 'a riveted boiler with a fire door and two cylinders' },
+  enginePancake: { name: 'Flat Six', from: 9, price: 52, size: 2, weight: 128, box: [.58, .50, .62], torque: 262, idle: 800, max: 7000, inertia: .15, curve: [[0, .42], [.2, .65], [.45, .92], [.7, 1], [.88, .88], [1, .55]], fuel: { petrol: 1 }, oil: 'oilThin', oilCap: 6, heat: .6, sip: .4, eats: .08, smoke: .02, voice: { name: 'engine_rotary', pitch: .72, rough: .3 }, look: 'six lying down, an upright fan in a round shroud' },
+  engineTug: { name: 'Boat Diesel', from: 11, price: 60, size: 3, weight: 340, box: [.62, .66, .80], torque: 690, idle: 420, max: 3000, inertia: .7, curve: [[0, .8], [.2, 1], [.5, .98], [.75, .85], [.92, .55], [1, .2]], fuel: { diesel: 1, bio: .9, oilThin: .4 }, oil: 'oilThick', oilCap: 9, heat: 1.2, sip: .22, eats: .02, smoke: .18, diesel: true, voice: { name: 'engine_diesel', pitch: .5, rough: .9 }, look: 'four huge pots, each with a head of its own' },
+  engineRadial: { name: 'Aircraft Radial', from: 15, price: 74, size: 3, weight: 225, box: [.76, .66, .56], torque: 540, idle: 520, max: 3800, inertia: .45, curve: [[0, .6], [.2, .82], [.45, 1], [.75, .98], [.92, .78], [1, .4]], fuel: { petrol: 1, shine: 1 }, oil: 'oilThick', oilCap: 10, heat: .7, sip: .55, eats: .5, smoke: .12, voice: { name: 'engine_eight', pitch: .58, rough: .8 }, look: 'seven finned pots in a star' },
+  engineTurbine: { name: 'Gas Turbine', from: 28, price: 95, size: 3, weight: 130, box: [.56, .54, .80], torque: 640, idle: 1500, max: 7600, inertia: .3, lag: 1.1, curve: [[0, .55], [.3, .7], [.6, .92], [.85, 1], [1, .85]], fuel: { diesel: 1, petrol: 1, bio: .9, shine: 1 }, oil: 'oilThin', oilCap: 3, heat: .55, sip: 1.05, eats: 0, smoke: 0, flame: true, voice: { name: 'gas_jet', pitch: 1.1, rough: 0 }, look: 'a wide intake full of blades and a blue-burnt cone' },
 };
 
 /* ---------- batteries: cap = how much, kick = starting strength, keep = 0..1 how well it holds charge ---------- */
@@ -42,6 +49,8 @@ export const BATTERIES = {
   batteryPickle: { name: 'Pickle Jars', weight: 11, box: [.34, .22, .20], cap: .7, kick: .8, keep: .55 },
   batterySliver: { name: 'Sliver', weight: 5, box: [.30, .10, .22], cap: 1.3, kick: 1.25, keep: .995 },
   batteryVault: { name: 'Vault', from: 9, weight: 24, box: [.42, .20, .22], cap: 3.4, kick: 1.5, keep: .99 },
+  batteryForklift: { name: 'Forklift Battery', from: 5, price: 34, weight: 56, box: [.44, .24, .24], cap: 7.5, kick: 1.4, keep: .97 },
+  batteryCells: { name: 'Cell Pack', from: 22, price: 58, weight: 11, box: [.40, .14, .22], cap: 5.5, kick: 2, keep: .998 },
 };
 
 /* ---------- wheels: the contract's `round` numbers, plus loose = how well it copes off the road 0..1 ---------- */
@@ -59,6 +68,45 @@ export const WHEELS = {
   wheelTrail: { name: 'Trail', from: 11, weight: 26, round: { r: .41, w: .27, grip: .98, bounce: .09, lumps: .015, hp: 1, loose: 1 }, look: 'tall blocks on a black star rim' },
 };
 
+/* ---------- radiators, alternators and exhausts that are not the ordinary ones. is: the slot they fit ----------
+   radiators: cool = how much heat they carry away, 1 is the ordinary one. fans: they move their own air when the car stands, on battery. tough: no crash makes them leak. thin: they leak more easily
+   alternators: charge, 1 is the ordinary one. low: charges at idle, too.    exhausts: power, loud (added to the engine, 0 is the ordinary one), flames */
+export const PARTS = {
+  radiatorTruck: { is: 'radiator', name: 'Truck Radiator', from: 4, price: 24, weight: 17, cool: 1.55 },
+  radiatorFans: { is: 'radiator', name: 'Radiator with Fans', from: 7, price: 30, weight: 12, cool: 1.1, fans: .75 },
+  radiatorAlloy: { is: 'radiator', name: 'Racing Radiator', from: 13, price: 44, weight: 5, cool: 1.8, thin: 1 },
+  radiatorHouse: { is: 'radiator', name: 'House Radiator', price: 9, weight: 25, cool: .62, tough: 1 },
+  dynamo: { is: 'alternator', name: 'Dynamo', price: 7, weight: 9, charge: .45, low: 1 },
+  alternatorTruck: { is: 'alternator', name: 'Truck Alternator', from: 6, price: 28, weight: 12, charge: 2.8 },
+  exhaustStraight: { is: 'exhaust', name: 'Straight Pipe', price: 8, weight: 3, power: 1.05, loud: .3 },
+  exhaustQuiet: { is: 'exhaust', name: 'Truck Silencer', price: 12, weight: 14, power: .96, loud: -.3 },
+  exhaustTwin: { is: 'exhaust', name: 'Sports Exhaust', from: 8, price: 30, weight: 7, power: 1.08, loud: .12 },
+  exhaustStubs: { is: 'exhaust', name: 'Stub Pipes', from: 12, price: 26, weight: 4, power: 1.11, loud: .5, flames: 1 },
+};
+/* ---------- what is bolted onto an engine: one thing on top, one at its side ----------
+   gain: extra torque at full effect, from .. to: share of the top speed where it comes in, heat and sip: how much more of both */
+export const TUNE = {
+  bigCarbs: { name: 'Twin Carburettors', at: 'top', from: 4, price: 30, weight: 8, box: [.30, .24, .40], gain: .16, on: [.3, .6], heat: 1.08, sip: 1.18, petrol: 1 },
+  turboKit: { name: 'Turbocharger', at: 'side', from: 8, price: 48, weight: 11, box: [.30, .26, .28], gain: .4, on: [.28, .55], heat: 1.3, sip: 1, lag: .7 },
+  blower: { name: 'Supercharger', at: 'top', from: 14, price: 62, weight: 19, box: [.34, .34, .46], gain: .34, on: [0, .15], heat: 1.32, sip: 1.12 },
+};
+/* ---------- made for the outside of a car ---------- */
+export const RIGS = {
+  solarPanel: { name: 'Solar Panel', from: 2, price: 26, weight: 9, box: [1.0, .05, .62] },
+  windCharger: { name: 'Wind Generator', from: 5, price: 28, weight: 7, box: [.52, .62, .46] },
+  wing: { name: 'Wing', from: 6, price: 22, weight: 8, box: [1.3, .30, .36] },
+  gunseat: { name: 'Gunner Seat', from: 4, price: 60, weight: 34, box: [.60, 1.12, .60], sit: { at: [0, .62, 0], out: [0, .5, -1] } },
+};
+
+/* ---------- springs for one axle, instead of the ones the car came with ----------
+   lift: metres higher, up: what the rams add when they stand, hz and damp: times stiffer, travel: times as far, wide: metres further out on each side */
+export const SPRINGS = {
+  springsTruck: { name: 'Truck Springs', from: 2, price: 22, weight: 26, box: [.39, .176, .40], lift: .12, hz: 1.2, damp: 1.15, travel: 1.25 },
+  springsLow: { name: 'Lowering Springs', from: 3, price: 24, weight: 12, box: [.29, .144, .33], lift: -.07, hz: 1.4, damp: 1.25, travel: .75 },
+  springsRams: { name: 'Hydraulic Rams', from: 7, price: 58, weight: 21, box: [.39, .112, .26], lift: -.05, up: .26, hz: 1.15, damp: 1.1, travel: 1.1 },
+  springsLong: { name: 'Long Travel Springs', from: 9, price: 46, weight: 19, box: [.51, .152, .35], lift: .16, hz: .95, damp: 1.5, travel: 2.2 },
+  springsStilts: { name: 'Stilts', from: 13, price: 64, weight: 38, box: [.585, .121, .28], lift: .36, wide: .17, hz: 1.1, damp: 1.6, travel: 1.8 },
+};
 /* ---------- gearboxes: overall ratios, crank turns per wheel turn. shift: seconds without drive ---------- */
 export const GEARBOXES = {
   threeSpeed: { name: 'Three Wishes', weight: 27, ratios: [13.5, 7.6, 4.3], reverse: 14, shift: .55, clunk: .7, look: 'a cast lump with one long bolt' },
@@ -252,4 +300,24 @@ export const CARS = {
   }),
 };
 export const BODY_IDS = Object.keys(CARS);
+
+/* ---------- trailers: wheels, springs, a bed and a drawbar, nothing that drives. They live in CARS as well, so that everything that asks for a body finds them, but are not counted there: nobody deals one as a car ----------
+   tow: the eye at the end of the drawbar. mods/tow.js couples it to the ball every car has under its rear bumper (ballOf) */
+const NOPE = [0, .4, 0];
+function trailer(id, c) {
+  const t = car(id, { hoodY: 0, tailY: 0, tuck: .1, rake: [.05, .05], roof: false, sides: false, dashBox: false, doors: [], seats: [], sit: [[0, -40, 0]], lamp: [0, .4, 0], exhaust: NOPE, battery: NOPE, radiator: NOPE, alternator: NOPE, lever: NOPE, engine: { at: NOPE, size: 1, stock: null }, stockBattery: null, box: null, bumperY: .4,
+    drive: '', steer: 0, side: 1.4, drag: .35, tank: 0, oil: 0, cool: 0, dial: 0, fillers: { fuel: { at: NOPE, n: [0, 1, 0] } }, era: 'old', ...c, trailer: true });
+  for (const k in t.slots) if (!k.startsWith('wheel') && k !== 'bed') delete t.slots[k]; t.fillers = {}; t.drain = null; const y = c.tow[1], z0 = c.L / 2, z1 = c.tow[2];
+  t.leg = t.boxes.push({ size: [.09, .05, .09], at: [0, .03, z1 - .22] }) - 1; t.boxes.push({ size: [.10, .09, z1 - z0 - .05], at: [0, y, (z0 + z1) / 2 - .03] }); return t;      // leg: what it stands on when no car holds it
+}
+// a bar with an eye, for the nose of any car: whatever it sits on can be pulled as well
+export const TOWS = { drawbar: { name: 'Drawbar', from: 2, price: 45, weight: 14, box: [.62, .12, 1.15] } };
+export const TRAILERS = {
+  tagalong: trailer('tagalong', { name: 'Flat Trailer', L: 2.5, W: 1.66, H: .92, clear: .30, belt: .62, cabin: [-1.0, 1.0], track: 1.46, wheelR: .30, axles: [['B', -.12]], wheel: 'wheelPlain', mass: 135, com: [0, .42, .06], travel: .11, hz: 2.1, damp: .4, brake: 1500, paint: '#6f7a4a', from: 1,
+    bed: { y: .56, z0: -1.22, z1: 1.22, w: 1.18, wall: .30 }, tow: [0, .42, 2.12] }),
+  longhaul: trailer('longhaul', { name: 'Long Trailer', L: 4.3, W: 2.06, H: .98, clear: .34, belt: .72, cabin: [-1.9, 1.9], track: 1.84, wheelR: .33, axles: [['M', .24], ['B', -.52]], wheel: 'wheelPlain', mass: 330, com: [0, .46, .05], travel: .12, hz: 2, damp: .4, brake: 2600, paint: '#8a4a34', from: 5,
+    bed: { y: .64, z0: -2.12, z1: 2.12, w: 1.50, wall: .16 }, tow: [0, .44, 3.10] }),
+};
+for (const k in TRAILERS) Object.defineProperty(CARS, k, { value: TRAILERS[k], enumerable: false });
+export const ballOf = c => c.trailer ? [0, c.tow[1], -c.L / 2 - .12] : [0, Math.min(.46, Math.max(.36, c.bumperY - .06)), -c.L / 2 - .14];
 export const PAINTS = ['#e3a72f', '#7fa39b', '#d8dde0', '#a8482f', '#c9c2a8', '#5a3f8f', '#4f7f57', '#c86b4a', '#c7b22a', '#2f4a63', '#8c8f7a', '#d9a7a0', '#33363a', '#6b8fb3'];

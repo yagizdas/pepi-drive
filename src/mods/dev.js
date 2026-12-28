@@ -2,6 +2,7 @@
 //   G.dev   { allowed, fly, god, move(p), page, go(z, place), next(type, dir), give(kind), car(body), rebuild(car, parts) }     Friends can use it too: the host's computer does it for them, and going somewhere takes everybody along.
 // menu.js puts `page` into the menu; player.js asks for `fly` and `god`, death.js for `god`.
 import * as T from 'three';
+import { TRAILERS } from '../cardata.js';
 import { G, STEP, on, emit, spawn, remove, mount, get, is, system, act, place, touch } from '../core.js';
 import { input } from '../input.js';
 import { sit, stand } from '../player.js';
@@ -51,7 +52,7 @@ const visit = (type, dir) => { const p = next(type, dir); if (p) go(p.z, p); els
 /* ---------- bringing things ---------- */
 const ahead = d => { const p = me(); return V(p.pos.x + Math.sin(p.yaw) * d, 0, p.pos.z + Math.cos(p.yaw) * d); };
 function clear(d0, room) { for (let d = d0; d < d0 + 60; d += room) { const v = ahead(d); let ok = true; for (const e of G.ents.values()) if ((e.def.parts || e.def.ride) && !e.mount && Math.hypot(e.p.x - v.x, e.p.z - v.z) < room) ok = false; if (ok) return v; } return ahead(d0); }
-function car(body) { const c = G.cars[body], v = clear(rideOf() ? 9 : 6, c.L * .5 + 3), yaw = me().yaw + Math.PI / 2, y = Math.max(...[-1, 1].flatMap(a => [-1, 1].map(b => ground(v.x + a * 2, v.z + b * 2)))); const e = G.spawnCar(body, { pos: [v.x, y + .06, v.z], yaw, wear: 0, fuel: c.tank * .95, charge: 1 }); tell(`${c.name} stands in front of you, full and ready.`); return e; }
+function car(body) { if (!Object.hasOwn(G.cars, body)) return tell('No such car.'); const c = G.cars[body], v = clear(rideOf() ? 9 : 6, c.L * .5 + 3), yaw = me().yaw + Math.PI / 2, y = Math.max(...[-1, 1].flatMap(a => [-1, 1].map(b => ground(v.x + a * 2, v.z + b * 2)))); if (c.trailer) { const e = G.spawnTrailer(body, { pos: [v.x, y + .06, v.z], yaw, wear: 0 }); tell(`${c.name} stands in front of you.`); return e; } const e = G.spawnCar(body, { pos: [v.x, y + .06, v.z], yaw, wear: 0, fuel: c.tank * .95, charge: 1 }); tell(`${c.name} stands in front of you, full and ready.`); return e; }
 // The same car once more, whole, clean and full, with these parts in it. Whoever sits in it and whatever lies in its boot stays
 function rebuild(old, parts = {}, as) {
   const s = old.state, c = G.cars[s.body], now = {}, l = old.body.linvel(), f = V(0, 0, 1).applyQuaternion(old.q), sat = [...G.players.values()].filter(p => p.seat?.to === old.id).map(p => [p, p.seat.i]), kids = [...G.ents.values()].filter(k => k.mount?.to === old.id && !(k.mount.slot in c.slots)).map(k => [k, k.mount.slot, k.mount.pos.slice?.() || k.mount.pos, k.mount.rot]);
@@ -91,7 +92,7 @@ const going = row(chip('Next depot', () => ask('visit', 'depot')), chip('Depot b
 const find = el('input', { type: 'search', placeholder: 'Search: engine, tusker, rope' }), list = row(), kindsRow = row(); find.setAttribute('aria-label', 'Search for something to bring'); let group = 'Cars', all = null;
 const GROUPS = { Cars: 0, Engines: d => d.engine, Gearboxes: d => d.gearbox, Batteries: d => d.battery, Wheels: d => /^wheel/.test(d.kind), Tools: d => d.tags.includes('tool'), Weapons: d => d.gun || d.tags.includes('melee') || d.tags.includes('ammo'), Liquids: d => d.cap || d.tags.includes('boost'), Food: d => d.tags.includes('food') || d.tags.includes('drink'), Cargo: d => d.goods, Creatures: d => d.tags.includes('mob'), Other: () => true };
 function stock() {                                                     // everything with a name that is a thing of its own. The first group that wants it gets it
-  if (all) return all; all = Object.entries(G.cars || {}).map(([k, c]) => ({ name: c.name, group: 'Cars', run: () => ask('car', k) })); all.push({ name: nameOf('motorbike'), group: 'Cars', run: () => ask('give', 'motorbike') }); const seen = new Set();
+  if (all) return all; all = Object.entries(G.cars || {}).map(([k, c]) => ({ name: c.name, group: 'Cars', run: () => ask('car', k) })); for (const [k, c] of Object.entries(TRAILERS)) all.push({ name: c.name, group: 'Cars', run: () => ask('car', k) }); all.push({ name: nameOf('motorbike'), group: 'Cars', run: () => ask('give', 'motorbike') }); const seen = new Set();
   for (const d of Object.values(G.defs)) { if (!d.model && !d.sag || d.tags.includes('nozzle') || d.fixed || d.parts || d.ride || d.bot || d.tags.includes('body') && !d.tags.includes('tool') || d.tags.includes('limb') || d.kind === 'strapRoll' || d.kind.startsWith('scrap_')) continue; const mob = d.sag || d.kind === 'gorilla', name = mob ? (d.sag || 'gorilla').replace(/^./, c => c.toUpperCase()) : nameOf(d.kind); if (!name || !mob && d.tags.includes('mob')) continue; const g = Object.keys(GROUPS).find(k => GROUPS[k] && GROUPS[k](d)), id = g + name; let label = name; if (seen.has(id)) label = `${name} (${d.kind})`; seen.add(id); all.push({ name: label, group: g, run: () => ask('give', d.kind) }); }
   return all.sort((a, b) => a.name < b.name ? -1 : 1);
 }

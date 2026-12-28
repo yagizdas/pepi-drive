@@ -15,7 +15,7 @@ G.tell = (html, s = 9) => { put(toast, html); toast.style.opacity = 1; toastT = 
 
 const amount = t => Object.values(t?.mix || {}).reduce((x, y) => x + y, 0), mainOf = t => Object.entries(t?.mix || {}).sort((x, y) => y[1] - x[1])[0]?.[0];
 const gap = (car, p) => { const c = CARS[car.state.body]; a.copy(p.eye).sub(car.p).applyQuaternion(q.copy(car.q).invert()); return Math.hypot(Math.max(0, Math.abs(a.x) - c.W / 2), Math.max(0, Math.abs(a.z) - c.L / 2)); };   // from the side of the car, not from its middle
-const nearest = p => { let best = null, bd = 3.2; for (const e of G.vehicles?.cars || []) { if (e.gone || Math.abs(e.p.y - p.eye.y) > 4 || !CARS[e.state.body]) continue; const d = gap(e, p); if (d < bd) { bd = d; best = e; } } return best; };
+const nearest = p => { let best = null, bd = 3.2; for (const e of G.vehicles?.cars || []) { if (e.gone || Math.abs(e.p.y - p.eye.y) > 4 || !CARS[e.state.body] || CARS[e.state.body].trailer && !diagnose(e).length) continue; const d = gap(e, p); if (d < bd) { bd = d; best = e; } } return best; };
 // where on the car it is; under a shut lid that is the lid
 function spot(car, d) { const c = CARS[car.state.body]; if (d.filler) { const slot = d.filler === 'oil' ? 'engine' : d.filler === 'cool' ? 'radiator' : null, l = slot && lidOver(car, slot); return { car, at: l ? c.slots[l].at : c.fillers[d.filler].at, text: '' }; } const l = d.slot && lidOver(car, d.slot), s = l || d.slot; return c.slots[s] ? { car, at: c.slots[s].at, text: '' } : null; }
 // a can in the hand: which cap it belongs to
@@ -29,7 +29,7 @@ function advice(p, h, car, L) {
 }
 function think(p) {
   const L = p.look, h = p.held && get(p.held), seat = p.seat && get(p.seat.to), job = G.bench?.(), inCar = seat?.def.parts ? seat : null, driver = inCar && p.seat.i === 0;
-  G.hud.top = !job && L?.e && !(inCar && (L.e === inCar || L.e.mount?.to === inCar.id)) && !(G.chase && L.e === seat) && L.e !== h ? about(L.e, L.zone) : null;
+  G.hud.top = !job && L?.e && !(inCar && (L.e === inCar || L.e.mount?.to === inCar.id)) && !(G.chase && L.e === seat) && L.e !== h && L.e !== G.gunseat?.of(p) ? about(L.e, L.zone) : null;
   put(bench, job ? `<strong>${esc(repairName(job.f))}</strong><em>${esc(step(job))}</em><small>${key('KeyE')} Stop. What you did stays done.</small>` : ''); target = null; if (job) G.hud.hint([]);
   if (job || p.dead) { put(coach, ''); put(held, ''); return; }
   const n = h && about(h), can = h && is(h, 'can') && h.state.tank; if (h && h !== was) { was = h; since = G.time; if (n) shownKeys++; } if (!h) was = null; const keys1 = shownKeys < 3; put(held, n && (can || G.time - since < (keys1 ? 6 : 2.5)) ? `<strong>${esc(n.name)}</strong>${n.line ? `<em>${esc(n.line)}</em>` : ''}${keys1 ? `<div class="do"><span>${key('KeyG')} ${h.def.melee ? 'Drop, hold to throw' : 'Drop'}</span><span><kbd>Right click</kbd> ${h.def.gun ? 'Aim' : h.def.melee ? 'Kick' : 'Throw'}</span></div>` : ''}` : '');      // the name for a moment, the two keys only for the first things you pick up

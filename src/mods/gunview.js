@@ -40,7 +40,7 @@ const S = { e: null, up: 0, z: 0, vz: 0, x: 0, vx: 0, r: 0, vr: 0, sx: 0, sy: 0,
 export function kicked(e, g) {                                       // called in the frame of the click, on every computer
   const p = G.me, k = g.kick, aim = 1 - .45 * (p.aimK || 0); S.vz += (1.1 + k * 26) * aim; S.vx += (1.6 + k * 46) * aim; S.vr += (rand() - .5) * (3 + k * 40) * aim; S.cyc = 0; S.racked = !(g.slide?.[1] === 'hand'); G.combat?.jolt(-(.15 + k * 5) * (g.scope ? 1.3 : 1), (rand() - .5) * k * 9); if (!g.slide || g.slide[1] !== 'auto') return; shell(p, e, g);
 }
-const held = p => { const e = p && !p.dead && !G.view && !G.chase ? get(p.held) : null; return e?.def.gun && e.mesh ? e : null; };
+const held = p => { const e = p && !p.dead && !G.view && !G.chase ? G.gunseat?.of(p) || null : null; return e?.def.gun && e.mesh ? e : null; };
 system({ name: 'gunview', order: 60.5,
   init() {
     light = new T.PointLight('#ffc06a', 0, 14, 1.6); flash = new T.Sprite(new T.SpriteMaterial({ map: star(), blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); flash.visible = false; flash.userData.ghost = true; G.scene.add(light, flash);
@@ -61,6 +61,7 @@ system({ name: 'gunview', order: 60.5,
     if (S.ammo < e.state.ammo && g.one && e.state.ammo <= g.cap && re) { S.vx += 1.2; S.vr -= 1; } S.ammo = e.state.ammo; S.dip = damp(S.dip, re, 9, dt); S.cyc += dt;
     // the part that moves: by itself, by hand after the shot (that is when the empty case comes out), or the barrels broken open to reload
     let sl = 0; if (g.slide?.[1] === 'auto') sl = S.cyc < .03 ? S.cyc / .03 : Math.max(0, 1 - (S.cyc - .03) / .06); else if (g.slide?.[1] === 'hand') { const t0 = Math.min(.26, g.time * .3), T0 = Math.min(.36, g.time * .5), t = (S.cyc - t0) / T0; sl = t > 0 && t < 1 ? Math.sin(t * Math.PI) ** .7 : 0; if (t > .4 && !S.racked) { S.racked = true; shell(p, e, g); snd('gun_load', p.eye, .55, 1.55); S.vx -= .7; } } else if (g.slide) sl = S.dip; part(e, S.sl = sl);
+    if (e.mount) return;                                                // on its arms in front of a gunner: gunseat.js holds it
     const L = -g.muzzle[2], F = lerp(long ? .33 : .44, long ? .24 : .36, k), h = ray(p.eye, p.dir, L + F + .1, LAYER.GROUND | LAYER.CAR, p.seat ? get(p.seat.to) : e); S.wall = damp(S.wall, h && !p.seat ? clamp(L + F + .1 - h.d, 0, .45) : 0, 14, dt);
     const lift = 1 - smooth(0, 1, S.up), sprint = !p.seat && run > 5 && !k ? clamp((run - 5) * .8) * (S.cyc > .5 ? 1 : 0) : 0; S.run = damp(S.run || 0, sprint, 8, dt);
     a.set(lerp(long ? .135 : .15, 0, k) + S.sx * (1 - k * .8) + Math.sin(S.bob) * .012 * bk - S.dip * .05 - S.run * .03, lerp(long ? -.19 : -.165, -g.sight, k) + S.sy * (1 - k * .8) - Math.abs(Math.cos(S.bob)) * .014 * bk - lift * .34 - S.dip * (g.slide?.[1] === 'break' ? -.04 : .06) - S.wall * .22 - S.run * .05 + S.x * .02, -F + S.z + S.wall * .55);
