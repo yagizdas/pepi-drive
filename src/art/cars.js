@@ -4,6 +4,7 @@ import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
 import { CARS, ENGINES, BATTERIES, WHEELS } from '../cardata.js';
+import { bikeEngine, bikeWheel } from './motorbike.js';
 
 /* ---------- colours that are not paint ---------- */
 const C = { rubber: '#23201e', tread: '#191716', iron: '#4b4542', dark: '#2b2725', black: '#1a1817', steel: '#a9a49b', chrome: '#dcd6c8', alu: '#bdb7aa', rust: '#7c4526', rust2: '#9a5a31', brass: '#c29a4a', copper: '#b4683c', cream: '#e8dcc0', bone: '#cfc3a5', tan: '#a97c4f', oxblood: '#7a2f2a', teal: '#3f7a76', olive: '#6d6b3e', mustard: '#c8922f', red: '#b8382c', wood: '#7d5230', wood2: '#96683f', foam: '#d9b45c', grey: '#77726b', primer: '#8a6a58', wire: '#c2402d', wire2: '#3a6ea5' };
@@ -631,6 +632,8 @@ const WHEEL_ART = {
   wheelGravel: { rim: .64, style: 'star', tread: 'knob', c: '#e8e4d8' }, wheelTrail: { rim: .52, style: 'star', tread: 'knob', c: '#3a3d3f' },
 };
 export const partArt = { door, hood: o => lid('hood', o), trunk: o => lid('trunk', o), bumper, seat, lamp, mirror, exhaust, radiator, alternator };
+partArt.wheelSpoke = () => { const g = bikeWheel(); for (const m of g.children) m.userData.zone = 'wheel'; return g; };
+partArt.engineSingle = () => { const g = bikeEngine(); for (const m of g.children) m.userData.zone = 'engine'; return g; };
 for (const k in ENGINES) if (ENG[k]) partArt[k] = o => engine(k, o);
 for (const k in BATTERIES) if (BAT[k]) partArt[k] = () => battery(k);
-for (const k in WHEELS) partArt[k] = () => { const g = wheel({ r: WHEELS[k].round.r, w: WHEELS[k].round.w, ...WHEEL_ART[k] }); for (const m of g.children) m.userData.zone = 'wheel'; return g; };
+for (const k in WHEELS) if (k !== 'wheelSpoke') partArt[k] = () => { const g = wheel({ r: WHEELS[k].round.r, w: WHEELS[k].round.w, ...WHEEL_ART[k] }); for (const m of g.children) m.userData.zone = 'wheel'; return g; };

@@ -53,7 +53,8 @@ function rebuild(old, parts = {}, as) {
   for (const [p] of sat) stand(p); for (const [k, slot, pos, rot] of kids) mount(k, n, slot, pos, rot); for (const k of [...G.ents.values()]) if (k.mount?.to === old.id) remove(k); remove(old); for (const [p, i] of sat) sit(p, n, i); n.body.setLinvel({ x: l.x, y: 0, z: l.z }, true); return n;
 }
 const SLOT = d => d.engine ? 'engine' : d.gearbox ? 'gearbox' : d.battery ? 'battery' : /^wheel/.test(d.kind) ? 'wheel' : '';
-function give(kind) {
+const give = kind => { const e = bring1(kind); if (e) e.keep = true; return e; };      // keep: what was asked for is there at once, also where the world is not finished yet
+function bring1(kind) {
   const d = G.defs[kind]; if (!d) return; const c = rideOf(), slot = SLOT(d); if (c && slot) {
     const C = G.cars[c.state.body], ok = slot === 'engine' ? d.engine.size <= C.engine.size : slot !== 'wheel' || Math.abs(d.round.r / C.wheelR - 1) < .2; if (ok) { const parts = {}; if (slot === 'wheel') { for (const k in C.slots) if (k.startsWith('wheel')) parts[k] = kind; } else parts[slot] = kind; rebuild(c, parts); return tell(`${nameOf(kind)} is in your car now, with the right fuel.`); } tell(`${nameOf(kind)} is too big for this car. It lies in front of you.`);
   } else tell(`${nameOf(kind)} is in front of you.`);

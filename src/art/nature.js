@@ -45,8 +45,8 @@ export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 
    ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   -24 noise   -13 real colour
    things   -14 wire   0 plaster   11 dipped in paint           road, line: right behind the machine (uEnd)
    Ending B (uLag = LAG, uEx 1):
-   ground   the same up to -52 flat colour blocks   LAG-38 the real ground without its colour   LAG-24 done, before it comes out behind the machine
-   things   LAG-14 wire   LAG plaster   LAG+6 dipped in paint, all of it with up to 7 m of delay           road: from the roller on (uEnd)   lines: 5.1 m behind it, where the brush is (ROLL in art/exhaust.js)
+   ground   the same up to -52 flat colour blocks   LAG-62 the real ground without its colour   LAG-52 done, long before it comes out behind the machine
+   things   -10 wire, on ground that is not real either   LAG-62 themselves, in one step and with their colour, up to 7 m later: no plaster, nothing that grows or is dipped (user: whatever the machine has gone past is finished). Under the hull: hidden           road: from the roller on (uEnd)   lines: 5.1 m behind it, where the brush is (ROLL in art/exhaust.js)
    LAG: the machine is 80 m long, so the last steps happen just behind its back, where people drive
    Everything jumps with uBeat and every cell has its own small delay, so it arrives piece by piece. Around players the true shape always shows as lattice. ---------- */
 export const LAG = 82;
@@ -56,8 +56,8 @@ const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform floa
   #ifdef USE_INSTANCING
   ap=instanceMatrix*ap;
   #endif
-  ap=modelMatrix*ap;vPs=uBeat-uLag-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*(14.-7.*uEx);float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
-`, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=11.-5.*uEx+max(vLp.y,0.)*(1.5-.6*uEx);if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
+  ap=modelMatrix*ap;vPs=uBeat-uLag*(20./82.)-ap.z-h21(floor(mod(ap.xz,1024.)*3.))*(14.-7.*uEx);float pp=clamp((vPs+14.)/4.,0.,1.)-1.;transformed*=uEx>.5?max(step(-30.,vPs),nearWho(ap.xyz)):max(1.+2.7*pp*pp*pp+1.7*pp*pp,vPs<-10.?nearWho(ap.xyz):0.);if(uInn>.5){vec3 si=abs((uShip*ap).xyz-vec3(0.,0.,-34.));transformed*=uEx>.5?max(step(25.,si.x),step(44.,si.z)):max(smoothstep(24.,26.,si.x),smoothstep(46.,50.,si.z));}}
+`, POPF = f => `if(vPs<40.){vec3 pn=normalize(vWn);float sh=(.62+.38*max(dot(pn,uSun),0.)+.12*pn.y)*uLit,dip=uEx>.5?-1.:11.+max(vLp.y,0.)*1.5;if(vPs<0.){${NET(f)}}else if(vPs<dip)gl_FragColor.rgb=mix(uChalk*sh,uLattice,.55*smoothstep(1.2,0.,abs(vPs-dip+.6)));}`;
 const SUCK = `#include <project_vertex>
   if(uSuck.w>0.){vec4 sp=vec4(0.,0.,0.,1.);
   #ifdef USE_INSTANCING
@@ -129,10 +129,10 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
   stage: `{float s=uBeat-vWp.z;if(s<uLag+8.&&!(uEx>.5&&abs(vRoad.x)<3.75&&vWp.z+uSkew*vRoad.x<uEnd)){float au=abs(vRoad.x),cz=au<14.?4.:au<36.?8.:au<106.?16.:32.,zz=mod(vWp.z,1024.);vec2 g=vec2(vCol,zz/cz),id=floor(g+1e-3);float h=h21(id+vec2(40.,0.)),sc=uBeat-(floor(vWp.z/cz)+.5)*cz-h*9.;
-    if(sc<mix(-13.,58.,uEx)){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
+    if(sc<mix(-13.,30.,uEx)){vec3 V=uVoid,o;vec2 fw=max(fwidth(g),1e-4),a=abs(fract(g-.5)-.5)/fw;vec2 l2=(1.-min(a/1.25,1.))*(1.-smoothstep(.25,.6,fw))+smoothstep(.25,.6,fw)*.22;float l=max(l2.x,l2.y),nw=nearWho(vWp);
       if(sc<-52.){vec2 p=vWp.xz/16.,pw=max(fwidth(p),1e-5),q=abs(fract(p-.5)-.5),px=q/pw;float dt=(step(q.x,.04)*step(px.y,1.)+step(q.y,.04)*step(px.x,1.)+step(max(px.x,px.y),1.1))*(1.-smoothstep(.12,.45,max(pw.x,pw.y)));float tw=.35+.65*step(.45,fract(h21(floor(mod(vWp.xz,1024.)/16.+.5))+uTime*.13));o=V+uChalk*min(dt,1.)*.42*tw;
         float lit=step(-160.,sc),on=max(lit,nw*.55),hot=smoothstep(-150.,-160.,sc)*lit,rise=smoothstep(-112.,-60.,sc);o=mix(o,mix(uLattice,uChalk,hot*.8+rise*.25),l*on*(.62+.38*uHit));o+=uLattice*on*(.035+.10*hot+.05*uHit*rise);if(sc<-160.)o=mix(o,V+uLattice*.55*l,on);}
-      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(uEx>.5){if(sc>uLag-38.)bl=mix(bl,vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11)))*vec3(1.05,1.,.93),.85);}else if(sc>-24.){float n=texture2D(uN,vWp.xz/16.).r*.55+texture2D(uN,vWp.xz/2.5).g*.45;bl=mix(bl,vec3(n*n*2.1)*sh,.7);}o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
+      else{vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));fn*=sign(fn.y);float sh=(.5+.6*max(dot(fn,uSun),0.))*uLit;vec3 bl=sqrt(vFlat)*sh*(.8+.4*h);if(uEx>.5){if(sc>uLag-62.)bl=mix(bl,vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11)))*vec3(1.05,1.,.93),.85);}else if(sc>-24.){float n=texture2D(uN,vWp.xz/16.).r*.55+texture2D(uN,vWp.xz/2.5).g*.45;bl=mix(bl,vec3(n*n*2.1)*sh,.7);}o=mix(bl,uChalk*uLit,l*.35);o=mix(o,uChalk,smoothstep(-49.,-52.,sc)*.7);}
       gl_FragColor.rgb=o;}
     }}`,
 });
@@ -152,7 +152,7 @@ export const M = {
     norm: 'normal=normalize(normal+vec3(w1-.5,0.,w2-.5)*(.18+.3*uRain));', spec: '(1.-alg)',
     emis: '{vec3 vd=normalize(cameraPosition-vWp);float fr=.08+.92*pow(1.-clamp(vd.y+(w2-.5)*.22,0.,1.),4.);vec3 sk=mix(uHor,uMid,.4+.5*vd.y);totalEmissiveRadiance+=sk*sk*fr*.85*(1.-alg*.8);}' }),
   lamp: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, decl: 'uniform vec4 uSuck;', color: 'if(uSuck.w>0.&&length(vWp.xz-uSuck.xz)<200.*smoothstep(0.,.6,uSuck.w))discard;', stage: 'if(uBeat-uLag-vWp.z<26.-6.*uEx)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
+  wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, decl: 'uniform vec4 uSuck;', color: 'if(uSuck.w>0.&&length(vWp.xz-uSuck.xz)<200.*smoothstep(0.,.6,uSuck.w))discard;', stage: 'if(uBeat-vWp.z<26.)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
   // a gravel track: two wheel marks, a rough middle, edges that fade into whatever lies beside it
   track: patch(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: (() => {
     const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h), n = (a, b, s) => vnoise(a, b, s); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = i / (w - 1) * 2 - 1, tj = j / h, wrap = f => { const k = tj; return f(j) * (1 - k) + f(j - h) * k; }, big = wrap(q => n(i / 19, q / 23, 1)), fine = wrap(q => n(i / 2.3, q / 2.3, 2)), rut = Math.exp(-(((Math.abs(u) - .47 + (big - .5) * .06) / .15) ** 2)), stone = fine > .74 ? .28 : 0, v = .92 + (big - .5) * .22 + (fine - .5) * .3 - rut * .24 + stone * (1 - rut), a = Math.min(1, Math.max(0, (1 - Math.abs(u) - .02 - big * .24) / .16)), k = (j * w + i) * 4; d.data[k] = Math.min(255, v * 255); d.data[k + 1] = Math.min(255, v * 243); d.data[k + 2] = Math.min(255, v * 226); d.data[k + 3] = a * 235; }

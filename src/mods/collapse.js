@@ -11,6 +11,7 @@ import { clamp, lerp, smooth, damp, hash, PI, TAU } from '../lib.js';
 import { blaze } from '../art/blaze.js';
 import * as A from '../art/collapse.js';
 import * as C from '../art/colossus.js';
+import { hullMat } from '../art/exhaust.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), u = V(), q = new T.Quaternion(), UP = V(0, 1, 0), rnd = Math.random, big = () => G.colossus?.e, snd = (n, p, vol = 1, pitch = 1) => G.sfx.play(n, p.clone(), vol, pitch), say = (t, s) => G.tell?.(t, s);
 const at = (x, y, z, o) => o.set(x, y, z).applyQuaternion(big().mesh.quaternion).add(big().mesh.position), floorAt = (x, z) => G.height(x + G.origin.x, z + G.origin.z);
@@ -113,7 +114,7 @@ function current(dt, t, m, d) {
 function burst(p, k) { const F = G.colossus.fx; for (let i = 0; i < 9; i++) F.puff(p.x, p.y + .4, p.z, (rnd() - .5) * 13 * k, 2 + rnd() * 8, (rnd() - .5) * 13 * k, 1.4 + rnd(), 1, 6 * k, i % 3 ? '#8a7866' : '#ffb050', .6); for (let i = 0; i < 16; i++) F.spark(p.x, p.y + .2, p.z, (rnd() - .5) * 24, 5 + rnd() * 14, (rnd() - .5) * 24, .6 + rnd(), p.y); }
 
 /* ---------- afterwards ---------- */
-define('ruin', { nosave: true, fixed: true, beyond: true, layer: LAYER.CAR, tags: ['nograb', 'notug'], state: { k: 0, s: 1 }, model(e) { const r = A.ruin(e.state.k), g = new T.Group(); g.add(r.mesh); r.mesh.scale.setScalar(e.state.s); return g; }, shape(e) { return A.ruin(e.state.k).boxes.map(([w, h, d, x, y, z]) => { const s = e.state.s; return { t: 'box', w: w * s, h: h * s, d: d * s, at: [x * s, y * s, z * s], friction: .7 }; }); } });
+define('ruin', { nosave: true, fixed: true, beyond: true, layer: LAYER.CAR, tags: ['nograb', 'notug'], state: { k: 0, s: 1 }, model(e) { const r = A.ruin(e.state.k), g = new T.Group(); if (e.state.n) r.mesh.material = hullMat(); g.add(r.mesh); r.mesh.scale.setScalar(e.state.s); return g; }, shape(e) { return A.ruin(e.state.k).boxes.map(([w, h, d, x, y, z]) => { const s = e.state.s; return { t: 'box', w: w * s, h: h * s, d: d * s, at: [x * s, y * s, z * s], friction: .7 }; }); } });
 const RING = [[0, .5, 24, 1.1], [1, 1.5, 47, 1.3], [2, 2.3, 30, .9], [3, 3.5, 52, 1], [4, 4.2, 26, 1], [1, 5.2, 34, .8], [4, 5.9, 50, 1.2], [2, 4.7, 58, .7]];
 function wreckage(P) { for (const [k, a, r, s] of RING) { const x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; if (Math.abs(x - G.roadX(z)) < 11) continue; q.setFromEuler(new T.Euler((hash(k, a) - .5) * .7, a * 3, (hash(a, k) - .5) * .7)); spawn('ruin', { pos: [x - G.origin.x, G.height(x, z) - .5, z - G.origin.z], rot: q.toArray(), state: { k, s } }); } }
 const KEEP = ['ruin', 'sos', 'soscrate', 'colossus', 'colossus2', 'paver', 'roadbook', 'ledger', 'loco', 'wagon'];

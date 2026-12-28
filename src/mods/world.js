@@ -52,7 +52,7 @@ function region(z) {                                                   // the li
   }
   let lo = 0, hi = order.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (order[m].z1 <= z) lo = m + 1; else hi = m; } return lo;
 }
-const mx = { a: 0, b: 0, k: 0 }; function mixAt(z, o = mx) { const i = region(z), s = order[i]; o.k = z > s.z1 - BLEND ? (z - s.z1 + BLEND) / BLEND : 0; if (o.k > 0) region(s.z1 + 1); o.a = s.a; o.b = o.k > 0 ? order[i + 1].a : s.a; return o; }
+const mx = { a: 0, b: 0, k: 0 }, mx0 = { ...mx }; function mixAt(z, o = mx) { const i = region(z), s = order[i]; o.k = z > s.z1 - BLEND ? (z - s.z1 + BLEND) / BLEND : 0; if (o.k > 0) region(s.z1 + 1); o.a = s.a; o.b = o.k > 0 ? order[i + 1].a : s.a; return o; }
 const blend = (m, f) => { const x = f(B[m.a]); return m.k > 0 ? lerp(x, f(B[m.b]), smooth(0, 1, m.k)) : x; };
 G.biome = z => { const m = mixAt(z), i = region(z); return { id: B[m.a].id, next: B[order[i + 1] ? order[i + 1].a : (region(order[i].z1 + 1), order[i + 1].a)].id, k: m.k }; };
 
@@ -76,14 +76,15 @@ function feat0(z) {                                                    // one po
   const c = floor(z / CELL); let f = feats.get(c); if (f !== undefined) return f; const r = rng(seedOf(c, 21)), q = r(), zc = c * CELL + 130 + r() * 252; f = null;
   if (c >= 1 || c <= -2) {
     if (q < .17) f = { t: 'crest', z: zc, h: 1.5 + r() * 1.5, L: 25 + r() * 14 }; else if (q < .29) f = { t: 'dip', z: zc, h: -1.3 - r() * 1.3, L: 24 + r() * 14 }; else if (q < .43) f = { t: 'bridge', z: round(zc), n: 7 + floor(r() * 7), D: 5 + r() * 4 }; else if (q < .54) f = { t: 'rough', z: zc, L: 24 + r() * 16 }; else if (q < .68) f = { t: 'drift', z: zc, L: 26 + r() * 40 }; else if (q < .8) f = { t: 'broken', z: zc, L: 40 + r() * 60 };
-    if (f?.t === 'bridge') { f.hw = f.n * 2; f.L = f.hw; if (B[mixAt(zc).a].id === 'salt') f = null; } if (f && (f.t === 'bridge' || f.t === 'crest') && abs(slopeX(f.z + f.L + 12) - slopeX(f.z - f.L - 12)) > .22) f = null;
+    if (f?.t === 'bridge') { f.hw = f.n * 2; f.L = f.hw; if (B[mixAt(zc, mx0).a].id === 'salt') f = null; } if (f && (f.t === 'bridge' || f.t === 'crest') && abs(slopeX(f.z + f.L + 12) - slopeX(f.z - f.L - 12)) > .22) f = null;
   }
   feats.set(c, f); return f;
 }
 const wide = (z, f) => { const t = 1 - ((z - f.z) / f.L) ** 2; return t > 0 ? t * t * t : 0; };
 const lineOf = (k, km, d) => { const f = G.line?.[k]; return typeof f === 'function' ? clamp(+f(km) || 0) : d; };      // baked into heights and colours, so only ever a function of absolute z
 const baseY = (z, m) => blend(m, b => b.elev) + blend(m, b => b.relief) * spline(z, 700, 4) * 21 * calm(z);
-const roadY = (z, m = mixAt(z)) => { const f = feat(z); return baseY(z, m) + calm(z) * blend(m, b => b.relief) * spline(z, 190, 5) * 3.4 + (f && (f.t === 'crest' || f.t === 'dip') ? f.h * wide(z, f) : 0); };
+const SHORE = WATER + .42, dry = (y, k) => { const s = SHORE - 5 * (1 - smooth(0, .15, k)); return y > s + 1.5 ? y : s + .12 * Math.log(1 + Math.exp((y - s) / .12)); };      // in the swamp the road never dips under the water: it flattens out a hand above it. k: how much of the land is swamp
+const roadY = (z, m = mixAt(z)) => { const f = feat(z), y = baseY(z, m) + calm(z) * blend(m, b => b.relief) * spline(z, 190, 5) * 3.4 + (f && (f.t === 'crest' || f.t === 'dip') ? f.h * wide(z, f) : 0); const k = (B[m.a].id === 'marsh' ? 1 - m.k : 0) + (B[m.b].id === 'marsh' ? m.k : 0); return k > 0 ? dry(y, k) : y; };
 const wearOf = (z, m) => { const f = feat(z); let w = clamp(blend(m, b => b.wear) * .75 + spline(z, 150, 6) * .8); if (f && (f.t === 'broken' || f.t === 'rough')) w = max(w, smooth(0, .3, wide(z, f))); return w * (1 - lineOf('smooth', z / 1000, 0)) * smooth(20, 200, abs(z)); };
 const coverOf = (u, z, m) => { const f = feat(z), s = blend(m, b => b.sand); let c = s * 1.25 - .52 + .5 * vn(z / 58, 3.3, 61) + .34 * vn(u / 2.6, z / 8, 62) + .2 * smooth(1.6, 3.6, abs(u)); if (f?.t === 'drift') c += .75 * smooth(0, .4, wide(z, f)) * (.6 + .5 * vn(u / 3, z / 14, 63)); return clamp(c * smooth(15, 120, abs(z)) * (1 - .55 * lineOf('smooth', z / 1000, 0))); };
 // how far the ground reaches in under the deck: enough for the corner of a deck that crosses at an angle (and never close to a whole metre, where the grid has its own rows)

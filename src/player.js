@@ -26,21 +26,39 @@ export function stand(p) {
 
 /* ---------- hands ---------- */
 export const inBoot = e => !!e.mount?.slot?.startsWith('boot:');              // laid in a car's boot or bed (boot.js): bolted down for the drive, still free to take
-export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb') && !e.state?.offer;      // what is for sale is bought first
+export const kept = e => !!e.mount?.slot?.startsWith('keep:');              // put somewhere on a car by hand (keepsakes.js)
+export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e) || kept(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb') && !e.state?.offer;      // what is for sale is bought first
 export function grab(p, e) { if (p.dead || p.held || !canGrab(e)) return false; if (e.mount) { const c = inBoot(e) && get(e.mount.to); unmount(e); if (c) G.boot?.lift(p, e, c); } p.held = e.id; p.grip.at = null; e.holder = p.id; p.grip.dist = e.def.hold ?? 1.25; p.grip.q.copy(p.camq || q.identity()).invert().multiply(e.q); if (e.def.pose) p.grip.q.setFromEuler(new T.Euler(...e.def.pose)); touch(e); emit('grab', p, e); return true; }
 export function drop(p, vel = 0) { const e = get(p.held); p.held = null; if (!e) return null; e.holder = null; if (vel && e.body) { const l = e.body.linvel(), k = vel / Math.max(1, Math.sqrt(e.def.mass)); e.body.setLinvel({ x: l.x + p.dir.x * k, y: l.y + p.dir.y * k + k * .12, z: l.z + p.dir.z * k }, true); e.thrown = p.id; } touch(e); emit(vel ? 'throw' : 'drop', p, e); return e; }
-// Arms are not cranes: at most `arm` newtons and `twist` newton metres, so things lag, sag, bump, and stop against whatever is stronger.
-const CV = V(), CW = V(), arm = m => Math.min(1100, 240 + m * 24), twist = m => 14 + m * 5;
-function pull(p) {                                                    // held things are real: they swing, knock and get stuck in doors
+// What is held belongs to the hand and to nobody else (user): it touches nothing, pushes nothing and gets stuck nowhere, flies and rides along with whoever holds it. So that it never ends up in a wall, the hand
+// comes nearer when something is in the way: the shape of the thing is sent along the look, and it stays where it would touch. A weapon in the middle of a blow is solid, and so is an open box for what lies in it.
+const CV = V(), CW = V(), HV = V(), HP = V(), twist = m => 14 + m * 5, SOLID = LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB, airy = new Map();
+const airyNow = (e, box) => { const m = airy.get(e) || airy.set(e, { g: new Map() }).get(e), want = layers(e.def.layer || LAYER.ITEM, box ? LAYER.ITEM : 0); for (let i = 0; i < e.body.numColliders(); i++) { const c = e.body.collider(i), g = c.collisionGroups(); if (g === want) continue; m.g.set(c.handle, g); c.setCollisionGroups(want); } m.want = want; };
+function solidAgain(e) { const m = airy.get(e); airy.delete(e); if (!m || e.gone || !e.body) return; for (let i = 0; i < e.body.numColliders(); i++) { const c = e.body.collider(i), g = m.g.get(c.handle); if (g !== undefined && c.collisionGroups() === m.want) c.setCollisionGroups(g); } }
+const spotFree = (e, p, hits) => { const r = e.body.rotation(); q.set(r.x, r.y, r.z, r.w); for (let i = 0; i < Math.min(6, e.body.numColliders()); i++) { const c = e.body.collider(i), o = c.translationWrtParent(), k = c.rotationWrtParent(); if (!o || c.isSensor()) continue; HV.set(o.x, o.y, o.z).applyQuaternion(q).add(p); const a = q.clone().multiply(new T.Quaternion(k.x, k.y, k.z, k.w)); if (G.phys.intersectionWithShape(HV, a, c.shape, undefined, layers(0xffff, hits), undefined, e.body)) return false; } return true; };
+function letLoose() {                                                  // out of the hand, whoever took it: solid again, and if it stands in something, up out of it
+  for (const e of [...airy.keys()]) { const p = !e.gone && !e.mount && G.players.get(e.holder); if (p && p.held === e.id) continue; if (!e.gone && e.body && !e.mount) { const t = e.body.translation(); HP.set(t.x, t.y, t.z); if (!spotFree(e, HP, LAYER.GROUND | LAYER.CAR)) for (let n = 1; n <= 12; n++) { HP.y = t.y + n * .1; if (spotFree(e, HP, LAYER.GROUND | LAYER.CAR)) { e.body.setTranslation(HP, true); break; } } } solidAgain(e); }
+}
+function within(p, e, w) {                                             // how far along the look the thing fits: w comes nearer
+  const hits = layers(0xffff, SOLID); CV.copy(w).sub(p.eye); const L = CV.length(); if (L < .05) return; CV.divideScalar(L); const h = ray(p.eye, CV, L, SOLID, e), r = e.body.rotation(); q.set(r.x, r.y, r.z, r.w); let far = h ? h.d : L;
+  for (const s of [0, .3, .6]) { const from = s * L; if (from >= far) break; HP.copy(p.eye).addScaledVector(CV, from); if (!spotFree(e, HP, SOLID)) continue; let t = L - from; for (let i = 0; i < Math.min(6, e.body.numColliders()); i++) { const c = e.body.collider(i), o = c.translationWrtParent(), k = c.rotationWrtParent(); if (!o || c.isSensor()) continue; HV.set(o.x, o.y, o.z).applyQuaternion(q).add(HP); const x = G.phys.castShape(HV, q.clone().multiply(new T.Quaternion(k.x, k.y, k.z, k.w)), CV, c.shape, .012, t, true, undefined, hits, undefined, e.body); if (x) t = Math.min(t, x.time_of_impact); } w.copy(p.eye).addScaledVector(CV, from + t); return; }
+  if (h) w.copy(p.eye).addScaledVector(CV, Math.max(Math.min(.4, L), h.d - .12));
+}
+function pull(p) {
   const e = get(p.held); if (!e) { p.held = null; return; } if (!e.body || e.mount) { e.holder = null; p.held = null; return; }
-  const b = e.body, t = b.translation(), l = b.linvel(), a = b.angvel(), M = e.def.mass, free = p.swing || p.wind, base = p.seat ? get(p.seat.to)?.body?.linvel() : p.rung?.e.body?.linvel() || p.vel; w.copy(p.eye).addScaledVector(p.dir, p.grip.dist); if (!p.camq) return; if (p.grip.at) w.copy(p.grip.at); else if (e.def.grip) { v.set(...e.def.grip); if (p.aimK > .01 && e.def.gun) { v.x *= 1 - p.aimK; v.y += (-e.def.gun.muzzle[1] - .035 - v.y) * p.aimK; } v.applyQuaternion(p.camq); w.add(v); }
-  v.set(w.x - t.x, w.y - t.y, w.z - t.z); const d = v.length(); if (d > (e.def.burden ? 4.5 : 2.6)) return drop(p);
+  const b = e.body, t = b.translation(), l = b.linvel(), a = b.angvel(), M = e.def.mass, free = p.swing || p.wind, full = e.def.dims && e.state.open, car = p.seat && get(p.seat.to)?.body, base = HV; if (p.swing) solidAgain(e); else airyNow(e, full);
+  // how fast the hand itself moves: with the seat, or with the feet and whatever carries them
+  const was = p.was; if (car) base.copy(car.velocityAtPoint(p.eye)); else if (p === G.me && was && p.pos.distanceToSquared(was) < 4) base.copy(p.pos).sub(was).divideScalar(STEP); else base.copy(p.rung?.e.body?.linvel() || p.vel); (p.was ||= V()).copy(p.pos); const bx = base.x, by = base.y, bz = base.z;
+  w.copy(p.eye).addScaledVector(p.dir, p.grip.dist); if (!p.camq) return; if (p.grip.at) w.copy(p.grip.at); else if (e.def.grip) { v.set(...e.def.grip); if (p.aimK > .01 && e.def.gun) { v.x *= 1 - p.aimK; v.y += (-e.def.gun.muzzle[1] - .035 - v.y) * p.aimK; } v.applyQuaternion(p.camq); w.add(v); }
+  if (!free && !p.grip.at) within(p, e, w); v.set(w.x - t.x, w.y - t.y, w.z - t.z); const d = v.length();
+  if (d > (e.def.burden ? 4.5 : 2.6)) { if (b.jointed) return drop(p); b.setTranslation(w, true); b.setLinvel({ x: bx, y: by, z: bz }, true); return; }      // on a rope or a hose it is torn out of the hand, anything else simply comes along
   q.copy(p.camq).multiply(p.grip.q); const r = b.rotation(), dq = q.multiply(new T.Quaternion(-r.x, -r.y, -r.z, r.w)); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w); CW.set(dq.x, dq.y, dq.z).multiplyScalar(2 * 12 / (1 + M / 18));
-  if (free) { v.multiplyScalar(16 / (1 + M / 22)); if (base) v.add(base); const lim = 1 - Math.exp(-28 * STEP / (1 + M / 30)); b.setLinvel({ x: l.x + (v.x - l.x) * lim, y: l.y + (v.y - l.y) * lim, z: l.z + (v.z - l.z) * lim }, true); b.setAngvel({ x: CW.x, y: CW.y, z: CW.z }, true); return; }   // swinging a weapon is handled by items.js
-  const m = b.mass(), full = e.def.dims && e.state.open, sp = full ? Math.min(2.6, d * 9, Math.sqrt(12 * d)) : Math.min(8, d * 15 / (1 + m / 40), Math.sqrt(150 * d / (1 + m / 30)));    // open boxes are moved gently: what lies in them stays in them
-  CV.copy(v).multiplyScalar(d > 1e-4 ? sp / d : 0); if (base) { CV.x += base.x; CV.y += p.seat ? base.y : 0; CV.z += base.z; } CV.x -= l.x; CV.y += 9.81 * STEP - l.y; CV.z -= l.z; CV.multiplyScalar(full ? .35 : .55).clampLength(0, full ? .3 : arm(m) / m * STEP); b.setLinvel({ x: l.x + CV.x, y: l.y + CV.y, z: l.z + CV.z }, true);
+  if (free) { v.multiplyScalar(16 / (1 + M / 22)); v.x += bx; v.y += by; v.z += bz; const lim = 1 - Math.exp(-28 * STEP / (1 + M / 30)); b.setLinvel({ x: l.x + (v.x - l.x) * lim, y: l.y + (v.y - l.y) * lim, z: l.z + (v.z - l.z) * lim }, true); b.setAngvel({ x: CW.x, y: CW.y, z: CW.z }, true); return; }   // swinging a weapon is handled by items.js
+  const m = b.mass(), sp = full ? Math.min(2.6, d * 9, Math.sqrt(12 * d)) : Math.min(9 + d * 5, d * 18 / (1 + m / 45));    // open boxes are moved gently: what lies in them stays in them
+  CV.copy(v).multiplyScalar(d > 1e-4 ? sp / d : 0); CV.x += bx - l.x; CV.y += by + 9.81 * STEP - l.y; CV.z += bz - l.z; if (full) CV.multiplyScalar(.35).clampLength(0, .3); else if (b.jointed) CV.multiplyScalar(.55).clampLength(0, Math.min(1100, 240 + m * 24) / m * STEP); b.setLinvel({ x: l.x + CV.x, y: l.y + CV.y, z: l.z + CV.z }, true);
   const I = b.principalInertia(), i = Math.max(.002, (I.x + I.y + I.z) / 3); CW.clampLength(0, full ? 3 : 11); CW.x -= a.x; CW.y -= a.y; CW.z -= a.z; CW.multiplyScalar(.7).clampLength(0, twist(m) / i * STEP); b.setAngvel({ x: a.x + CW.x, y: a.y + CW.y, z: a.z + CW.z }, true);
 }
+on('rebase', (dx, dz) => { for (const p of G.players.values()) if (p.was) { p.was.x -= dx; p.was.z -= dz; } });
 
 /* ---------- tugging: whatever is too heavy, bolted on or hinged is pulled at the very point the hand took hold of ----------
    p.tug = { e, root, at (local to root), d, f }. Emits tug(e, p, force N, dir) every step, so owners can open, bend or tear what is pulled. */
@@ -75,7 +93,7 @@ function walk(p, i) {
   if (G.climb?.(p, i)) return;                                         // on a ladder of the big machine: mods/colossus.js moves you
   const run = i.run && !i.crouch && p.needs.rest > 3, sp = (i.crouch ? 1.6 : run ? 6.2 : 3.6) / (1 + (p.held ? (get(p.held)?.def.burden ?? get(p.held)?.def.mass ?? 0) / 70 : 0) + (p.tug ? .35 : 0) + (p.load ? .3 : 0)), s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = Math.hypot(i.f, i.s) || 1, tx = (s * i.f - c * i.s) / n * sp, tz = (c * i.f + s * i.s) / n * sp; let gx = 0, gz = 0;
   const under = p.grounded && ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR), deck = under?.e?.def.deck, car = !deck && under?.e?.body; if (under) p.deck = deck ? under.e : null; else if (p.grounded) p.deck = null; if (car) { const u = car.velocityAtPoint(under.p); gx = u.x; gz = u.z; p.pos.y += Math.max(0, u.y) * STEP; }   // riding on a roof
-  const k = p.grounded ? 14 : 2.2; p.vel.x = damp(p.vel.x, tx + gx, k, STEP); p.vel.z = damp(p.vel.z, tz + gz, k, STEP); p.vel.y -= 16 * STEP; if (p.grounded && p.vel.y < 0) p.vel.y = -1; if (p.grounded && i.jump) { p.vel.y = 5.6; p.grounded = false; }
+  const k = p.grounded ? 14 : 2.2; p.vel.x = damp(p.vel.x, tx + gx, k, STEP); p.vel.z = damp(p.vel.z, tz + gz, k, STEP); p.vel.y -= 16 * STEP; if (p.vel.y < -3.4 && get(p.held)?.kind === 'parasol') p.vel.y = damp(p.vel.y, -3.4, 30, STEP); if (p.grounded && p.vel.y < 0) p.vel.y = -1; if (p.grounded && i.jump) { p.vel.y = 5.6; p.grounded = false; }
   const rail = car && p.grounded && car.isKinematic(), was = p.grounded, fall = p.vel.y; let m;
   if (rail) { m = glide(p, (p.vel.x - gx) * STEP, (p.vel.z - gz) * STEP); m.x += gx * STEP; m.z += gz * STEP; p.grounded = m.on; if (m.got > .1) p.jam = 0; else if ((p.jam = (p.jam || 0) + 1) > 15) { p.jam = 0; if (loosen(p)) return p.body.setNextKinematicTranslation(p.pos); } }
   else {
@@ -112,7 +130,7 @@ system({ name: 'player', order: 10,
   fixed() {
     const p = G.me; if (!p) return; const free = !input.owner; if (p.seat && !get(p.seat.to)) { p.seat = null; p.col.setEnabled(true); }
     if (!p.seat && !p.dead && G.dev?.fly && !p.limp) G.dev.move(p); else if (!p.seat && !p.dead) walk(p, free ? { f: input.axis('KeyS', 'KeyW'), s: input.axis('KeyA', 'KeyD'), run: input.held('ShiftLeft'), jump: input.held('Space'), crouch: input.held('ControlLeft') || input.held('KeyC') } : { f: 0, s: 0 });
-    if (G.host) for (const o of G.players.values()) { if (o.held) pull(o); if (o.tug) haul(o); }
+    if (G.host) { for (const o of G.players.values()) { if (o.held) pull(o); else o.was = null; if (o.tug) haul(o); } if (airy.size) letLoose(); }
   },
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
   frame(dt) {
@@ -146,7 +164,7 @@ function hands(p) {
   let bar = 0; for (const a of list) { if (a.shown) continue; if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) { const t = a.tap && !holding.done && G.time - holding.t < .3; holding = null; if (t) fire({ e: a.e, ...a.tap }); } } else if (input.pressed(a.key)) fire(a); }      // tap: what the same key does when it is let go at once
   const lmb = list.some(a => a.key === 'Mouse0'), rmb = list.some(a => a.key === 'Mouse2');
   if (full) return G.hud.hint(list, bar, false);
-  if (p.held) { if (input.pressed('Mouse2') && !rmb) G.host ? drop(p, 14) : emit('ask', { id: 'throw' }); else if (input.pressed('KeyG') && !held?.def.melee || (input.pressed('Mouse0') && !lmb && !held?.def.uses)) G.host ? drop(p) : emit('ask', { id: 'drop' }); }
+  if (p.held) { if (input.pressed('Mouse2') && !rmb) G.host ? drop(p, 14) : emit('ask', { id: 'throw' }); else if (input.pressed('KeyG') && !held?.def.melee && !list.some(a => a.key === 'KeyG') || (input.pressed('Mouse0') && !lmb && !held?.def.uses)) G.host ? drop(p) : emit('ask', { id: 'drop' }); }
   else if (input.pressed('Mouse0') && !lmb && canGrab(L?.e)) G.host ? grab(p, L.e) : emit('ask', { e: L.e.id, id: 'grab' });
   else if (input.pressed('Mouse0') && !lmb && L?.p && canTug(L.e)) { p.tugging = true; G.host ? tug(p, L.e, L.p) : emit('ask', { e: L.e.id, id: 'tug', arg: [L.p.x + G.origin.x, L.p.y, L.p.z + G.origin.z] }); }
   if (p.tugging && !input.held('Mouse0')) { p.tugging = false; G.host ? letGo(p) : emit('ask', { id: 'letgo' }); }

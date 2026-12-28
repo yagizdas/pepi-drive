@@ -69,3 +69,5 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 **2026-12-27**: connections that come back by themselves, connection notes in developer mode, `node test/net/cut.mjs <how>`: see net.md.
 
 **2026-12-27, later**: a motorbike to ride (two seats, beside the road and on the big machine): see motorbike.md.
+
+**2026-12-28**: the motorbike takes car wheels and engines (motorbike.md); things can be hung, stood, tied on and hung up, and held things collide with nothing (stuff.md); debris after the blast and a one-step making line in ending B (colossus.md); the road in a swamp stays above the water (`dry` in world.js). `mixAt` returns one shared object: whoever calls it while somebody else still holds the result must pass an own one (`mx0` in `feat0`). Without that the first look at a stretch with a bridge gave one wrong road height, a spike of up to 15 m on one line.
