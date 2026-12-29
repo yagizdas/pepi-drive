@@ -482,7 +482,7 @@ function squash(m, R, r, air) { const p = m.geometry.attributes.position, o = m.
 /* =====================================================================================
    clockwork
    ===================================================================================== */
-system({ name: 'work.hands', order: 5, init() { u0.kN.value = noiseTex(); air = new Puffs(900); G.scene.add(air.obj); lamp = new T.PointLight('#ffe2b8', 0, 6, 2); G.scene.add(lamp); G.hud.addIcon?.('sponge', 'M4 9h16v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM8 13h.1M13 15h.1M16 12h.1M7 5c0-1 1-1 1-2M12 6c0-1 1-1 1-2'); G.work = { begin, leave, faultAt, get job() { return job; }, get rub() { return rub; }, panels, panelOf: m => byMesh.get(m), pack, unpack, save, start, finish, GAMES, douse }; for (const d of Object.values(G.defs)) wrap(d);
+system({ name: 'work.hands', order: 5, init() { u0.kN.value = noiseTex(); air = new Puffs(900); G.scene.add(air.obj); lamp = new T.PointLight('#ffe2b8', 0, 6, 2); G.scene.add(lamp); G.hud.addIcon?.('sponge', 'M4 9h16v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM8 13h.1M13 15h.1M16 12h.1M7 5c0-1 1-1 1-2M12 6c0-1 1-1 1-2'); G.work = { begin, leave, faultAt, get lamp() { return lamp; }, get job() { return job; }, get rub() { return rub; }, panels, panelOf: m => byMesh.get(m), pack, unpack, save, start, finish, GAMES, douse }; for (const d of Object.values(G.defs)) wrap(d);
   for (const [kind, tool] of [['spraycan', 'spray'], ['wirebrush', 'brush'], ['polisher', 'buff'], ['rag', 'cloth']]) { const d = G.defs[kind], u0 = d?.uses; if (d) d.uses = (e, p, L) => metal(L) ? onMetal(tool, e, L) : u0?.(e, p, L) || []; } },      // what lies around on the road comes from items.js
   frame(dt) { if (job) working(dt); else if (rub) rubbing(dt); } });
 let look = 0;

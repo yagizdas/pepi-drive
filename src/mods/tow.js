@@ -15,8 +15,8 @@ const C = e => CARS[e.state.body], barY = c => Math.min(.46, Math.max(.36, c.bum
 const eye = (e, o) => o.set(...towAt(e)).applyQuaternion(e.q).add(e.p), ball = (e, o) => o.set(...ballOf(C(e))).applyQuaternion(e.q).add(e.p), PHANTOM = [{ at: [0, -40, 0], drive: false, out: [1.6, .9, 0] }];
 const isTrailer = e => e?.kind === 'trailer', behind = e => { for (const t of set) if (t.state.tow === e.id) return t; return null; };
 define('trailer', { ...CAR, tags: ['trailer', 'nograb'], seats: () => PHANTOM, mass: 300, spawned(e) { CAR.spawned(e); e.state.park = !e.state.tow; }, removed(e) { cut(e); CAR.removed(e); },
-  actions: (e, p, held, L) => p.seat || held ? [] : [...(CAR.actions(e, p, held, L) || [])].filter(k => !['key', 'belt'].includes(k.id)),
-  act(e, id, p, arg) { if (['key', 'belt', 'horn', 'lights', 'wipe', 'dome', 'shift', 'auto', 'drain', 'cap'].includes(id)) return; CAR.act(e, id, p, arg); } });
+  actions: (e, p, held, L) => held ? [] : [...(CAR.actions(e, p, held, L) || [])].filter(k => p.seat ? k.id === 'belt' : !['key', 'belt'].includes(k.id)),
+  act(e, id, p, arg) { if (['key', 'horn', 'lights', 'wipe', 'dome', 'shift', 'auto', 'drain', 'cap'].includes(id)) return; CAR.act(e, id, p, arg); } });
 on('spawn', e => { if (e.def.parts) set.add(e); if (e.kind === 'drawbar' && e.mount) note(e, get(e.mount.to)); }); on('mount', (e, to) => { if (e.kind === 'drawbar') note(e, to); }); on('unmount', (e, to) => { if (e.kind === 'drawbar' && to) { if (to.bar1 === e) to.bar1 = null; if (G.host && to.state?.tow) free(to, true); } });
 const note = (e, to) => { if (to) to.bar1 = e; };
 on('remove', e => { set.delete(e); if (e.def.parts) cut(e); if (G.host) for (const t of set) if (t.state.tow === e.id) free(t); });

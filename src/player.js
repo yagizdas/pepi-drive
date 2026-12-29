@@ -162,6 +162,7 @@ function hands(p) {
   for (const f of G.handy || []) f(p, L, held, list);                                            // pockets, boots, fists: [{ key, icon, text, run or e + id }]
   const full = G.shoulder?.(p, L); if (full) list.splice(0, 99, ...full);                       // somebody lies over your shoulder: no hands for anything else
   const fire = a => { if (a.id === 'sit') { if (G.host) sit(p, a.e, a.arg); else emit('ask', { e: a.e.id, id: 'sit', arg: a.arg }); } else if (a.run) a.run(); else act(a.e, a.id, a.arg); };
+  if (holding && !input.held(holding.key) && !list.some(a => a.hold && a.id === holding.id && a.key === holding.key)) holding = null;      // it was done and is gone from the list: the next time starts afresh
   let bar = 0; for (const a of list) { if (a.shown) continue; if (a.hold) { if (input.held(a.key)) { if (holding?.id !== a.id || holding.e !== a.e || holding.key !== a.key) holding = { id: a.id, e: a.e, key: a.key, t: G.time }; bar = clamp((G.time - holding.t) / a.hold); if (bar >= 1 && !holding.done) { holding.done = true; fire(a); } } else if (holding?.id === a.id && holding.key === a.key) { const t = a.tap && !holding.done && G.time - holding.t < (a.tap.t || .3); holding = null; if (t) fire({ e: a.e, ...a.tap }); } } else if (input.pressed(a.key)) fire(a); }      // tap: what the same key does when it is let go at once
   const lmb = list.some(a => a.key === 'Mouse0'), rmb = list.some(a => a.key === 'Mouse2');
   if (full) return G.hud.hint(list, bar, false);

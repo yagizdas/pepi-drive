@@ -1,5 +1,5 @@
 // Scrap plates welded onto a car. car.state.weld = { n, t, l, r } layers (0..3) on nose, tail, left, right. Built by art/weld.js.
-// A layer takes part of every blow from its side (softcar.js, carwreck.js), the nose hurts what it hits and spikes hurt what holds on (mobs.js). A hard crash tears layers off again.
+// Each plate takes one rod of a welder (welding.js). A layer takes part of every blow from its side (softcar.js, carwreck.js), the nose hurts what it hits and spikes hurt what holds on (mobs.js). A hard crash tears layers off again.
 import * as T from 'three';
 import { G, on, emit, get, is, touch, spawn, remove, act } from '../core.js';
 import { drop } from '../player.js';
@@ -16,7 +16,7 @@ const zoneTo = d => Math.abs(d.z) > Math.abs(d.x) * .9 ? d.z > 0 ? 'n' : 't' : d
 const local = (e, p) => a.copy(p).sub(e.p).applyQuaternion(q.copy(e.q).invert());
 
 function weld(e, p, z) {
-  const it = p && get(p.held); if (!G.host || !it || it.kind !== 'scrapplate' || !(z in NONE)) return; const w = { ...NONE, ...e.state.weld }; if (w[z] >= MAX) return; w[z]++; e.state.weld = w; drop(p); it.holder = null; remove(it); if (e.rt) e.rt.dirty = true; e.body?.wakeUp(); touch(e);
+  const it = p && get(p.held); if (!G.host || !it || it.kind !== 'scrapplate' || !(z in NONE)) return; const w = { ...NONE, ...e.state.weld }; if (w[z] >= MAX || !G.rig?.auto && !G.welding.use(p)) return; w[z]++; e.state.weld = w; drop(p); it.holder = null; remove(it); if (e.rt) e.rt.dirty = true; e.body?.wakeUp(); touch(e);
   const at = place(e, z); G.sfx.play('weld', at, .9, .7); G.sfx.play('metal_dent', at, .6, .8); emit('noise', at, .3, p); emit('welded', e, z, w[z], p);
 }
 const place = (e, z) => { const c = CARS[e.state.body]; return V(z === 'l' ? c.W / 2 : z === 'r' ? -c.W / 2 : 0, c.bumperY, z === 'n' ? c.L / 2 + .2 : z === 't' ? -c.L / 2 - .2 : 0).applyQuaternion(e.q).add(e.p); };
@@ -37,8 +37,9 @@ G.weld = {
 let lit = 0;
 (G.handy ||= []).push((p, L, held, list) => {
   if (held?.kind !== 'scrapplate' || p.seat || !L?.p) return; const e = carOf(L.e); if (!e || (e.rt?.vs || 0) > 1) return; const at = local(e, L.p), z = zoneAt(e, at.x, at.z); if ((e.state.weld?.[z] || 0) >= MAX) return;
-  for (let i = list.length; i--;) if ((list[i].key || 'KeyE') === 'KeyE') list.splice(i, 1); list.push({ key: 'KeyE', icon: 'wrench', text: 'Weld it on', hold: 1.5, e, id: 'weld', arg: z });
-  if (input.held('KeyE') && G.time > lit) { lit = G.time + .05; for (let i = 0; i < 3; i++) K.spark?.(L.p, (rand() - .5) * 2, 1.5, (rand() - .5) * 2); if (rand() < .3) G.sfx.play('weld', L.p, .35, .9 + rand() * .4); }
+  const byHand = !G.rig?.auto; if (byHand && !G.welding.find(p)) return void list.push({ key: 'KeyE', icon: 'wrench', text: 'Needs a welder', shown: true });
+  for (let i = list.length; i--;) if ((list[i].key || 'KeyE') === 'KeyE') list.splice(i, 1); list.push({ key: 'KeyE', icon: 'wrench', text: 'Weld it on', hold: byHand ? .35 : 1.5, e, id: 'weld', arg: z, ...(byHand && { run: () => G.welding.begin({ p, e: held, to: e, plate: z, send: () => act(e, 'weld', z) }) }) });
+  if (!byHand && input.held('KeyE') && G.time > lit) { lit = G.time + .05; for (let i = 0; i < 3; i++) K.spark?.(L.p, (rand() - .5) * 2, 1.5, (rand() - .5) * 2); if (rand() < .3) G.sfx.play('weld', L.p, .35, .9 + rand() * .4); }
 });
 
 /* ---------- what everybody sees ---------- */

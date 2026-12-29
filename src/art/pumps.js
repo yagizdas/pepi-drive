@@ -25,11 +25,13 @@ export function post(s) {
 export const STEP = .78, SLIM = .5;
 const PAINT = { petrol: '#84382a', diesel: '#414f3e', bio: '#94793a', oilThin: '#6a5238', oilThick: '#3c3a37', water: '#47616c', coolant: '#3c5c57', acid: '#6f6d45' };
 export const spotOf = (n, i) => (i - (n - 1) / 2) * STEP;
-export function row(list) {
+// stub: one was taken away beside the last one: its foot, four bolts and a pipe with a cap on it
+export function row(list, stub) {
   const g = new T.Group(), signs = [], cols = [], runs = []; list.forEach((f, i) => {
     const x = spotOf(list.length, i), one = new T.Group(); one.position.x = x; const d = drums(.8); count(d, (i * 3701 + 1234) % 9999);
     const liq = stand(new T.Mesh(new T.CylinderGeometry(.04, .04, 1, 16).translate(0, .5, 0), new T.MeshStandardMaterial({ color: FL[f.k], roughness: .25, emissive: FL[f.k], emissiveIntensity: .1 })), .1, .5, .2);
     one.add(...body(PAINT[f.k] || '#6d6a5c', SLIM), R3.partOf([cy(.056, .056, .03, ST, .1, .49, .2), cy(.056, .056, .03, ST, .1, .88, .2), rb(.13, .012, .02, .004, ST, .1, .69, .24)]), liq, stand(new T.Mesh(new T.CylinderGeometry(.048, .048, .36, 18), pane(.25)), .1, .685, .2), ...d); g.add(one); cols.push(liq); runs.push({ d, n: (i * 3701 + 1234) % 9999 });
     signs.push(quad(text(f.label, CR, D, 256, 80), .4, .125, x, 1.025, .207), quad(pic('coin', CR, D), .08, .08, x - .11, .78, .208), quad(text(String(f.price), CR, D, 96, 96), .08, .08, x - .11, .69, .208), quad(text(f.label, CR, D, 256, 80), .27, .085, x, 1.86, .0525), quad(text(f.label, CR, D, 256, 80), .27, .085, x, 1.86, -.0525, 0, PI));
-  }); g.add(sheetMesh(signs)); g.userData = { cols, full: .36, run(i, dt) { const r = runs[i]; if (r) count(r.d, r.n = (r.n + dt * 9) % 10000); } }; return g;
+  }); if (stub) { const x = spotOf(list.length, list.length), l = [rb(SLIM, .02, .4, .008, '#3f3c37', x, .01, 0), cy(.035, .035, .16, '#6a5a48', x - .08, .09, .02), cy(.045, .045, .03, '#7a4a34', x - .08, .18, .02)]; for (const a of [-1, 1]) for (const b of [-1, 1]) l.push(cy(.013, .013, .05, ST, x + a * .19, .03, b * .15)); g.add(R3.partOf(l)); }
+  g.add(sheetMesh(signs)); g.userData = { cols, full: .36, run(i, dt) { const r = runs[i]; if (r) count(r.d, r.n = (r.n + dt * 9) % 10000); } }; return g;
 }

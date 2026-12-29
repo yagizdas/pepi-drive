@@ -98,7 +98,8 @@ function stock() {                                                     // everyt
 }
 /* What can be put on a car, by how it is put there, with what it does then. [kinds or a test, words]. The numbers are the ones in cardata.js, the rest is rig.js, under.js, tow.js and gunseat.js: change both together */
 const ATTACH = [
-  ['Weld on', 'Hold it, look at the bodywork, hold E. R turns it first. Empty hands and E cut it off again.', [
+  ['Weld on', 'Put a welder in a pocket, hold the part, look at the bodywork, hold E. R turns it first. Then hold the left button and follow the seam. Empty hands and E cut it off again.', [
+    [['welder'], 'Needed for everything here. Ten welds, then it breaks.'],
     [['gunseat'], 'Put any gun on it with E, sit down with F. The gun follows your eyes and hardly kicks.'],
     [d => d.gun, 'Points forwards. G at the wheel fires all of them, with the driver\u2019s bullets.'],
     [d => d.seats && !d.parts && !d.ride && !d.fixed && d.mass <= 60 && d.kind !== 'gunseat' && d.kind !== 'paintDrum' && !d.tags.includes('nograb'), 'One more place to sit. F sits down.'],
@@ -107,8 +108,6 @@ const ATTACH = [
     [['lamp'], 'Shines where it points, together with the headlights. Uses some battery.'],
     [['solarPanel'], 'Charges the battery by day. Less under clouds and in rain.'],
     [['windCharger'], 'Charges the battery while you drive or the wind blows.'],
-    [d => d.battery && d.tags.includes('battery'), 'A reserve that fills the main battery.'],
-    [d => d.cap >= 3 && d.tags.includes('can') && !d.tags.includes('boost'), 'Runs into the tank, the radiator or the oil by itself, whichever its liquid belongs to.'],
     [d => d.tags.includes('radiator'), 'One more radiator: cools about half as much as a fitted one.'],
     [d => d.tags.includes('exhaust'), 'One more pipe: 2.5% more power each, up to four.']]],
   ['On the engine', 'Hold it, look at the engine, hold E. Not on electric, steam and turbine engines.', [
@@ -120,6 +119,8 @@ const ATTACH = [
     [['springsRams'], 'R at the wheel throws the car up and lets it down again.'], [['springsStilts'], '36 cm higher and wider. Tips over easily.']]],
   ['Behind the car', 'Bring its front end to the ball at the back of a car and hold E. The drawbar goes on the nose of a car first.', [
     [Object.keys(TRAILERS), 'Carries what you load or weld on. Another trailer can go behind it.'], [['drawbar'], 'Makes any car something to pull. Somebody at its wheel can steer it.']]],
+  ['On the steering column', 'Hold it, look at the steering wheel, hold E. Empty hands: hold the left button to take a wheel off. Without one the car does not turn.', [
+    [['helm'], 'The wheel of any other car fits.'], [['helmSport'], 'Turns quicker.'], [['helmTruck'], 'Turns slower, but further.'], [['helmValve'], 'Does the job.'], [['wrench'], 'Only on a bare column. Slow, does not turn far, comes off in a crash.']]],
   ['Instead of the old part', 'Take the old one out first. Hold the new one, look at the empty place, hold E.', [
     [['radiatorTruck'], 'Cools 55% better. Heavy.'], [['radiatorFans'], 'Cools 10% better, and also while you stand still.'], [['radiatorAlloy'], 'Cools 80% better, very light. Leaks after a small knock.'], [['radiatorHouse'], 'Cools 38% worse, but no crash makes it leak.'],
     [['dynamo'], 'Charges less than half as fast, but already at low revs.'], [['alternatorTruck'], 'Charges almost three times as fast.'],
