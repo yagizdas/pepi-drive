@@ -332,8 +332,8 @@ function collect(p, e) {
   if (!s.roof && input.held('ShiftLeft')) for (let i = 0; i < Math.min(8, B.length); i++) if (input.pressed('Digit' + (i + 1)) && i !== p.seat.i && !seated(e, i)) ask(e, 'seat', { i });
 }
 function roofLife(p, e, s, dt) {
-  const k = e.state.riders?.find(o => o?.id === p.id), F = k && zone(e, k.z); if (!F) return; const lie = input.held('KeyC') || input.held('ControlLeft') ? 1 : 0, held = get(p.held), grip = !held && !me.open && input.held('Mouse0') ? 1 : lie ? .7 : 0, f = input.axis('KeyS', 'KeyW'), sd = input.axis('KeyA', 'KeyD'), v = (lie ? .5 : 1.15) * (grip === 1 ? .55 : 1), sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
-  let x = k.at[0], z = k.at[2]; if (f || sd) { const n = Math.hypot(f, sd); x += (sn * f - cs * sd) / n * v * dt; z += (cs * f + sn * sd) / n * v * dt; } x = clamp(x, F.b[0], F.b[1]); z = clamp(z, F.b[2], F.b[3]); const y = damp(k.at[1], highOn(F, x, z, lie), 8, dt), g = grip === 1 ? 1 : 0; me.gripping = g;
+  const k = e.state.riders?.find(o => o?.id === p.id), F = k && zone(e, k.z); if (!F) return; const lie = input.held('KeyC') || input.held('ControlLeft') ? 1 : 0, held = get(p.held), grip = !held && !me.open && input.held('Mouse0') ? 1 : lie ? .7 : 0;      // who sits, sits: no key slides them about. F gets up, and F on another spot sits down there
+  const x = clamp(k.at[0], F.b[0], F.b[1]), z = clamp(k.at[2], F.b[2], F.b[3]), y = damp(k.at[1], highOn(F, x, z, lie), 8, dt), g = grip === 1 ? 1 : 0; me.gripping = g;
   if (Math.abs(x - k.at[0]) + Math.abs(y - k.at[1]) + Math.abs(z - k.at[2]) > 1e-4 || g !== k.grip || lie !== k.lie) { k.at = [x, y, z]; const edge = g !== k.grip || lie !== k.lie; k.grip = g; k.lie = lie; if ((me.crawl = (me.crawl || 0) - dt) < 0 || edge) { me.crawl = .1; ask(e, 'crawl', { at: k.at, grip: g, lie }); } }
 }
 

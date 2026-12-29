@@ -2,7 +2,7 @@
 // Local frame of a place: origin on the ground, +z looks at the road, +x is to the right when you stand on the road and look at it. y is always the BOTTOM of a part.
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SIZE, MOVES, DAY, put, load } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
+import { SIZE, MOVES, DAY, put, load, framed } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
 import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js';
 
 export const F = .12;                                                  // floor height above the ground
@@ -67,7 +67,8 @@ export function plot(seed, ctx = {}) {
   // what a hand can move: mods/handles.js. up() is false in the house where the floor is the ceiling: nothing may hang there
   b.rigs = []; b.up = () => at(0, 0, 0).elements[5] > .9; b.rig = (t, x, y, z, { ry, ...state } = {}) => { b.rigs.push({ t, state, ...spot(x, y, z, { ry }) }); return b; };
   // a realistic piece from models.json, with a plain box around it to bump into (solid: false for what hangs or lies around); and a machine that people use: an entity of its own, made by the host
-  b.model = (name, x, y, z, o = {}) => { const [w, h, d] = SIZE[name], k = o.s || 1; b.models.push({ name, m: at(x, y, z, o).clone().scale(new T.Vector3(k, k, k)), in: b.mat === 'in' }); if (o.solid !== false) b.solid(w * k * .94, h * k * .97, d * k * .94, x, y, z, { k: 'steel', c: '#6b655c', ...o }); return b; };
+  // lamps on a rope or a chain are not part of the house: they hang on a joint (b.hangs, mods/handles.js). Only where the ceiling is up
+  let frames = 0; b.hangs = []; b.model = (name, x, y, z, o = {}) => { const [w, h, d] = SIZE[name], k = o.s || 1; if (HANGS[name] && !o.rx && !o.rz && b.up()) { b.hangs.push({ t: 'lamp', state: { m: name, s: k, drop: +(h * k).toFixed(3), kg: HANGS[name], in: b.mat === 'in' ? 1 : 0 }, ...spot(x, y + h * k, z, { ry: o.ry }) }); return b; } const m = at(x, y, z, o).clone().scale(new T.Vector3(k, k, k)); b.models.push({ name: framed(name, frames++ + Math.floor(b.seed || 0) % 97), m, in: b.mat === 'in' }); if (o.solid !== false) b.solid(w * k * .94, h * k * .97, d * k * .94, x, y, z, { k: 'steel', c: '#6b655c', ...o }); return b; };
   b.serve = (kind, x, y, z, state = {}, o = {}) => { b.serves.push({ kind, state, ...spot(x, y, z, o) }); return b; };
   b.prop = (t, x, y, z, o = {}) => { b.props.push({ t, state: o.state || {}, ...spot(x, y, z, o) }); return b; };
   b.seat = (t, x, y, z, o = {}) => { b.seats.push({ t, ...spot(x, y, z, o) }); return b; };
@@ -377,11 +378,12 @@ export const PROP = {                                                 // loose, 
   trolley: { mass: 14, shape: [{ w: .5, h: .5, d: .8, at: [0, .77, 0], mass: 4 }, { w: .46, h: .14, d: .8, at: [0, .1, 0], mass: 10, friction: .04 }], model: () => new T.Mesh(trolleyGeo(), MAT.metal) },
   toast: { mass: .08, shape: [{ w: .13, h: .025, d: .13 }], model: () => kit().box(.13, .022, .13, '#c98a45', 0, 0, 0).box(.11, .024, .11, '#8a5a2c', 0, 0, 0).mesh('matte') },
 };
+export const HANGS = { hanging_industrial_lamp: 3.2, lantern_chandelier_01: 5, modern_ceiling_lamp_01: 1.2 };      // how heavy, in plain bulbs
 export const SEAT = {
-  bench: { at: [0, 1.15, 0], out: [0, .9, .8], shape: [B(1.6, .46, .42, 0, 0, 0), B(1.6, .4, .06, 0, .5, -.2)], model: () => { const k = kit(); for (let i = 0; i < 3; i++) k.box(1.6, .04, .11, C.wood, 0, .45, -.13 + i * .13); for (let i = 0; i < 2; i++) k.box(1.6, .13, .03, C.wood, 0, .66 + i * .17, -.21, -.1); for (const s of [-.65, .65]) k.box(.05, .45, .38, C.dark, s, .22, 0).box(.05, .5, .04, C.dark, s, .66, -.22, -.1); return k.mesh('matte'); } },
-  stool: { at: [0, 1.2, 0], out: [0, .9, .7], shape: [B(.34, .52, .34, 0, 0, 0)], model: () => kit().cyl(.18, .18, .06, C.red, 0, .5, 0).cyl(.03, .03, .46, C.steel, 0, .24, 0).cyl(.05, .19, .04, C.steel, 0, .02, 0).mesh('matte') },
+  bench: { at: [0, 1.29, 0], rest: .47, out: [0, .9, .8], shape: [B(1.6, .46, .42, 0, 0, 0), B(1.6, .4, .06, 0, .5, -.2)], model: () => { const k = kit(); for (let i = 0; i < 3; i++) k.box(1.6, .04, .11, C.wood, 0, .45, -.13 + i * .13); for (let i = 0; i < 2; i++) k.box(1.6, .13, .03, C.wood, 0, .66 + i * .17, -.21, -.1); for (const s of [-.65, .65]) k.box(.05, .45, .38, C.dark, s, .22, 0).box(.05, .5, .04, C.dark, s, .66, -.22, -.1); return k.mesh('matte'); } },
+  stool: { at: [0, 1.35, 0], rest: .53, round: 1, out: [0, .9, .7], shape: [B(.34, .52, .34, 0, 0, 0)], model: () => kit().cyl(.18, .18, .06, C.red, 0, .5, 0).cyl(.03, .03, .46, C.steel, 0, .24, 0).cyl(.05, .19, .04, C.steel, 0, .02, 0).mesh('matte') },
   deck: { at: [0, .98, -.15], out: [0, .9, .9], shape: [B(.62, .34, .9, 0, 0, 0)], model: () => { const k = kit(); for (const s of [-.3, .3]) k.box(.04, 1.35, .04, C.wood, s, .55, -.12, -.72).box(.04, 1.05, .04, C.wood, s, .4, .05, .9); for (let i = 0; i < 9; i++) k.box(.56, .018, .14, i % 2 ? C.cream : C.red, 0, .3 + Math.max(0, i - 4) * .125 + Math.max(0, 2 - i) * .03, .38 - i * .1, i > 4 ? -.85 : .05); return k.mesh('matte'); } },
-  sofa: { at: [0, 1.18, .05], out: [0, .9, 1], shape: [B(1.9, .5, .8, 0, 0, 0), B(1.9, .5, .2, 0, .45, -.34)], model: () => { const k = kit(), c = C.mustard; k.box(1.9, .3, .8, dim(c, .75), 0, .27, 0).box(.76, .16, .66, c, -.39, .48, .06).box(.76, .16, .66, c, .39, .48, .06).box(1.9, .56, .2, c, 0, .66, -.33, -.12); for (const s of [-1, 1]) k.box(.18, .56, .82, dim(c, .88), s * .9, .4, 0).cyl(.03, .03, .12, C.wood, s * .8, .06, .3).cyl(.03, .03, .12, C.wood, s * .8, .06, -.3); k.box(.4, .3, .1, C.red, .55, .7, -.12, -.3, 0, .3); return k.mesh('matte'); } },
+  sofa: { at: [0, 1.38, .08], rest: .56, out: [0, .9, 1], shape: [B(1.9, .5, .8, 0, 0, 0), B(1.9, .5, .2, 0, .45, -.34)], model: () => { const k = kit(), c = C.mustard; k.box(1.9, .3, .8, dim(c, .75), 0, .27, 0).box(.76, .16, .66, c, -.39, .48, .06).box(.76, .16, .66, c, .39, .48, .06).box(1.9, .56, .2, c, 0, .66, -.33, -.12); for (const s of [-1, 1]) k.box(.18, .56, .82, dim(c, .88), s * .9, .4, 0).cyl(.03, .03, .12, C.wood, s * .8, .06, .3).cyl(.03, .03, .12, C.wood, s * .8, .06, -.3); k.box(.4, .3, .1, C.red, .55, .7, -.12, -.3, 0, .3); return k.mesh('matte'); } },
 };
 export function doorModel(s) {                                        // origin in the middle of the leaf, hinge on the local -x (side 1) or +x edge
   const { w, h, c, style, side } = s, d = .044, x = side * (w / 2 - .075), { rb, cy, la, partOf } = R3, lo = '#' + dim(c, .86).getHexString(), wood = [], iron = []; let glass = null;

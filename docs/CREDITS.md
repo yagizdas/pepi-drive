@@ -528,3 +528,19 @@ Made smaller by `tools/props.mjs` from CC0 1.0 models by Poly Haven (polyhaven.c
 | [275163](https://freesound.org/s/275163/) | Phone Old Landline Ringing | robotjay | CC0 1.0 | phone_ring |
 | [336368](https://freesound.org/s/336368/) | Sink Faucet Running | JacksonML | CC0 1.0 | tap |
 | [678345](https://freesound.org/s/678345/) | fire alarm bell | msx2plus | CC0 1.0 | firebell |
+
+## Pictures in the frames (src/art/models.json)
+Photographs of paintings from the open access collection of the Cleveland Museum of Art, CC0 1.0, made small by `tools/props.mjs`.
+
+| Title | Painted by | Number |
+|---|---|---|
+| [Twilight in the Wilderness](https://www.clevelandart.org/art/1965.233) | Frederic Edwin Church | 1965.233 |
+| [The Old Road to the Sea](https://www.clevelandart.org/art/1938.333) | William Merritt Chase | 1938.333 |
+| [View of Schroon Mountain](https://www.clevelandart.org/art/1917.1335) | Thomas Cole | 1917.1335 |
+| [Still Life with Cantaloupe](https://www.clevelandart.org/art/1969.20) | William Mason Brown | 1969.20 |
+| [Early Morning After a Storm at Sea](https://www.clevelandart.org/art/1924.195) | Winslow Homer | 1924.195 |
+| [Storm in the Mountains](https://www.clevelandart.org/art/1969.52) | Frederic Edwin Church | 1969.52 |
+| [Mary Holland Bacher](https://www.clevelandart.org/art/1966.388) | Otto H. Bacher | 1966.388 |
+| [Jeremiah Belknap](https://www.clevelandart.org/art/1919.1016) | Joseph Badger | 1919.1016 |
+| [Portrait of Jean Terford David](https://www.clevelandart.org/art/1916.1979.1) | Thomas Sully | 1916.1979.1 |
+| [On Bos'n's Hill](https://www.clevelandart.org/art/1992.398) | Edmund C. Tarbell | 1992.398 |

@@ -5,7 +5,7 @@ import { input } from './input.js';
 import { clamp, damp } from './lib.js';
 
 const V = () => new T.Vector3(), HALF = .55, RAD = .28, EYE = .72, REACH = 2.7, LIFT = 60;
-const up = new T.Vector3(0, 1, 0), v = V(), w = V(), q = new T.Quaternion(), e3 = new T.Euler(0, 0, 0, 'YXZ'), caster = new T.Raycaster();
+const up = new T.Vector3(0, 1, 0), v = V(), w = V(), q = new T.Quaternion(), e3 = new T.Euler(0, 0, 0, 'YXZ'), caster = new T.Raycaster(), OVER = new T.Quaternion(0, 0, 1, 0);
 let kcc;
 
 export function makePlayer(id, name = '') {
@@ -14,20 +14,22 @@ export function makePlayer(id, name = '') {
   p.col = G.phys.createCollider(G.R.ColliderDesc.capsule(HALF, RAD).setCollisionGroups(layers(LAYER.PLAYER, LAYER.GROUND | LAYER.CAR | LAYER.MOB)), p.body); p.body.player = p; G.players.set(id, p); emit('player', p); return p;
 }
 
-/* ---------- seats: a thing with def.seats(e) => [{ at: [x, y, z], drive: true, out: [x, y, z] }] can be sat in ---------- */
+/* ---------- seats: a thing with def.seats(e) => [{ at: [x, y, z], drive: true, out: [x, y, z] }] can be sat in. at: where the eyes are. rest: how high the seat itself is, for the legs. round: the body turns with the head, as on a stool. flip: the thing stands on its head ---------- */
 export const seated = (to, i) => { for (const p of G.players.values()) if (p.seat?.to === to.id && (i === undefined || p.seat.i === i)) return p; return null; };
 // A seat can also be taken by something strapped into it: mount it on slot 'seat:<i>'.
 export const taken = (to, i) => seated(to, i) || mounted(to, 'seat:' + i);
-export function sit(p, e, i) { if (p.dead || taken(e, i)) return false; if (p.seat) stand(p); if (!G.stash?.(p)) drop(p); letGo(p); p.seat = { to: e.id, i }; p.col.setEnabled(false); p.yaw = 0; p.pitch = 0; emit('sit', p, e, i); return true; }
+const loose = e => !e.def.parts && !e.def.ride, upright = e => !loose(e) || e.def.fixed || Math.abs(1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z)) > .8;      // a chair that lies on its side is no seat
+export function sit(p, e, i) { if (p.dead || taken(e, i) || !upright(e)) return false; if (p.seat) stand(p); p.rise = loose(e) ? p.pos.clone().sub(e.p) : null; if (!G.stash?.(p)) drop(p); letGo(p); p.seat = { to: e.id, i }; p.col.setEnabled(false); if (e.def.seats(e)[i]?.round) { e3.setFromQuaternion(q.copy(e.q)); if (e.def.seats(e)[i].flip) q.multiply(OVER); w.copy(p.dir).applyQuaternion(q.invert()); p.yaw = Math.atan2(w.x, w.z); } else p.yaw = 0; p.pitch = 0; emit('sit', p, e, i); return true; }
 export function stand(p) {
-  const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i] || { at: [1.2, 1, 0] }; if (e) { v.set(...(s.out || [s.at[0] + Math.sign(s.at[0] || 1) * 1.3, .6, s.at[2]])); e.mesh.localToWorld(v); const gy = G.height(v.x + G.origin.x, v.z + G.origin.z); p.pos.copy(v); p.pos.y = Math.max(p.pos.y, gy + HALF + RAD + .05); p.vel.set(0, 0, 0); if (e.body) { const l = e.body.linvel(); p.vel.set(l.x, l.y, l.z); } e3.setFromQuaternion(e.mesh.quaternion); p.yaw += e3.y; }
-  const was = p.seat; p.seat = null; p.col.setEnabled(true); if (e) emit('stand', p, e, was.i);
+  const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i] || { at: [1.2, 1, 0] }; if (e) { v.set(...(s.out || [s.at[0] + Math.sign(s.at[0] || 1) * 1.3, .6, s.at[2]])); e.mesh.localToWorld(v); const gy = G.height(v.x + G.origin.x, v.z + G.origin.z); p.pos.copy(v); p.pos.y = Math.max(p.pos.y, gy + HALF + RAD + .05); p.vel.set(0, 0, 0); if (e.body) { const l = e.body.linvel(); p.vel.set(l.x, l.y, l.z); } if (loose(e)) { p.yaw = Math.atan2(p.dir.x, p.dir.z); rise(p, e, s); } else { e3.setFromQuaternion(e.mesh.quaternion); p.yaw += e3.y; } }
+  const was = p.seat; p.seat = null; p.body?.setTranslation(p.pos, true); p.body?.setNextKinematicTranslation(p.pos); p.col.setEnabled(true);      /* at once: a body that slides there from the seat throws the chair away */ if (e) emit('stand', p, e, was.i);
 }
 
 /* ---------- hands ---------- */
 export const inBoot = e => !!e.mount?.slot?.startsWith('boot:');              // laid in a car's boot or bed (boot.js): bolted down for the drive, still free to take
 export const kept = e => !!e.mount?.slot?.startsWith('keep:');              // put somewhere on a car by hand (keepsakes.js)
-export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e) || kept(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb') && !e.state?.offer;      // what is for sale is bought first
+export const inBox = e => !!e.mount?.slot?.startsWith('in:');                // lies in a chest that is being carried or is laid in a boot itself (cabinets.js)
+export const canGrab = e => e && G.host !== undefined && !e.def.fixed && (!e.mount || inBoot(e) || kept(e) || inBox(e)) && !e.holder && e.def.mass <= LIFT && !is(e, 'nograb') && !e.state?.offer;      // what is for sale is bought first
 export function grab(p, e) { if (p.dead || p.held || !canGrab(e)) return false; if (e.mount) { const c = inBoot(e) && get(e.mount.to); unmount(e); if (c) G.boot?.lift(p, e, c); } p.held = e.id; p.grip.at = null; e.holder = p.id; p.grip.dist = e.def.hold ?? 1.25; p.grip.q.copy(p.camq || q.identity()).invert().multiply(e.q); if (e.def.pose) p.grip.q.setFromEuler(new T.Euler(...e.def.pose)); touch(e); emit('grab', p, e); return true; }
 export function drop(p, vel = 0) { const e = get(p.held); p.held = null; if (!e) return null; e.holder = null; if (vel && e.body) { const l = e.body.linvel(), k = vel / Math.max(1, Math.sqrt(e.def.mass)); e.body.setLinvel({ x: l.x + p.dir.x * k, y: l.y + p.dir.y * k + k * .12, z: l.z + p.dir.z * k }, true); e.thrown = p.id; } touch(e); emit(vel ? 'throw' : 'drop', p, e); return e; }
 // What is held belongs to the hand and to nobody else (user): it touches nothing, pushes nothing and gets stuck nowhere, flies and rides along with whoever holds it. So that it never ends up in a wall, the hand
@@ -74,6 +76,12 @@ function haul(p) {
 }
 
 /* ---------- walking ---------- */
+// up from a chair: where one came from if there is still room, else in front of it, beside it, or on top of it
+function rise(p, e, s) {
+  const cap = new G.R.Capsule(HALF - .03, RAD - .03), low = e.p.y - .1, set = (x, y, z) => { v.set(x, y, z); v.y = Math.max(v.y, G.height(v.x + G.origin.x, v.z + G.origin.z) + HALF + RAD + .03); return !G.phys.intersectionWithShape(v, level, cap, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR), p.col); }, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), r = p.rise; p.rise = null;
+  const at = p.eye, tries = [...(r && r.lengthSq() < 9 ? [[e.p.x + r.x, e.p.y + r.y + .02, e.p.z + r.z]] : []), ...[.62, .85].flatMap(d => [[1, 0], [0, 1], [0, -1], [-1, 0], [.7, .7], [.7, -.7]].map(([f, k]) => [at.x + (fx * f + fz * k) * d, low + HALF + RAD + .06, at.z + (fz * f - fx * k) * d])), [at.x, at.y + .3, at.z]];
+  for (const t of tries) { if (!set(...t)) continue; w.copy(v).sub(at); w.y = 0; const l = w.length(); if (l > .1 && ray(at, w.divideScalar(l), l, LAYER.GROUND | LAYER.CAR, e)) continue; p.pos.copy(v); return; }
+}
 function loosen(p) {                                                   // something came to be where they are (a ramp, a load): out to the nearest free spot. With room around them they are not stuck
   const cap = new G.R.Capsule(HALF - .03, RAD - .03), free = () => !G.phys.intersectionWithShape(v, { x: 0, y: 0, z: 0, w: 1 }, cap, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR), p.col); v.copy(p.pos); if (free()) return;
   for (let r = .15; r < 3.2; r += .15) for (const y of [0, r * .5, r]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; v.set(p.pos.x + Math.sin(a) * r, p.pos.y + y, p.pos.z + Math.cos(a) * r); if (v.y > G.height(v.x + G.origin.x, v.z + G.origin.z) + HALF + RAD - .1 && free()) { p.pos.copy(v); p.vel.set(0, 0, 0); return true; } }
@@ -89,6 +97,7 @@ function glide(p, x, z) {
   };
   const low = hop(.05); if (low.got > .6) return low; const high = hop(.42); return high.on && high.got > low.got + .2 ? high : low;
 }
+const hard = c => !c.parent()?.userData?.yields;                       // what hangs on a rope is no wall: one walks into it and it swings away
 function walk(p, i) {
   if (G.climb?.(p, i)) return;                                         // on a ladder of the big machine: mods/colossus.js moves you
   const run = i.run && !i.crouch && p.needs.rest > 3, sp = (i.crouch ? 1.6 : run ? 6.2 : 3.6) / (1 + (p.held ? (get(p.held)?.def.burden ?? get(p.held)?.def.mass ?? 0) / 70 : 0) + (p.tug ? .35 : 0) + (p.load ? .3 : 0)), s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = Math.hypot(i.f, i.s) || 1, tx = (s * i.f - c * i.s) / n * sp, tz = (c * i.f + s * i.s) / n * sp; let gx = 0, gz = 0;
@@ -97,7 +106,7 @@ function walk(p, i) {
   const rail = car && p.grounded && car.isKinematic(), was = p.grounded, fall = p.vel.y; let m;
   if (rail) { m = glide(p, (p.vel.x - gx) * STEP, (p.vel.z - gz) * STEP); m.x += gx * STEP; m.z += gz * STEP; p.grounded = m.on; if (m.got > .1) p.jam = 0; else if ((p.jam = (p.jam || 0) + 1) > 15) { p.jam = 0; if (loosen(p)) return p.body.setNextKinematicTranslation(p.pos); } }
   else {
-    const wx = p.vel.x * STEP, wz = p.vel.z * STEP, wish = wx * wx + wz * wz, hits = layers(LAYER.PLAYER | LAYER.WALK, LAYER.GROUND | LAYER.CAR), move = y => { kcc.computeColliderMovement(p.col, { x: wx, y, z: wz }, undefined, hits); const r = kcc.computedMovement(); p.grounded = kcc.computedGrounded(); return { x: r.x, y: r.y, z: r.z }; }; m = move(fall * STEP);
+    const wx = p.vel.x * STEP, wz = p.vel.z * STEP, wish = wx * wx + wz * wz, hits = layers(LAYER.PLAYER | LAYER.WALK, LAYER.GROUND | LAYER.CAR), move = y => { kcc.computeColliderMovement(p.col, { x: wx, y, z: wz }, undefined, hits, hard); const r = kcc.computedMovement(); p.grounded = kcc.computedGrounded(); return { x: r.x, y: r.y, z: r.z }; }; m = move(fall * STEP);
     // pressed down onto a perfectly flat floor the controller now and then runs in circles and answers "not a step": then the same step again without the pressing. A wall stays a wall, that gives nothing either
     if (was && fall <= 0 && wish > 1e-6) { const got = () => (m.x * wx + m.z * wz) / wish; for (const y of [0, .003]) if (got() < .5) { const old = m, g = got(), stood = p.grounded; m = move(y); if (got() < g + .05) { m = old; p.grounded = stood; } } }
   }
@@ -110,7 +119,7 @@ function walk(p, i) {
 }
 function eyes(p, crouch) {
   const e = p.seat && get(p.seat.to); p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
-  if (e) { const s = e.def.seats(e)[p.seat.i]; v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
+  if (e) { const s = e.def.seats(e)[p.seat.i]; v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); if (s.flip) q.multiply(OVER); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
   else { p.duck = damp(p.duck || 0, crouch ? .55 : 0, 12, STEP); p.eye.copy(p.pos); p.eye.y += EYE - p.duck; }
   p.dir.set(0, 0, -1).applyQuaternion(p.camq);
 }
@@ -145,7 +154,7 @@ system({ name: 'player', order: 10,
 const S1 = new T.Vector3(), S2 = new T.Vector3();
 function seatAt(p, L) {
   if (!L?.e) { for (const e of G.ents.values()) if (e.def.parts && !e.mount && e.p.distanceToSquared(p.eye) < 36) { const S = pick(p, e, false); if (S) return S; } return null; }      // through an open door the eye slips past the cushion
-  const up = L.e.mount && get(L.e.mount.to), inCar = up?.def.seats && /^(seat|door)/.test(L.e.kind), e = inCar ? up : L.e; if (!e.def.seats || e.hang) return null;
+  const up = L.e.mount && get(L.e.mount.to), inCar = up?.def.seats && /^(seat|door)/.test(L.e.kind), e = inCar ? up : L.e; if (!e.def.seats || e.hang || !upright(e)) return null;
   if (inCar && L.e.kind === 'seat') { const i = e.def.seats(e).findIndex(c => c.name === L.e.mount.slot); if (i >= 0) return taken(e, i) ? null : [e, i]; } return pick(p, e, !inCar);
 }
 function pick(p, e, any) {

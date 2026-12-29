@@ -74,8 +74,9 @@ const wind = () => G.weather.wind || UP;
 
 /* ---------- things on the road ---------- */
 const mover = e => { e.body.setBodyType(G.R.RigidBodyType.KinematicPositionBased, true); };
+const DRUM = [1, -1].map(s => [{ at: [0, s * (.44 + .82), 0], out: [0, s * 1.3, .7], rest: .88, round: 1, ...(s < 0 && { flip: 1 }) }]);      // on its lid, or on its bottom
 define('paintDrum', { mass: 19, hold: 1.35, tags: ['junk', 'round', 'paint'], round: { r: .3, w: .86, grip: .38, bounce: .3, lumps: .3, hp: 60 }, state: { look: 0, paint: 0 }, model: A.drumModel, shape: [{ t: 'cyl', r: .3, h: .88, friction: .6, bounce: .22 }],
-  seats: () => [{ at: [0, .22, 0], out: [0, 1.3, .7] }], actions: e => e.state.paint ? [{ id: 'dip', key: 'KeyE', icon: 'brush' }] : [],
+  seats: e => e.q && 1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z) < 0 ? DRUM[1] : DRUM[0], actions: e => e.state.paint ? [{ id: 'dip', key: 'KeyE', icon: 'brush' }] : [],
   act(e, id, p) { if (id === 'dip' && e.state.paint) { const f = step(p); f.ink = 46; f.color = A.INK.white; e.state.paint = Math.max(0, e.state.paint - 1); touch(e); say('paintDip', e.p, .7); emit('splash', e.p.clone(), 'paint', 1); } } });
 define('cone', { mass: 1.6, tags: ['junk'], state: {}, model: A.coneModel, shape: [{ t: 'cyl', r: .1, h: .5, at: [0, -.02, 0], mass: .4 }, { t: 'box', w: .36, h: .05, d: .36, at: [0, -.255, 0], mass: 1.2 }] });
 define('lidPost', { fixed: true, layer: LAYER.GROUND, tags: ['nograb', 'post'], state: { text: '', wear: 0, palms: [], wet: false }, model: e => A.postModel(e.state), shape: [{ t: 'cyl', r: .05, h: 1.2, at: [0, .6, 0] }, { t: 'cyl', r: .3, h: .06, at: [0, 1.18, 0], rot: [PI / 2, 0, 0] }],

@@ -17,3 +17,7 @@
 - `src/mods/guns.js`: `boom` is what the shooter gets in the frame of the click; `fire`, `bullet`, `land` run on the host. `spread` hangs on the number of the shot, so all computers draw the same pellets.
 - Twists: both barrels into the ground are a jump; shots from a car push the car; bullets break the windows of other cars; the pump gun loads shell by shell and can fire in between.
 - Checks: `sh test/places/run.sh test/items/guns.js <out>`, `node test/net/guest.mjs <out>`.
+
+## Punches and kicks others can see (2026-12-29)
+- Event `strike` (player, 1 left fist, -1 right fist, 0 foot), sent to everybody (PROTO 26). `strike()` and the poses are in art/people.js. The own body shows them too, so mirrors do; the leg in the first person view is in `G.ownHands`, which mirrors leave out.
+- Checks: `test/mobs/blows.js` (strips of pictures), `test/net/strike.mjs` (two players).

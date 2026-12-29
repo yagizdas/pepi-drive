@@ -1,5 +1,5 @@
 // Furniture one can open. Models come from art/models.js (photographed originals, CC0), or are made here with round edges where none could be found: mattress, fridge, locker, washing machine, basin, toilet.
-//   REAL[name] = { kg, c (what its splinters look like), tough (newtons it bears), solid: [[w, h, d, x, y (its foot), z]], hold: [[x, y, z, part]] (where something can lie inside; part: the drawer it lies in), snd }
+//   REAL[name] = { kg, c (what its splinters look like), tough (newtons it bears), solid: [[w, h, d, x, y (its foot), z]], hold: [[x, y, z, part]] (where something can lie inside; part: the drawer it lies in), snd, sit: [how high, z, [x of every place], 1: a stool, one turns on it] }
 //   thingOf(name, room, m4)   the model, lit like the room it stands in. m4: where it stands in the room (the light is worked out there and then goes with it)
 //   movesOf(name) => { part: { how, mid, size, hinge, ... } }       flapShape(m) => the boxes of one moving piece
 import * as T from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,7 +11,7 @@ const legs = (w, h, d, t = .05) => [-1, 1].flatMap(i => [-1, 1].map(k => [t, h, 
 const on = (ys, xs, z = 0) => ys.flatMap(y => xs.map(x => [x, y, z])), W = '#7a5a3c', M = '#8b8f90';
 export const REAL = {
   old_bed_frame: { kg: 24, c: M, snd: 'metal', solid: [[.86, .05, 1.9, 0, .39, 0], [.9, 1.2, .05, 0, 0, -.97], [.9, .86, .05, 0, 0, .97]], hold: [[0, .02, 0]] },
-  vintage_day_bed: { kg: 34, c: W, solid: [[1.95, .5, .74, 0, 0, .03], [1.95, .62, .1, 0, .5, -.36], [.06, .72, .8, -.95, 0, 0], [.06, .72, .8, .95, 0, 0]], hold: [] },
+  vintage_day_bed: { kg: 34, c: W, solid: [[1.95, .5, .74, 0, 0, .03], [1.95, .62, .1, 0, .5, -.36], [.06, .72, .8, -.95, 0, 0], [.06, .72, .8, .95, 0, 0]], sit: [0.5, 0.1, [-0.45, 0.45]], hold: [] },
   painted_wooden_nightstand: { kg: 9, c: '#5d6a72', solid: [[.5, .035, .5, 0, .58, 0], ...legs(.5, .58, .5), [.02, .16, .42, -.22, .42, 0], [.02, .16, .42, .22, .42, 0], [.42, .16, .02, 0, .42, -.23]], hold: [[0, -.02, 0, 'drawer']] },
   painted_wooden_cabinet: { kg: 32, c: '#cfc8b4', solid: [...shell(1.16, 1.16, .5, { floor: .13, y: 0, mid: [.88] }), [1.19, .03, .6, 0, 1.15, 0]], hold: [[0, -.08, -.02, 'a'], [0, -.08, -.02, 'b'], [-.3, .18, -.05], [.28, .18, -.05]] },
   modern_wooden_cabinet: { kg: 48, c: '#5b4630', solid: shell(2.42, .56, .44, { y: .12, floor: .14, mid: [.385] }), hold: [[-.85, .17, 0], [-.35, .17, 0], [.35, .17, 0], [.85, .17, 0], [-.8, .4, 0], [.8, .4, 0]] },
@@ -21,13 +21,13 @@ export const REAL = {
   electric_stove: { kg: 42, c: '#ddd9cf', snd: 'metal', tough: Infinity, solid: [...shell(.5, .84, .56, { z: -.02, floor: .09, mid: [.35, .53] })], hold: [[0, .55, .03], [0, .12, .03]] },
   metal_trash_can: { kg: 7, c: M, snd: 'metal', tough: Infinity, solid: [...Array.from({ length: 8 }, (_, i) => [.22, .82, .03, Math.sin(i / 8 * TAU) * .25, .02, Math.cos(i / 8 * TAU) * .25, i / 8 * TAU]), [.46, .03, .46, 0, .03, 0]], hold: [[0, .08, 0], [0, .3, 0]] },
   'metal_trash_can/lid': { kg: 1.4, c: M, snd: 'metal', tough: Infinity, solid: [[.54, .05, .54, 0, 0, 0]], hold: [] },
-  vintage_suitcase: { kg: 5, c: '#4b5238', solid: [[.67, .015, .52, 0, 0, 0], [.02, .11, .52, -.33, 0, 0], [.02, .11, .52, .33, 0, 0], [.63, .11, .02, 0, 0, -.25], [.63, .11, .02, 0, 0, .25]], hold: [[-.12, .03, 0], [.14, .03, 0]] },
-  wooden_military_crate: { kg: 24, c: '#5a3423', solid: [...shell(1.22, .4, .5, { t: .04, top: false, front: .4 })], hold: [[-.32, .06, 0], [0, .06, 0], [.32, .06, 0]] },
-  wooden_crate_01: { kg: 9, c: '#8a5a35', solid: [...shell(.68, .29, .39, { t: .03, top: false, front: .29 })], hold: [[-.14, .05, 0], [.14, .05, 0]] },
-  SchoolChair_01: { kg: 4, c: '#2f3b58', solid: [[.44, .05, .42, 0, .46, .08], ...legs(.46, .46, .48, .035).map(l => (l[5] += .03, l)), [.42, .44, .05, 0, .54, -.18]], hold: [] },
-  painted_wooden_chair_01: { kg: 5, c: '#dcd7cb', tough: 5e3, solid: [[.42, .04, .44, 0, .42, .03], ...legs(.42, .42, .46, .04), [.4, .5, .04, 0, .46, -.23]], hold: [] },
-  ArmChair_01: { kg: 19, c: '#5a4636', solid: [[.72, .3, .66, 0, .17, .02], [.72, .56, .14, 0, .47, -.28], [.1, .2, .5, -.34, .47, .04], [.1, .2, .5, .34, .47, .04], ...legs(.66, .17, .62, .06)], hold: [] },
-  sofa_02: { kg: 40, c: '#26231f', solid: [[1.7, .26, .66, 0, .13, .06], [1.6, .32, .16, 0, .38, -.3], [.16, .24, .6, -.8, .39, 0], [.16, .24, .6, .8, .39, 0], ...legs(1.5, .13, .6, .05)], hold: [[-.3, .4, .14]] },
+  vintage_suitcase: { kg: 5, c: '#4b5238', tough: 1.2e4, solid: [[.67, .015, .52, 0, 0, 0], [.02, .11, .52, -.33, 0, 0], [.02, .11, .52, .33, 0, 0], [.63, .11, .02, 0, 0, -.25], [.63, .11, .02, 0, 0, .25]], hold: [[-.12, .03, 0], [.14, .03, 0]] },
+  wooden_military_crate: { kg: 24, c: '#5a3423', tough: 4e4, solid: [...shell(1.22, .4, .5, { t: .04, top: false, front: .4 })], hold: [[-.32, .06, 0], [0, .06, 0], [.32, .06, 0]] },
+  wooden_crate_01: { kg: 9, c: '#8a5a35', tough: 1.4e4, solid: [...shell(.68, .29, .39, { t: .03, top: false, front: .29 })], hold: [[-.14, .05, 0], [.14, .05, 0]] },
+  SchoolChair_01: { kg: 4, c: '#2f3b58', solid: [[.44, .05, .42, 0, .46, .08], ...legs(.46, .46, .48, .035).map(l => (l[5] += .03, l)), [.42, .44, .05, 0, .54, -.18]], sit: [0.5, 0.06, [0]], hold: [] },
+  painted_wooden_chair_01: { kg: 5, c: '#dcd7cb', tough: 5e3, solid: [[.42, .04, .44, 0, .42, .03], ...legs(.42, .42, .46, .04), [.4, .5, .04, 0, .46, -.23]], sit: [0.45, 0.02, [0]], hold: [] },
+  ArmChair_01: { kg: 19, c: '#5a4636', solid: [[.72, .3, .66, 0, .17, .02], [.72, .56, .14, 0, .47, -.28], [.1, .2, .5, -.34, .47, .04], [.1, .2, .5, .34, .47, .04], ...legs(.66, .17, .62, .06)], sit: [0.46, 0.06, [0]], hold: [] },
+  sofa_02: { kg: 40, c: '#26231f', solid: [[1.7, .26, .66, 0, .13, .06], [1.6, .32, .16, 0, .38, -.3], [.16, .24, .6, -.8, .39, 0], [.16, .24, .6, .8, .39, 0], ...legs(1.5, .13, .6, .05)], sit: [0.39, 0.08, [-0.38, 0.38]], hold: [[-.3, .4, .14]] },
   WoodenTable_01: { kg: 17, c: '#8a6b3a', solid: [[1.8, .05, .65, 0, .5, 0], ...legs(1.7, .5, .54, .06)], hold: [] },
   wooden_table_02: { kg: 18, c: '#8a4a2c', solid: [[1.13, .05, .7, 0, .75, 0], ...legs(1.06, .75, .64, .06)], hold: [] },
   round_wooden_table_02: { kg: 15, c: W, solid: [[.62, .04, .74, 0, .7, 0], [.76, .04, .4, 0, .7, 0], [.1, .7, .1, 0, 0, 0], [.5, .04, .5, 0, 0, 0]], hold: [] },
@@ -56,9 +56,9 @@ export const REAL = {
   all_purpose_cleaner: { kg: .5, c: '#a9c4d0', tough: Infinity, solid: [[.09, .3, .07, 0, 0, 0]], hold: [] },
   multi_cleaner_bottle: { kg: .5, c: '#c0b04a', tough: Infinity, solid: [[.08, .22, .08, 0, 0, 0]], hold: [] },
   plunger: { kg: .5, c: '#8a3a28', tough: Infinity, solid: [[.16, .1, .16, 0, 0, 0], [.03, .3, .03, 0, .1, 0]], hold: [] },
-  metal_stool_02: { kg: 4, c: M, snd: 'metal', tough: Infinity, solid: [[.36, .04, .36, 0, .41, 0], ...legs(.36, .41, .36, .04)], hold: [] },
-  bar_chair_round_01: { kg: 6, c: M, solid: [[.38, .06, .38, 0, .68, 0], ...legs(.42, .68, .42, .035)], hold: [] },
-  plastic_monobloc_chair_01: { kg: 2.6, c: '#dcdad2', tough: 5e3, solid: [[.48, .04, .46, 0, .42, .02], ...legs(.52, .42, .5, .05), [.46, .42, .05, 0, .46, -.24]], hold: [] },
+  metal_stool_02: { kg: 4, c: M, snd: 'metal', tough: Infinity, solid: [[.36, .04, .36, 0, .41, 0], ...legs(.36, .41, .36, .04)], sit: [0.45, 0, [0], 1], hold: [] },
+  bar_chair_round_01: { kg: 6, c: M, solid: [[.38, .06, .38, 0, .68, 0], ...legs(.42, .68, .42, .035)], sit: [0.74, 0, [0], 1], hold: [] },
+  plastic_monobloc_chair_01: { kg: 2.6, c: '#dcdad2', tough: 5e3, solid: [[.48, .04, .46, 0, .42, .02], ...legs(.52, .42, .5, .05), [.46, .42, .05, 0, .46, -.24]], sit: [0.45, 0.02, [0]], hold: [] },
   old_tyre: { kg: 9, c: '#26241f', tough: Infinity, solid: [[.58, .58, .16, 0, 0, 0]], hold: [] },
   rusted_spade_01: { kg: 1.8, c: W, tough: 3e3, solid: [[.05, 1.08, .035, 0, .01, 0]], hold: [] },
   metal_tool_chest: { kg: 22, c: '#8a2b20', snd: 'metal', tough: Infinity, solid: [[.67, .64, .39, 0, 0, 0]], hold: [] },
@@ -66,8 +66,8 @@ export const REAL = {
   portable_welding_cart: { kg: 46, c: M, snd: 'metal', tough: Infinity, solid: [[.7, .9, .56, 0, 0, 0], [.4, .6, .3, 0, .9, 0]], hold: [] },
   drill_press_01: { kg: 24, c: M, snd: 'metal', tough: Infinity, solid: [[.28, .05, .44, 0, 0, 0], [.1, .6, .1, 0, .05, -.16], [.24, .3, .5, 0, .58, 0]], hold: [] },
   rusted_wheel_rim_01: { kg: 7, c: '#6a4630', snd: 'metal', tough: Infinity, solid: [[.39, .39, .14, 0, 0, 0]], hold: [] },
-  wheelchair_01: { kg: 15, c: M, snd: 'metal', tough: Infinity, solid: [[.6, .06, .5, 0, .48, 0], [.6, .5, .06, 0, .55, -.3], [.04, .56, .56, -.3, 0, 0], [.04, .56, .56, .3, 0, 0], [.4, .1, .3, 0, .06, .36]], hold: [] },
-  sofa_03: { kg: 62, c: '#4a3a30', solid: [[2.6, .4, .8, 0, .04, .04], [2.6, .6, .2, 0, .44, -.34], [.2, .3, .8, -1.24, .4, 0], [.2, .3, .8, 1.24, .4, 0]], hold: [] },
+  wheelchair_01: { kg: 15, c: M, snd: 'metal', tough: Infinity, solid: [[.6, .06, .5, 0, .48, 0], [.6, .5, .06, 0, .55, -.3], [.04, .56, .56, -.3, 0, 0], [.04, .56, .56, .3, 0, 0], [.4, .1, .3, 0, .06, .36]], sit: [0.54, -0.02, [0]], hold: [] },
+  sofa_03: { kg: 62, c: '#4a3a30', solid: [[2.6, .4, .8, 0, .04, .04], [2.6, .6, .2, 0, .44, -.34], [.2, .3, .8, -1.24, .4, 0], [.2, .3, .8, 1.24, .4, 0]], sit: [0.44, 0.1, [-0.75, 0, 0.75]], hold: [] },
   drawer_cabinet: { kg: 58, c: '#4a3626', solid: [[1.12, 1.86, .46, 0, 0, 0]], hold: [] },
   /* made here */
   books: { kg: 5, c: '#5a4632', tough: 1500, size: [.46, .24, .18], solid: [[.44, .21, .16, 0, 0, 0]], hold: [] },

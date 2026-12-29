@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js';
+import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -132,6 +132,8 @@ export const M = {
   solid: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'solid', color: TOPS, pop: '1.3' }),
   // dead cars: rust, flakes of paint and holes, and the same wet and snow as everything else
   hulk: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'hulk', tex: hulkU, vs: 'varying vec3 vHn;', vbegin: 'vHn=normal;', decl: hulkDecl, color: hulkGLSL + TOPS.slice(rockGLSL.length), pop: '1.3' }),
+  // street lights: chipped paint, bare iron, tarred wood, concrete. What a corner is made of stands in its colour's fourth number (art/streetlights.js)
+  street: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'street', tex: streetU, vs: 'varying vec3 vSn;', vbegin: 'vSn=normal;', decl: streetDecl, color: streetGLSL + TOPS.slice(rockGLSL.length), pop: '1.3' }),
   small: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'small', color: TOPS, pop: '4.', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);' }),
   leaf: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'leaf', color: TOPS, pop: '4.', vs: 'uniform vec3 uGust;', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);float hh=max(position.y,0.);transformed.xz+=min(hh*hh,hh)*uGust.xz*(.10+.07*sin(uTime*(1.4+uGust.y*2.)+ro.x*.35+ro.z*.27)+.035*sin(uTime*5.3+ro.x*1.9));' }),
   // sun-followers: everything above the hinge at y 2.1 turns about the z axis with the sun
@@ -313,6 +315,7 @@ flask: ['solid', k => {
   trestle: ['solid', k => { for (const x of [-2.8, 2.8]) k.box(.5, 9, .5, rise('#4c453d', '#968c7c', 9, -9), x, -4.8, 0); k.box(7, .5, .7, '#7f7668', 0, -.62, 0); k.box(.2, 7.6, .2, '#6a4a36', 0, -4.6, 0, 0, 0, .75); }], kerb: ['solid', k => { k.box(.2, .3, 3.9, '#8f8574', 0, .13, 0); for (const z of [-1.6, 1.6]) k.box(.1, .9, .1, '#6a4a36', 0, .5, z); k.box(.07, .07, 3.96, '#8a5a3e', 0, .92, 0); }],
 };
 for (const n of HULKS) SHAPES[n] = ['hulk'];
+for (const n in STREET) SHAPES[n] = ['street', k => STREET[n].build(k)];
 const made = {}; export const shape = n => made[n] ||= (() => { if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const k = kit(), [mat, f] = SHAPES[n]; f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
 
 /* ---------- the sign shop: one sheet with every board in it ---------- */

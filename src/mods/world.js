@@ -4,7 +4,7 @@ import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
 import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, SHAPES, shape, face, digits, names, popDepth } from '../art/nature.js';
-import { HULKS, hulk } from '../art/hulks.js';
+import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
 
 const { abs, floor, ceil, sin, cos, min, max, hypot, sqrt, sign, atan, round } = Math, R = G.R, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const CH = 128, HALF = 3.5, NEAR = 14, FAR = 740, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
@@ -227,7 +227,7 @@ G.surface = (x, z) => {
 // More about the road for whoever plans things next to it: y without sand and holes, heading, the bridge at z, and whether a stretch is free of bridges and hard bends.
 G.road = { pitFor, y: z => roadY(z), heading: z => atan(slopeX(z)), off: edgeOf, feature: feat, wear: z => wearOf(z, mixAt(z)), quiet: (a, b) => { for (let z = a; z <= b + 16; z += 16) { const f = feat(z), n = bendOf(floor(z / BEND)); if (f?.t === 'bridge' && abs(z - f.z) < f.hw + 14) return false; if (n && z > n.z0 - 10 && z < n.end + 10) return false; const t = trailAt(z); if (t && offAt(t, z) < CLEAR) return false; } return true; },
   // the side roads: which touch a stretch, where the middle of one runs, how high, and the part of it that is far enough out to build on
-  trails: (a, b) => { const l = []; for (let c = floor(a / TRAIL); c <= floor(b / TRAIL); c++) { const t = trailOf(c); if (t && t.z1 > a && t.z0 < b) l.push(t); } return l; }, trailX, trailY, trailOff: offAt, trailGap };
+  lights: (a, b) => { const l = []; for (let n = floor(a / ROW) - 1; n * ROW < b; n++) { const L = lightAt(n); if (L && L.z >= a && L.z < b) l.push(L); } return l; }, trails: (a, b) => { const l = []; for (let c = floor(a / TRAIL); c <= floor(b / TRAIL); c++) { const t = trailOf(c); if (t && t.z1 > a && t.z0 < b) l.push(t); } return l; }, trailX, trailY, trailOff: offAt, trailGap };
 
 /* =====================================================================================================================
    BUILDING CHUNKS, a slice at a time
@@ -285,7 +285,7 @@ let waterGeo; const drop = o => { for (const m of o.ground.children) { if (m.isI
 
 /* ---------- plants, stones, poles, wrecks ---------- */
 function* dress(c, grp, body) {
-  const z0 = c.i * CH, r = rng(seedOf(c.i, 51)), sets = {}; let work = 0, solids = 0;
+  c.lamps = null; const z0 = c.i * CH, r = rng(seedOf(c.i, 51)), sets = {}; let work = 0, solids = 0;
   const put = (name, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, tint = 1) => { const b = sets[name] ||= { m: [], c: [] }; m4.compose(p4.set(x, y, z - z0), q4.setFromEuler(e4.set(rx, ry, rz)), typeof s === 'number' ? s4.setScalar(s) : s4.set(...s)); b.m.push(...m4.elements); b.c.push(tint); };
   const solid = (d, x, y, z, ry = 0, rx = 0, rz = 0) => { q4.setFromEuler(e4.set(rx, ry, rz)); return G.phys.createCollider(d.setTranslation(x, y, z - z0).setRotation({ x: q4.x, y: q4.y, z: q4.z, w: q4.w }).setFriction(.8).setCollisionGroups(GROUND), body); }, box = (w, h, d) => R.ColliderDesc.cuboid(w / 2, h / 2, d / 2);
   // things beside the road that can be run over: the colliders first, then which instance they are drawn with. The order is the seed's, so an index means the same thing next time
@@ -303,7 +303,7 @@ function* dress(c, grp, body) {
       else if (o.solid && d < 62 && solids < 46) { solids++; const [sr, sh] = o.solid; own(solid(sh / sr < 1.3 ? R.ColliderDesc.ball(sr * s * .92) : R.ColliderDesc.cylinder(sh * s / 2, sr * s), x, y + (sh / sr < 1.3 ? sr * s * .1 : sh * s / 2), z, ry), name); }
     }
   }
-  yield; yield* furnish(c, grp, { put, solid, box, r, weak, own, count }); for (const f of late) f(); yield; const shown = {};
+  yield; yield* furnish(c, grp, { put, solid, box, r, weak, own, count }); for (const f of late) f(); yield; streetLights(c, grp, { put, solid, box, weak }); yield; const shown = {};
   for (const name in sets) {
     const { geo, mat } = shape(name), b = sets[name], n = b.c.length, im = new T.InstancedMesh(geo, mat, n); im.instanceMatrix.array.set(b.m); const cc = new Float32Array(n * 3); for (let q = 0; q < n; q++) cc.fill(b.c[q], q * 3, q * 3 + 3); im.instanceColor = new T.InstancedBufferAttribute(cc, 3);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let q = 0; q < n; q++) { const x = b.m[q * 16 + 12], y = b.m[q * 16 + 13]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } im.boundingSphere = new T.Sphere(V((x0 + x1) / 2, (y0 + y1) / 2, 64), hypot((x1 - x0) / 2, (y1 - y0) / 2, 64) + geo.boundingSphere.radius * 2.6);
@@ -316,6 +316,37 @@ const plain = g => { const o = new T.BufferGeometry(); for (const k of ['positio
 const stand2 = (u, z) => { const s = slopeX(z), x = G.roadX(z) + u * sqrt(1 + s * s); return [x, lookup(x, z), z, atan(s)]; };
 const poleAt = n => { const z = n * 42 + 9, [x, y, , h] = stand2(8.4, z), m = mixAt(z), id = B[m.k > .5 ? m.b : m.a].id, f = feat(z); return { n, x, y, z, h, tilt: (rnd(n, 63) - .5) * .16, ok: rnd(floor(z / 1500), 61) < .62 && !['canyon', 'snow'].includes(id) && rnd(n, 62) > .1 && !taken(x, z, 1) && !(f?.t === 'bridge' && abs(z - f.z) < f.hw + 2) && y > WATER - 1 }; };
 const pylonAt = n => { const z = n * 210 + 60, [x, y, , h] = stand2(-88, z), m = mixAt(z), id = B[m.k > .5 ? m.b : m.a].id; return { n: 'y' + n, x, y, z, h, ok: rnd(floor(z / 5200), 64) < .6 && !['canyon', 'snow', 'solar'].includes(id) && !taken(x, z, 5) }; };
+/* ---------- street lights ----------
+   A row where there was once a reason for one: before a building or a depot, one where a track leaves the road, and now and then a stretch out in the open that somebody still pays for. A row is of one make. About a third are dead.
+   Slot n stands at a fixed z, so a lamp never depends on what was built first. Models: art/streetlights.js. They burn from dusk on, one after the other. */
+const ROW = 34, MAKES = ['lampwood', 'lampsteel', 'lampstone', 'lampsteel', 'lampwood', 'lampstone', 'lamprig'], GLOWS = { lampwood: ['#ffc27c', 95], lampsteel: ['#ffac54', 135], lampstone: ['#e3ecd6', 100], lamprig: ['#ffdca4', 85] };
+const lightAt = n => {
+  const z = n * ROW + 11 + (rnd(n, 160) - .5) * 5; let row = null, side = 1; if (abs(z) < 60) return null; for (const p of G.places?.plan(z - 110, z + 110) || []) { if (p.kind === 'event') continue; const k = floor(p.z), d = abs(z - p.z); if (rnd(k, 161) < .62 && d < 44 + 60 * rnd(k, 162)) { row = k; side = -p.side || 1; break; } }
+  if (row === null) for (const t of G.road.trails(z - 40, z + 40)) if (abs(t.z0 - z) <= ROW / 2 && rnd(floor(t.z0), 163) < .7) { row = floor(t.z0); side = rnd(row, 164) < .5 ? 1 : -1; } if (row === null) { const b = floor(z / 420); if (rnd(b, 165) < .11) { row = b; side = rnd(b, 164) < .5 ? 1 : -1; } } if (row === null || rnd(n, 166) < .1) return null;
+  const u = side * (side < 0 ? 6.1 : 5.6), [x, y, , h] = stand2(u, z), f = feat(z), make = rnd(n, 167) < .07 ? 'lamprig' : MAKES[floor(rnd(row, 168) * MAKES.length)], q = rnd(n, 169); if (taken(x, z, 1.3) || f?.t === 'bridge' && abs(z - f.z) < f.hw + 4 || y < WATER + .3 || abs(y - roadY(z)) > 1.4) return null;
+  return { n, x, y, z, make, ry: h + (side < 0 ? PI : 0) + (rnd(n, 170) - .5) * .16, dead: q < .3, tired: q > .86 };
+};
+const lensOf = {}, lens = make => lensOf[make] ||= (() => { const k = kit(); STREET[make].lens(k); return k.geo(); })(), radial = (stops) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), a = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [p, v] of stops) a.addColorStop(p, `rgba(255,255,255,${v})`); g.fillStyle = a; g.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; };
+let spotMap, haloMap; const shiny = (map, color) => new T.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false });
+// the light that lies on the ground: draped over it, because only three real lamps burn at a time (places.js) and a row has to be seen from afar
+function pool(x, z, z0) { const N = 10, W1 = 13, P = [], Q = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = x + (i / N * 2 - 1) * W1, b = z + (j / N * 2 - 1) * W1; P.push(a, lookup(a, b) + .05, b - z0); Q.push(i / N, j / N); } for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j; I.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(Q, 2)); g.setIndex(I); g.computeBoundingSphere(); return g; }
+function streetLights(c, grp, { put, solid, box, weak }) {
+  const z0 = c.i * CH; spotMap ||= radial([[0, .62], [.25, .4], [.55, .13], [.8, .03], [1, 0]]); haloMap ||= radial([[0, 1], [.12, .5], [.35, .14], [1, 0]]);
+  for (let n = floor(z0 / ROW) - 1; n * ROW < z0 + CH; n++) {
+    const L = lightAt(n); if (!L || L.z < z0 || L.z >= z0 + CH) continue; const { make, x, y, z, ry } = L, D = STREET[make], [w, h, d] = D.post, s = sin(ry), k = cos(ry), out = ([a, b, e]) => V(x + a * k + e * s, y + b, z - z0 - a * s + e * k); put(make, x, y, z, ry); const lamp = new T.Object3D(); lamp.position.set(x, y, z - z0);
+    weak('steel', w, h, d, solid(box(w, h, d), x, y + h / 2, z, ry), make, { F: make === 'lampstone' ? 2.4e5 : 1.4e5, kg: { lampwood: 170, lampsteel: 95, lampstone: 320, lamprig: 60 }[make], falls: 1, snd: make === 'lampwood' ? 'snap' : 'crash_big', also: quiet => { const S = lamp.userData.street; if (S && !S.dead && !quiet && S.k > .1) G.sfx.play('glass_break', V().copy(S.at).add(grp.position), .8, 1.3); if (S) S.dead = S.gone = true; } });
+    if (make === 'lamprig') solid(box(.08, 5.3, .08), x, y + 3.5, z, ry); if (L.dead) continue; const [color, power] = GLOWS[make], at = out(D.at), glass = new T.Mesh(lens(make), M.lamp), low = new T.Mesh(pool(at.x, at.z + z0, z0), shiny(spotMap, color)); glass.position.set(x, y, z - z0); glass.rotation.y = ry; low.renderOrder = 2; low.userData.own = low.userData.ghost = glass.userData.ghost = true;
+    const halos = D.bulbs.map(b => { const m = new T.Sprite(new T.SpriteMaterial({ map: haloMap, color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); m.position.copy(out(b)); m.scale.setScalar(make === 'lampstone' ? 3 : 2.5); m.userData.ghost = true; m.raycast = () => {}; grp.add(m); return m; });
+    for (const m of [glass, low]) { m.visible = false; m.raycast = () => {}; grp.add(m); } lamp.userData.street = { at, color, power, glass, low, halos, k: 0, n, tired: L.tired, dusk: .22 + .22 * rnd(n, 171), t: 0 }; (c.lamps ||= []).push(lamp);
+  }
+}
+const GL = Array.from({ length: 3 }, () => ({ p: V(), color: '#fff', power: 0, far: 27, d: 0 }));
+function streetLight(l, g, t, dt, up) {
+  const S = l.userData.street, want = !S.gone && up && W.night > S.dusk; if (!want) { S.t = 0; S.k = 0; } else { S.t += dt; const u = S.t; S.k = u < 1.6 ? +(sin(u * 23 + S.n) + sin(u * 37) > .4 - u) * min(1, .3 + u * .5) : 1; if (S.tired) { const q = (t + S.n * 3.1) % 9; if (q < .8) S.k *= .55 + .45 * abs(sin(q * 14)); } }       // an old lamp takes a moment to catch
+  const on = S.k > .02; if (S.glass.visible !== on) { S.glass.visible = S.low.visible = on; for (const h of S.halos) h.visible = on; } if (!on) return;
+  p4.copy(S.at).add(g.position); const d = p4.distanceTo(G.camera.position), thick = 1 - clamp(max(W.fog, W.dust * .7)) * smooth(20, 130, d), k = S.k * smooth(.2, .75, W.night) * thick; S.low.material.opacity = k * .85 * smooth(420, 240, d); for (const h of S.halos) h.material.opacity = min(1, S.k * thick * (.35 + .65 * W.night)) * smooth(900, 500, d);
+  if (d < 70) { let i = GL.findIndex(q => !q.power); if (i < 0) { i = 0; for (let j = 1; j < 3; j++) if (GL[j].d > GL[i].d) i = j; if (GL[i].d < d) return; } const q = GL[i]; q.p.copy(p4); q.color = S.color; q.power = S.power * S.k * smooth(70, 48, d) * clamp(W.night * 1.6); q.d = d; }
+}
 function* furnish(c, grp, { put, solid, box, r, weak, own, count }) {
   const z0 = c.i * CH, z1 = z0 + CH, wires = [], spans = new Map(), hang = (a, b, dx, dy, sag) => { for (const e of [a, b]) { if (!spans.has(e.n)) spans.set(e.n, []); spans.get(e.n).push([wires.length, e === a]); } const pt = p => [p.x + cos(p.h) * dx - sin(p.tilt || 0) * dy, p.y + dy, p.z - sin(p.h) * dx], A = pt(a), Z = pt(b); let l = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = [lerp(A[0], Z[0], t), lerp(A[1], Z[1], t) - sag * 4 * t * (1 - t), lerp(A[2], Z[2], t) - z0]; if (l) wires.push(...l, ...q); l = q; } };
   for (let n = ceil((z0 - 9) / 42); n * 42 + 9 < z1; n++) { const a = poleAt(n), b = poleAt(n + 1); if (!a.ok) continue; put('pole', a.x, a.y, a.z, a.h, 1, 0, a.tilt); weak('steel', .26, 7.2, .26, solid(box(.24, 7.2, .24), a.x, a.y + 3.4, a.z, a.h, 0, a.tilt), 'pole', { F: 1.7e5, kg: 150, falls: 1, snd: 'snap', also: away => cut(n, away) }); if (b.ok) for (const [dx, dy] of [[-.95, 7.05], [.15, 7.05], [1.1, 7.05]]) hang(a, b, dx, dy, .7 + rnd(n, 65 + dx) * .6); }
@@ -472,7 +503,7 @@ function showWeather(dt) {
   if (W.bolt > .45 && nil > .5 && (nextBolt -= dt) < 0) { nextBolt = (3.5 + Math.random() * 11) * (1 - .55 * sea); const a = Math.random() * TAU, d = Math.random() < .12 ? 60 + Math.random() * 60 : 160 + Math.random() * 480, x = cp.x + sin(a) * d, z = cp.z + cos(a) * d, y = G.height(x + G.origin.x, z + G.origin.z); if (bolt) { bolt.removeFromParent(); bolt.geometry.dispose(); bolt.material.dispose(); } bolt = makeBolt(Math.random); bolt.position.set(x, y, z); G.scene.add(bolt); boltLife = .32; flashT = .5; thunder.push([d / 340, V(x, y + 20, z), clamp(1.3 - d / 700, .3, 1)]); }
   if (bolt) { boltLife -= dt; bolt.visible = boltLife > 0 && (boltLife > .24 || boltLife % .08 > .035); bolt.lookAt(cp.x, bolt.position.y, cp.z); } flashT = max(0, flashT - dt); W.flash = flashT > 0 ? flashT * 2 * (.45 + .55 * (floor(flashT * 24) % 2)) : 0; U.uFlash.value = W.flash;
   for (let i = thunder.length - 1; i >= 0; i--) if ((thunder[i][0] -= dt) < 0) { const [, p, l] = thunder.splice(i, 1)[0]; G.sfx.play('thunder', p, l, .8 + Math.random() * .35); if (G.host) emit('noise', p, l, null); }
-  for (const q of chunks.values()) { const g = q.ground; if (!g) continue; const d = abs(g.position.z + 64 - cp.z); for (const o of g.children) if (o.userData.near) o.visible = d < 250; if (q.lamps) for (const l of q.lamps) l.visible = W.night > .3 && U.uBeat.value - g.position.z - l.position.z > 116 && (!l.userData.lamp || (t + q.i * 3.7) % 17 > .3); }
+  for (const q of GL) q.power = 0; if (!G.glows?.includes(GL[0])) (G.glows ||= []).push(...GL); for (const q of chunks.values()) { const g = q.ground; if (!g) continue; const d = abs(g.position.z + 64 - cp.z); for (const o of g.children) if (o.userData.near) o.visible = d < 250; if (q.lamps) for (const l of q.lamps) if (l.userData.street) streetLight(l, g, t, dt, U.uBeat.value - g.position.z - l.position.z > 116); else l.visible = W.night > .3 && U.uBeat.value - g.position.z - l.position.z > 116 && (!l.userData.lamp || (t + q.i * 3.7) % 17 > .3); }
   sounds(t, cp, dt);
 }
 /* ---------- what the wasteland sounds like ---------- */
