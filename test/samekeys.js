@@ -1,0 +1,6 @@
+// One drive with the keyboard, always the same keys: prints where it ends. Before and after a change to the input the numbers must be the same.
+const z = straight(1500, 700); await goTo(z); await run(.5); const at = () => [J(ax(me), 4), J(az(me), 4)]; const W = { p: me.pos }, foot = []; const spot = () => foot.push([J(me.pos.x + G.origin.x, 4), J(me.pos.z + G.origin.z, 4)]);
+press('KeyW'); await run(1); spot(); press('KeyD'); await run(1); spot(); press('ShiftLeft'); await run(1); press('KeyW', false); await run(1); press('Space'); await run(.3); press('Space', false); press('KeyD', false); press('ShiftLeft', false); await run(1); spot();
+const car = carAt('muckle', z); await run(1); await start(car); const way = [], mark = () => way.push([J(ax(car), 4), J(az(car), 4), J(kmh(car), 3)]);
+press('KeyW'); await run(4); mark(); press('KeyA'); await run(.5); press('KeyA', false); await run(1); mark(); press('KeyD'); await run(.8); press('KeyD', false); await run(1); mark(); press('KeyW', false); press('KeyS'); await run(1.5); mark(); press('Space'); await run(1); press('Space', false); await run(3); press('KeyS', false); mark();
+console.log('SAMEKEYS ' + JSON.stringify({ foot, way })); return { foot, way };

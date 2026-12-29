@@ -7,11 +7,11 @@ export const icon = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height
 export const addIcon = (n, d) => { P[n] = d; };
 const KEY = { Space: 'Space', ShiftLeft: 'Shift', ControlLeft: 'Ctrl' }; let last = '', keys = null;
 navigator.keyboard?.getLayoutMap?.().then(m => { keys = m; last = ''; }).catch(() => {});                                       // the letter that is printed on this key, not on an American one
-export const keyName = k => KEY[k] || (/^Key/.test(k) && keys?.get(k) ? keys.get(k).toUpperCase() : k.replace('Key', ''));
+export const keyName = k => G.pad?.name(k) || KEY[k] || (/^Key/.test(k) && keys?.get(k) ? keys.get(k).toUpperCase() : k.replace('Key', ''));
 const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 export function makeHud(root) {
   const dot = root.querySelector('#dot'), hints = root.querySelector('#hints'), veil = root.querySelector('#veil'), ring = root.querySelector('#ring circle'); let fade = 0;
-  const row = (key, text, hold, pic) => { const m = key === 'Mouse0' ? hold ? 'Hold click' : 'Click' : key === 'Mouse2' ? hold ? 'Hold right click' : 'Right click' : key === 'Mouse1' ? hold ? 'Hold middle click' : 'Middle click' : null; return `<span><i>${m ? `<kbd>${m}</kbd>` : `${hold && text ? 'Hold ' : ''}<kbd>${keyName(key)}</kbd>`}</i>${text ? `<b>${esc(text)}</b>` : icon(pic)}</span>`; };
+  const row = (key, text, hold, pic) => { const m = G.pad?.name(key) ? null : key === 'Mouse0' ? hold ? 'Hold click' : 'Click' : key === 'Mouse2' ? hold ? 'Hold right click' : 'Right click' : key === 'Mouse1' ? hold ? 'Hold middle click' : 'Middle click' : null; return `<span><i>${m ? `<kbd>${m}</kbd>` : `${hold && text ? 'Hold ' : ''}<kbd>${keyName(key)}</kbd>`}</i>${text ? `<b>${esc(text)}</b>` : icon(pic)}</span>`; };
   G.hud = { root, icon, addIcon, words: true, top: null,                  // words: false = pictures only. top: { name, line } of what is looked at, set by tell.js
     hint(list, bar = 0, grab = false) {
       const W = G.hud.words, rows = list.filter(a => a.icon !== null).map(a => row(a.key, W ? label(a) : '', isHold(a), a.icon)); if (W && grab && !G.me?.seat && !list.some(a => a.key === 'Mouse0')) rows.push(row('Mouse0', canGrab(G.me?.look?.e) ? 'Pick up' : 'Pull', !canGrab(G.me?.look?.e), 'hand'));

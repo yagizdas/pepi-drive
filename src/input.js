@@ -4,7 +4,7 @@ const down = new Set(), hit = new Set(), up = new Set();
 export const input = G.input = {
   dx: 0, dy: 0, wheel: 0, locked: false, owner: null, sens: 1, loose: false,
   held: c => down.has(c), pressed: c => hit.has(c), released: c => up.has(c),          // 'KeyE', 'Space', 'Mouse0' ...
-  axis: (a, b) => (down.has(b) ? 1 : 0) - (down.has(a) ? 1 : 0),
+  axis: (a, b) => (down.has(b) ? 1 : 0) - (down.has(a) ? 1 : 0) || input.stick?.(a, b) || 0, stick: null,      // stick: a controller, only while it is switched on (mods/pad.js)
   // A minigame borrows the mouse: the camera stops turning and dx/dy belong to the borrower until it lets go.
   capture(name) { if (input.owner && input.owner !== name) return false; input.owner = name; emit('capture', name); return true; },
   release(name) { if (input.owner === name) { input.owner = null; emit('capture', null); } },

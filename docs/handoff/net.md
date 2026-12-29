@@ -22,3 +22,10 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - The position (`e.p`) of something fixed onto a car is old by design. Compare the mesh.
 - `test/net/wheels.mjs`: a guest works out the height of every wheel itself (`guestView` in vehicles.js), with the sums of `carStep`. Change both.
 - Handlers of `mount` run on guests too. Only the host may change `state` there: a guest used to throw away the flat tyres it had just been told about.
+
+## Controller, beta (2026-12-29)
+- `src/mods/pad.js`. Off by default (Settings); while off no controller is looked for. Buttons press the same keys as the keyboard (`input.fake`). Stick and triggers only count where no key is held: `input.stick` behind `input.axis`, `G.pad.car` in `G.driver`.
+- PROTO 27: a guest at the wheel with a controller sends `{ t: 'pad', s, g, b }` when it changes, and an empty one when it lets go. The host cuts it to size and keeps it on the player (`p.pad`). A guest with a keyboard sends exactly what it sent before.
+- Only controllers the browser reports as `standard`. A steering wheel is not: the player shows it to the game once (`src/wheel.js`, page `wheel` in menu.js; kept in localStorage, pedals with a plug of their own work). No clutch, no H-shifter, no force feedback. Never tried with a real wheel, only `node test/wheel.mjs` (`KIND=one` for both pedals on one axis). The menu pages and lean-in minigames are not made for it yet.
+- Other guests see the car turn, but not the hands of a guest who steers with a stick (they only know keys).
+- Tests: `KIT=../vehicles/_kit.js sh test/places/run.sh test/pad.js out`, `node test/net/pad.mjs`, and `test/samekeys.js` (one drive with the keyboard; run it on the old and the new version. A few runs each: the car ends up to a metre and a half apart by itself).
