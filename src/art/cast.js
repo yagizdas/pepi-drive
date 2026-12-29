@@ -1,4 +1,4 @@
-// The nine who can go on the trip. tools/cast.mjs packs the finished character files into cast.json; here they are unpacked the first time somebody needs them.
+// The ten who can go on the trip. tools/cast.mjs packs the finished character files into cast.json; here they are unpacked the first time somebody needs them.
 //   CAST          [{ name, tone, shirt }]    who = place in this list; the two colours are for the hands in your own view
 //   figure(who)   => { mesh, bones }         one skinned body; every bone is set in the space of its parent object, arms and legs hang down along -y at rest
 //   chunk(who, names, c)                     => Group with only the triangles of those bones, seen from the point c of the rest pose: a loose piece for the doll
