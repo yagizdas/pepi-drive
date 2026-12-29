@@ -284,6 +284,7 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [344400](https://freesound.org/s/344400/) | Brushing Teeth.wav | jawbutch | CC0 1.0 | scrub |
 | [344602](https://freesound.org/s/344602/) | Opening_Car_Trunk.wav | vcspran | CC0 1.0 | hood |
 | [344887](https://freesound.org/s/344887/) | Sound Of Strong Wind.mp3 | thearxx08 | CC0 1.0 | wind_high |
+| [345906](https://freesound.org/s/345906/) | Polaroid Taking Picture | satanicupsman | CC0 1.0 | instant_photo |
 | [346692](https://freesound.org/s/346692/) | Body fall_04.wav | Adam_N | CC0 1.0 | body_thud, faint, mob_run_over, soft |
 | [346693](https://freesound.org/s/346693/) | Body fall_03.wav | Adam_N | CC0 1.0 | body_thud |
 | [346694](https://freesound.org/s/346694/) | Body fall_02.wav | Adam_N | CC0 1.0 | body, body_thud |

@@ -58,7 +58,7 @@ system({ name: 'fists', order: 13, frame(dt) { const p = G.me, B = p && !p.held 
 /* ---------- the row at the bottom ---------- */
 let bar = null, cells = [], shown = '', last = null; const shots = new Map(), RES = 112;
 let stage = null; function picture(e) {                                // a small photograph of the real thing, taken once per kind
-  const key = `${e.kind}|${e.state.v ?? ''}|${e.state.paint ?? ''}|${e.state.color ?? ''}`; if (shots.has(key)) return shots.get(key); if (shots.size > 160) shots.clear(); let url = '';
+  const key = `${e.kind}|${e.state.v ?? ''}|${e.state.paint ?? ''}|${e.state.color ?? ''}|${e.def.face?.(e) ?? ''}`; if (shots.has(key)) return shots.get(key); if (shots.size > 160) shots.clear(); let url = '';
   try {
     if (!stage) { const s = new T.Scene(), sun = new T.DirectionalLight('#fff4de', 3.2), rim = new T.DirectionalLight('#bcd8ff', 1.4); sun.position.set(-2, 4, 3); rim.position.set(3, 1, -2); s.add(new T.HemisphereLight('#fff', '#8a7a66', 2.2), sun, rim); stage = { s, c: new T.OrthographicCamera(-1, 1, 1, -1, .01, 20), t: new T.WebGLRenderTarget(RES, RES, { samples: 4 }), px: new Uint8Array(RES * RES * 4) }; stage.c.position.set(0, 0, 5); }
     const g = new T.Group(), m = e.mesh.clone(true); m.traverse(o => { o.layers.set(0); if (o.userData.ghost || o.isLight) o.visible = false; }); m.visible = true; m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(1); g.add(m); g.updateMatrixWorld(true); const b = new T.Box3(), t = new T.Box3(); m.traverseVisible(o => { if (o.isMesh && o.geometry?.attributes.position) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
@@ -71,7 +71,7 @@ let stage = null; function picture(e) {                                // a smal
 function row() {
   if (!bar) { bar = document.createElement('div'); bar.id = 'slots'; for (let i = 0; i < N; i++) { const c = document.createElement('div'); c.innerHTML = `<small>${i + 1}</small><img alt=""><b></b>`; bar.append(c); cells.push(c); } G.hud.root.append(bar); }
   const p = G.me, B = bag(p); bar.style.display = !B || p.dead || G.view ? 'none' : ''; if (!B) return; const S = B.state, h = get(p.held), l = [0, 1, 2, 3].map(i => B.items[i] || (S.sel === i && h && fits(h) ? h : null)); let key = S.sel + '';
-  const num = e => e?.def.gun ? `${e.state.ammo}<i>${S.ammo[e.def.gun.ammo] || 0}</i>` : ''; for (const e of l) key += '|' + (e ? e.id + num(e) + (e.state.color ?? '') : ''); if (key === shown) return; shown = key;
+  const num = e => e?.def.gun ? `${e.state.ammo}<i>${S.ammo[e.def.gun.ammo] || 0}</i>` : ''; for (const e of l) key += '|' + (e ? e.id + num(e) + (e.state.color ?? '') + (e.def.face?.(e) ?? '') : ''); if (key === shown) return; shown = key;
   l.forEach((e, i) => { const c = cells[i], [, img, b] = c.children; c.className = (S.sel === i ? 'lit' : '') + (e ? ' full' : ''); img.src = e ? picture(e) : 'data:,'; b.innerHTML = num(e); });
 }
 

@@ -11,7 +11,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 24, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 25, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -234,6 +234,8 @@ const pack = (name, a) => [name, ...a.slice(0, 7).map((v, i) => shut(v, EV[name]
 let ev = [], echo = null, later = [], lastLocal = {};                 // echo: the one event a guest already saw itself
 /* Another module can add its own: G.net.share('wave', 'ap') sends emit('wave', player, position) from the host to everybody. up(guest, args) lets guests start it: guest.p is the player, change args in place, true lets it through. */
 S.share = (name, words = '', { up, rate = [6, 10], once } = {}) => { if (!EV[name] || EV[name].mine) { if (!EV[name]) listen(name); EV[name] = { w: words, up, rate, once, mine: 1 }; } };
+/* Photos (photos.js) are longer than an ordinary message and are asked for by whoever has not got them. post({ t: 'pic', … }, to): a guest writes to the host, the host to one slot, or to everybody but `but`. onpic(m, slot it came from) gets them. A guest may send 4000 characters at a time */
+S.post = (m, to, but) => { if (!live()) return; if (!G.host) return void me.link.send(m); for (const g of guests.values()) if (g.in && (to === undefined ? g.slot !== but : g.slot === to)) g.link.send(m); };
 function listen(name) {
   on(name, (...a) => {
     if (name !== '~' && EV[name].once) { if (!said) lastLocal[name] = now(); } if (!live()) return;
@@ -328,6 +330,7 @@ function ask(g, m) {
 function heard(g, m) {
   if (m.t === 'who') { if (okWho(m.w) && g.asks()) { S.cast[g.slot] = m.w; told(); paint(); } return; }
   if (m.t === 'ready') return enter(g); if (m.t === 'q') { if (N(m.n)) { const r = now() - m.n; if (r >= 0 && r < 20000) g.ping = g.ping ? g.ping * .6 + r * .4 : r; } return; } if (m.t === 'p') return void g.link.send({ t: 'q', n: N(m.n) ? m.n : 0 }); if (m.t === 'bye') { g.link.close(); return part(g); } if (!g.in) return;
+  if (m.t === 'pic') return S.onpic?.(m, g.slot, g.id);
   if (m.t === 'ask') ask(g, m); else if (m.t === 'grip') { const p = g.p; if (N(m.d)) p.grip.dist = clamp(m.d, .5, 2.2); if (Array.isArray(m.q) && m.q.length === 4 && m.q.every(N) && Math.hypot(...m.q) > .1) p.grip.q.set(...m.q).normalize(); }
   else if (m.t === 'ev' && Array.isArray(m.a) && typeof m.a[0] === 'string' && Object.hasOwn(EV, m.a[0])) { const name = m.a[0], d = EV[name]; if (!d.up || !(g.rates[name] ||= bucket(...d.rate))()) return; const a = unpack(m.a); if (d.up(g, a) !== true) return; echo = { name, slot: g.slot }; if (name === '~') { said = true; try { emit(name, ...a); } finally { said = false; } } else emit(name, ...a); echo = null; }
 }
@@ -419,6 +422,7 @@ function hear(m) {
   said = true; try {
     if (m.t === 'full') { slideTo(m.g?.o); me.n = m.n; me.lost = false; moving.clear(); for (const p of [...G.players.values()]) { if (p.held) P.drop(p); if (p.seat && !m.s.some(r => r[0] === p.seat.to)) P.stand(p); } born(m.s, true); for (const b of base) b.fill(0); for (const r of m.pl) if (Number.isInteger(r[0]) && r[0] >= 0 && r[0] < SEATS && okInts(r, 1, PN)) { base[r[0]].set(r.slice(1)); crew(r[0], base[r[0]]); } G.time = m.T * STEP - me.delay; me.err = 0; world([0, m.g]); me.full = true; S.stats.full = (S.stats.full || 0) + 1; document.body.classList.remove('joining'); paint(); }
     else if (m.t === 'tp') { if (vec(m.at) && Number.isInteger(m.n)) { me.tp = m.n; G.me.pos.set(m.at[0] - G.origin.x, m.at[1], m.at[2] - G.origin.z); G.me.vel.set(0, 0, 0); G.me.body.setTranslation(G.me.pos, false); } }
+    else if (m.t === 'pic') S.onpic?.(m, 0);
     else if (m.t === 'me') { if (plain(m.needs)) for (const k in G.me.needs) if (N(m.needs[k])) G.me.needs[k] = m.needs[k]; }
     else if (m.t === 'w' && me.full) {
       if (m.o) slideTo(m.o); for (const id of m.r || []) { const e = get(id); if (e) { if (e.holder) letGo(e); remove(e); } } if (m.s) born(m.s); for (const r of m.m || []) { const e = get(r[0]); if (!e) continue; if (r[1] && okMount(r.slice(1))) fix(e, r.slice(1)); else loosen(e); }

@@ -128,6 +128,8 @@ shot('sizzle', 1, .16, 2.5, () => { hiss(5200, 3800, .9, .6, { q: .6, a: .02 });
 shot('ignite', .8, .24, 4, () => { hiss(300, 900, .5, .9, { q: .6, a: .06 }); tone(90, 52, .3, .6); scatter(10, .6, a => hiss(RR(1500, 4000), 1500, .015, .5, { at: a + .1 })); });
 // robots talk in chirps; machines answer in motors
 const chirp = (n, lo, hi, v = .4) => { let a = 0; for (let i = 0; i < n; i++) { const d = RR(.045, .13), f = RR(lo, hi); tone(f, f * pick(R, [.7, 1, 1, 1.35, 1.6]), d, v, { type: pick(R, ['square', 'triangle', 'triangle']), at: a, s: .015, vib: R() < .3 ? [70, 120] : null }); a += d + RR(.01, .05); } };
+// the instant camera: the click, then the little motor that pushes the photo out. A recording; what stands here is only for a browser that cannot read it
+shot('instant_photo', 2.2, .16, 3, () => { ring(1500, 'bar', .03, .6); hiss(3000, 1500, .04, .7); hiss(900, 700, 1.6, .5, { at: .3, a: .05 }); }, 1);
 shot('beep', .2, .13, 4, () => { tone(1180, 1180, .12, .5, { type: 'triangle', s: .02 }); tone(2360, 2360, .12, .1, { s: .02 }); }, 1);
 shot('boop', .24, .13, 4, () => tone(520, 440, .16, .5, { type: 'triangle', s: .03 }), 1);
 shot('robot_talk', 1.2, .14, 5, () => pass('bandpass', 1500, .7, () => chirp(9, 420, 1700)), 5);

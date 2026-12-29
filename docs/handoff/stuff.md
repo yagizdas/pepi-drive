@@ -21,3 +21,12 @@ NOT DONE: nobody has listened to the sounds (only levels and names are checked);
 ## Repairs made easier (2026-12-25)
 - `crank` in work.js ties the hand to the nut while the button is down; either direction or back and forth counts. Bolts cannot be overtightened, the belt and the tyre cannot burst, letting go of the belt loses nothing, wider windows everywhere, and the result is judged more kindly.
 - `node test/work/run.mjs play <out>` lets sloppy hands do all ten repairs (about 2 minutes, real time).
+
+## Instant camera (2026-12-29)
+- `src/mods/photos.js`. Things: `snapper` (state.left, state.tm = self-timer), `filmpack`, `photo` (state.k = name of its picture, state.t, state.s = what is on it). A fresh photo is mounted on the camera in the slot `out`.
+- The picture is one more drawing of the world, made at the end of the frame by whoever pressed the button, 720 px, read back without waiting, then coloured and shrunk to a 400 px JPEG (about 40 kB). Things only carry the name. Pictures lie in IndexedDB (`pepi-drive.photos`, the newest 240); `G.save.photos` lists the names of this trip.
+- Online: net messages `{ t: 'pic' }`. A guest sends the picture in parts of 3400 characters, the host passes it on whole; who lacks one asks for it (`want`). The host takes only names it has heard of, and only things that look like a JPEG.
+- Photos are sold at the hole in the casino (scrap.js `cheap`), at full price; the depots only buy scrap, and to the grinder a photo is worth 1. `PAY` says what the casino gives for who is on it; each sale of the same makes the next one cheaper (`G.save.sold`). `G.mobs.dazzle` is what the flash does to zombies.
+- Through a windscreen the flash is almost off: it would only light up the dirt on the glass.
+- Album in the menu, six photos on the last page (death.js `stuck`).
+- Tests: test/items/photos.js (`&part=take | timer | night | end`), test/items/photos-save.mjs, test/net/photos.mjs.

@@ -56,7 +56,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), c =
 const sags = [], cars = new Map(), torches = [], fires = [], missiles = [], scraps = [], cells = new Map(), rows = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); let herd, fluff, ticks = 0, mine = false, stir = 0, last = 0;
 const night = () => clamp(G.weather?.night || 0), wet = () => clamp(G.weather?.rain || 0), dusty = () => clamp(G.weather?.dust || 0), floorAt = p => G.height(p.x + G.origin.x, p.z + G.origin.z), flat = (p, o) => Math.hypot(p.x - o.x, p.z - o.z);
 const sound = (m, name, vol = .7, pitch = 1) => G.sfx.play(name, m.e.p, vol, pitch * (.92 + (m.e.id * 37 % 17) / 100) * (m.kind === 'heaver' ? .8 : 1));
-const api = G.mobs = { list: sags, curve, ms: { fixed: 0, frame: 0 }, auto: true, calm, most, room: () => most() - sags.filter(m => m.mode !== 'dead').length, some: n => Math.max(1, Math.round(n * Math.min(1, .35 + .15 * (folk() - 1)))) /* a scene drawn for n of them: how many come for this many players */, spawn: (kind, pos, state) => birth(kind, pos, state), pack: (pos, n = 4, km = kmOf(pos)) => { const w = curve(km), out = []; for (let i = 0; i < n; i++) { const an = R3() * TAU, l = 1 + R3() * (1.5 + n * .4); out.push(birth(weighted(R3, w.mix), a.set(pos.x + Math.sin(an) * l, pos.y, pos.z + Math.cos(an) * l))); } return out; } };
+const api = G.mobs = { dazzle: (...a) => dazzle(...a), list: sags, curve, ms: { fixed: 0, frame: 0 }, auto: true, calm, most, room: () => most() - sags.filter(m => m.mode !== 'dead').length, some: n => Math.max(1, Math.round(n * Math.min(1, .35 + .15 * (folk() - 1)))) /* a scene drawn for n of them: how many come for this many players */, spawn: (kind, pos, state) => birth(kind, pos, state), pack: (pos, n = 4, km = kmOf(pos)) => { const w = curve(km), out = []; for (let i = 0; i < n; i++) { const an = R3() * TAU, l = 1 + R3() * (1.5 + n * .4); out.push(birth(weighted(R3, w.mix), a.set(pos.x + Math.sin(an) * l, pos.y, pos.z + Math.cos(an) * l))); } return out; } };
 const kmOf = p => Math.max(0, p.z + G.origin.z) / 1000;
 
 /* ---------- things: seven bodies. They wear nothing: the armour of scrap they once had was not wanted. Its pieces stay known, because old trips may have some lying in a boot ---------- */
@@ -233,6 +233,11 @@ function bite(m) {                                                     // the mo
   if (l < k.reach + .4 && dy < 1.7) { emit('hurt', p, k.dmg, 'mob'); shove(p, e.p, 1.7, 0); G.sfx.play('mobSwipe', e.p, .8); }
 }
 const shove = (p, from, h, y) => { const l = flat(p.pos, from) || 1; p.vel.x += (p.pos.x - from.x) / l * h; p.vel.z += (p.pos.z - from.z) / l * h; if (y) { p.vel.y = Math.max(p.vel.y, y); p.grounded = false; } };      // a slap does not lift you off your feet
+// a flash straight into the eyes (photos.js): whoever is awake and looks that way covers its face, then runs. The big ones only stop for a moment. By day it reaches four metres
+function dazzle(at, dir) {
+  const far = lerp(4, 10, clamp(Math.max(night(), G.indoors || 0))); let n = 0; for (const m of sags) { const e = m.e, l = a.copy(e.p).sub(at).length(); if (l > far || a.dot(dir) < l * .72 || LOOSE.has(m.mode) || ['sleep', 'roll', 'rise', 'cower', 'flee'].includes(m.mode) || e.state.cling || Math.sin(m.yaw) * -a.x + Math.cos(m.yaw) * -a.z < l * .1) continue;
+    if (G.phys.castRay(new G.R.Ray(at, a.normalize()), Math.max(.1, l - .7), true, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR))) continue; n++; m.dazzle = V().copy(at); m.cool = 3; sound(m, 'mobYelp', .8); go(m, m.kind === 'heaver' ? 'stagger' : 'cower'); } return n;
+}
 const NEXT = {
   notice: m => { m.mem = Math.max(m.mem || 0, 4); go(m, 'chase'); }, strike: m => go(m, 'chase'), stagger: m => go(m, 'chase'), cheer: m => { go(m, 'idle'); m.cool = 1; }, shrug: m => go(m, 'idle'), dizzy: m => go(m, 'chase'), leap: m => go(m, 'chase'),
   wake: m => { m.cool = 0; m.hearT = Math.max(m.hearT, 5); if (!m.hear) { const p = nearest(m.e.p); m.hear = V().copy(p ? p.pos : m.e.p); } go(m, 'chase'); }, dig: m => { bury(m); go(m, 'sleep'); }, curl: curlUp, cower: m => go(m, 'flee'), rise: m => go(m, 'chase'),

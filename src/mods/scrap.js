@@ -10,8 +10,8 @@ const at = (e, x, y, z) => new T.Vector3(x, y, z).applyQuaternion(e.q).add(e.p),
 
 /* ---------- worth. A part by its weight, cargo a little, the rest what it always was: 1 to 5. 0: the machine throws it back ---------- */
 export const isScrap = e => e?.kind === 'scrap' || e?.kind === 'scrapplate';
-export const scrapOf = e => { const d = e?.def; if (!d || d.fixed) return 0; if (e.kind === 'scrap') return e.state.v || 1; if (e.kind === 'scrapplate') return 2; if (d.engine) return clamp(Math.round(9 + d.mass * .05), 9, 18); if (d.parts) return Math.round(8 + (e.body?.mass() || 800) * .012); if (d.goods) return clamp(Math.round(3 + d.mass * .03), 3, 8); if (is(e, 'part') && e.kind !== 'keepsake') return clamp(Math.round(3 + d.mass * .1), 3, 14); return G.cargo.resale(e); };
-export const CASINO = .4, cheap = e => { const n = isScrap(e) ? 0 : scrapOf(e); return e?.def.parts || e?.def.goods || !n ? 0 : Math.max(1, Math.round(n * CASINO)); };
+export const scrapOf = e => { const d = e?.def; if (!d || d.fixed) return 0; if (d.value) return 1; if (e.kind === 'scrap') return e.state.v || 1; if (e.kind === 'scrapplate') return 2; if (d.engine) return clamp(Math.round(9 + d.mass * .05), 9, 18); if (d.parts) return Math.round(8 + (e.body?.mass() || 800) * .012); if (d.goods) return clamp(Math.round(3 + d.mass * .03), 3, 8); if (is(e, 'part') && e.kind !== 'keepsake') return clamp(Math.round(3 + d.mass * .1), 3, 14); return G.cargo.resale(e); };
+export const CASINO = .4, cheap = e => { if (e?.def.value) return e.def.value(e); const n = isScrap(e) ? 0 : scrapOf(e); return e?.def.parts || e?.def.goods || !n ? 0 : Math.max(1, Math.round(n * CASINO)); };
 define('scrap', { model: e => A.cube(e.state.v || 1, e.id), shape: e => { const s = A.side(e.state.v || 1); return [{ t: 'box', w: s, h: s, d: s, friction: .8 }]; }, mass: 7, tags: ['junk'], snd: 'metal', state: { v: 1 }, pose: [.12, 0, 0] });
 
 /* ---------- the grinder ---------- */
@@ -44,12 +44,12 @@ define('crusher', { ...fixed, model: () => A.crusher(), deep: 1, state: { on: 0,
   removed(e) { for (const k in e.loops || {}) e.loops[k].stop(); } });
 function hum(e, key, name, yes, vol, pitch) { const h = e.loops ||= {}; if (yes && !h[key]) h[key] = G.sfx.loop(name, () => e.p); if (!h[key]) return; if (yes) h[key].set({ vol, pitch }); else { h[key].stop(); delete h[key]; } }
 
-/* ---------- the hole in the casino: parts in, money out, two fifths of what the grinder makes of them ---------- */
+/* ---------- the hole in the casino: parts in, money out, two fifths of what the grinder makes of them. Photos (photos.js, def.value) at their full price ---------- */
 define('parthole', { ...fixed, model: () => A.mouth(), shape: [wall(1.3, 2.15, .62)], state: { n: 0, paid: 0 },
   actions: (e, p, held) => { const n = cheap(held); return n ? [{ id: 'sell', icon: 'coin', text: `Throw it in, ${n}` }] : []; },
   act(e, id, p) { const g = id === 'sell' && G.ents.get(p?.held); if (g && cheap(g)) gulp(e, g); },
   step(e, dt) { if ((e.t = (e.t || 0) - dt) > 0) return; e.t = .05; for (const g of G.ents.values()) { if (!g.body || g.mount || g.holder || g.def.fixed || g.p.distanceToSquared(e.p) > 5) continue; inside(e, g.p); if (Math.hypot(v.x, v.y - 1.06) < .52 && v.z > .2 && v.z < .85 && cheap(g)) { gulp(e, g); return; } } },
   view(e, dt) { const u = e.mesh.userData, s = e.state; if (s.n !== e.sn) { if (e.sn !== undefined) e.open = 1; e.sn = s.n; } e.open = damp(e.open || 0, 0, 2.2, dt); u.teeth.forEach((t, i) => { t.position.y = clamp(e.open * 1.6) * .2 + Math.sin(G.time * 22 + i) * .012 * e.open; }); u.pay.set(s.paid); } });
-function gulp(e, g) { const n = cheap(g), p = G.players.get(g.holder); if (p) drop(p); e.state.n++; e.state.paid = n; touch(e); remove(g); const o = at(e, 0, 1.06, .5); emit('money', n, at(e, 0, .5, .5)); snd('bite', o, .8, .6); snd('coins', o, .8); G.cargo.puff(o, 4 + n * 2, { c: ['#e3b64c', '#c4482f', '#efe3c4'], size: .025, up: 1.6, speed: 1, g: 5, life: .9, grow: 0 }); }
+function gulp(e, g) { const n = cheap(g), p = G.players.get(g.holder); if (p) drop(p); e.state.n++; e.state.paid = n; touch(e); emit('sold', g, n); remove(g); const o = at(e, 0, 1.06, .5); emit('money', n, at(e, 0, .5, .5)); snd('bite', o, .8, .6); snd('coins', o, .8); G.cargo.puff(o, 4 + n * 2, { c: ['#e3b64c', '#c4482f', '#efe3c4'], size: .025, up: 1.6, speed: 1, g: 5, life: .9, grow: 0 }); }
 
 G.scrap = { of: scrapOf, is: isScrap, cheap, art: A };
