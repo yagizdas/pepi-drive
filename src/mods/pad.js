@@ -48,7 +48,7 @@ function turning(w, p, car) {
   for (const [c, d] of w.keys) { const k = 'w' + c, was = held.has(k); if (d === was) continue; if (d) { held.add(k); if (car || c === 'KeyF' || c === 'KeyE') push(k, c); } else { held.delete(k); lift(k); } }
 }
 /* ---------- what it says on the screen ---------- */
-function name(code) { if (!S.on || !S.used) return null; for (const i in map) if (map[i] === code) return names[i]; return null; }
+function name(code) { if (!S.on || !S.used) return null; if (map === CAR && (code === 'KeyW' || code === 'KeyS')) return names[code === 'KeyW' ? 7 : 6]; if (/^Key[WASD]$/.test(code)) return 'Left stick'; for (const i in map) if (map[i] === code) return names[i]; return null; }
 function list() { const n = names; return [['On foot', [['Left stick', 'Walk. Press it to run'], ['Right stick', 'Look around'], [n[7], 'Pick up, pull or use'], [n[6], 'Kick, throw, aim'], [n[2], 'Open, fit, push'], [n[3], 'Get in'], [n[0], 'Jump'], [n[1], 'Crouch'], [n[4], 'Put down'], [n[5], 'Turn it, reload'], [n[11], 'Put it in the boot'], ['← →', 'Pockets'], ['↑ ↓', 'Hold further or nearer'], [n[8], 'Relieve yourself']]],
   ['In the car', [['Left stick', 'Steer'], [n[7], 'Gas'], [n[6], 'Brake and reverse'], [n[0], 'Handbrake'], [n[2], 'Hold to start the engine'], [n[3], 'Get out'], [n[4] + ' ' + n[5], 'Gear down, gear up'], [n[1], 'Use your hand'], [n[10], 'Horn'], [n[11], 'See the car from outside'], ['↑', 'Headlights'], ['↓', 'Seat belt'], ['←', 'Wipers'], ['→', 'Fire the guns on the car'], [n[8], 'Hydraulic springs'], [n[9], 'Menu']]]]; }
 /* ---------- rumble: crashes, blows, shots, rough ground ---------- */
