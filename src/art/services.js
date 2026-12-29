@@ -6,6 +6,7 @@ import { C, F, apron, mast, hail, settleIn } from './buildings.js';
 import { dim, tiles, real, aj, rich, bed, books, washroom, current, light, lightswitch, wallLamp, litter, board, part, cable, curtain } from './homes.js';
 import { PI, TAU } from '../lib.js';
 import { SILO } from './rocket.js';
+import { PIT } from './limo.js';
 
 export const SERVICES = {}, YARDS = {};      // YARDS: places with a list of their own in places.js, for the four services take turns
 const place = (id, o, build) => { (o.yard ? YARDS : SERVICES)[id] = { id, r: 16, off: 18, w: 1, ...o, build: b => { if (o.skin) b.skin = o.skin; build(b); hail(b, id); settleIn(b); return b; } }; };
@@ -181,4 +182,26 @@ place('silo', { yard: 1, r: 30, off: 37, deep: { r: 6.4, sink: SILO.d + 2.6 } },
 
 place('ambulance', { r: 0, off: 8.2, w: 1.5 }, b => {
   const z = b.ctx.road(0) - b.ctx.roadW / 2 - 2.2, q = b.jit(.08); b.serve('rescuevan', 0, b.ctx.ground(0, z), z, {}, { ry: PI / 2 + q }); for (const [x, k] of [[-4.6, .2], [-5.6, .9], [-6.8, 1.7]]) b.furnish.cone(x, z + 1.2 - k * .2, b.ctx.ground(x, z + 1)); b.lamp(0, 2.9, z, { mode: 'blink', color: '#7dffa0', power: 16, far: 14 });
+});
+
+/* ---------- a car show nobody came to: a slab, rows of chairs, and a hole with a board over it (mods/limo.js) ---------- */
+place('tvpit', { yard: 1, r: 30, off: 37, deep: { r: 8, sink: 9 } }, b => {
+  const { w: W, l: L, d: D, lid, deck: R, step: N } = PIT, con = '#8d877c', dk = '#4b4a46', yel = '#b8922f', rust = '#74482c';
+  const plate = (x0, x1, z0, z1) => { const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2; b.solid(w, 1.3, d, x, .02 - 1.3, z, { k: 'stone', c: con }); const n = Math.max(1, Math.round(w / 5)), m = Math.max(1, Math.round(d / 5)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.box(w / n - .02, .05, d / m - .02, dim(con, .84 + b.r() * .24), x - w / 2 + w * (i + .5) / n, .04 - .05 + b.jit(.004), z - d / 2 + d * (j + .5) / m, { m: 'pave' }); b.box(w, .2, d, '#5d584f', x, .012 - .2, z, { k: 'stone', big: false }); };
+  plate(-R, R, L, R); plate(-R, R, -R, -L); plate(-R, -W, -L, L); plate(W, R, N.z, L); plate(W, R, -L, -N.z); plate(N.x, R, -N.z, N.z); apron(b, 12, R - .3, '#57524a'); stains(b, 0, 13, 7, 9);
+  // the walls of the shaft, three steps down to the lids
+  const wall = (w, d, x, z, y = 0) => { b.block(w, D + y - .02, d, dim(con, .78), x, -D, z, { k: 'stone' }); }; for (const s of [-1, 1]) wall(W * 2 + 1, .5, 0, s * (L + .25), -.31); wall(.5, L * 2, -W - .25, 0, -.31); for (const s of [-1, 1]) wall(.5, L - N.z, W + .25, s * (L + N.z) / 2, -.31); wall(.5, N.z * 2, W + .25, 0, -lid - .02); b.block(W * 2 + 1, .5, L * 2 + 1, dim(con, .55), 0, -D - .62, 0, { k: 'stone' });
+  const n = 4, run = (N.x - W) / n; for (let i = 0; i < n; i++) b.block(run, lid * (i + 1) / n + .3, N.z * 2 - .02, dim(con, .74 + (i % 2) * .08), W + run * (i + .5), -lid - .3, 0, { k: 'stone' }); for (const s of [-1, 1]) b.box(N.x - W, lid, .03, dim(con, .7), (W + N.x) / 2, -lid, s * (N.z - .01));
+  for (const s of [-1, 1]) for (const z of [-3.4, 0, 3.4]) if (s < 0 || z) { b.box(.05, D - .4, .16, rust, s * (W - .02), -D, z, { m: 'metal' }); } for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.box(.012, .3 + b.r() * .5, .1 + b.r() * .2, dim(rust, .8), s * (W - .008), -.75, b.jit(L * .8));
+  // a painted line round the edge, broken off at the steps
+  const line = (w, d, x, z) => b.box(w, .012, d, yel, x, .042, z, { m: 'pave' }); for (const s of [-1, 1]) line(W * 2 + .9, .22, 0, s * (L + .34)); line(.22, L * 2 + .46, -W - .34, 0); for (const s of [-1, 1]) line(.22, L - N.z + .2, W + .34, s * (L + N.z + .24) / 2);
+  b.serve('showpit', 0, 0, 0, { left: 1 }); b.serve('showlift', 0, -D, 0, {});
+  // two legs for the board, and a lamp that looks at it
+  for (const x of [-8.2, -4.2]) { b.block(.24, 5.6, .24, dk, x, 0, 6.4, { m: 'metal', k: 'steel' }); b.box(.6, .06, .6, dk, x, 0, 6.4, { m: 'metal' }); } b.beam([-8.2, .4, 6.4], [-4.2, 3.4, 6.4], .07, rust, { m: 'metal' }); b.lamp(-6.2, 6.5, 7.6, { color: '#ffe2a8', power: 26, far: 13, bulb: .08 });
+  // the rows, most of the chairs still where they stood; a rope on posts in front of them
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) if (b.r() < .62) { const x = 6.4 + j * 1.5 + b.jit(.12), z = -4.2 + i * 1.5 + b.jit(.12); b.group(x, 0, z, -PI / 2 + b.jit(.25), () => { const c = b.pick(['#8e3b2c', '#4f6d62', '#c0a267']); b.block(.46, .05, .44, c, 0, .42, 0, { k: 'board' }); b.box(.46, .42, .04, c, 0, .50, -.22, { rx: -.12 }); for (const s of [-1, 1]) for (const t of [-1, 1]) b.box(.03, .42, .03, dk, s * .2, 0, t * .18, { m: 'metal' }); }); }
+  for (let i = 0; i < 5; i++) { const z = -4.8 + i * 2.4; if (Math.abs(z) < 1.3) continue; b.cyl(.16, .2, .05, dk, 4.6, 0, z, { m: 'metal', seg: 14 }); b.cyl(.025, .025, .95, '#b8922f', 4.6, .04, z, { m: 'metal', seg: 8 }); b.ball(.05, '#b8922f', 4.6, 1.02, z, { m: 'metal', seg: 8, rows: 6 }); }
+  // coloured bulbs on a cable all round
+  const poles = [[-R + 2, R - 2], [R - 2, R - 2], [R - 2, -R + 2], [-R + 2, -R + 2]]; for (const [x, z] of poles) b.block(.14, 5, .14, rust, x, 0, z, { m: 'metal', k: 'steel' }); poles.forEach(([x, z], i) => { const [X, Z] = poles[(i + 1) % 4], pts = Array.from({ length: 13 }, (_, k) => { const u = k / 12; return [x + (X - x) * u, 4.9 - Math.sin(u * PI) * 1.1, z + (Z - z) * u]; }); if (!i) return; b.pipe(pts, .014, '#2a2724', { m: 'metal', k: .02 }); bulbs(b, pts.slice(1, -1).map(p => [p[0], p[1] - .07, p[2]])); });
+  b.loot('junk', -9, .05, -3, .8); b.loot('junk', 9.5, .05, 6.5, .8); b.loot('drink', 7, .05, 6.6, .8);
 });

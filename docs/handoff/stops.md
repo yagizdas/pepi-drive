@@ -89,3 +89,10 @@
 - The platform keeps `left`, `ready`, `woke` with the place (`sold` in places.js), so the engine is taken once and the creatures come once.
 - **Fewer creatures** (user: "way too many"): caps in mobs.js grow with the number of players (`most()`), and a house that was cleared stays calm for a long time (`G.save.calm`).
 - Checks: `test/places/grinder.js`, `test/places/silo.js`, `test/cargo/sellbox.js`, `test/cargo/crates.js`.
+
+## Show pit (2026-12-29)
+- `YARDS.tvpit` in art/services.js, everything that moves in mods/limo.js + art/limo.js. A real hole like the silo's (`deep`), one place about every 24 km from 6.5 km on.
+- `showpit` counts televisions lying in the hole (`tv`, and the real one out of houses). At five: `ready`, `t0`; board, lids and platform run off the clock alone, so late joiners see the right moment. `left: 0` once the car has been handed over (host), kept with the place: it never gives a second one.
+- An apron that starts at z 0 is a sheet over the hole. Start it at the slab's edge.
+- Loot: `tv` has its own weight in TABLES.junk and roadside (mods/items.js), or five would take all evening.
+- Checks: `test/places/limo.js`, `node test/net/limo.mjs` (two players). Developer menu: "Show pit".

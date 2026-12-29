@@ -97,7 +97,7 @@ export function glassShow(e) {
   for (const m of panes(e)) { const g = S?.[m.name], k = g ? g[0] : 0; m.visible = k < 2; if (m.userData.web) { m.userData.web.geometry.dispose(); m.userData.web.removeFromParent(); m.userData.web = null; } if (k === 1) { m.userData.web = crackOn(m, g.slice(1)); m.parent.add(m.userData.web); } }
 }
 export function smashGlass(e, name, k, at) {                           // k: 1 crack, 2 out
-  const m = panes(e).find(o => o.name === name); if (!m) return; const S = e.state.glass ||= {}, was = S[name]?.[0] || 0; if (was >= k) return; S[name] = [k, ...(at || (was ? S[name].slice(1) : [+(.3 + rand() * .4).toFixed(2), +(.3 + rand() * .4).toFixed(2)]))]; touch(e); if (k > 1 && e.rt?.cols) e.rt.undressed = true; m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); e.mesh.updateWorldMatrix(true, true); const p = m.localToWorld(a.copy(m.geometry.boundingSphere.center)).clone();
+  if (CARS[(e.rt ? e : get(e.mount?.to))?.state.body]?.armour && rand() < .85) return; const m = panes(e).find(o => o.name === name); if (!m) return; const S = e.state.glass ||= {}, was = S[name]?.[0] || 0; if (was >= k) return; S[name] = [k, ...(at || (was ? S[name].slice(1) : [+(.3 + rand() * .4).toFixed(2), +(.3 + rand() * .4).toFixed(2)]))]; touch(e); if (k > 1 && e.rt?.cols) e.rt.undressed = true; m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); e.mesh.updateWorldMatrix(true, true); const p = m.localToWorld(a.copy(m.geometry.boundingSphere.center)).clone();
   sfx(k > 1 ? 'glass_break' : 'glass_crack', p, k > 1 ? 1 : .7, .9 + rand() * .2); if (k > 1) { emit('noise', p, .6, null); const l = (e.body || G.phys && null)?.linvel?.() || { x: 0, y: 0, z: 0 }; for (let i = 0; i < 34; i++) K.puff(b.set(p.x + (rand() - .5) * .9, p.y + (rand() - .5) * .4, p.z + (rand() - .5) * .3), l.x * .7 + (rand() - .5) * 3, l.y + rand() * 2.4, l.z * .7 + (rand() - .5) * 3, rand() < .5 ? '#d6ecea' : '#a9c9c6', .02 + rand() * .025, 1.1 + rand(), 0, .95, 9.8); }
 }
 // anything hard that lands on a pane: a swung bar, a thrown brick, a crate that got loose. Only the first moments of a touch count, so nothing leaning on a window breaks it.
@@ -149,6 +149,7 @@ export function feelStep(e) { const r = e.rt, W = r.crash; if (!W || ++W.t < 3) 
 
 function wreck(e, W) {
   if (e.state.bare) return;                                            // seats on two rails: nothing left to break
+  { const A = CARS[e.state.body].armour; if (A) { W.en *= A; for (const h of W.list) h.en *= A; } }
   const r = e.rt, s = e.state, c = CARS[s.body], l = e.body.linvel(), dV = V(l.x - W.v0.x, l.y - W.v0.y, l.z - W.v0.z), dv = dV.length(), groups = [];
   for (const h of W.list) { let g = groups.find(g => g.d.dot(h.d) > .55 * g.d.length() && g.p.distanceTo(h.p) < 1.6); if (!g) groups.push(g = { p: V(), d: V(), en: 0, hits: {}, lo: V(9, 9, 9), hi: V(-9, -9, -9), w: 0 }); g.p.multiplyScalar(g.en).addScaledVector(h.p, h.en).multiplyScalar(1 / (g.en + h.en)); g.d.addScaledVector(h.d, h.en); g.en += h.en; g.lo.min(h.p); g.hi.max(h.p); g.w = Math.max(g.w, h.w); if (h.slot) g.hits[h.slot] = (g.hits[h.slot] || 0) + h.en; }
   const at = groups.reduce((x, g) => g.en > x.en ? g : x), p = K.worldOf(e, [at.p.x, at.p.y, at.p.z]).clone(); if (dv > 1.2) { emit('crash', e, dv, p, W.other); emit('noise', p, clamp(dv / 12, .15, 1), null); sfx(dv > 8 ? 'crash_big' : dv > 4 ? 'crash' : 'bump', p, clamp(dv / 9, .25, 1), 1.15 - Math.min(.4, r.M / 6000)); } for (let i = 0; i < Math.min(30, W.en * .7); i++) K.spark(p, W.v0.x * .3, 2, W.v0.z * .3);
@@ -247,7 +248,7 @@ export function rehang(e, P) { const h = P.state.how; if (!h || e.rt.slots[h.slo
 /* ================= wheels: bent, folded, gone. state.hubs[slot]: 0 straight .. .9 folds .. 1.5 leaves ================= */
 export const FOLD = .9;
 export function hurtWheel(e, n, q) {
-  const s = e.state, P = e.rt.slots[n]; if (!P || !(q >= 0)) return; const H = s.hubs ||= {}, was = H[n] || 0, now = H[n] = +Math.min(2, was + Math.max(0, q - .1) * .75).toFixed(3); if (now === was) return; const p = K.worldOf(e, CARS[s.body].slots[n].at).clone(); if (now - was > .06) sfx('rim_bend', p, clamp((now - was) * 2, .3, 1)); if (q > .35 && P.def.round) K.blow(e, n); if (now >= FOLD && was < FOLD) { e.rt.undressed = true; sfx('axle_crack', p, 1); emit('noise', p, .6, null); } if (now > 1.5) { H[n] = .35; tear(e, P, n); } touch(e);
+  q *= CARS[e.state.body].armour || 1; const s = e.state, P = e.rt.slots[n]; if (!P || !(q >= 0)) return; const H = s.hubs ||= {}, was = H[n] || 0, now = H[n] = +Math.min(2, was + Math.max(0, q - .1) * .75).toFixed(3); if (now === was) return; const p = K.worldOf(e, CARS[s.body].slots[n].at).clone(); if (now - was > .06) sfx('rim_bend', p, clamp((now - was) * 2, .3, 1)); if (q > .35 && P.def.round) K.blow(e, n); if (now >= FOLD && was < FOLD) { e.rt.undressed = true; sfx('axle_crack', p, 1); emit('noise', p, .6, null); } if (now > 1.5) { H[n] = .35; tear(e, P, n); } touch(e);
 }
 
 /* ================= loose things work themselves looser ================= */
@@ -278,6 +279,7 @@ on('hit', (t, dmg, dir, by, weapon) => {
   if (!G.host || !t) return; const car = t.rt?.cols ? t : null, P = by?.look?.e && by.look.p?.distanceTo?.(by.eye) < 3 ? by.look.e : t, own = P === t || P.mount?.to === t.id ? P : t, p = by?.look?.p || weapon?.p; if (!p || !(own.rt?.cols || is(own, 'part'))) return; const n = own.mount?.slot;
   if (car && n?.startsWith('wheel')) { const H = car.state.hubs; if (H?.[n]) { H[n] = Math.max(0, H[n] - dmg * .006); sfx('rim_bend', p, .5, 1.3); touch(car); } return; }
   if (by?.look?.mesh && isPane(by.look.mesh)) return;                 // glass has its own ears, above
+  dmg *= CARS[(car || get(own.mount?.to))?.state.body]?.armour || 1;
   if (!own.rt?.cols && !PANELS.has(own.kind)) return; own.mesh.updateWorldMatrix(true, false); const l = own.mesh.worldToLocal(a.copy(p)).clone(); if (undent(own, l, dmg * .0022)) { sfx('metal_dent', p, .6, 1.3); } else if (dmg > 12) { dent(own.state, l, b.copy(dir).applyQuaternion(qa.setFromRotationMatrix(own.mesh.matrixWorld).invert()).normalize(), Math.min(.05, dmg * .0011), .16); sfx('metal_dent', p, .7); if (n && own.state.loose) own.state.loose = Math.min(.95, own.state.loose + .1); } touch(own); if (own.rt?.cols) own.rt.undressed = true;
 });
 

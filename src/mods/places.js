@@ -17,7 +17,7 @@ export const PACE = {
   depot: { first: [1, 1.5], every: [3.4, 6.6], near: 3, far: 7, clear: .7 },      // the first one follows the first place, then one this often, never closer than near nor further than far, and no house closer than clear
   fuel: { tank: 20, also: .3, free: 6 },                               // km on a normal tank; how often a place has fuel without having to (depots always do, for money); after this long without a free drop the next place has some
   courts: { first: 2600, every: 5500, used: .9 },                       // basketball
-  yards: { grinder: { first: 3200, every: 9000, id: 'g', salt: 9357 }, silo: { first: 17000, every: 30000, id: 'o', salt: 9471 } },      // where things become scrap; the silo with something in it
+  yards: { grinder: { first: 3200, every: 9000, id: 'g', salt: 9357 }, silo: { first: 17000, every: 30000, id: 'o', salt: 9471 }, tvpit: { first: 6500, every: 24000, id: 'w', salt: 9613 } },      // where things become scrap; the silo with something in it; the pit of mods/limo.js
   events: { gap: [1.1, 2.9], clear: .32 },                             // roadside things between places, and how much room places want around them
   stops: { every: 1500, used: .85, room: 170, depot: 420 },            // small places where cargo is dropped off: one in most stretches of this many metres, this far from anything else and from a depot
   side: { depot: .4, house: .72, odd: .3, near: 70, end: 36 },         // side roads: how often a depot stands on one if it is near; without a depot, how often there is a building at all; how often something small on the way; metres a building keeps from the start, and from a dead end

@@ -38,7 +38,7 @@ function heart(k, r, y0, l) {
 }
 // the fire: three cones in each other, scaled by mods/rocket.js. They do not light the desert, that is the job of the picture
 const FIRE = [['#ff6a1a', .35, 1, 1], ['#ffb040', .5, .72, .72], ['#fff3d0', .85, .42, .5]].map(([c, o, w, l]) => [new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), w, l]);
-function fire(r, y) { const g = new T.Group(); for (const [m, w, l] of FIRE) { const o = new T.Mesh(new T.LatheGeometry([[r * .9 * w, 0], [r * 1.05 * w, .12 * l], [r * .8 * w, .45 * l], [r * .35 * w, .8 * l], [.001, l]].map(p => new T.Vector2(...p)), 18), m); o.renderOrder = 3; o.userData.ghost = true; g.add(o); } g.position.y = y; g.visible = false; return g; }
+export function fire(r, y) { const g = new T.Group(); for (const [m, w, l] of FIRE) { const o = new T.Mesh(new T.LatheGeometry([[r * .9 * w, 0], [r * 1.05 * w, .12 * l], [r * .8 * w, .45 * l], [r * .35 * w, .8 * l], [.001, l]].map(p => new T.Vector2(...p)), 18), m); o.renderOrder = 3; o.userData.ghost = true; g.add(o); } g.position.y = y; g.visible = false; return g; }
 
 /* ---------- the engine as it stands in the silo and as it hangs behind a van. Plate at y 0, mouth of the bell at y 2.1 ---------- */
 function engine(s, van) {

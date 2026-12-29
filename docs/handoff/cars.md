@@ -127,3 +127,9 @@ User: "totally amazing ideas please do them".
 - **Drover**: the big truck, from km 9, six wheels (`wheelHaul`), bed for cargo, loads are tied as in the pick-up.
 - **Rolling toilet** (mods/throne.js): kind `throne`, `def.ride`, its own four rays like the motorbike; runs on droppings; no belt, throws its rider when it tips.
 - Checks: `node test/net/rocket.mjs` (two players). Tests in test/net now stay in the browser: an invite link is otherwise handed to the program (src/toapp.js) and the page never gets ready.
+
+## Longfellow (2026-12-29)
+- `CARS.limo`, `from: 1e9`: never dealt, only from the show pit (stops.md). `armour: .22` scales blows in softcar.js and carwreck.js and nothing shows it. `missile: true` gives its bomb button another job (`G.limo.hint` / `fire`, asked by mods/sos.js); inside the big machine the button stays what it is.
+- `seam`: where it is sawn. `longhalf` (mods/limo.js) takes the car's place and draws it from CARS plus the list of parts, cut by `cut()` in art/limo.js. All of it runs off `state.t`; the host only does the hit, through `sos` with `m: 'end'` (`free` when there was nothing in reach).
+- Times written with toFixed can lie a hair ahead of G.time: never treat "a little below zero" as broken.
+- `lacquer`, `BRIGHT`, `polish` in art/cars.js: paint and chrome without the rust photo, for `LOOK.clean`.
