@@ -56,7 +56,7 @@ function make() {
   ipcMain.handle('full', () => { full(!win.isFullScreen()); }); ipcMain.handle('is-full', () => win.isFullScreen()); ipcMain.handle('quit', () => app.quit()); win.on('closed', () => { win = null; }); const code = room(process.argv); win.loadURL(HOME + (code ? '#' + code : ''));
 }
 app.whenReady().then(() => {
-  const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what))); s.setPermissionCheckHandler((c, what) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what));
+  const s = session.defaultSession; s.setPermissionRequestHandler((c, what, ok, how) => ok(['pointerLock', 'fullscreen', 'keyboardLock'].includes(what) || what === 'media' && how?.mediaTypes?.every(t => t === 'audio'))); s.setPermissionCheckHandler((c, what, from, how) => ['pointerLock', 'fullscreen', 'keyboardLock'].includes(what) || what === 'media' && how?.mediaType === 'audio');      // the microphone for voice chat, never a camera
   s.protocol.handle('https', async r => isRadio(r.url) && r.method === 'GET' ? radio(r) : mayLoad(r.url) && r.method === 'GET' ? new Response(await page(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-pepi-from': from } }) : new Response('', { status: 404 }));      // nothing but the game and its radio is ever loaded; meeting friends uses sockets, which do not pass here
   ipcMain.handle('game', () => state); renew(); make(); setTimeout(watch, 8000);
 });

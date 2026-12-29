@@ -439,7 +439,7 @@ export function cook(key) {                                           // one-sho
 
 /* ================================ ears ================================ */
 const ear = new T.Vector3(), iq = new T.Quaternion(), v = new T.Vector3(), w = new T.Vector3(), w2 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
-const cab = { e: null, top: false, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; const mix = { music: 1, engine: 1, weather: 1, other: 1 }, MOTOR = /^engine|^fan_belt|starter|stall|backfire|misfire|^crank/, mixOf = n => MOTOR.test(n) ? mix.engine : mix.other; let vol = .85, chans = [], turn = 0, master, dry, air;
+const cab = { e: null, top: false, shut: 0, roof: 0, roofed: 0, lean: 0, speed: 0, seatZ: 0 }, loops = new Set(), beds = {}; const mix = { music: 1, engine: 1, weather: 1, other: 1, voice: 1 }, MOTOR = /^engine|^fan_belt|starter|stall|backfire|misfire|^crank/, mixOf = n => MOTOR.test(n) ? mix.engine : mix.other; let vol = .85, chans = [], turn = 0, master, dry, air;
 function wake() {
   if (live) { if (live.state !== 'running') live.resume().catch(() => {}); return live; }
   try { live = new AudioContext({ latencyHint: 'interactive' }); } catch { return null; } wire(live); return live;
@@ -451,7 +451,7 @@ function wire(c) {
   air = { open: room(1.8, (d, r, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += .16 * ((r() * 2 - 1) - lp); d[i] = lp * exp(-t * 3.2) * smooth(.05, .3, t) * .3; } for (let k = 0; k < 9; k++) { const at = floor((.11 + r() * .75) * sr); for (let i = 0; i < 260; i++) d[at + i] += (r() * 2 - 1) * exp(-i / 90) * .5 / (1 + k * .5); } }), shut: room(.45, (d, r, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { lp += .45 * ((r() * 2 - 1) - lp); d[i] = lp * exp(-i / sr * 13); } }) };
   chans = Array.from({ length: 30 }, (_, i) => { const g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createPanner(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = 18000; pan.panningModel = i < 14 ? 'HRTF' : 'equalpower'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; pan.positionZ.value = -1; g.gain.value = 0; g.connect(lp).connect(pan).connect(dry); return { g, lp, pan, near: i < 14, busy: null, loud: 0 }; });
 }
-const own = p => { if (!cab.e) return 0; w.copy(p); cab.e.mesh.worldToLocal(w); const x = abs(w.x), z = abs(w.z - cab.seatZ); return x < 1.05 && w.y > -.3 && w.y < 2.4 && z < 1.3 ? 1 : x < 1.3 && abs(w.z) < 4 ? .35 : 0; };   // in the cabin, or bolted to the same car
+let placed = false; const own = p => { if (placed) return 1; if (!cab.e) return 0; w.copy(p); cab.e.mesh.worldToLocal(w); const x = abs(w.x), z = abs(w.z - cab.seatZ); return x < 1.05 && w.y > -.3 && w.y < 2.4 && z < 1.3 ? 1 : x < 1.3 && abs(w.z) < 4 ? .35 : 0; };   // in the cabin, or bolted to the same car
 // where a sound sits for this listener: loudness and darkness, and v = its direction seen from the head
 const H = { a: 1, f: 19000 };
 function hear(p, reach) {
@@ -462,6 +462,9 @@ const setP = (p, x, t, tau) => { if (p.last !== undefined && abs(p.last - x) <= 
 function aim(ch, p, reach, gain, cut, first) { const h = hear(p, reach), t = live.currentTime, f = clamp(min(h.f, cut), 60, 19000); ch.loud = h.a * gain; if (first) for (const [q, x] of [[ch.lp.frequency, f], [ch.g.gain, ch.loud]]) { q.cancelScheduledValues(t); q.setValueAtTime(x, t); q.last = x; } else { setP(ch.g.gain, ch.loud, t, .05); setP(ch.lp.frequency, f, t, .05); } ch.pan.positionX.value = v.x; ch.pan.positionY.value = v.y; ch.pan.positionZ.value = v.z; }
 function channel(loud, near) { let free = null, weak = null; for (const c of chans) { if (!c.busy) { if (!free || (near ? c.near && !free.near : !c.near && free.near)) free = c; } else if (!weak || c.loud < weak.loud) weak = c; } if (free) return free; if (weak && weak.loud < loud * .7) { weak.busy.cut(); return weak; } return null; }
 
+// a friend's voice (voice.js) comes in from outside and is placed like every other sound, on a channel nobody can take away
+function voice() { const c = wake(); if (!c) return null; const g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createPanner(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = 18000; pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; pan.positionZ.value = -1; g.gain.value = 0; g.connect(lp).connect(pan).connect(dry); const ch = { g, lp, pan, loud: 0 }; return { c, input: g, ch, aim(p, gain, cut) { placed = true; aim(ch, p, 3.5, gain * mix.voice, cut); placed = false; },      // what is in between is worked out in voice.js
+    stop() { g.disconnect(); pan.disconnect(); } }; }
 const lastAt = {}, crowd = {}; let played = 0, dropped = 0;
 function play(name, pos = null, gain = 1, pitch = 1) {
   G.sfx?.log?.push([name, +gain.toFixed(2), +pitch.toFixed(2)]);     // tests listen here
@@ -506,9 +509,10 @@ function bed(name, gain, cut = 19000, rate = 1) {
   const t = live.currentTime; setP(b.g.gain, gain * .72 * mix.weather, t, .18); setP(b.lp.frequency, clamp(cut, 80, 19000), t, .15); for (const n of b.src) setP(n.playbackRate, rate, t, .2); b.still = gain < .003 ? b.still + 1 : 0; if (b.still > 240) { for (const n of b.src) try { n.stop(); } catch {} b.g.disconnect(); delete beds[name]; }
 }
 const speedOf = e => e?.sv ? e.sv.length() : 0, ajar = d => { const s = d.state || {}; return clamp(+(s.open ?? s.swing ?? s.ajar ?? 0) || 0); }, WALL = /^(door|window|windscreen|canopy)/;
+const shutOf = car => { const body = G.cars?.[car.state.body]; let want = 0, got = 0; for (const k in body?.slots || {}) if (WALL.test(k)) want++; for (const o of G.ents.values()) if (o.mount?.to === car.id && WALL.test(o.mount.slot || '')) got += 1 - ajar(o); return body?.open ? 0 : want ? clamp(got / want) ** 1.6 * .95 : .15; };      // doors, windows and roof: 0 open, .95 all there and closed
 function cabin() {                                                    // how shut in are you, and what is over your head
   const p = G.me; if (!p) return; const e = p.seat && get(p.seat.to), car = e && (e.def.parts || is(e, 'car')) ? e : null, dt = 1 / 20; cab.e = car; cab.lean = damp(cab.lean, abs(p.lean) > .45 ? 1 : 0, 8, dt); let shut = 0;
-  if (car) { const body = G.cars?.[car.state.body]; let want = 0, got = 0; for (const k in body?.slots || {}) if (WALL.test(k)) want++; for (const o of G.ents.values()) if (o.mount?.to === car.id && WALL.test(o.mount.slot || '')) got += 1 - ajar(o); shut = body?.open ? 0 : want ? clamp(got / want) ** 1.6 * .95 : .15; try { const s = e.def.seats(e)[p.seat.i]; cab.seatZ = s.at[2]; cab.top = !!s.roof || !!s.z; } catch { cab.seatZ = 0; } }
+  if (car) { shut = shutOf(car); try { const s = e.def.seats(e)[p.seat.i]; cab.seatZ = s.at[2]; cab.top = !!s.roof || !!s.z; } catch { cab.seatZ = 0; } }
   cab.shut = damp(cab.shut, shut, 6, dt); w.copy(ear); w.y += .1; const h = ray(w, up, 14, LAYER.GROUND | LAYER.CAR); cab.roof = car && shut > .3 ? 1 : h ? (h.e && (h.e.def.parts || is(h.e, 'car')) ? 1 : 2) : 0; cab.roofed = damp(cab.roofed, cab.roof === 2 ? 1 : 0, 4, dt); cab.speed = speedOf(car);
 }
 let thunderAt = 0, farAt = 20, flash = -99;
@@ -630,6 +634,6 @@ function radio(dt) {
 }
 
 /* ================================ what the others call ================================ */
-G.sfx = { play, grand, duck, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
+G.sfx = { play, voice, shutOf, grand, duck, loop: sfxLoop, wake, cook, find, names: Object.keys(SHOT), loops: Object.keys(LOOP), engines: ENGINE, engineKind, stuffOf, cabin: cab, volume(x) { if (x !== undefined) vol = clamp(x, 0, 1.2); return vol; }, mix(o) { for (const k in o) if (k in mix) mix[k] = clamp(o[k]); return mix; },      // the sliders of the menu: volume = everything, mix = one kind each
  
   studio: { taped: { shots: Object.keys(SHOT).filter(k => TAPES[k]), loops: Object.keys(TRACK).filter(k => TAPES[TRACK[k].tape || '@' + k]) }, SHOT, TRACK, LOOP, LIVE, RATE, bank, chans: () => chans, context: () => live, out: () => master, radio: () => box ? box.out.gain.value + box.far.gain.value : 0, count: () => ({ state: live?.state, busy: chans.filter(c => c.busy).length, loops: loops.size, singing: [...loops].filter(l => l.on).map(l => l.name), beds: Object.entries(beds).map(([k, b]) => k + ' ' + (b.g.gain.last || 0).toFixed(3)), played, dropped, mb: [...bank.values()].reduce((n, e) => n + e.buf.length * 4, 0) / 1048576 }) } };

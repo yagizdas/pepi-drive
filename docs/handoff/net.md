@@ -29,3 +29,11 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - Only controllers the browser reports as `standard`. A steering wheel is not: the player shows it to the game once (`src/wheel.js`, page `wheel` in menu.js; kept in localStorage, pedals with a plug of their own work). No clutch, no H-shifter, no force feedback. Never tried with a real wheel, only `node test/wheel.mjs` (`KIND=one` for both pedals on one axis). The menu pages and lean-in minigames are not made for it yet.
 - Other guests see the car turn, but not the hands of a guest who steers with a stick (they only know keys).
 - Tests: `KIT=../vehicles/_kit.js sh test/places/run.sh test/pad.js out`, `node test/net/pad.mjs`, and `test/samekeys.js` (one drive with the keyboard; run it on the old and the new version. A few runs each: the car ends up to a metre and a half apart by itself).
+
+## Voice chat (2026-12-30)
+- `src/mods/voice.js`. Off by default: Off / hold Y / always, in Settings and on the friends page. The microphone is only open while online (or on those two pages, for the level bar) and is let go otherwise.
+- 20 ms pieces of Opus (WebCodecs) on a second data channel, `voice`, unordered and without repeats (`link.fast`). The host passes a voice on only to who is within `RANGE` (45 m) + 3. No PROTO change: an old page closes the channel and simply hears nothing.
+- Not over the relay: its line repeats everything lost, voices would pile up behind the game's messages. The settings then say "Needs a direct connection".
+- Where it comes from: the head in this very picture (`mouth`), not `p.eye`. Cars: `G.sfx.shutOf` for both cars, nothing between people in one car. Houses: `walls`, 0 clear, .35 round the corner, 1 shut. It feels with a ball, not a line: a line slips through the gap between a closed door and its frame.
+- The program (app/) refused every microphone up to 1.0.5. `app/main.js` now allows sound, never a camera; that needs a new release of the app.
+- Tests: `PART=sound|place|key|car|pass|house node test/net/voice.mjs`, `node test/net/voicelive.mjs` (two browsers, real connection). They use the Mac's `say` as the microphone. Chrome's audio sandbox must be off for that, or the file stays silent.
