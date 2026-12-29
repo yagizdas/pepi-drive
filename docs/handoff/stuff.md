@@ -30,3 +30,8 @@ NOT DONE: nobody has listened to the sounds (only levels and names are checked);
 - Through a windscreen the flash is almost off: it would only light up the dirt on the glass.
 - Album in the menu, six photos on the last page (death.js `stuck`).
 - Tests: test/items/photos.js (`&part=take | timer | night | end`), test/items/photos-save.mjs, test/net/photos.mjs.
+
+## Developer page: preview and undo (2026-12-29)
+- `src/mods/peek.js`: while the mouse is on a name in the list, the thing turns beside it. Built by its own model function from a `ghost` (no entity, no body, nothing sent), drawn on a small stage of its own and read back without waiting; shaders are made in the background first. Cars get their factory parts, the motorbike its kit, creatures a second `Herd` that borrows the shapes of the first (`herd.use()` says whose bones the shader reads).
+- Undo in `src/mods/dev.js` (`brought`, one list per player, kept by the host): Z on the page, Ctrl+Z or Cmd+Z while playing. A car goes with everything on it, whoever sits in it is stood beside it; a part that went into your car is swapped back. `rebuild` makes a new car, so it also has to put the new one into these lists.
+- Check: `node test/peek.mjs out` (`sheets`: a picture of every single thing).

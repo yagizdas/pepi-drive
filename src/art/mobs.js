@@ -94,13 +94,14 @@ export function scrapMesh(slot, tier) { const g = new T.Group(); for (const s of
 /* ---------- the herd: everything alive in a handful of draw calls ---------- */
 const M = Array.from({ length: BONES }, () => new T.Matrix4()), _m = new T.Matrix4(), _r = new T.Matrix4(), _e = new T.Euler(), _q = new T.Quaternion(), _s = new T.Vector3(), white = new T.Color(1, 1, 1);
 export class Herd {
-  constructor(scene) {
+  constructor(scene, twin) {                                            // twin: another herd whose shapes are used again (peek.js)
     this.data = new Float32Array(BONES * 3 * ROWS * 4); this.tex = new T.DataTexture(this.data, BONES * 3, ROWS, T.RGBAFormat, T.FloatType); uBones.value = this.tex; this.kinds = {}; const mat = herdMaterial(), depth = shadowMaterial(T.MeshDepthMaterial, 'sagdepth'), dist = shadowMaterial(T.MeshDistanceMaterial, 'sagdist');
     for (const k of KINDS) {
-      const src = weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
+      const src = twin?.kinds[k].g || weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) if (n !== 'row' && n !== 'tint') g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
       const mesh = new T.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, n: 0, tris: (src.index || src.attributes.position).count / 3 };
     }
   }
+  use() { uBones.value = this.tex; }                                    // whose bones the shader reads: with two herds, set before each is drawn
   begin(night) { uNight.value = night; for (const k in this.kinds) this.kinds[k].n = 0; }
   // root: where the feet are and how it is turned; pose: BONES x 7 numbers (rotation, offset, scale)
   add(kind, row, root, pose, tint = white) {

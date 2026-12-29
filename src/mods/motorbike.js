@@ -67,7 +67,7 @@ function slotFor(held, p, bd = .5) {                                   // the em
 const partActions = (part, p) => { const e = holds(part); return p.seat || p.held || !KIT[part.mount.slot] ? [] : [{ id: 'off', icon: 'wrench', hold: .5 + Math.min(part.def.weight ?? part.def.mass, 120) / 60 }]; };
 function partAct(part, id, p) { const e = holds(part); if (id !== 'off' || !e || !KIT[part.mount.slot]) return; const at = part.mesh.getWorldPosition(V()); if (e.state.dock) { snd('locked', at, .5); return; } unmount(part); W.K.limbo?.(part, e); snd('part_off', at, .8, 1.25); emit('noise', at, .25, p); if (p && !p.held && !p.seat) grab(p, part); }
 function shed(e, slot, kick = 0) { const part = e.r.slots[slot]; if (!part) return; unmount(part); W.K.limbo?.(part, e); if (part.body) { const l = part.body.linvel(); part.body.setLinvel({ x: l.x + (Math.random() - .5) * 3, y: l.y + 1.5 + kick * .1, z: l.z + (Math.random() - .5) * 3 }, true); } snd('part_rip', e.p, .9, 1.2); }
-G.motorbike = { holds, partActions, partAct, slotFor, seat, fit: fitOn, burns: e => e.r?.slots.engine ? Eng(e) : NOFUEL, spec };
+G.motorbike = { kit: KIT, holds, partActions, partAct, slotFor, seat, fit: fitOn, burns: e => e.r?.slots.engine ? Eng(e) : NOFUEL, spec };
 
 /* ---------- one step ---------- */
 const lin = V(), ang = V(), com = V(), fwd = V(), up = V(), lef = V(), up0 = V(), hub = V(), n = V(), n1 = V(), f0 = V(), s0 = V(), cp = V(), F = V(), gv = V(), v1 = V(), v2 = V(), f1 = V(), l1 = V(), q1 = Q(), q2 = Q(), RO = { x: 0, y: 0, z: 0 }, RD = { x: 0, y: 0, z: 0 }; let beam = null;
