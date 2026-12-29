@@ -37,3 +37,8 @@
 - The order of see-through things while the fog is on: `sort` in src/art/fog.js. Windows and lamps farther than 14 m come before the fog whatever their `renderOrder` says, and so does anything with `userData.behind` (smoke of the train) in thick weather.
 - Weather fog never thins out below half (`.50` in `way=`): with real holes in it, dark things like rails stand out 40 m away.
 - How thick: `BANK` in src/mods/fog.js. A `//` comment in the middle of a long line switches the rest of it off; that has cost an hour here.
+
+## How fast it is (2026-12-29, M-series Mac, 1200 lines)
+- Processor: 2 to 5 ms a picture, everything included. Graphics: 7 to 18 ms, the depot is the dearest. Drawing the world is most of it; contact shadows, fog and the gritty pass together about 2 ms, the shadow map under 1 ms, painting things that end up hidden next to nothing. 900 lines instead of 1200 take half the time.
+- So `src/mods/smooth.js` draws fewer lines when the graphics chip cannot keep up (`G.ease`, down to 62 %), and all of them again when it can. It leaves slow processors and 30 Hz screens alone. Test: `test/smooth.js`.
+- `test/places/ab.js` compares settings back and forth (`&steps=1` each step of the picture, `&over=1` how often a pixel is painted). Single measurements differ by half, because the chip changes its speed: only compare like this.

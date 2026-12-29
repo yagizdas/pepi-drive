@@ -126,7 +126,7 @@ const GRITF = 'uniform sampler2D tA,tF;uniform float uHush,uPlain;' + HEAD + `
 let rt = null, at = null, quad, touch, grit, qs, qc, u;
 export const air = { on: null };                                              // the fog with a body (mods/fog.js): { scene, before(renderer, target, camera), after() }
 let edge = 2;                                                                    // how often edges are sampled: 4 costs 5 ms a picture on an M4, 2 next to nothing
-export function sizeFor(renderer, h, lines = 1200) { edge = lines > 1200 ? 4 : 2; renderer.setPixelRatio(Math.min(devicePixelRatio, lines / h)); }                  // lines: how many the picture is drawn with (menu: Picture); the screen stretches it to fit
+export function sizeFor(renderer, h, lines = 1200, ease = 1) { edge = lines > 1200 && ease > .9 ? 4 : 2; renderer.setPixelRatio(Math.min(devicePixelRatio, lines / h) * ease); }                  // lines: how many the picture is drawn with (menu: Picture); the screen stretches it to fit
 const sz = new T.Vector2();
 // What f prepares is meant for the big picture: shaders depend on what they are drawn into.
 export function asPicture(r, f) { if (GRIT && !rt) return false; const w = r.getRenderTarget(); if (GRIT) r.setRenderTarget(rt); try { f(); } finally { r.setRenderTarget(w); } return true; }

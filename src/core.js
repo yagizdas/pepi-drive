@@ -105,7 +105,7 @@ const run = (k, ...a) => { for (const s of G.systems) if (s[k]) try { s[k](...a)
 export async function boot({ canvas, seed = 1, host = true }) {
   await R.init(); G.seed = seed; G.host = host; G.phys = new R.World({ x: 0, y: -9.81, z: 0 }); G.phys.timestep = STEP; queue = new R.EventQueue(true);
   G.renderer = new T.WebGLRenderer({ canvas, antialias: !GRIT, powerPreference: 'high-performance' }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
-  const size = () => { const w = innerWidth, h = innerHeight; sizeFor(G.renderer, h, G.lines); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+  const size = () => { const w = innerWidth, h = innerHeight; sizeFor(G.renderer, h, G.lines, G.ease); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
   G.systems.sort((a, b) => a.order - b.order); for (const s of G.systems) await s.init?.(); emit('ready');
 }
 // Following a thrown thing between two steps also cuts short the way of every other fast body that touches something: a car scraping over a rough road stood still for half a step, again and again.

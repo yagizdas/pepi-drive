@@ -16,3 +16,9 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 15 (2026-12-27): the ending has another shape (the damper in the cold exhaust, a chamber behind it, motorbikes one rides instead of the bomb one carries).
 - PROTO 19 (2026-12-28): two endings side by side, the host's choice for everybody ("Two endings" in colossus.md).
 - PROTO 22 (2026-12-28): one ending again; two fans, the reactor round the corner, the Foreman instead of the motorbikes in there (colossus.md).
+
+## Random play (2026-12-29)
+- `test/net/chaos.mjs`: a host and two guests press their own keys at random near two cars and a heap of things; after every round each guest's world is compared with the host's, and a guest that hears nothing for more than a second is written down. Run it alone: several at once overload the computer, the host stands still, and everything looks broken. `WHY=1` prints what was sent, received and shown for whatever differs.
+- The position (`e.p`) of something fixed onto a car is old by design. Compare the mesh.
+- `test/net/wheels.mjs`: a guest works out the height of every wheel itself (`guestView` in vehicles.js), with the sums of `carStep`. Change both.
+- Handlers of `mount` run on guests too. Only the host may change `state` there: a guest used to throw away the flat tyres it had just been told about.
