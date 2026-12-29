@@ -81,3 +81,11 @@
 - Checks: `test/places/lookdepot.js` (pictures), `test/places/doors.js` with `window.LIST = ['y3', 'casino']`, `test/places/service.js`, `test/cargo/toilets.js`.
 - **Pumps**: `src/art/pumps.js` has one body for all: `post` for filling stations, `row` for depots (one slim pump per liquid, name on the front and on the round head, price, sight glass, drums that run while it pours). Places in a row: `spotOf`. The nozzle hangs beside the pump; `deep` on a definition says how far behind its collision box the crosshair still looks for things on it. Check: `test/cargo/pumps.js`.
 - **Not every liquid everywhere** (29 December, user: "dont showcase every fluid there"): `liquids(n)` in cargo.js, 2 to 5 per depot, now and then a dry one. Petrol and diesel are never missing or dry at two depots in a row. Where a pump was taken away a capped pipe may be left (`stub`). Depots of older trips keep what they had. Check: `test/cargo/pumps.js`.
+
+## Grinder, old silo (2026-12-29)
+- Both are `YARDS` in art/services.js (`yard: 1`), planned by `PACE.yards` in places.js. A list of their own: never put them into SERVICES or BUILDINGS, or the road of every saved trip changes.
+- **Depots buy scrap only.** The grinder makes it out of anything (`G.scrap.of`), cars part by part; the casino's hole pays `CASINO` = 40 % at once.
+- **A real hole in the ground**: `deep: { r, sink }` on a place gives it a second entry in `G.flat` with `sink` (`p.pit`), taken along with `p.flat`. The lattice is coarse, so about 23 m around are lowered: a solid slab must cover all of that, and `G.height` is the bottom of the pit there. `under()` in mods/rocket.js puts back who fell below before the slab stood.
+- The platform keeps `left`, `ready`, `woke` with the place (`sold` in places.js), so the engine is taken once and the creatures come once.
+- **Fewer creatures** (user: "way too many"): caps in mobs.js grow with the number of players (`most()`), and a house that was cleared stays calm for a long time (`G.save.calm`).
+- Checks: `test/places/grinder.js`, `test/places/silo.js`, `test/cargo/sellbox.js`, `test/cargo/crates.js`.

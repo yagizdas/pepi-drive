@@ -23,7 +23,7 @@ define('dropspot', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], state: 
     const g = group(k, lamp); for (const s of [1, -1]) { const m = new T.Mesh(new T.PlaneGeometry(1.22, .4), dropSign()); m.position.set(0, 2.2, -1.72 + s * .03); if (s < 0) m.rotation.y = Math.PI; g.add(m); } g.userData.lamp = lamp; return g; } });
 const DARK = new T.Color('#5a3d16'), LIT = new T.Color('#ffd27a'), coin = v => [25, 10, 5, 1].flatMap(c => { const n = Math.floor(v / c); v -= n * c; return Array(n).fill(c); });
 function pay(e, g) {
-  const n = G.cargo.fare(g), l = coin(n), at = e.p.clone(); l.length > 8 && l.splice(7, 99, n - l.slice(0, 7).reduce((a, b) => a + b, 0)); G.cargo.puff(g.p, 16, { c: ['#d6a72c', '#cbb48c'], size: .07, speed: 1.5, up: 1.2, wide: .4 }); emit('delivered', g, n, at); remove(g); G.sfx.play('good', at, .7);
+  const n = G.cargo.fare(g), l = coin(n), at = e.p.clone(); l.length > 8 && l.splice(7, 99, n - l.slice(0, 7).reduce((a, b) => a + b, 0)); G.cargo.puff(g.p, 16, { c: ['#d6a72c', '#cbb48c'], size: .07, speed: 1.5, up: 1.2, wide: .4 }); emit('delivered', g, n, at); if (g.state.box) g = G.crates.unpack(g); remove(g); G.sfx.play('good', at, .7);
   l.forEach((v, i) => { const a = i * 2.4; spawn('token', { pos: [at.x + Math.cos(a) * .3, at.y + .7 + i * .06, at.z + Math.sin(a) * .3], vel: [Math.cos(a) * .8, 2, Math.sin(a) * .8], state: { v } }); });
 }
 /* ---------- the sign in front of a side road ---------- */

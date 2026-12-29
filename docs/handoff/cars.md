@@ -121,3 +121,9 @@ User: "totally amazing ideas please do them".
 - `lax(e)`: a third of the kick on a mount; `heavy` (machine gun `beltgun`, from about 10 km) in bare hands four times the spread.
 - `const c = p.seat?.i === 0 && get(...)` gives `false`, and `false?.def.parts` throws: use `? :` with null.
 - Checks: `test/vehicles/trailer.js` (`&part=look | hook | drive | bar | find`), `test/vehicles/gunseat.js` (`&part=seat | bolted | heavy`), `node test/vehicles/keep-build.mjs` (saved and opened again), `node test/net/build.mjs` (two players).
+
+## Rocket, truck, rolling toilet (2026-12-29)
+- **Rocket** (mods/rocket.js, art/rocket.js): mounted like a welded part, `def.burn` in place of `def.jet`. `fit(body)` says where: behind anything with a bed or higher than 1.8 m, under the small ones, which then stand on longer legs (`G.rocket.under` in `springs()`). It pushes through the centre of weight. Its fuel is its own and is never filled up. Made anew for every car it goes on (`state.c`).
+- **Drover**: the big truck, from km 9, six wheels (`wheelHaul`), bed for cargo, loads are tied as in the pick-up.
+- **Rolling toilet** (mods/throne.js): kind `throne`, `def.ride`, its own four rays like the motorbike; runs on droppings; no belt, throws its rider when it tips.
+- Checks: `node test/net/rocket.mjs` (two players). Tests in test/net now stay in the browser: an invite link is otherwise handed to the program (src/toapp.js) and the page never gets ready.

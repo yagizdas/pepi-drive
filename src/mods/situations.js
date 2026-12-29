@@ -14,10 +14,10 @@ const later = []; const after = (t, f) => later.push([G.time + t, f]);
 
 /* ---------- how each of them begins: near (metres), start(p) once ---------- */
 const kindsAt = k => ({ dawdler: 6, skitter: k > 14 ? 3 : 0, heaver: k > 30 ? 1 : 0, napper: 1 });
-const crowd = (p, n, r0 = 34, r1 = 52) => { const o = at(p, 0, 0, -3); for (let i = 0; i < n; i++) { const t = Math.random() * TAU, l = r0 + Math.random() * (r1 - r0), m = G.mobs.spawn(weighted(Math.random, kindsAt(km(p))), V(o.x + Math.sin(t) * l, -1e9, o.z + Math.cos(t) * l), { armour: null }); if (m?.sag) { m.sag.hear = o.clone(); m.sag.hearT = 30; } } };
+const crowd = (p, n, r0 = 34, r1 = 52) => { const o = at(p, 0, 0, -3); n = Math.min(G.mobs.some(n), Math.max(1, G.mobs.room())); for (let i = 0; i < n; i++) { const t = Math.random() * TAU, l = r0 + Math.random() * (r1 - r0), m = G.mobs.spawn(weighted(Math.random, kindsAt(km(p))), V(o.x + Math.sin(t) * l, -1e9, o.z + Math.cos(t) * l), { armour: null }); if (m?.sag) { m.sag.hear = o.clone(); m.sag.hearT = 30; } } };
 const raider = (p, x, z, yaw, o) => { const w = at(p, x, 0, z), h = G.height(w.x + G.origin.x, w.z + G.origin.z); w.y = h; const e = G.rivals.come({ at: w, yaw: p.yaw + yaw, ...o }); if (e && o.loot) after(.5, () => { if (e.gone) return; const r = G.rivals.gang.get(e.id), id = G.cargo?.draw?.(Math.random, 1); if (r && id) G.rivals.load?.(r, spawn('cargo_' + id, { pos: [e.p.x, e.p.y + 2, e.p.z] })); }); return e; };
 const START = {
-  nest: { near: 70, go(p) { for (const [x, z] of p.b.bodies || []) G.mobs.spawn(weighted(Math.random, kindsAt(km(p))), at(p, x, A.F + .1, z), { armour: null, mode: 'sleep', lie: 1 }); } },
+  nest: { near: 70, go(p) { const l = p.b.bodies || []; for (const [x, z] of l.slice(0, G.mobs.some(l.length + 1))) G.mobs.spawn(weighted(Math.random, kindsAt(km(p))), at(p, x, A.F + .1, z), { armour: null, mode: 'sleep', lie: 1 }); } },
   barred: { near: 70, go: dead }, stand: { near: 90, go(p) { dead(p); const r = Math.random, [x, z] = p.b.arm, u = at(p, x, A.F + .2, z), gun = G.items.armed(r, km(p) + 8); spawn(gun, { pos: u.toArray(), rot: [0, r(), 0, r()], state: { ammo: Math.ceil(G.defs[gun].gun.cap * .5) } }); } },
   raiders: { near: 95, go(p) { const [x, z] = p.b.front; raider(p, x, z, PI / 2 * p.side, { see: 24, then: 'away', loot: 1 }); } },
   bait: { near: 110, go(p) { const [x, z, y] = p.b.back; raider(p, x, z, y, { see: 0, then: 'chase' }); if (km(p) > 30) raider(p, x + Math.sign(x) * 4.5, z - 2, y, { see: 0, then: 'chase' }); } },

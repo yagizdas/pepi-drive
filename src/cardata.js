@@ -66,6 +66,7 @@ export const WHEELS = {
   wheelSpoke: { name: 'Spoke', weight: 9, round: { r: .31, w: .11, grip: .94, bounce: .06, lumps: 0, hp: .9, loose: .6 }, look: 'motorbike wheel, thin wire spokes' },
   wheelGravel: { name: 'Gravel', from: 5, weight: 15, round: { r: .33, w: .20, grip: 1.03, bounce: .06, lumps: .01, hp: 1, loose: .92 }, look: 'white rally rim, eight spokes, small blocks' },
   wheelTrail: { name: 'Trail', from: 11, weight: 26, round: { r: .41, w: .27, grip: .98, bounce: .09, lumps: .015, hp: 1, loose: 1 }, look: 'tall blocks on a black star rim' },
+  wheelHaul: { name: 'Hauler', from: 9, weight: 44, round: { r: .56, w: .33, grip: .96, bounce: .1, lumps: .02, hp: 1, loose: 1 }, look: 'hip-high lorry tyre, deep blocks, ten bolts' },
 };
 
 /* ---------- radiators, alternators and exhausts that are not the ordinary ones. is: the slot they fit ----------
@@ -286,6 +287,17 @@ export const CARS = {
     doors: [[-.02, .93], [-1.02, -.04]], seats: [['seatL', .46, .92, .10], ['seatR', -.46, .92, .10], ['seatBL', .56, .92, -.76], ['seatBR', -.56, .92, -.76], ['seatBM', 0, .92, -.76]], seatSize: [.52, .85, .52], sit: [[.46, 1.60, .24], [-.46, 1.60, .24], [.56, 1.58, -.62], [-.56, 1.58, -.62], [0, 1.58, -.62]],
     bumperY: .62, lamp: [.70, .92, 2.34], exhaust: [-.62, .38, -1.90], fillers: { fuel: { at: [.96, 1.02, -1.80], n: [1, .3, 0], out: 0.016 }, oil: { at: [.18, 1.12, 1.58], n: [0, 1, 0] }, cool: { at: [0, 1.11, 2.14], n: [0, 1, 0] } },
     dash: { at: [.46, 1.25, .84], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.46, 1.18, .58], tilt: .6, r: .20, kind: 'thick' }, lever: [0, .98, .52], tank: 85, oil: 7, cool: 12,
+  }),
+  // 13. A field tractor that ate a lorry: cab and bed on one frame, six wheels as high as your hip, all of them pull. Carries what nothing else carries; ropes hold it (lash.js).
+  drover: car('drover', {
+    name: 'Drover', from: 9, era: 'modern', look: 'a tall square cab on six huge wheels, a short snub bonnet, black round arches and a long steel bed on the same frame', paint: '#c98a2b',
+    L: 7.0, W: 2.30, H: 2.70, clear: .56, belt: 1.78, cabin: [.36, 1.80], hoodY: 1.62, tailY: 0, rake: [.05, .26], tuck: .16, track: 1.92, wheelR: .56, axles: [['F', 2.50], ['M', -1.22], ['B', -2.56]], wheel: 'wheelHaul',
+    mass: 3300, com: [0, .86, .25], drive: 'FMB', steer: .56, travel: .27, hz: 1.5, damp: .36, brake: 47000, drag: 2.2, side: 9, box: 'haulFive',
+    dial: 140, engine: { at: [0, 1.10, 2.52], size: 3, stock: 'engineTug' }, battery: [.66, 1.14, 2.02], stockBattery: 'batteryOxtwin', radiator: [0, 1.14, 3.20], alternator: [-.46, 1.24, 2.92],
+    hood: { at: [0, 1.625, 2.60], size: [1.56, .05, 1.46], hinge: { at: [0, 0, -.73], axis: 'x', angle: -1.0 } }, trunk: { at: [0, 1.51, -3.46], size: [2.06, .54, .06], hinge: { at: [0, -.27, 0], axis: 'x', angle: -1.5 } },
+    doors: [[.52, 1.70]], seats: [['seatL', .56, 1.46, .86], ['seatR', -.56, 1.46, .86]], seatSize: [.54, .88, .54], sit: [[.56, 2.14, 1.00], [-.56, 2.14, 1.00]], bed: { y: 1.24, z0: -3.44, z1: .20, w: 2.10, wall: .50, gate: 'trunk' },
+    bumperY: .86, lamp: [.84, 1.14, 3.46], exhaust: [-.98, 2.10, .27], stack: true, fillers: { fuel: { at: [1.12, 1.02, .02], n: [1, .3, 0], out: .02 }, oil: { at: [.22, 1.54, 2.46], n: [0, 1, 0] }, cool: { at: [0, 1.51, 3.14], n: [0, 1, 0] } },
+    dash: { at: [.56, 1.82, 1.63], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.56, 1.73, 1.38], tilt: .75, r: .24, kind: 'thick' }, lever: [.08, 1.44, 1.34], tank: 160, oil: 10, cool: 18,
   }),
   // 12. What the people of the big machine kept for the day it turns on them: a crawler walled in with steel, concrete and steel. Stands inside it (bay.js) and nowhere else. A blade in front, slits to look through, six seats in the dark. escape: its fan gives way to this one, it carries no bomb, and the wave takes it apart to the seats (escape.js). tracks: the six wheels run inside two chains; bare: what is left to slide on
   foreman: car('foreman', {
