@@ -1,3 +1,12 @@
+# The meeting server got stricter (2026-12-30)
+Since that day nobody could join: 0.peerjs.com hangs up (1008) on fields PeerJS itself does not send, and on messages to oneself. Pages from before (up to PROTO 28) cannot meet any more.
+
+- PROTO 29. The locked part of the offer sits in `metadata`, the place PeerJS has for what an app wants to add. Answer and candidates go in the usual form, open.
+- So the answer is not locked any more. Instead the host's first word on the direct line names its certificate, locked with the code (`cert` in `rtc`); the guest says nothing before that fits. On the relay the guest asks for the host's half of the key, locked too (`hello`). Check: `node test/net/impostor.mjs`.
+- No more writing to oneself to see whether the meeting socket lives. The host dials again instead (`renew`): friend lost, network back, computer slept, three quiet minutes. The 1008 of the replaced socket is normal.
+- Relay: Chrome's first connection to broker.hivemq.com hung for good in every try that evening, the next one worked. `dial` starts further ones while nothing answers and takes the first.
+- An invite link on Windows first tries the program (toapp.js); tests with two browsers there should type the code.
+
 # Connections (2026-12-27)
 The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known which of these it was that evening; all were reproduced with `node test/net/cut.mjs <how>`.
 

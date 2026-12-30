@@ -11,7 +11,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, PERCH, EYES, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 28, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 29, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -47,7 +47,7 @@ function makeLink(raw, big) {
 }
 
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-/* The code itself never leaves the browser: the broker sees an id stretched from it, and the connection data twice: in the usual form it insists on, and locked with a key stretched from the code. */
+/* The code itself never leaves the browser: the broker sees an id stretched from it and the connection data in the usual form. What must be trusted is locked with a key stretched from the code. */
 async function secrets(code) {
   const raw = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('pepi drive room ' + PROTO), iterations: 150000 }, raw, 512));
   const key = await crypto.subtle.importKey('raw', bits.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt']), id = PRE + [...bits.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -55,20 +55,22 @@ async function secrets(code) {
     async unseal(s) { try { if (typeof s !== 'string' || s.length > 40000) return null; const a = un64(s), o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, key, a.subarray(12)))); return o && typeof o === 'object' ? o : null; } catch { return null; } } };
 }
 function broker(id, { ready, msg, fail, stay }) {
-  const token = newToken(); let ws, closed = false, wait = 800, was = false, beat = now(), first = true, asked = 0, echo = 0;
-  // After a change of network a socket can look open for minutes and be dead: nobody finds the room any more. So whoever stays (the host) writes to itself now and then; no answer = dial again.
-  const probe = () => { if (closed || asked || ws?.readyState !== 1) return; asked = now(); ws.send(JSON.stringify({ type: 'CANDIDATE', dst: id, payload: { candidate: { candidate: '', sdpMid: '0', sdpMLineIndex: 0 }, connectionId: 'echo', type: 'data' } })); };
-  const stop = every(() => { const t = now(); if (ws?.readyState === 1 && t - beat > 5000) { beat = t; ws.send('{"type":"HEARTBEAT"}'); } if (!stay) return; if (asked && t - asked > 5000) { asked = 0; if (echo) { jot('meeting point silent, dialling again'); echo = t; const old = ws; wait = 800; dial(); try { old.close(); } catch {} } } else if (!asked && t - echo > 12000) { if (echo) echo = t; probe(); } }), give = w => { closed = true; stop(); fail?.(w); };
+  const token = newToken(); let ws, prev = null, closed = false, wait = 800, was = false, beat = now(), first = true, born = 0, busy = 0, seen = now(), out = [];
+  // After a change of network a socket can look open for minutes and be dead: nobody finds the room any more. The server answers no question that would show it (and hangs up on whoever writes to itself), so whoever stays (the host)
+  // dials again: when a friend is lost, the network is back, the computer slept, or after three quiet minutes. The same id and token take the old place over; the old socket listens until the new one is open.
+  const renew = () => { if (closed || !stay || ws?.readyState !== 1 || now() - born < 4000) return; try { prev?.close(); } catch {} prev = ws; dial(); };
+  const stop = every(() => { const t = now(), slept = t - seen > 15000; seen = t; if (ws?.readyState === 1 && t - beat > 5000) { beat = t; ws.send('{"type":"HEARTBEAT"}'); } if (slept || t - born > 180000 && t - busy > 20000) renew(); }), give = w => { closed = true; quit(); fail?.(w); };
+  const quit = () => { stop(); try { prev?.close(); } catch {} };
   const dial = () => {
-    if (closed) return; asked = 0; let settled = false; try { ws = new WebSocket(`${BROKER}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { return give('broker'); } const me = ws, slow = setTimeout(() => { if (!settled) me.close(); }, 9000);
+    if (closed) return; let settled = false; born = now(); try { ws = new WebSocket(`${BROKER}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { return give('broker'); } const me = ws, slow = setTimeout(() => { if (!settled) me.close(); }, 9000);
     ws.onmessage = e => {
-      if (me !== ws || typeof e.data !== 'string' || e.data.length > 60000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return; if (stay && m.src === id && m.payload?.connectionId === 'echo') { asked = 0; echo = now(); return; }
-      if (m.type === 'OPEN') { settled = true; clearTimeout(slow); wait = 800; was = true; ready?.(); if (stay) probe(); } else if (m.type === 'ID-TAKEN') { settled = true; if (!was) give('taken'); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { if (!was) give('broker'); }
-      else if (['OFFER', 'ANSWER', 'CANDIDATE', 'EXPIRE'].includes(m.type)) msg(m.type, typeof m.src === 'string' ? m.src.slice(0, 80) : '', m.payload && typeof m.payload === 'object' ? m.payload : {});
+      if (me !== ws && me !== prev || typeof e.data !== 'string' || e.data.length > 60000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return;
+      if (m.type === 'OPEN') { settled = true; clearTimeout(slow); was = true; if (me === ws) { born = now(); try { prev?.close(); } catch {} prev = null; for (const x of out) me.send(x); out = []; } ready?.(); } else if (m.type === 'ID-TAKEN') { settled = true; if (!was) give('taken'); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { if (!was) give('broker'); }
+      else if (['OFFER', 'ANSWER', 'CANDIDATE', 'EXPIRE'].includes(m.type)) { busy = now(); msg(m.type, typeof m.src === 'string' ? m.src.slice(0, 80) : '', m.payload && typeof m.payload === 'object' ? m.payload : {}); }
     };
-    ws.onclose = () => { clearTimeout(slow); if (closed || me !== ws) return; if (!was && !first) return give('broker'); first = false; setTimeout(dial, wait); wait = Math.min(6000, wait * 1.8); };
+    ws.onclose = () => { clearTimeout(slow); if (closed || me !== ws) return; if (!was && !first) return give('broker'); first = false; if (now() - born > 10000) wait = 800; setTimeout(dial, wait); wait = Math.min(15000, wait * 1.8); };      // hung up at once: do not storm the server
   }; dial();
-  return { send: (type, dst, payload) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ type, dst, payload })); }, probe, close() { closed = true; stop(); try { ws.close(); } catch {} } };
+  return { send: (type, dst, payload) => { const x = JSON.stringify({ type, dst, payload }); busy = now(); if (ws?.readyState === 1) ws.send(x); else if (out.length < 60) out.push(x); }, renew, close() { closed = true; quit(); try { ws.close(); } catch {} } };
 }
 
 /* ---------- the detour: a public MQTT server that sees only locked packets (a fresh ECDH key per connection) ---------- */
@@ -90,59 +92,68 @@ function mqtt(url, topic, { up, msg, down }) {
   };
   return { send(t, b) { if (ws.readyState === 1) ws.send(pack(0x30, str(t), b)); }, shut() { down = null; end(); }, waiting: () => ws.bufferedAmount };
 }
-function relay(topic, key, host, { link, fail, big }) {               // the guest knocks, the host answers on the same line
+function relay(topic, key, host, { link, fail, big, lock, pair }) {   // the guest knocks, the host answers on the same line. The guest comes without the key: it asks for the host's half of it first, locked with the code
   const me = host ? 'h' : 'c', you = host ? 'c' : 'h', aad = w => enc.encode(w), lines = []; let L = null, used = null, over = false, out = 0, want = 1, tx = Promise.resolve(), rx = Promise.resolve(), knock = 0, begged = 0, gave = 0, kept = 0;
   const sent = new Map(), early = new Map();                            // the public server promises nothing: what was sent stays here for a while, what came too early waits for the missing piece
-  const quiet = () => { over = true; clearTimeout(slow); clearInterval(knock); stop(); lines.forEach(q => q.m.shut()); }, end = () => { if (over) return; quiet(); if (L) L.gone(); else fail?.('p2p'); }, slow = setTimeout(() => { if (!L) end(); }, host ? 25000 : 12000);
+  const quiet = () => { over = true; clearTimeout(slow); clearInterval(knock); stop(); lines.forEach(drop); }, end = () => { if (over) return; quiet(); if (L) L.gone(); else fail?.('p2p'); }, slow = setTimeout(() => { if (!L) end(); }, host ? 25000 : 12000);
   // kinds: 0 knock, 1 come in, 2 text, 3 binary, 4 goodbye, 5 send again from number n on
   const say = (q, type, body = new Uint8Array(0), ask = 0) => { const n = type === 5 ? ask : type > 1 ? ++out : 0; tx = tx.then(async () => { const p = new Uint8Array(5 + body.length), iv = crypto.getRandomValues(new Uint8Array(12)); p[0] = type; new DataView(p.buffer).setUint32(1, n); p.set(body, 5); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(me) }, await key, p)), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12);
     if (n && type !== 5) { sent.set(n, o); kept += o.length; for (const [k, v] of sent) { if (sent.size <= 1500 && kept <= 6e6) break; sent.delete(k); kept -= v.length; } } q.m.send(`pd/${topic}/${you}`, o); }).catch(noop); };
   const beg = q => { begged = now(); say(q, 5, undefined, want); }, again = (q, n) => { if (n > out || now() - gave < 150) return; gave = now(); if (sent.size && n < sent.keys().next().value) return end(); for (const [k, o] of sent) if (k >= n) q.m.send(`pd/${topic}/${you}`, o); };
-  const open = q => { used = q; q.at = now(); clearTimeout(slow); clearInterval(knock); lines.forEach(x => { if (x !== q) x.m.shut(); }); L = makeLink({ send: d => say(q, typeof d === 'string' ? 2 : 3, typeof d === 'string' ? enc.encode(d) : new Uint8Array(d)), get bufferedAmount() { return q.m.waiting(); }, shut: () => { say(q, 4); over = true; stop(); tx.then(() => setTimeout(() => q.m.shut(), 200)); } }, big); L.relayed = true; link(L); };
-  const hear = (q, d) => { if (d.length < 33 || d.length > CHUNK * 4) return; rx = rx.then(async () => {
+  const HI = 'PEPI', hi = (q, o) => lock.seal({ ...o, rt: topic }).then(x => q.m.send(`pd/${topic}/${you}`, enc.encode(HI + x))).catch(noop), call = q => key ? say(q, 0) : hi(q, { ask: 1 });
+  const hello = async (q, s) => { const o = await lock.unseal(s); if (over || o?.rt !== topic) return; if (host) { if (o.ask) hi(q, { rk: (await pair).pub }); } else if (o.rk && !key) { key = pair.then(p => shared(p, o.rk)); key.catch(noop); say(q, 0); } };
+  const open = q => { used = q; q.at = now(); clearTimeout(slow); clearInterval(knock); lines.forEach(x => { if (x !== q) drop(x); }); L = makeLink({ send: d => say(q, typeof d === 'string' ? 2 : 3, typeof d === 'string' ? enc.encode(d) : new Uint8Array(d)), get bufferedAmount() { return q.m.waiting(); }, shut: () => { say(q, 4); over = true; stop(); tx.then(() => setTimeout(() => drop(q), 200)); } }, big); L.relayed = true; link(L); };
+  const hear = (q, d) => { if (d.length < 1000 && dec.decode(d.subarray(0, 4)) === HI) return hello(q, dec.decode(d.subarray(4))); if (d.length < 33 || d.length > CHUNK * 4) return; rx = rx.then(async () => {
     let p; try { p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12), additionalData: aad(you) }, await key, d.subarray(12))); } catch { return; } if (over) return; const type = p[0], n = new DataView(p.buffer).getUint32(1); q.at = now();
     if (type === 0 && host) { if (!used) { say(q, 1); open(q); } else if (used === q && want === 1) say(q, 1); return; } if (type === 1 && !host) { if (!used) open(q); return; }
     if (!L || used !== q || type < 2) return; if (type === 5) return again(q, n); if (n < want) return; early.set(n, p); if (early.size > 1500) return end(); if (n > want && now() - begged > 250) beg(q);
     while (!over && (p = early.get(want))) { early.delete(want++); if (p[0] === 4) return end(); L.take(p[0] === 2 ? dec.decode(p.subarray(5)) : p.slice(5).buffer); } }).catch(noop); };
-  let left = RELAYS.length; const dial = (q, u) => { if (over) return; q.on = false; q.at = now(); const m = q.m = mqtt(u, `pd/${topic}/${me}`, { up() { if (q.m !== m) return; q.on = true; q.at = now(); if (used === q) beg(q); else if (!host && !used) say(q, 0); }, msg: d => { if (q.m === m) hear(q, d); }, down() { if (q.m !== m || over) return; if (used === q) { jot('relay line cut, dialling again'); setTimeout(() => { if (q.m === m) dial(q, u); }, 400); return; } left--; if (!left) end(); } }); };
-  const stop = every(() => { const q = used, t = now(); if (over || !q) return; if (t - q.at > (q.on ? 4500 : 9000)) { jot('relay silent, dialling again'); q.m.shut(); dial(q, q.u); } else if (early.size && q.on && t - begged > 300) beg(q); });      // both sides say something every two seconds. The server takes up to 3 s to let somebody in, so a new line gets more time
+  let left = RELAYS.length; const drop = q => { const t = q.tries; q.tries = null; t?.forEach(m => m.shut()); };
+  // Chrome's first connection to this server often hangs for good while the next one is there in half a second (seen 2026-12-30): so do not wait for one alone, take whichever is first
+  const dial = (q, u) => { if (over) return; q.on = false; q.at = now(); const tries = q.tries = [], go = () => { if (over || q.on || q.tries !== tries) return; const m = q.m = mqtt(u, `pd/${topic}/${me}`, { up() { if (over || q.on || q.tries !== tries) return m.shut(); q.m = m; q.on = true; q.at = now(); q.tries = [m]; tries.forEach(x => { if (x !== m) x.shut(); }); if (used === q) beg(q); else if (!host && !used) call(q); }, msg: d => { if (q.on && q.m === m) hear(q, d); },
+    down() { if (over || !q.tries?.includes(m)) return; q.tries.splice(q.tries.indexOf(m), 1); if (q.tries.length) return; if (used === q) { jot('relay line cut, dialling again'); setTimeout(() => { if (q.m === m) dial(q, u); }, 400); return; } left--; if (!left) end(); } }); tries.push(m); }; go(); for (const ms of [1200, 2500, 4500, 7000]) setTimeout(go, ms); };
+  const stop = every(() => { const q = used, t = now(); if (over || !q) return; if (t - q.at > (q.on ? 4500 : 9000)) { jot('relay silent, dialling again'); drop(q); dial(q, q.u); } else if (early.size && q.on && t - begged > 300) beg(q); });      // both sides say something every two seconds. The server takes up to 3 s to let somebody in, so a new line gets more time
   for (const u of RELAYS) { const q = { u, m: null, on: false, at: 0 }; lines.push(q); dial(q, u); }
-  if (!host) knock = setInterval(() => { if (!used) for (const q of lines) if (q.on) say(q, 0); }, 700); return { cancel: quiet };
+  if (!host) knock = setInterval(() => { if (!used) for (const q of lines) if (q.on) call(q); }, 700); return { cancel: quiet };
 }
 
 /* ---------- the direct line ---------- */
-function rtc(signal, { link, fail, big, hurry, back }) {               // hurry: the direct line did not work a moment ago, so do not wait for it long. back: somebody coming back; no answer = call again soon
-  const pair = newPair(), pc = new RTCPeerConnection({ iceServers: ICE }), Q = {}; let topic = '', key = null, spare = null, waits = 0, L = null, queue = [], over = false, down = 0, lane = null;
+// Only the offer can carry something locked past the server. So the host shows afterwards that it knows the code: its first word on the direct line names, locked, the certificate it uses. Anybody else in between would have another one.
+const prints = s => [...String(s).matchAll(/^a=fingerprint:(.+)$/gim)].map(m => m[1].trim().toLowerCase());
+function rtc(signal, lock, { link, fail, big, hurry, back }) {               // hurry: the direct line did not work a moment ago, so do not wait for it long. back: somebody coming back; no answer = call again soon
+  const pair = newPair(), pc = new RTCPeerConnection({ iceServers: ICE }), Q = {}; let topic = '', key = null, spare = null, waits = 0, L = null, queue = [], over = false, down = 0, lane = null, met = false, cert = [], ices = 0;
   const end = () => { if (over) return; over = true; clearTimeout(slow); if (L) L.gone(); else fail?.('p2p'); try { pc.close(); } catch {} };
-  const detour = () => { if (L || over || spare) return; clearTimeout(slow); if (!key) { if (++waits > (hurry ? 20 : back ? 1 : 28)) return end(); slow = setTimeout(detour, hurry ? 200 : 500); return; } if (!big) { spare = relay(topic, key, true, { link: l => { if (L || over) return l.close(); L = l; over = true; try { pc.close(); } catch {} link(l); }, fail: end, big }); return; } over = true; try { pc.close(); } catch {} spare = relay(topic, key, false, { link, fail, big }); };
+  const detour = () => { if (L || over || spare) return; clearTimeout(slow); if (!(big ? met : key)) { if (++waits > (hurry ? 20 : back ? 1 : 28)) return end(); slow = setTimeout(detour, hurry ? 200 : 500); return; } if (!big) { spare = relay(topic, key, true, { link: l => { if (L || over) return l.close(); L = l; over = true; try { pc.close(); } catch {} link(l); }, fail: end, big, lock, pair }); return; } over = true; try { pc.close(); } catch {} spare = relay(topic, null, false, { link, fail, big, lock, pair }); };
   let slow = setTimeout(detour, hurry ? 900 : big ? DIRECT : DIRECT - 1500);
-  const use = dc => { dc.binaryType = 'arraybuffer'; dc.onopen = () => { if (over || L) return; clearTimeout(slow); spare?.cancel(); L = makeLink({ send: d => dc.send(d), lane: () => lane?.readyState === 'open', fast(d) { if (lane?.readyState !== 'open' || lane.bufferedAmount > 6000) return false; try { lane.send(d); return true; } catch { return false; } }, get bufferedAmount() { return dc.bufferedAmount; }, shut: () => { over = true; try { pc.close(); } catch {} } }, big); link(L); }; dc.onmessage = e => L?.take(e.data); dc.onclose = end; };
+  const use = dc => { const early = []; dc.binaryType = 'arraybuffer'; const go = () => { if (over || L) return; clearTimeout(slow); spare?.cancel(); L = makeLink({ send: d => dc.send(d), lane: () => lane?.readyState === 'open', fast(d) { if (lane?.readyState !== 'open' || lane.bufferedAmount > 6000) return false; try { lane.send(d); return true; } catch { return false; } }, get bufferedAmount() { return dc.bufferedAmount; }, shut: () => { over = true; try { pc.close(); } catch {} } }, big); link(L); };
+    dc.onopen = async () => { if (big) return; try { dc.send(await lock.seal({ cert: cert[0], rt: topic })); } catch { return end(); } go(); };
+    dc.onmessage = e => { if (L) return L.take(e.data); if (!big || early.push(e.data) > 1) return; lock.unseal(e.data).then(o => { if (over || L) return; if (o?.rt !== topic || !cert.length || !cert.every(c => c === o.cert)) { jot('somebody without the code answered'); return end(); } go(); early.slice(1).forEach(d => L?.take(d)); }); }; dc.onclose = end; };
   const beside = dc => { lane = dc; dc.binaryType = 'arraybuffer'; dc.onmessage = e => L?.takeFast(e.data); };
   pc.ondatachannel = e => { if (!L && e.channel.label === 'game') use(e.channel); else if (!lane && e.channel.label === 'voice') beside(e.channel); else e.channel.close(); }; pc.onicecandidate = e => { if (e.candidate?.candidate) signal('CANDIDATE', { c: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => { const s = pc.connectionState; clearTimeout(down); if (s === 'failed') L ? end() : detour(); else if (s === 'disconnected') down = setTimeout(end, 2500); };
   const flush = async () => { const q = queue; queue = null; for (const c of q || []) try { await pc.addIceCandidate(c); } catch {} }, desc = (s, type) => typeof s === 'string' && s.length < 20000 ? { type, sdp: s } : null;
   Q.offer = async () => { use(pc.createDataChannel('game', { ordered: true })); beside(pc.createDataChannel('voice', { ordered: false, maxRetransmits: 0 })); topic = newToken(); const o = await pc.createOffer(), rk = (await pair).pub; await pc.setLocalDescription(o); signal('OFFER', { rk, rt: topic, sdp: o.sdp, ...(hurry ? { hurry: 1 } : {}) }); };
-  Q.answer = async p => { const d = desc(p.sdp, 'offer'); if (!d) return end(); try { if (okTopic(p.rt)) { topic = p.rt; key = pair.then(q => shared(q, p.rk)); key.catch(noop); if (p.hurry && !L && !over) { clearTimeout(slow); slow = setTimeout(detour, 50); } } const rk = (await pair).pub; await pc.setRemoteDescription(d); await flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a); signal('ANSWER', { rk, sdp: a.sdp }); } catch { end(); } };
-  Q.accept = async p => { const d = desc(p.sdp, 'answer'); if (d && !key) try { if (p.rk) { key = pair.then(q => shared(q, p.rk)); key.catch(noop); } await pc.setRemoteDescription(d); await flush(); } catch { end(); } };
-  Q.ice = c => { if (!c || typeof c.candidate !== 'string' || c.candidate.length > 1000) return; const x = { candidate: c.candidate, sdpMid: c.sdpMid ?? null, sdpMLineIndex: c.sdpMLineIndex ?? null, usernameFragment: c.usernameFragment ?? undefined }; if (queue) { if (queue.length < 40) queue.push(x); } else pc.addIceCandidate(x).catch(noop); };
+  Q.answer = async p => { const d = desc(p.sdp, 'offer'); if (!d) return end(); try { if (okTopic(p.rt)) { topic = p.rt; key = pair.then(q => shared(q, p.rk)); key.catch(noop); if (p.hurry && !L && !over) { clearTimeout(slow); slow = setTimeout(detour, 50); } } await pc.setRemoteDescription(d); await flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a); cert = prints(a.sdp); signal('ANSWER', { sdp: a.sdp }); } catch { end(); } };
+  Q.accept = async p => { const d = desc(p.sdp, 'answer'); if (d && !met) try { met = true; cert = prints(p.sdp); await pc.setRemoteDescription(d); await flush(); } catch { end(); } };
+  Q.ice = c => { if (++ices > 80 || !c || typeof c.candidate !== 'string' || c.candidate.length > 1000) return; const x = { candidate: c.candidate, sdpMid: c.sdpMid ?? null, sdpMLineIndex: c.sdpMLineIndex ?? null, usernameFragment: c.usernameFragment ?? undefined }; if (queue) { if (queue.length < 40) queue.push(x); } else pc.addIceCandidate(x).catch(noop); };
   Q.end = () => { spare?.cancel(); end(); }; Q.live = () => !!L; return Q;
 }
-// The public server only passes on what looks like PeerJS (an sdp or a candidate in the usual place), and hangs up otherwise. So it does see addresses, as with every PeerJS page.
-// The other side reads only the locked copy `x`: whoever does not know the code can neither answer nor change anything.
-const usual = (type, o, cid) => type === 'CANDIDATE' ? { candidate: o.c } : { sdp: { type: type.toLowerCase(), sdp: o.sdp }, label: cid, reliable: true, serialization: 'json', browser: 'web' };
-const mailer = (key, b, cid) => { let line = Promise.resolve(); return dst => (type, o) => { line = line.then(async () => b().send(type, dst, { ...usual(type, o, cid), connectionId: cid, type: 'data', x: await key.seal(o) })).catch(noop); }; };
+// The public server only passes on what PeerJS itself would send and hangs up otherwise (stricter since 2026-12-30: no extra fields). What an app wants to add belongs into `metadata`, and only an offer has that. So it does see addresses, as with every PeerJS page.
+// The host reads only the locked copy in there. Answer and candidates come open: a wrong answer is noticed on the direct line (`cert`), a wrong candidate leads nowhere.
+const usual = (type, o, cid) => type === 'CANDIDATE' ? { candidate: o.c } : { sdp: { type: type.toLowerCase(), sdp: o.sdp }, ...(type === 'OFFER' ? { label: cid, reliable: true, serialization: 'json' } : {}) };
+const mailer = (key, b, cid) => { let line = Promise.resolve(); return dst => (type, o) => { line = line.then(async () => b().send(type, dst, { ...usual(type, o, cid), connectionId: cid, type: 'data', ...(type === 'OFFER' ? { metadata: { x: await key.seal(o) } } : {}) })).catch(noop); }; };
 function rtcHost(code, h) {
   const peers = new Map(), may = bucket(3, 14); let b = null, shut = false, line = Promise.resolve();
   secrets(code).then(key => { if (shut) return; b = broker(key.id, { stay: true, ready: h.ready, fail: h.fail, msg(type, src, p) {
     if (!src || typeof p.connectionId !== 'string' || p.connectionId.length > 60 || type === 'OFFER' && !may()) return; const k = src + '/' + p.connectionId;
-    line = line.then(async () => { const o = await key.unseal(p.x); if (!o) return; const Q = peers.get(k);
-      if (type === 'OFFER' && !Q) { if (peers.size >= 16) return; const R = rtc(mailer(key, () => b, p.connectionId)(src), { big: false, link: l => { h.link(l); const f = l.onclose; l.onclose = () => { peers.delete(k); f?.(); }; }, fail: () => peers.delete(k) }); peers.set(k, R); R.answer(o); setTimeout(() => { if (!R.live()) { peers.delete(k); R.end(); } }, 21000); } else if (type === 'CANDIDATE') Q?.ice(o.c); });
-  } }); }).catch(() => h.fail('broker')); return { close() { shut = true; b?.close(); }, check() { b?.probe(); } };
+    line = line.then(async () => { const Q = peers.get(k); if (type === 'CANDIDATE') return Q?.ice(p.candidate); const o = type === 'OFFER' && !Q && await key.unseal(p.metadata?.x); if (!o) return;
+      { if (peers.size >= 16) return; const R = rtc(mailer(key, () => b, p.connectionId)(src), key, { big: false, link: l => { h.link(l); const f = l.onclose; l.onclose = () => { peers.delete(k); f?.(); }; }, fail: () => peers.delete(k) }); peers.set(k, R); R.answer(o); setTimeout(() => { if (!R.live()) { peers.delete(k); R.end(); } }, 21000); } }).catch(noop);
+  } }); }).catch(() => h.fail('broker')); return { close() { shut = true; b?.close(); }, check() { b?.renew(); } };
 }
 function rtcJoin(code, h) {
-  const cid = 'dc_' + newToken().slice(0, 12); let Q = null, b = null, done = false, line = Promise.resolve(); const fail = w => { if (done) return; done = true; b?.close(); Q?.end(); h.fail(w); };
-  secrets(code).then(key => { if (done) return; b = broker(PRE + 'p-' + newToken().slice(0, 16), { fail, ready() { if (Q || done) return; Q = rtc(mailer(key, () => b, cid)(key.id), { big: true, hurry: h.hurry, back: h.back, fail, link: l => { done = true; setTimeout(() => b.close(), 3000); h.link(l); } }); Q.offer().catch(() => fail('p2p')); },
-    msg(type, src, p) { if (type === 'EXPIRE' && !Q?.live()) return fail('nocode'); if (src !== key.id || p.connectionId !== cid) return; line = line.then(async () => { const o = await key.unseal(p.x); if (!o) return; if (type === 'ANSWER') Q?.accept(o); else if (type === 'CANDIDATE') Q?.ice(o.c); }); } }); }).catch(() => fail('broker'));
+  const cid = 'dc_' + newToken().slice(0, 12); let Q = null, b = null, done = false; const fail = w => { if (done) return; done = true; b?.close(); Q?.end(); h.fail(w); };
+  secrets(code).then(key => { if (done) return; b = broker(PRE + 'p-' + newToken().slice(0, 16), { fail, ready() { if (Q || done) return; Q = rtc(mailer(key, () => b, cid)(key.id), key, { big: true, hurry: h.hurry, back: h.back, fail, link: l => { done = true; setTimeout(() => b.close(), 3000); h.link(l); } }); Q.offer().catch(() => fail('p2p')); },
+    msg(type, src, p) { if (type === 'EXPIRE' && !Q?.live()) return fail('nocode'); if (src !== key.id || p.connectionId !== cid) return; if (type === 'ANSWER') Q?.accept({ sdp: p.sdp?.sdp }); else if (type === 'CANDIDATE') Q?.ice(p.candidate); } }); }).catch(() => fail('broker'));
   return { cancel() { done = true; b?.close(); Q?.end(); } };
 }
 
