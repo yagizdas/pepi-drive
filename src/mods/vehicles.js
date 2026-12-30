@@ -6,7 +6,7 @@ import { G, STEP, LAYER, layers, define, system, on, emit, spawn, remove, mount,
 import { drop, grab, seated, sit, stand, inBoot } from '../player.js';
 import { input } from '../input.js';
 import { kit, MAT, clamp, lerp, damp, smooth, rng, hash, PI, TAU, group } from '../lib.js';
-import { CARS, ENGINES, PARTS, TUNE, RIGS, SPRINGS, TOWS, BATTERIES, WHEELS, GEARBOXES, PAINTS } from '../cardata.js';
+import { CARS, ENGINES, PARTS, TUNE, RIGS, TURRETS, SPRINGS, TOWS, BATTERIES, WHEELS, GEARBOXES, PAINTS } from '../cardata.js';
 import * as artFile from '../art/cars.js';
 import * as W from '../carwreck.js';
 import * as HO from '../holes.js';
@@ -182,6 +182,7 @@ for (const k in BATTERIES) define(k, { ...partDef, mass: BATTERIES[k].weight, ta
 for (const k in PARTS) { const P = PARTS[k]; define(k, { ...partDef, mass: P.weight, tags: ['part', P.is], variant: P, from: P.from, price: P.price, state: { hp: 1, body: 'mallow', slot: P.is, dirt: .2, rust: .2 }, hold: 1.35 }); }
 for (const l of [TUNE, RIGS, SPRINGS, TOWS]) for (const k in l) { const P = l[k]; define(k, { ...partDef, mass: P.weight, tags: ['part', l === TUNE ? 'tune' : l === RIGS ? 'rigged' : l === TOWS ? 'drawbar' : 'springs'], variant: P, ...(P.sit && { seats: () => [P.sit] }), from: P.from, price: P.price, state: { hp: 1, dirt: .2, rust: .2 }, hold: 1.25 }); }
 define('gearCover', { model: e => artFile.gearCover(e.state.b), shape: [{ t: 'box', w: .26, h: .14, d: .36, friction: .7 }], mass: 1.6, tags: ['junk', 'tool'], hold: .8, state: { b: 'mallow' } });      // the hood over a gearbox, taken off
+for (const k in TURRETS) { const P = TURRETS[k]; define(k, { ...partDef, mass: P.weight, tags: ['part', 'turret'], variant: P, from: P.from, price: P.price, state: { hp: 1, body: 'weevil', slot: 'turret', paint: CARS.weevil.paint, dirt: .14, rust: .16 }, hold: 1.5 }); }
 for (const k in GEARBOXES) define(k, { ...partDef, mass: GEARBOXES[k].weight, tags: ['part', 'gearbox'], gearbox: GEARBOXES[k], from: GEARBOXES[k].from, state: { hp: 1, dirt: .3, rust: .2 }, hold: 1.2 });
 for (const k in WHEELS) { const W = WHEELS[k]; define(k, { ...partDef, mass: W.weight, tags: ['part', 'round', 'wheel'], round: W.round, from: W.from, shape: [{ t: 'cyl', r: W.round.r, h: W.round.w, rot: [0, 0, PI / 2], friction: .9, bounce: .25 }], state: { hp: 1, flat: 0, dirt: .2, rust: .1 }, spin: .15 }); }
 
@@ -205,7 +206,7 @@ function limboStep(dt) {
 on('drop', (p, e) => { if (!e.limbo) return; const car = get(e.limbo.car); if (!car) return; v1.copy(e.p).sub(car.p).applyQuaternion(q1.copy(car.q).invert()); const c = CARS[car.state.body] || BIKE; if (Math.abs(v1.x) < c.W / 2 + .1 && Math.abs(v1.z) < c.L / 2 + .1 && !p.seat) { v2.copy(p.dir).setY(0).normalize().multiplyScalar(-.75).add(p.pos); v2.y += .1; place(e, v2); } });
 
 /* ---------- which empty slot is the held thing being shown to ---------- */
-const FITS = new Set(['round', 'battery', 'gearbox', 'engine1', 'engine2', 'engine3', ...Object.keys(PANEL)]);
+const FITS = new Set(['round', 'battery', 'gearbox', 'turret', 'engine1', 'engine2', 'engine3', ...Object.keys(PANEL)]);
 function slotFor(held, p, L) {
   let best = null, bd = .5; for (const car of cars) { if (car.p.distanceToSquared(p.eye) > 64) continue; const c = CARS[car.state.body];
     for (const s in c.slots) { const S = c.slots[s]; if (car.rt.slots[s] || car.rt.hung[s] || !is(held, S.fits)) continue; worldOf(car, S.at); v2.copy(v3).sub(p.eye); const d = v2.length(), t = v2.dot(p.dir); if (d > 3.1 || t < .2 && d > .9) continue; const off = Math.sqrt(Math.max(0, d * d - t * t)); if (off > bd) continue; if (L && L.d < d - .3 && L.e && L.e !== car && L.e.mount?.to === car.id && OPENS.has(L.e.kind) && !L.e.state.open) continue; bd = off; best = { car, slot: s, d }; } }
@@ -239,7 +240,7 @@ export const CAR = {
   parts: true, layer: LAYER.CAR, mass: 1200, tags: ['car', 'nograb'], drag: 0, spin: .12, model: carModel,
   state: { body: 'mallow', paint: '#7fa39b', tank: { cap: 60, mix: {} }, oil: { cap: 5, mix: {} }, cool: { cap: 8, mix: {} }, dirt: .1, rust: .1, km: 0, gear: 0, on: false, key: false, auto: true, park: true, lights: false, dome: false, why: null, horn: false, strap: false, faults: {}, held: {}, patch: {}, temp: 20, hum: { next: 0, run: 0 }, habits: null, live: [0, 0, 0, 0, 0, 0] },
   shape: e => W.shellShape(e.state.body), feel: 4000,
-  seats: e => { const c = CARS[e.state.body], r = e.rt; return r.seats ||= c.sit.map((at, i) => { const name = c.seats[i][0], has = r.slots[name], x = Math.sign(at[0]) || 1; return { at: has ? at : [at[0], at[1] - .2, at[2]], drive: i === 0, name, out: [x * (c.W / 2 + .62), .95, at[2]] }; }); },
+  seats: e => { const c = CARS[e.state.body], r = e.rt; return r.seats ||= c.sit.map((at, i) => { const name = c.seats[i][0], has = r.slots[name], x = Math.sign(at[0]) || 1, out = [x * (c.W / 2 + .62), .95, at[2]]; if (c.gunner?.i === i && r.slots.turret) return { at: c.gunner.at, name, turret: true, out: [x * (c.W / 2 + .62), .95, c.gunner.at[2]] }; return { ...(c.shut && { shut: true }), at: has ? at : [at[0], at[1] - .2, at[2]], drive: i === 0, name, out }; }); },
   spawned(e) {
     const c = CARS[e.state.body]; e.rt = { slots: {}, hung: {}, w0: V(), undressed: true, wheels: {}, loops: {}, cmd: { steer: 0, gas: 0, brake: 0, hand: 0 }, st: 0, gas: 0, brk: 0, steer: 0, we: 0, gearT: 0, slipping: true, crank: false, prime: 0, need: 1, miss: 0, missT: 0, rpm: 0, v: 0, vs: 0, idle: 0, hit: 0, hitT: 0, hitV: V(), pv: V(), air: 0, push: new Map(), dirty: true, pour: 0, soak: 0, fault: 0, clock: 0, seats: null, M: 1000, com: V(0, .5, 0), abuse: 0, dig: {}, sick: {} };
     for (const s in c.slots) if (s.startsWith('wheel')) e.rt.wheels[s] = newWheel(); cars.add(e); e.state.patch ||= {}; W.adopt(e); if (e.body) { e.body.setLinearDamping(0); weigh(e); } if (!e.state.hum.next) e.state.hum.next = luck();

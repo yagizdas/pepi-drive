@@ -139,7 +139,7 @@ function hook(m, car) {                                                // caught
 function free(m) { const s = m.snag; m.snag = null; if (s && s.joint && (s.part || s.car).body && m.e.body && s.joint.isValid()) G.phys.removeImpulseJoint(s.joint, true); }
 
 /* ---------- holding on to cars ---------- */
-const seatsOf = car => car.def.seats?.(car) || [], riders = function* (car) { for (const p of G.players.values()) if (p.seat?.to === car.id && !p.dead) yield p; };
+const seatsOf = car => car.def.seats?.(car) || [], riders = function* (car) { const S = seatsOf(car); for (const p of G.players.values()) if (p.seat?.to === car.id && !p.dead && !S[p.seat.i]?.shut) yield p; };      // behind armour nobody gets at them
 function cast(m, car, th, z) { a.set(Math.cos(th) * 3, .85 + Math.sin(th) * 3, z).applyQuaternion(car.q).add(car.p); b.set(0, .85, z).applyQuaternion(car.q).add(car.p).sub(a); const far = b.length(); b.normalize(); const h = ray(a, b, far, LAYER.CAR); return h?.e === car ? h : null; }
 function grabOn(m, car) {
   d.copy(m.e.p).sub(car.p).applyQuaternion(q.copy(car.q).invert()); m.th = Math.atan2(d.y - .85, d.x); if (m.th < -1.2 && m.th > -PI / 2) m.th = -.1; else if (m.th <= -PI / 2) m.th = PI + .1; m.cz = clamp(d.z, -1.9, 1.9); let h = cast(m, car, m.th, m.cz); if (!h) { m.cz *= .5; h = cast(m, car, m.th, m.cz); } if (!h) return false;
@@ -282,7 +282,7 @@ function bowl(m, v, dt) {
 /* Taking hold of a car. Bolted parts are worked at with the same 'tug' a hand gives them, so vehicles.js decides what bends, opens and tears; as soon as the part has a body of its own
    the Sag hangs on to it with a joint, walks backwards, and comes along if you drive off. */
 const HOLDS = /^(door|mirror|lamp|bumper|hood|trunk|exhaust)/, partPos = (e, o) => e.mount ? (e.mesh.updateWorldMatrix(true, false), e.mesh.getWorldPosition(o)) : o.copy(e.p), claw = { tug: { p: [0, 0, 0], e: null, f: 0 }, eye: V(), dir: V(), sag: true };
-function handhold(m, C) { let best = null, bd = 1.25; const look = e => { const l = flat(partPos(e, d), m.e.p) * (e.hang ? .5 : 1) + (Math.abs(d.y - m.e.p.y) > 1.1 ? 1 : 0); if (l < bd) { bd = l; best = e; } }; for (const n in C.rt?.slots || {}) if (HOLDS.test(n) && C.rt.slots[n]) look(C.rt.slots[n]); for (const n in C.rt?.hung || {}) if (C.rt.hung[n]) look(C.rt.hung[n]); return best; }
+function handhold(m, C) { if (G.cars[C.state.body]?.shut) return null; let best = null, bd = 1.25; const look = e => { const l = flat(partPos(e, d), m.e.p) * (e.hang ? .5 : 1) + (Math.abs(d.y - m.e.p.y) > 1.1 ? 1 : 0); if (l < bd) { bd = l; best = e; } }; for (const n in C.rt?.slots || {}) if (HOLDS.test(n) && C.rt.slots[n]) look(C.rt.slots[n]); for (const n in C.rt?.hung || {}) if (C.rt.hung[n]) look(C.rt.hung[n]); return best; }
 function yank(m, v, dt) {
   const r = cars.get(m.hold), part = get(m.pullAt), e = m.e, B = e.body, k = m.k; if (!r || !part || m.t > 9 || (part.mount && part.mount.to !== r.e.id) || (!part.mount && !part.hang) || part.holder) { free(m); m.cool = 1.2; return go(m, 'chase'); } partPos(part, d); const l = flat(d, e.p); if (l > 1.7 || (!m.snag && r.sp > 5)) { free(m); m.cool = .8; return go(m, 'chase'); }
   const out = b.copy(e.p).sub(r.e.p).setY(0).normalize().clone(), pulse = .35 + .65 * Math.max(0, Math.sin(m.t * 7.5)), F = Math.min(900, k.mass * 9.5) * pulse; m.yaw += clamp(Math.atan2(Math.sin(Math.atan2(-out.x, -out.z) - m.yaw), Math.cos(Math.atan2(-out.x, -out.z) - m.yaw)), -6 * dt, 6 * dt); m.pull = pulse;

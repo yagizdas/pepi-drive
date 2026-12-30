@@ -195,4 +195,4 @@ def grub():
 
 
 from car import _mud
-run()
+if __name__ == '__main__': run()

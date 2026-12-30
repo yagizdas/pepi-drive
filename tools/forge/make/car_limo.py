@@ -25,7 +25,7 @@ def limo():
     s = Form('limo', corner=.13, round=.46, flare=.010, flareW=.13, roll=2.7, drop=.060, swage=[(.845, .010, .10)], np=4.2, nm=2.1, gutter=.114, roofE=.66, roofP=3.4, roofQ=2.1, bowF=.055, bowR=.05, bowG=.085)
     c = s.c; H = s.H; dF, dB = s.doors['L']; af, ab = s.arches; CH = M('metal', CHROME); BR = M('metal', '#b8923f'); zs = c['seam']; RED = '#5a1c22'; WOOD = '#5b2f18'; W1, W2 = M('plastic', WOOD), M('plastic', '#7a4424'); LEA = M('plastic', RED); N = lambda x, y, o=0.: v3(s.on('nose', x, y)) + v3([0, 0, o])
     for z in ('windscreen', 'rearwindow', 'lens'): MATS[('glass', '#c2d8d4', z)] = (M('glass', SMOKE if z != 'lens' else '#c3d8d4', z), 0, 0, 0)      # smoked glass in the library's own screens
-    ends(s); roofpanel(s, liner='#c9b793', gutter=CH); cant(s, '#a8803f'); surround(s, '#2a1013'); underside(s); wipers(s); screen(s, 'windscreen', seal=.013); cabin(s, carpet='#32171a')
+    ends(s); roofpanel(s, liner='#c9b793', gutter=CH); cant(s, '#a8803f'); surround(s, '#2a1013'); underside(s); wipers(s); screen(s, 'windscreen', seal=.013); cabin(s, carpet='#32171a', wood='#6e3a1c')
     g0, g1 = dB['z1'], dF['z0']; yg = s.yg
     with half():
         flank(s, 'fenderL', dF['z1'], s.zf, step=.3); flank(s, 'midL', g0, g1, step=.4, back=None); flank(s, 'quarterL', s.zr, dB['z0'], step=.3, back='#2a1719')

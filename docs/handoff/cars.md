@@ -138,8 +138,15 @@ User: "totally amazing ideas please do them".
 - `lacquer`, `BRIGHT`, `polish` in art/cars.js: paint and chrome without the rust photo, for `LOOK.clean`.
 
 ## Bodies from Blender (2026-12-31)
-- All cars except the foreman wear bodies, doors, lids, bumpers, seats, lamps and mirrors from `src/art/bodies/<id>.json`, written by `tools/forge/make/car_<id>.py` (see "Cars" in tools/forge/README.md). `src/art/bodies.js` reads them, `GEAR` in cars.js is what is still drawn in code. Take a file away and the old drawing comes back.
+- All cars wear bodies, doors, lids, bumpers, seats, lamps and mirrors from `src/art/bodies/<id>.json`, written by `tools/forge/make/car_<id>.py` (see "Cars" in tools/forge/README.md). `src/art/bodies.js` reads them, `GEAR` in cars.js is what is still drawn in code. Take a file away and the old drawing comes back.
 - Numbers for collisions, seats, wheels, fillers and engine did not change. `car_wattle.py` and `car_limo.py` borrow helpers from `car_nettle.py`.
 - A pane without its own coordinates gets them from its place (`geometry` in bodies.js): the wipers and the dirt on the windscreen need them.
 - About twice the triangles of before, same time to draw (six cars in view: 12.7 against 12.5 ms).
 - A part of another car keeps the way it opens from the car it hangs on (`state.cut`).
+- Insides differ by car: dashboard `style`, `INSIDE` (door linings), seat `style` in car.py. `CLASH=1` before the bake prints what runs into what (seats, doors, wheel, bonnet); a seat rail in the floor is meant.
+
+## The Weevil and its turret (2026-12-31)
+- `weevil` in cardata.js: `shut` (nobody leans out, is thrown out or gets hit inside; parts hold 2.4 times as much), `turret` (where the ring is: a slot of that name), `gunner` (seat number and where its eyes go once the turret is on). `without` keeps mirror and turret off a new one.
+- `turret` is a part (`TURRETS`) and works like the gunner's seat: `holds()` in mods/gunseat.js. The host gives every new one a `heavygun` once (`state.armed`), and that gun never comes off.
+- Meshes named `cover` in the body lie over the ring and go away while a turret is on.
+- Neither is in the shops or in LEFT of places.js: the car stands in the yard `dugout`, the turret lies in `warfield` (see stops.md).

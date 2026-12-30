@@ -98,7 +98,7 @@ def choir():
     zr = -3.24; keep = lambda z, y: .055 * (1 - math.sqrt(max(0, 1 - clamp(1 - (z - zr) / .12) ** 2))) if z - zr < .12 else 0      # the corners at the back are less round than those in front
     s = Form('choir', corner=.12, round=.5, flare=.022, flareW=.13, swage=[(.60, .012, .15)], more=keep, tail=[[0, 1], [0, 0]], gutter=.10, roofP=3.4, roofE=.80, roofR=.03, bowR=.045, bowG=.07, bowF=.075, roll=2.4)
     c = s.c; H = s.H; yg = s.yg; bt = s.belt; dR = s.doors['R'][0]; W_ = lambda z, y: s.up(z, y) + .004; INNER = '#cbb98c'
-    ends(s, tail=False); roofpanel(s, liner='#dccfa8'); underside(s); wipers(s); screen(s, 'windscreen'); cabin(s, back=-2.385, wall=False, tunnel=False, carpet='#5f4a33', glove=-.55, radio=True); nofloor(s); floorpan(s, -2.385, s.zc + .045, s.floor, M('matte', '#6b5236'), M('part', '#3f3732'))
+    ends(s, tail=False); roofpanel(s, liner='#dccfa8'); underside(s); wipers(s); screen(s, 'windscreen'); cabin(s, back=-2.385, wall=False, tunnel=False, carpet='#5f4a33', glove=-.55, radio=True, wood='#8a5030', mat=False); nofloor(s); floorpan(s, -2.385, s.zc + .045, s.floor, M('matte', '#6b5236'), M('part', '#3f3732'))
     sheet(lambda u, v: [(u * 2 - 1) * s.hx(lerp(3.03, 3.199, v)) * .999, s.top((u * 2 - 1) * s.hx(lerp(3.03, 3.199, v)) * .999, lerp(3.03, 3.199, v)), lerp(3.03, 3.199, v)], [0, .02, .1, .3, .5, .7, .9, .98, 1], 2, (0, 1, 0), PAINT(), deep=.02)      # the ledge under the windscreen
     lo, hi, _ = edges(s, 'windscreen'); mid = [lerp(lo(0), hi(0), v) + v3([0, .006, .02]) * (4 * v * (1 - v)) + v3([0, .002, .008]) for v in (0, .25, .5, .75, 1)]; sweep(mid, round_rect(.030, .034, .009, 2), Cr, out=(0, .3, 1))      # the bar between its two halves
 

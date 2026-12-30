@@ -97,6 +97,12 @@
 - Loot: `tv` has its own weight in TABLES.junk and roadside (mods/items.js), or five would take all evening.
 - Checks: `test/places/limo.js`, `node test/net/limo.mjs` (two players). Developer menu: "Show pit".
 
+## Army post and old battlefield (2026-12-31)
+- `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the turret, rifle bullets, crates), both at the end of art/services.js. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+- `b.car(x, z, ry, wreck, { body, whole: 1 })`: always there, nothing missing, nothing welded on.
+- Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()` (see `crater`).
+- To look at places past 20 km add `&edge=90` to QUERY.
+
 ## Street lights, hanging lamps, seats, lids (2026-12-29)
 - **Street lights**: shapes in `src/art/streetlights.js` (wooden mast, steel arm, concrete with two tubes, site mast). Where they stand is worked out in `lightAt(n)` in mods/world.js, one possible place every `ROW` = 34 m, so host and guests agree without a word: rows at buildings and depots, at side roads, some on open road. About a third are dead, some tired. Only the three nearest are real lights (`GL`, shared list `G.glows`); all others are a pool drawn on the ground and a halo. They break like telegraph poles (`weak`). `G.road.lights(a, b)` lists them. Checks: `test/world/lit.js`, `test/world/streetlights.js`.
 - Test pictures more than 20 km down the road are black with red lines: the machine has not built that part yet. Use places before that.

@@ -12,7 +12,7 @@ def wattle():
     c = s.c; H = s.H; dF, dB = s.doors['L']; af, ab = s.arches; N = lambda x, y, o=0.: v3(s.on('nose', x, y)) + v3([0, 0, o])
     R = Rear(s, [(.23, ENDZ + .02), (.45, ENDZ), (.95, ENDZ), (1.48, ENDZ + .038), (1.60, ENDZ + .055)], [(.23, .020), (.45, .044), (.9, .052), (1.3, .046), (1.6, .03)], 3.2, 2.)
     ends(s, nose=False, tail=False); valance(s, 1, '#24282a'); valance(s, -1, '#24282a'); roofpanel(s, liner='#b9bfbf', gutter=M('rubber', RUBBER)); underside(s); wipers(s, n=1, col='#1c1d1f'); screen(s, 'windscreen', chrome=False, seal=.014, belly=.03); cant(s, '#b9bfbf'); surround(s, '#a9b0b0')
-    cabin(s, back=ENDZ + .03, wall=False, carpet='#33383a', radio=False)
+    cabin(s, back=ENDZ + .03, wall=False, carpet='#33383a', radio=False, switches=3)
     CL = [(-.008, -1.4), (-.011, .3), (-.007, .85), (.004, 1.), (.020, .9), (.030, .5), (.034, -.15)]
     with half():
         flank(s, 'fenderL', dF['z1'], s.zf, low=.30); flank(s, 'quarterL', s.zr, dB['z0'], back='#4a4f52', low=.30)
@@ -46,7 +46,7 @@ def wattle():
     b = lambda z: s.roof(0, clamp((z - s.roof(0, 0)[2]) / (s.roof(0, 1)[2] - s.roof(0, 0)[2])))[1]; pad((.040, .050, .13), (0, b(-1.45) + .016, -1.45), G, (6, 0, 0), r=.6, n=3)
     # inside: a pale strip of wood through the whole dashboard, a tray, a lamp under the roof
     zc = s.zc; hx = s.up(zc, s.belt) - .06; sweep([((1 - 2 * u) * hx, s.belt - .046, zc - .262 - .022 * (1 - (1 - 2 * u) ** 2)) for u in span(0, 1, 12)], round_rect(.026, .012, .004, 2), M('matte', '#b08a5a'), out=(0, 1, 0))
-    for x in (-.34, -.28, -.22): box((.040, .022, .010), (x, .800, zc - .266), M('plastic', '#d8dcda'), (-6, 0, 0), r=.004, seg=2)
+
     pad((.22, .022, .12), (0, H - .060, -.10), M('plastic', '#d8dcda'), r=.3, n=3)
     for sl, d in (('doorL', dF), ('doorBL', dB)):
         door(s, sl, handle='none', chrome=False)

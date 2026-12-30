@@ -30,7 +30,7 @@ const mats = { out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass,
 
 /* ---------- the builder ---------- */
 // asphalt and sand have a fourth colour, how much of it there is: worn edges let the ground through (KIND.pave and KIND.sand in look.js)
-const FLAT = { pave: -2, sand: -1 }, alpha = (g, f = () => 1) => { const c = g.attributes.color; if (c.itemSize === 4) return g; const n = c.count, a = new Float32Array(n * 4), P = g.attributes.position; for (let i = 0; i < n; i++) { a.set([c.getX(i), c.getY(i), c.getZ(i), f(P.getX(i), P.getZ(i))], i * 4); } g.setAttribute('color', new T.BufferAttribute(a, 4)); return g; };
+const FLAT = { pave: -2, sand: -1 }; export const alpha = (g, f = () => 1) => { const c = g.attributes.color; if (c.itemSize === 4) return g; const n = c.count, a = new Float32Array(n * 4), P = g.attributes.position; for (let i = 0; i < n; i++) { a.set([c.getX(i), c.getY(i), c.getZ(i), f(P.getX(i), P.getZ(i))], i * 4); } g.setAttribute('color', new T.BufferAttribute(a, 4)); return g; };
 const mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), dim = (c, k) => new T.Color(c).multiplyScalar(k);
 const fade = (c, h, lo = .74) => { const a = dim(c, lo), b = new T.Color(c); return p => p.y < h * .5 ? a : b; };           // darker feet, lighter heads
 export function plot(seed, ctx = {}) {

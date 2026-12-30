@@ -301,6 +301,32 @@ def drainpipe():
 
 
 @thing
+def heavygun():
+    """the big one in the turret of the Weevil: spade grips, a square receiver, a fat jacket full of holes"""
+    dk = blued(color='#3f4344', rust=.12); gr = paint('olive', color='#4d5040', rough=.5, wear=.5, worn='#a5a39b', dirt=.35); st = bright(); br = brass(dirt=.25); wd = walnut(color='#8a5230', grain='z', size=.16); Z = .070
+    slab([(-.225, .000), (-.205, -.010), (.120, -.010), (.140, .004), (.140, .118), (.120, .128), (-.205, .128), (-.225, .112)], .092, (0, 0, 0), gr, 'x', .0030, 1); slab([(-.120, .126), (.095, .126), (.104, .134), (.090, .150), (-.100, .146), (-.120, .138)], .098, (0, 0, 0), gr, 'x', .0030, 1)
+    for y in (-.105, .088): cyl(.0100, .112, (0, y, .134), st, 'x', 10, .001, bseg=1)
+    for i in range(5): boxy((.070, .010, .007), (0, -.070 + i * .034, .1490), gr, r=.002, seg=1)
+    with detail():
+        for s in (-1, 1):
+            for i in range(9): [ball(.0044, (s * .0460, -.200 + i * .040, z), st, (.5, 1, 1), 10, 6) for z in (.004, .114)]
+        boxy((.001, .150, .014), (.0462, -.060, .084), BLACK(), r=.002, seg=1); text('KEEP DRY', .012, (-.0462, -.100, .052), BLACK(), '-x', .0004)
+    lathe([(.0480, .130), (.0480, .156), (.0415, .160), (.0415, .660), (.0470, .664), (.0470, .690), (.0250, .700)], (0, 0, Z), dk, 'y', 22); barrel(.690, 1.045, Z, .0215, .0300, .0110, dk, steps=[(.930, .0205), (.936, .0290), (1.000, .0290), (1.006, .0260)], seg=18)
+    with detail():
+        for i in range(9): [cyl(.0120, .001, (.0415 * cos(q), .200 + i * .050, Z + .0415 * sin(q)), BLACK(), 'z', 14, 0, rot=(0, 90 - math.degrees(q), 0)) for q in [j / 6 * TAU + (i % 2) * .52 for j in range(6)]]
+        for j in range(4): q = j / 4 * TAU + .4; [boxy((.0100, .012, .001), (.0290 * cos(q), y, Z + .0290 * sin(q)), BLACK(), (0, 90 - math.degrees(q), 0), .002, 1) for y in (.950, .968, .986)]
+    slab([(.660, .100), (.695, .100), (.684, .152), (.680, .166), (.675, .166), (.670, .152)], .0060, (0, 0, 0), dk, 'x', .0008, 1); boxy((.020, .020, .034), (0, -.170, .140), dk, r=.0015, seg=1); torus(.0150, .0026, (0, -.170, .165), dk, 'y', 20, 6)
+    for s in (-1, 1): tube([(s * .036, -.222, .090), (s * .062, -.262, .098), (s * .070, -.285, .092)], .0080, dk, 8, 3); tube([(s * .036, -.222, .010), (s * .062, -.262, -.012), (s * .070, -.285, -.008)], .0080, dk, 8, 3); lathe([(.0080, -.050), (.0155, -.046), (.0180, -.020), (.0180, .020), (.0155, .046), (.0080, .050)], (s * .070, -.287, .042), wd, 'z', 14)
+    boxy((.078, .012, .100), (0, -.226, .052), dk, r=.003, seg=1); boxy((.034, .010, .030), (0, -.238, .058), st, r=.003, seg=1); boxy((.060, .080, .040), (0, .060, -.022), dk, r=.004, seg=1)
+    with part('slide', 'off', hinge=(.058, -.020, .084)): boxy((.026, .022, .013), (.052, -.020, .084), st, r=.0015, seg=1); lathe([(.0065, 0), (.0110, .006), (.0110, .028), (.0085, .034), (0, .034)], (.062, -.020, .084), dk, 'x', 10)
+    a = thin(scan('ammo_box', rot=(0, 0, 0), at=None, bright=2.0), 420); lo = [min(v.co[i] for v in a.data.vertices) for i in range(3)]; hi = [max(v.co[i] for v in a.data.vertices) for i in range(3)]; k = (.130 / (hi[0] - lo[0]), .230 / (hi[1] - lo[1]), .170 / (hi[2] - lo[2]))
+    for v in a.data.vertices: v.co = Vector([(v.co[i] - (lo[i] + hi[i]) / 2) * k[i] for i in range(3)]) + Vector((-.1250, .000, -.030))
+    for i in range(7):
+        u = i / 6; x = -.124 + u * .080; z = .074 + sin(u * PI) * .036 + u * .016; lathe([(0, -.040), (.0086, -.040), (.0086, .022), (.0060, .032), (.0060, .042), (.0040, .056), (0, .064)], (x, 0, z), br, 'y', 8); boxy((.0135, .016, .0180), (x, -.006, z), st, (0, 40 - u * 80, 0), .001, 1)
+    done('heavygun', 2300, 416)
+
+
+@thing
 def beltgun():
     dk = blued(color='#474b4c', rust=.10); gr = paint('grey', color='#50564f', rough=.5, wear=.45, worn='#a5a39b', dirt=.3); st = bright(); br = brass(dirt=.25); co = copper(dirt=.2); wd = walnut(color='#a0603a', grain='z', size=.16); Z = .070
     # receiver: riveted plates, a lid on a hinge

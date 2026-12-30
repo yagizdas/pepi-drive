@@ -119,7 +119,6 @@ def muckle():
     ends(s, nose=False); roofpanel(s, liner='#a88f63'); cant(s, '#a88f63'); underside(s); wipers(s, col='#3a3531'); lo, hi, d = edges(s, 'windscreen'); screen(s, 'windscreen', chrome=False)
     mid = [lerp(lo(0), hi(0), t) + v3([0, .006 * 4 * t * (1 - t), .012 + .02 * 4 * t * (1 - t)]) for t in span(.005, .995, 5)]; sweep(mid, [(-.012, -.013), (.003, -.013), (.008, -.007), (.008, .007), (.003, .013), (-.012, .013)], PAINT(.95), out=(0, .5, 1), sharp=60)                    # the screen is in two halves
     cabin(s, back=-.312, carpet='#3b302a', radio=False, vents=False, shelf=False, glove=-.50); backwall(s, 1.415, 1.24, .39, .07, s.sill, M('plastic', '#8b7550'))
-    for i in range(3): x = -.10 + i * .055; cyl(.011, .016, (x, s.belt - .115, s.zc - .276), M('plastic', '#d8cfae'), 'z', seg=10)      # three knobs, no radio
     # the nose: a pressed mouth with standing bars, a lamp in each corner
     lx, ly, lz = s.S['lampL']['at']; mx, my, mw, mh = 0, .822, .98, .29; E = holed(s, [(mx, my, mw, mh, .075, 18, 7), (lx, ly, .208, .208, .104, 7, 7), (-lx, ly, .208, .208, .104, 7, 7)], M('paint', '#ffffff', 'nose'))
     well(E[0], .055, M('matte', '#1d1917'), M('matte', '#0c0b0a')); lip(E[0], [(-.012, -.004), (.004, -.012), (.013, -.008), (.016, .002), (.010, .012), (-.004, .016), (-.012, .012)], PAINT())

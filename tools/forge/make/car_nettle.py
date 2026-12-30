@@ -164,7 +164,7 @@ def nettle():
     c = s.c; H = s.H; dF, dB = s.doors['L']; DK = '#26282a'; BLK = M('plastic', DK); RED = '#b8402a'; af, ab = s.arches; PALE = '#f0e8d6'
     R = Rear(s, [(.28, ENDZ), (.92, ENDZ), (1.40, ENDZ + .062), (1.48, ENDZ + .072)], [(.28, .018), (.55, .026), (.85, .030), (1.4, .026)], 5, 2.2)
     ends(s, nose=False, tail=False); valance(s, 1, '#1f2022'); valance(s, -1, '#1f2022'); roofpanel(s, liner='#5a5e60', gutter=M('plastic', DK)); underside(s); wipers(s, col='#1c1d1f'); screen(s, 'windscreen', chrome=False, seal=.017); cant(s, '#4a4d4f'); surround(s, '#2b2d2f')
-    cabin(s, back=ENDZ + .03, wall=False, carpet='#26282a', dashY=.90, radio=False)
+    cabin(s, back=ENDZ + .03, wall=False, carpet='#26282a', dashY=.90, radio=False, switches=5)
     CL = [(-.010, -.90), (-.013, .55), (-.010, .86), (.002, 1.), (.030, 1.), (.052, .95), (.064, .80), (.072, .15), (.073, -.10)]
     with half():
         flank(s, 'fenderL', dF['z1'], s.zf, low=.315); flank(s, 'quarterL', s.zr, dB['z0'], back='#34373a', low=.315)
@@ -209,7 +209,6 @@ def nettle():
     for k in (1, -1): box((.012, .070, .20), (k * .663, H + .040, wz + .012), BLK, (0, 0, k * 4), r=.005, seg=2); box((.020, .060, .10), (k * .40, H + .024, wz + .02), BLK, (-6, 0, 0), r=.005)
     tube([(-.42, b(.44), .44), (-.42, b(.44) + .03, .435), (-.42, H + .34, .18)], .0028, M('part', '#1c1d1f'), seg=5, res=2); cyl(.014, .022, (-.42, b(.44) + .008, .44), M('rubber', RUBBER), seg=10)
     # inside: a row of switches, a grab bar, an extinguisher at the passenger's feet
-    for i in range(5): z = s.zc - .270; x = -.10 - i * .035; box((.024, .034, .008), (x, .790, z), M('plastic', '#1b1c1e'), (-6, 0, 0), r=.002); box((.007, .020, .012), (x, .794, z - .008), M('metal' if i else 'plastic', '#c9c2b0' if i else RED), (18 if i % 2 else -18, 0, 0), r=.002)
     tube([(-.36, .845, s.zc - .262), (-.36, .845, s.zc - .305), (-.64, .845, s.zc - .305), (-.64, .845, s.zc - .262)], .009, M('rubber', '#1b1b1c'), seg=8, res=3); lathe([(.001, 0), (.040, .002), (.046, .012), (.046, .235), (.036, .262), (.016, .272), (.015, .300), (.001, .302)], (-.24, s.floor + .02, .82), M('matte', '#a83224'), rot=(0, 0, 0), seg=16); box((.10, .018, .018), (-.24, s.floor + .20, .82), M('metal', STEEL), r=.004); box((.018, .02, .075), (-.24, s.floor + .325, .80), M('plastic', '#1c1d1f'), (12, 0, 0), r=.004)
     for z, x in ((-.02, 0), ): lathe([(.001, -.022), (.045, -.020), (.055, -.006), (.056, 0)], (x, b(z) - .040, z), M('plastic', '#e8e0cc'), 'y', seg=16)
     # doors with the two stripes

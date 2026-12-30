@@ -50,11 +50,11 @@ function land(p, g, t, o, dmg, J, hard) {
 /* Metal. A bullet makes a hole and hardly a dent; at a slant it glances off (always, no dice); thick things (bumper, engine, exhaust) only get a pit. A rifle goes through the whole car unless a machine is in the way.
    A load of shot from close by caves the panel in and tears it open, from further off every pellet makes its own small hole. t: the car, or a panel that lies about */
 const SLANT = { p: .28, r: .16, s: .3 }, SIZE = { p: .0125, r: .0145, s: .0085 };
-function flat(c, P) { const n = P.mount?.slot; if (P.state.flat || !P.def.tags.includes('part') || !c.state.faults) return; P.state.flat = 1; touch(P); if (n) c.state.faults['puncture:' + n] = 1; touch(c); G.sfx.play('valve', P.mesh.getWorldPosition(w), .8); }
+function flat(c, P) { const n = P.mount?.slot; if (P.kind === 'wheelScout' || P.state.flat || !P.def.tags.includes('part') || !c.state.faults) return; P.state.flat = 1; touch(P); if (n) c.state.faults['puncture:' + n] = 1; touch(c); G.sfx.play('valve', P.mesh.getWorldPosition(w), .8); }
 function pierce(t, o, g, dmg, en) {
   const { on, dir } = o, car = on.car, own = on.own, k = g.ammo, big = dmg > 100; if (round(own)) { G.sfx.play('metal_dent', on.p, .6, 1.4); if (car) flat(car, own); return; }
   if (Math.abs(dir.dot(on.n)) < SLANT[k]) { scar(on, GRAZE, k === 's' ? .012 : .017, dir); G.sfx.play('clang', on.p, .35, 2.1 + rand() * .5); if (car) batter(car, on.p, dir, { on, en: en * .2, shot: true }); return; }
-  const thin = sheet(on); scar(on, thin ? HOLE : PIT, SIZE[k] * (big ? 1.5 : 1)); if (k !== 's' || rand() < .4) G.sfx.play('metal_dent', on.p, .55, 1.5 + rand() * .2); if (!car) return;
+  const thin = sheet(on) && !(car && G.cars[car.state.body]?.shut) && own.kind !== 'turret'; scar(on, thin ? HOLE : PIT, SIZE[k] * (big ? 1.5 : 1)); if (k !== 's' || rand() < .4) G.sfx.play('metal_dent', on.p, .55, 1.5 + rand() * .2); if (!car) return;
   batter(car, on.p, dir, { on, en, deep: big ? .025 : 0, w: .09, shot: true }); if (!thin || k === 's' && o.at.distanceTo(o.eye) > 7) return; const stop = inside(car, on.p, dir, k === 'r' ? 6 : .5, en); if (k !== 'r' || stop) return;
   const back = see(v.copy(on.p).addScaledVector(dir, 9).clone(), dir.clone().negate(), 9, { only: car }); for (const x of back?.panes || []) smashGlass(x.own, x.name, 2, x.at); if (back?.own && on.p.distanceTo(back.p) > .12 && sheet(back)) scar(back, OUT, SIZE.r * (big ? 1.8 : 1.35));      // and out on the other side
 }
@@ -73,7 +73,7 @@ function boom(e, p, dir, seed) {
 /* ---------- aiming: right click. In a car it takes you out of your own window; whoever shoots from inside loses the glass first ---------- */
 const carOf = p => { const c = p.seat && get(p.seat.to); return c?.def.parts ? c : null; };
 const aims = p => { const g = !p.dead && gunOf(p)?.def.gun; return g ? p === G.me ? !input.owner && !p.mouseWait && input.held('Mouse2') : !!p.aim : false; };
-function out(p) { const c = aims(p) && carOf(p), s = c && c.def.seats(c)[p.seat.i]; return s && !s.roof && !gunOf(p)?.mount ? Math.sign(s.at[0]) || Math.sign(p.lean) || 1 : 0; }
+function out(p) { const c = aims(p) && carOf(p), s = c && c.def.seats(c)[p.seat.i]; return s && !s.roof && !s.shut && !s.turret && !gunOf(p)?.mount ? Math.sign(s.at[0]) || Math.sign(p.lean) || 1 : 0; }
 const carOf2 = e => { while (e?.mount) e = get(e.mount.to); return e; };
 const ry = new T.Ray(), im = new T.Matrix4(), hitAt = V();
 function glass(c, from, dir, hard, far) {                               // the nearest pane on the way
@@ -105,7 +105,7 @@ system({ name: 'guns', order: 61,
   frame(dt) {
     { const g = !G.me?.dead && gunOf(G.me)?.def.gun, k = 1 + (G.me?.aimK || 0) * ((g?.zoom || 1.3) - 1), c = G.camera; if (Math.abs(k - c.zoom) > .002 || (k === 1 && c.zoom !== 1)) { c.zoom = k < 1.004 ? 1 : k; c.updateProjectionMatrix(); } }
     for (const o of guns) {
-      const s = o.state, u = o.mesh.userData, mine = G.me && o.id === G.me.held && !G.chase && !G.view; if (o.kSeen !== s.k) { o.kSeen = s.k; const at0 = o.mount && get(o.mount.to), w8 = at0?.kind === 'gunseat' ? G.gunseat.gunner(at0) : null; if (s.to && at0 && !w8 && at0.kind !== 'gunseat') { const g = o.def.gun, from = muzzle(o, g), c = carOf2(o); w.set(s.to[0] - G.origin.x, s.to[1], s.to[2] - G.origin.z).sub(from).normalize(); spread(w, g.pellets ? g.spread * .85 : 0, g.pellets || 1, s.sd || s.k).forEach((d, i) => streak(from, from, d, g, o, c?.id, i % 2 === 0)); } const p = w8 || G.players.get(o.holder); if (s.to && o.mesh.visible && (!o.mount || w8) && p && p !== G.me && p.eye) { const g = o.def.gun, from = muzzle(o, g); o.kickT = 1; w.set(s.to[0] - G.origin.x, s.to[1], s.to[2] - G.origin.z).sub(p.eye).normalize(); spread(w, g.pellets ? g.spread * .85 : 0, g.pellets || 1, s.sd || s.k).forEach((d, i) => streak(from, p.eye, d, g, o, p.seat?.to, i % 2 === 0)); } }
+      const s = o.state, u = o.mesh.userData, mine = G.me && o.id === G.me.held && !G.chase && !G.view; if (o.kSeen !== s.k) { o.kSeen = s.k; const at0 = o.mount && get(o.mount.to), w8 = G.gunseat.holds(at0) ? G.gunseat.gunner(at0) : null; if (s.to && at0 && !w8 && !G.gunseat.holds(at0)) { const g = o.def.gun, from = muzzle(o, g), c = carOf2(o); w.set(s.to[0] - G.origin.x, s.to[1], s.to[2] - G.origin.z).sub(from).normalize(); spread(w, g.pellets ? g.spread * .85 : 0, g.pellets || 1, s.sd || s.k).forEach((d, i) => streak(from, from, d, g, o, c?.id, i % 2 === 0)); } const p = w8 || G.players.get(o.holder); if (s.to && o.mesh.visible && (!o.mount || w8) && p && p !== G.me && p.eye) { const g = o.def.gun, from = muzzle(o, g); o.kickT = 1; w.set(s.to[0] - G.origin.x, s.to[1], s.to[2] - G.origin.z).sub(p.eye).normalize(); spread(w, g.pellets ? g.spread * .85 : 0, g.pellets || 1, s.sd || s.k).forEach((d, i) => streak(from, p.eye, d, g, o, p.seat?.to, i % 2 === 0)); } }
       if (!mine && !o.mount && u.solid && (o.kickT > 0 || s.re || o.dip > .01)) { o.kickT = Math.max(0, (o.kickT || 0) - dt * 9); o.dip = (o.dip || 0) + ((s.re ? 1 : 0) - (o.dip || 0)) * (1 - Math.exp(-9 * dt)); u.solid.position.z = o.kickT * .05; u.solid.rotation.set(o.kickT * .12 - o.dip * .5, 0, o.dip * .45); }
     }
   } });

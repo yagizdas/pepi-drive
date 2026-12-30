@@ -86,7 +86,7 @@ def pantry():
     front = lambda z, y: s.corner * s.round_ * (1 - math.sqrt(max(0, 1 - clamp(1 - (z - s.zr) / s.corner) ** 2))) if z - s.zr < s.corner else 0      # only the nose has round corners, the back is square
     s = Form('pantry', corner=.10, round=.55, flare=.020, flareW=.10, swage=[(.80, .010, .13), (.44, .006, .08)], more=front, roofP=5, roofE=.86, bowR=0, roofR=.035, bowF=.05, tail=[[0, 1], [0, 0]], gutter=.10, bowG=.08, roll=2.6)
     c = s.c; H = s.H; zr = s.zr; yg = s.yg; d0 = s.doors['L'][0]; dB = s.doors['R'][1]; GREY, GREY2, INNER, WOOD = '#3a4043', '#4a5052', '#a9a793', '#8c7a5c'; P_ = M('plastic', GREY); W_ = lambda z, y: s.up(z, y) + .004
-    ends(s, tail=False); underside(s); wipers(s, col='#2b2e30'); screen(s, 'windscreen', chrome=False); cabin(s, back=-2.38, wall=False, tunnel=False, carpet='#66645a', glove=-.50); nofloor(s); floorpan(s, .38, s.zc + .045, s.floor, M('matte', '#66645a'), M('part', '#3f3732')); floorpan(s, -2.40, .38, s.floor, M('part', '#5b5348'), M('part', '#3f3732'))
+    ends(s, tail=False); underside(s); wipers(s, col='#2b2e30'); screen(s, 'windscreen', chrome=False); cabin(s, back=-2.38, wall=False, tunnel=False, carpet='#66645a', glove=-.50, mat=False); nofloor(s); floorpan(s, .38, s.zc + .045, s.floor, M('matte', '#66645a'), M('part', '#3f3732')); floorpan(s, -2.40, .38, s.floor, M('part', '#5b5348'), M('part', '#3f3732'))
 
     # ---- the lower sides, the box on top of them
     strip = lambda a, b: sweep([(s.hw(z, .565) + .002, .565, z) for z in span(a, b, max(1, round((b - a) / .25)))], [(-.006, -.030), (.006, -.028), (.013, -.018), (.014, .018), (.006, .028), (-.006, .030)], P_, sharp=30)

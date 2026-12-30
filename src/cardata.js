@@ -69,6 +69,7 @@ export const WHEELS = {
   wheelGravel: { name: 'Gravel', from: 5, weight: 15, round: { r: .33, w: .20, grip: 1.03, bounce: .06, lumps: .01, hp: 1, loose: .92 }, look: 'white rally rim, eight spokes, small blocks' },
   wheelTrail: { name: 'Trail', from: 11, weight: 26, round: { r: .41, w: .27, grip: .98, bounce: .09, lumps: .015, hp: 1, loose: 1 }, look: 'tall blocks on a black star rim' },
   wheelHaul: { name: 'Hauler', from: 9, weight: 44, round: { r: .56, w: .33, grip: .96, bounce: .1, lumps: .02, hp: 1, loose: 1 }, look: 'hip-high lorry tyre, deep blocks, ten bolts' },
+  wheelScout: { name: 'Scout', from: 1e9, weight: 40, round: { r: .45, w: .25, grip: .97, bounce: .05, lumps: .01, hp: 1, loose: 1 }, look: 'army tyre filled with rubber, a split steel rim. No bullet lets the air out: there is none' },
 };
 
 /* ---------- radiators, alternators and exhausts that are not the ordinary ones. is: the slot they fit ----------
@@ -110,6 +111,9 @@ export const SPRINGS = {
   springsLong: { name: 'Long Travel Springs', from: 9, price: 46, weight: 19, box: [.51, .152, .35], lift: .16, hz: .95, damp: 1.5, travel: 2.2 },
   springsStilts: { name: 'Stilts', from: 13, price: 64, weight: 38, box: [.585, .121, .28], lift: .36, wide: .17, hz: 1.1, damp: 1.6, travel: 1.8 },
 };
+/* ---------- the turret of the Weevil: bolted onto the ring of its roof, brings its own gun (mods/turret.js) ---------- */
+export const TURRETS = { turret: { name: 'Turret', from: 1e9, price: 160, weight: 52, box: [1.06, .50, 1.06] } };
+
 /* ---------- gearboxes: overall ratios, crank turns per wheel turn. shift: seconds without drive ---------- */
 export const GEARBOXES = {
   threeSpeed: { name: 'Three Wishes', weight: 27, ratios: [13.5, 7.6, 4.3], reverse: 14, shift: .55, clunk: .7, look: 'a cast lump with one long bolt' },
@@ -139,6 +143,7 @@ function car(id, c) {
   c.seats.forEach(([name, x, y, z, back]) => S(name, [x, y, z], 'seat', c.seatSize || [.48, .85, .52], { rot: [0, back ? Math.PI : 0, 0] }));
   S('bumperF', [0, c.bumperY, L / 2 + .02], 'bumper', [W * .96, .17, .14]); S('bumperB', [0, c.bumperY, -L / 2 - .02], 'bumper', [W * .96, .17, .14], { rot: [0, Math.PI, 0] });
   S('lampL', [c.lamp[0], c.lamp[1], c.lamp[2]], 'lamp', [.2, .2, .12]); if (c.lamp[0]) S('lampR', [-c.lamp[0], c.lamp[1], c.lamp[2]], 'lamp', [.2, .2, .12]);
+  if (c.turret) S('turret', c.turret, 'turret', [1.1, .5, 1.1]);
   S('exhaust', c.exhaust, 'exhaust', [.1, .1, .7], { rot: c.stack ? [-HP, 0, 0] : [0, 0, 0] }); S('mirror', [hw + .09, belt + .09, c1 - .12], 'mirror', [.2, .14, .06]);
   if (c.roof !== false) S('roof', [0, H, (c0 + c1) / 2 - .1], 'roofload', [W * .8, .04, (c1 - c0) * .75]);
   if (c.bed) S('bed', [0, c.bed.y, (c.bed.z0 + c.bed.z1) / 2], 'bedload', [c.bed.w, .04, c.bed.z1 - c.bed.z0], { wall: c.bed.wall });
@@ -174,7 +179,7 @@ export const CARS = {
     hood: { at: [0, .80, -.88], size: [1.02, .04, .62], hinge: { at: [0, 0, .31], axis: 'x', angle: 1.1 } }, trunk: { at: [0, .75, 1.0], size: [1.0, .04, .42], hinge: { at: [0, 0, -.21], axis: 'x', angle: -1.1 } },
     doors: [[-.38, .62]], seats: [['seatL', .28, .56, -.12], ['seatR', -.28, .56, -.12]], seatSize: [.42, .72, .46], sit: [[.28, 1.13, .02], [-.28, 1.13, .02]],
     bumperY: .34, lamp: [.42, .60, 1.23], exhaust: [-.30, .20, -1.05], fillers: { fuel: { at: [.60, .72, -.72], n: [1, .35, 0], out: 0.028 }, oil: { at: [.10, .68, -.86], n: [0, 1, 0] }, cool: { at: [-.36, .73, -.98], n: [0, 1, 0] } },
-    dash: { at: [.28, .80, .60], tilt: .45, dials: ['speed', 'fuel'], w: .26 }, helm: { at: [.28, .76, .42], tilt: .75, r: .15, kind: 'hoop' }, lever: [0, .46, .30], tank: 18, oil: 2, cool: 2,
+    dash: { at: [.28, .80, .60], tilt: .45, dials: ['speed', 'fuel'], w: .26 }, helm: { at: [.28, .76, .42], tilt: .75, r: .15, kind: 'hoop' }, lever: [0, .46, .36], tank: 18, oil: 2, cool: 2,
   }),
   // 2. A sofa that learned to roll. Heavy, soft, wallows, floats over holes, needs a field to stop.
   mallow: car('mallow', {
@@ -185,7 +190,7 @@ export const CARS = {
     hood: { at: [0, .91, 1.76], size: [1.52, .05, 1.36], hinge: { at: [0, 0, -.68], axis: 'x', angle: -1.05 } }, trunk: { at: [0, .92, -1.86], size: [1.48, .05, 1.16], hinge: { at: [0, 0, .58], axis: 'x', angle: 1.1 } },
     doors: [[-.05, .92], [-1.02, -.07]], seats: [['seatL', .42, .62, .12], ['seatR', -.42, .62, .12], ['seatBL', .42, .62, -.78], ['seatBR', -.42, .62, -.78]], seatSize: [.62, .82, .60], sit: [[.42, 1.20, .28], [-.42, 1.20, .28], [.42, 1.18, -.62], [-.42, 1.18, -.62]],
     bumperY: .44, lamp: [.68, .68, 2.50], exhaust: [-.52, .22, -2.20], fillers: { fuel: { at: [.90, .74, -1.62], n: [1, .3, 0], out: 0.01 }, oil: { at: [.18, .84, 1.58], n: [0, 1, 0] }, cool: { at: [0, .81, 2.22], n: [0, 1, 0] } },
-    dash: { at: [.42, .92, .86], tilt: .4, dials: ['speed', 'fuel', 'temp', 'volt'], w: .62 }, helm: { at: [.42, .84, .62], tilt: .55, r: .21, kind: 'thin' }, lever: [.18, .82, .66], tank: 65, oil: 6, cool: 10,
+    dash: { at: [.42, .92, .86], tilt: .4, dials: ['speed', 'fuel', 'temp', 'volt'], w: .62 }, helm: { at: [.42, .84, .62], tilt: .55, r: .21, kind: 'thin' }, lever: [.04, .82, .66], tank: 65, oil: 6, cool: 10,
   }),
   // 3. A clean modern cube that drinks battery acid. Heavy in the floor, silent, quick off the line, sulks in sand.
   wattle: car('wattle', {
@@ -207,7 +212,7 @@ export const CARS = {
     hood: { at: [0, 1.13, 1.68], size: [1.44, .05, 1.36], hinge: { at: [0, 0, -.68], axis: 'x', angle: -1.0 } }, trunk: { at: [0, 1.02, -2.42], size: [1.66, .40, .06], hinge: { at: [0, -.20, 0], axis: 'x', angle: -1.5 } },
     doors: [[-.20, .85]], seats: [['seatL', .42, .84, .10], ['seatR', -.42, .84, .10]], sit: [[.42, 1.48, .24], [-.42, 1.48, .24]], bed: { y: .84, z0: -2.40, z1: -.45, w: 1.70, wall: .36, gate: 'trunk' },
     bumperY: .56, lamp: [.70, .86, 2.40], exhaust: [-.62, .30, -1.30], fillers: { fuel: { at: [.93, .92, -.62], n: [1, .3, 0], out: 0.01 }, oil: { at: [.18, 1.06, 1.56], n: [0, 1, 0] }, cool: { at: [0, 1.03, 2.14], n: [0, 1, 0] } },
-    dash: { at: [.42, 1.14, .80], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.42, 1.08, .56], tilt: .65, r: .20, kind: 'thick' }, lever: [0, .82, .52], tank: 80, oil: 6, cool: 10,
+    dash: { at: [.42, 1.14, .80], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.42, 1.08, .56], tilt: .65, r: .20, kind: 'thick' }, lever: [0, .82, .65], tank: 80, oil: 6, cool: 10,
   }),
   // 5. A pantry with an engine. Tall, narrow for its height, a sail in the wind, swallows cargo.
   pantry: car('pantry', {
@@ -219,7 +224,7 @@ export const CARS = {
     doors: [[.44, 1.46, { top: 2.0 }], [-1.10, .24, { slide: true, only: 'R', top: 2.14 }]], seats: [['seatL', .48, .92, .74], ['seatR', -.48, .92, .74], ['seatBL', .50, .78, -.42]], sit: [[.48, 1.62, .88], [-.48, 1.62, .88], [.50, 1.44, -.30]], bed: { y: .42, z0: -2.30, z1: -.75, w: 1.56, wall: 0 },
     bumperY: .48, lamp: [.72, .82, 2.46], exhaust: [-.62, .26, -2.05], fillers: { fuel: { at: [.92, .96, -.30], n: [1, .3, 0], out: 0.03 }, oil: { at: [.18, .98, 1.90], n: [0, 1, 0] }, cool: { at: [0, .92, 2.30], n: [0, 1, 0], out: .14 } },
     extra: [{ size: [1.7, 1.86, .05], at: [0, 1.30, -2.44], slot: 'trunk' }, { size: [.05, 1.0, 2.5], at: [.88, 1.74, -1.15] }, { size: [.05, 1.0, 1.2], at: [-.88, 1.74, -1.78] }],
-    dash: { at: [.48, 1.22, 1.44], tilt: .3, dials: ['speed', 'fuel', 'temp'], w: .50 }, helm: { at: [.48, 1.14, 1.20], tilt: .8, r: .22, kind: 'thick' }, lever: [.12, .98, 1.18], tank: 70, oil: 5.5, cool: 9,
+    dash: { at: [.48, 1.22, 1.44], tilt: .3, dials: ['speed', 'fuel', 'temp'], w: .50 }, helm: { at: [.48, 1.14, 1.20], tilt: .8, r: .22, kind: 'thick' }, lever: [.05, .98, 1.18], tank: 70, oil: 5.5, cool: 9,
   }),
   // 6. A door wedge with a grudge. Low, wide, engine behind your ears, terrible anywhere but on tarmac.
   shiv: car('shiv', {
@@ -241,7 +246,7 @@ export const CARS = {
     hood: { at: [0, .88, -1.10], size: [1.08, .04, .68], hinge: { at: [0, 0, .34], axis: 'x', angle: 1.1 } },
     doors: [[-.05, .72, { only: 'L' }]], seats: [['seatL', 0, .66, .16], ['seatBL', .32, .64, -.46], ['seatBR', -.32, .64, -.46]], seatSize: [.42, .74, .44], sit: [[0, 1.36, .30], [.32, 1.30, -.34], [-.32, 1.30, -.34]],
     bumperY: .38, lamp: [0, .92, 1.44], exhaust: [-.40, .24, -1.25], fillers: { fuel: { at: [.64, .80, -.90], n: [1, .35, 0], out: 0.032 }, oil: { at: [.12, .72, -1.08], n: [0, 1, 0] }, cool: { at: [0, .77, -1.36], n: [0, 1, 0] } },
-    dash: { at: [0, 1.00, .74], tilt: .4, dials: ['speed', 'fuel'], w: .26 }, helm: { at: [0, .96, .56], tilt: .9, r: .19, kind: 'tiller' }, lever: [-.30, .62, .40], tank: 16, oil: 1, cool: 2,
+    dash: { at: [0, 1.00, .74], tilt: .4, dials: ['speed', 'fuel'], w: .26 }, helm: { at: [0, .96, .56], tilt: .9, r: .19, kind: 'tiller' }, lever: [-.35, .62, .40], tank: 16, oil: 1, cool: 2,
   }),
   // 8. The Choir: everybody in, everybody sings. Long, tall, slow to answer, folds up on fast bends.
   choir: car('choir', {
@@ -265,7 +270,7 @@ export const CARS = {
     hood: { at: [0, 1.40, 1.18], size: [.92, .05, 1.10], hinge: { at: [0, 0, -.55], axis: 'x', angle: -1.0 } },
     seats: [['seatL', 0, 1.12, -.10], ['seatR', -.56, .98, -.62]], sit: [[0, 1.80, .02], [-.56, 1.56, -.50]], bed: { y: .96, z0: -1.75, z1: -.85, w: 1.30, wall: .14 },
     bumperY: .66, lamp: [.36, 1.22, 1.76], exhaust: [.42, 1.62, .86], stack: true, fillers: { fuel: { at: [.62, .98, -.48], n: [.5, 1, 0], out: 0.077 }, oil: { at: [.18, 1.30, 1.16], n: [0, 1, 0] }, cool: { at: [0, 1.27, 1.68], n: [0, 1, 0] } },
-    extra: [{ size: [.9, .34, 1.3], at: [0, .72, 1.12] }], dash: { at: [0, 1.30, .50], tilt: .5, dials: ['speed', 'fuel', 'temp'], w: .42 }, helm: { at: [0, 1.28, .34], tilt: 1.0, r: .20, kind: 'thick' }, lever: [.30, 1.0, .20], tank: 60, oil: 6, cool: 9,
+    extra: [{ size: [.9, .34, 1.3], at: [0, .72, 1.12] }], dash: { at: [0, 1.30, .50], tilt: .5, dials: ['speed', 'fuel', 'temp'], w: .42 }, helm: { at: [0, 1.28, .34], tilt: 1.0, r: .20, kind: 'thick' }, lever: [.37, 1.0, .20], tank: 60, oil: 6, cool: 9,
   }),
   // ---- newer cars: nobody starts with one of these, they stand somewhere down the road ----
   // 10. A hatchback that was built for a stage nobody timed. Light, eager on dirt, all four wheels pull.
@@ -311,7 +316,19 @@ export const CARS = {
     doors: [[.84, 1.88], [-2.34, -1.28]], seats: [['seatL', .44, .70, 1.06], ['seatR', -.44, .70, 1.06], ['seatCL', .44, .70, -.92], ['seatCR', -.44, .70, -.92], ['seatBL', .44, .70, -2.08], ['seatBR', -.44, .70, -2.08]], seatSize: [.62, .82, .60],
     sit: [[.44, 1.28, 1.22], [-.44, 1.28, 1.22], [.44, 1.26, -.76], [-.44, 1.26, -.76], [.44, 1.26, -1.92], [-.44, 1.26, -1.92]],
     bumperY: .50, lamp: [.72, .74, 3.64], exhaust: [-.54, .27, -3.32], fillers: { fuel: { at: [.93, .81, -3.12], n: [1, .3, 0], out: .01 }, oil: { at: [.18, .91, 2.62], n: [0, 1, 0] }, cool: { at: [0, .88, 3.38], n: [0, 1, 0] } },
-    dash: { at: [.44, .99, 1.82], tilt: .4, dials: ['speed', 'rpm', 'fuel', 'temp', 'volt'], w: .64 }, helm: { at: [.44, .92, 1.58], tilt: .55, r: .21, kind: 'thin' }, lever: [.12, .88, 1.62], tank: 130, oil: 9, cool: 16,
+    dash: { at: [.44, .99, 1.82], tilt: .4, dials: ['speed', 'rpm', 'fuel', 'temp', 'volt'], w: .64 }, helm: { at: [.44, .92, 1.58], tilt: .55, r: .21, kind: 'thin' }, lever: [.02, .88, 1.62], tank: 130, oil: 9, cool: 16,
+  }),
+  // 14. A small armoured scout car of an old war: slanting plates as thick as a thumb, four seats, engine behind. Lies in one rare place (yard 'dugout') and nowhere else. armour: a tenth of every blow gets through. shut: nobody leans out and nothing gets at who sits inside; they look through slits.
+  //     turret: the ring on its roof is empty, the turret lies somewhere else (yard 'warfield', mods/turret.js). gunner: the seat that then goes up into it, and where its eyes are
+  weevil: car('weevil', {
+    name: 'Weevil', from: 1e9, armour: .10, shut: true, without: ['mirror', 'turret'], turret: [0, 2.12, -.14], gunner: { i: 2, at: [0, 2.36, -.14] }, era: 'old', look: 'a small four-wheeled scout car of slanting steel plates, slits to look through, an empty ring on the roof', paint: '#77784f',
+    L: 4.2, W: 1.92, H: 1.88, clear: .40, belt: 1.24, cabin: [-.88, .96], hoodY: 1.06, tailY: 1.18, rake: [.14, .36], tuck: .46, track: 1.62, wheelR: .45, axles: [['F', 1.42], ['B', -1.42]], wheel: 'wheelScout',
+    mass: 1950, com: [0, .62, -.04], drive: 'FB', steer: .56, travel: .2, hz: 1.7, damp: .4, brake: 30000, drag: 1.5, side: 7.6, box: 'haulFive', dashBox: false,
+    dial: 120, engine: { at: [0, .78, -1.56], size: 2, stock: 'engineClatter' }, battery: [.26, 1.0, -1.03], stockBattery: 'batteryOxtwin', radiator: [0, .84, -1.95], alternator: [-.36, .96, -1.20],
+    hood: { at: [0, 1.215, -1.46], size: [1.02, .05, 1.04], hinge: { at: [0, 0, .52], axis: 'x', angle: 1.05 } },
+    doors: [[-.22, .66, { top: 1.24 }]], seats: [['seatL', .38, .85, .16], ['seatR', -.38, .85, .16], ['seatBL', .38, .85, -.54], ['seatBR', -.38, .85, -.54]], seatSize: [.46, .70, .46], sit: [[.38, 1.54, .40], [-.38, 1.54, .40], [.38, 1.54, -.42], [-.38, 1.54, -.42]],
+    bumperY: .62, lamp: [.72, 1.20, 1.70], exhaust: [-.52, .42, -1.86], fillers: { fuel: { at: [.40, 1.02, -2.03], n: [0, .2, -1] }, oil: { at: [.10, 1.13, -1.40], n: [0, 1, 0] }, cool: { at: [0, 1.10, -1.92], n: [0, 1, 0] } },
+    extra: [{ size: [.06, .52, 1.36], at: [.79, 1.56, -.08] }, { size: [.06, .52, 1.36], at: [-.79, 1.56, -.08] }, { size: [1.4, .5, .08], at: [0, 1.55, .80] }, { size: [1.4, .6, .08], at: [0, 1.54, -.82] }], dash: { at: [.38, 1.20, .78], tilt: .5, dials: ['speed', 'fuel', 'temp'], w: .34 }, helm: { at: [.38, 1.12, .66], tilt: .85, r: .18, kind: 'thin' }, lever: [0, .94, .34], tank: 90, oil: 8, cool: 14,
   }),
   // 12. What the people of the big machine kept for the day it turns on them: a crawler walled in with steel, concrete and steel. Stands inside it (bay.js) and nowhere else. A blade in front, slits to look through, six seats in the dark. escape: its fan gives way to this one, it carries no bomb, and the wave takes it apart to the seats (escape.js). tracks: the six wheels run inside two chains; bare: what is left to slide on
   foreman: car('foreman', {

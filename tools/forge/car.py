@@ -45,11 +45,11 @@ class at:
 class CUR: part = 'shell'; name = None; half = False
 half = lambda: at(half=True)
 MATS = {}; BINS = {}
-USUAL = {'paint': 'frame', 'matte': 'body', 'metal': 'trim', 'rubber': 'rubber', 'plastic': 'plastic', 'part': 'iron', 'glass': 'windows', 'glow': 'glow'}
+USUAL = {'paint': 'frame', 'matte': 'body', 'metal': 'trim', 'rubber': 'rubber', 'plastic': 'plastic', 'leather': 'leather', 'cloth': 'cloth', 'plaid': 'plaid', 'wood': 'wood', 'part': 'iron', 'glass': 'windows', 'glow': 'glow'}
 
 
 def M(kind, color='#ffffff', name=None):
-    """a surface. kind: paint (colour of the car; '#ffffff' = as it is) | matte (cloth, wood, painted iron) | plastic (vinyl, leather, bakelite) | part (castings, dirty iron) | metal (chrome, bright steel) | rubber | glass | glow. color may be f(p, n) -> '#rrggbb'"""
+    """a surface. kind: paint (colour of the car; '#ffffff' = as it is) | leather | cloth | plaid (upholstery, plain and checked) | wood (varnished) | matte (painted iron, tin) | plastic (vinyl, leather, bakelite) | part (castings, dirty iron) | metal (chrome, bright steel) | rubber | glass | glow. color may be f(p, n) -> '#rrggbb'"""
     k = (kind, color if isinstance(color, str) else id(color), name)
     if k not in MATS: m = bpy.data.materials.new(kind); m['k'] = len(MATS); MATS[k] = (m, kind, color, name); BYK[m['k']] = MATS[k]
     return MATS[k][0]
@@ -302,11 +302,11 @@ def screen(s, zone, lo=None, hi=None, d=None, belly=.02, chrome=True, seal=.015,
     return f
 
 
-def roofpanel(s, liner='#cfc2a2', gutter=None, mid=None):
+def roofpanel(s, liner='#cdd3d6', gutter=None, mid=None):
     """the roof with its lining, and the gutter over the doors"""
-    A = [-1, -.997, -.985, -.96, -.91, -.82, -.68, -.45, -.2, 0, .2, .45, .68, .82, .91, .96, .985, .997, 1]; sheet(lambda u, v: s.roof(u * 2 - 1, v), [(a + 1) / 2 for a in A], [0, .02, .08, .25, .5, .75, .92, .98, 1], lambda p: (p[0], 1, 0), M('paint', '#ffffff', 'roof'), r=.006, deep=.022, back=M('matte', liner))
+    A = [-1, -.997, -.985, -.96, -.91, -.82, -.68, -.45, -.2, 0, .2, .45, .68, .82, .91, .96, .985, .997, 1]; sheet(lambda u, v: s.roof(u * 2 - 1, v), [(a + 1) / 2 for a in A], [0, .02, .08, .25, .5, .75, .92, .98, 1], lambda p: (p[0], 1, 0), M('paint', '#ffffff', 'roof'), r=.006, deep=.022, back=M(ins(s, 'roof', 'matte'), liner))
     def lin(u, v): p = s.roof((u * 2 - 1) * .965, lerp(.02, .98, v)); return [p[0], min(p[1], s.H - .022) - .024, p[2]]
-    skin(lin, [(a + 1) / 2 for a in A[1:-1:2]], 8, (0, -1, 0), M('matte', liner))
+    skin(lin, [(a + 1) / 2 for a in A[1:-1:2]], 8, (0, -1, 0), M(ins(s, 'roof', 'matte'), liner))
     if gutter is not False:
         with half(): sweep([(s.roof(1, b)[0] + .004, s.yg - .002, s.roof(1, b)[2]) for b in span(0, 1, 14)], [(-.008, -.006), (.012, -.006), (.015, .004), (.012, .007), (.009, .0), (-.008, .001)], gutter or PAINT(.96), sharp=50)
     for i in range(1, 4): z = lerp(s.zb + .1, s.zw - .1, i / 4); b = (z - s.roof(0, 0)[2]) / (s.roof(0, 1)[2] - s.roof(0, 0)[2]); sweep([lin((a + 1) / 2, clamp(b)) - v3([0, .001, 0]) for a in span(-.93, .93, 10)], round_rect(.004, .010, .0018, 1), M('matte', shade(liner, .86)), out=(0, 1, 0))
@@ -352,9 +352,119 @@ def jamb(s, z, y0=None, y1=None, w=.07):
 
 
 # ------------------------------------------------------------------ inside
-def cabin(s, back=None, wall=True, tunnel=True, carpet=None, dashY=None, shelf=True, radio=True, glove=None, vents=True):
+# ------------------------------------------------------------------ the dashboard
+# what each car is like inside: surfaces, and the kind of dashboard.   seat: the edges, insert: the middle, card: door linings, field: the field in them, strip: over the field, top: of the dashboard, roof, floor
+INSIDE = {
+    'mallow': dict(dash='metal', seat='leather', insert='leather', card='leather', field='leather', top='leather', roof='cloth', floor='cloth'),                                                   # family car of the fifties
+    'pip': dict(dash='metal', seat='leather', insert='cloth', card='cloth', field='cloth', top='leather', roof='cloth', floor='cloth'),
+    'limo': dict(dash='wood', seat='leather', insert='leather', card='leather', field='leather', strip='wood', top='leather', roof='cloth', floor='cloth'),                                         # hide and walnut
+    'choir': dict(dash='wood', seat='leather', insert='plaid', card='wood', field='cloth', strip='wood', top='leather', roof='cloth', floor='rubber'),                                              # a coach: boards and plush
+    'shiv': dict(dash='sport', seat='leather', insert='plaid', card='leather', field='plaid', top='leather', roof='cloth', floor='cloth'),
+    'nettle': dict(dash='sport', seat='leather', insert='cloth', card='leather', field='cloth', top='leather', roof='cloth', floor='cloth'),
+    'wattle': dict(dash='pad', seat='cloth', insert='plaid', card='cloth', field='plaid', top='plastic', roof='cloth', floor='cloth'),                                                             # holidays with children
+    'muckle': dict(dash='metal', seat='leather', insert='leather', card='plastic', field='work', top='plastic', roof='plastic', floor='rubber'),                                                    # a farm truck: hosed out
+    'drover': dict(dash='work', seat='plastic', insert='plaid', card='plastic', field='work', top='plastic', roof='plastic', floor='rubber'),
+    'tusker': dict(dash='work', seat='cloth', insert='cloth', card='plastic', field='work', top='plastic', roof='plastic', floor='rubber'),                                                         # canvas, rubber, screws
+    'pantry': dict(dash='pad', seat='plastic', insert='cloth', card='plastic', field='work', top='plastic', roof='plastic', floor='rubber'),
+}
+def ins(s, k, d='plastic'): return INSIDE.get(s.id, {}).get(k, d)
+def grain(a='#6b4022', b='#a8703c'):
+    """veneer: long streaks across the car"""
+    def h(i, j): v = math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - math.floor(v)
+    def n(x, y): i, j = math.floor(x), math.floor(y); f, k = x - i, y - j; f = f * f * (3 - 2 * f); return lerp(lerp(h(i, j), h(i + 1, j), f), lerp(h(i, j + 1), h(i + 1, j + 1), f), k)
+    def c(p, _): t = clamp(.65 * n(p[0] * 5, p[1] * 85 + 2 * sin(p[0] * 6)) + .35 * n(p[0] * 22, p[1] * 190)); return '#' + ''.join('%02x' % int(lerp(int(a[i:i + 2], 16), int(b[i:i + 2], 16), t)) for i in (1, 3, 5))
+    return c
+def cluster(c):
+    """the dials as cockpit() in cars.js puts them: middle, half width, half height, and local (x, y, towards the driver) -> the car"""
+    D = c['dash']; w = {'speed': 1.18, 'rpm': .92}; L = [w.get(d, .62) for d in D['dials']]; n = sum(L) * 2 + .35 * (len(L) - 1); R = min(.058 if D.get('style') == 'slab' else .07, D['w'] / n); X0, Y0, Z0 = D['at']; ct, st = cos(D['tilt']), sin(D['tilt'])
+    return X0, (R * n + .07) / 2, max(L) * R + .0425, lambda x, y, z: (X0 - x, Y0 + y * ct + z * st, Z0 + y * st - z * ct), (Y0, Z0, st, ct)
+def binnacle(s, col=None, chrome=False, lip=.034, kind='plastic'):
+    """the hood round the dials: grows out of the dashboard, its upper edge keeps the sun off"""
+    x0, a, b, W, _ = cluster(s.c); m = M('plastic' if s.id in ('mallow', 'pip') else kind, col or s.dashTop); e = 5. if s.c['dash'].get('style') == 'slab' else 3.2; a += .008; b += .008; rows = [(.002, -.010, 0), (.018, -.008, .8), (.028, -.003, 1), (.029, .004, 1), (.022, .011, 1), (.0, .014, .6), (-.05, .017, 0), (-.13, .012, 0)]
+    def ring_(u, k): t = u * TAU; c_, s_ = cos(t), sin(t); z, o, up = rows[k]; q = (abs(c_) ** e + abs(s_) ** e) ** (-1 / e); return W(c_ * q * (a + o), -.012 + s_ * q * (b + o), z + lip * up * smooth(-.35, .75, s_))
+    def f(u, v): i = min(int(v * 7), 6); t = v * 7 - i; p, q = v3(ring_(u, i)), v3(ring_(u, i + 1)); return p + (q - p) * t
+    mid = v3(W(0, -.012, 0)); us = [i / 40 for i in range(41)]
+    sheet(f, us, [2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1], lambda p: v3(p) - mid, m, hem=False); sheet(f, us, [0, 1 / 7, 2 / 7, 3 / 7], lambda p: mid - v3(p), M('plastic', shade(col or s.dashTop, .62)), hem=False)
+    if chrome: tube([v3(ring_(u, 3)) for u in us[:-1]], .0035, M('metal', CHROME), seg=6, res=1, closed=True)
+
+
+def dashboard(s, style='pad', yd=None, radio=True, glove=None, vents=True, clock=True, switches=0, wood=None):
+    """one moulding from the windscreen to the knees. style: metal (pressed, in the colour of the car, about 1955) | wood (veneer between bright lines) | pad (stuffed, a sunk panel in it, about 1975). The dials get a hollow of their own"""
+    c = s.c; zc = s.zc; yd = s.belt if yd is None else yd; hx = lambda z: min(s.up(z, s.belt), s.up(z, yd + .02)) - .038; H0 = hx(zc); x0, a, b, W, (Y0, Z0, st, ct) = cluster(c); work = style == 'work'; sport = style == 'sport'; pad_ = style in ('pad', 'work', 'sport'); CH = M('metal', CHROME); DK = M('plastic', DARK)
+    top = [(zc + .03, max(yd, s.ft(zc) - .012)), (zc - .06, yd + .008), (zc - .15, yd + .011), (zc - .205, yd + .008), (zc - .238, yd - .002), (zc - .256, yd - .018), (zc - .262, yd - .036), (zc - .258, yd - .050), (zc - .246, yd - .058)]
+    low = [(zc - .246, yd - .058), (zc - .238, yd - .066), (zc - .236, yd - .085), (zc - .235, yd - .115), (zc - .235, yd - .145), (zc - .238, yd - .160), (zc - .250, yd - .168), (zc - .255, yd - .182), (zc - .246, yd - .200), (zc - .215, yd - .214), (zc - .08, yd - .235)] if pad_ and not work else [(zc - .246, yd - .058), (zc - .2465, yd - .064), (zc - .247, yd - .085), (zc - .247, yd - .11), (zc - .247, yd - .14), (zc - .247, yd - .17), (zc - .247, yd - .196), (zc - .243, yd - .204), (zc - .225, yd - .212), (zc - .15, yd - .222), (zc - .08, yd - .235)] if work else [(zc - .246, yd - .058), (zc - .252, yd - .066), (zc - .259, yd - .085), (zc - .262, yd - .105), (zc - .262, yd - .130), (zc - .257, yd - .155), (zc - .246, yd - .178), (zc - .228, yd - .198), (zc - .200, yd - .212), (zc - .15, yd - .222), (zc - .08, yd - .235)]
+    def hollow(p):                                                      # nothing may stand in front of the dials
+        x, y, z = p; d = (y - Y0) * st - (z - Z0) * ct + .016; k = 1 - smooth(a + .010, a + .055, abs(x - x0)); low_ = smooth(Y0 - (b + .075) * ct - .05, Y0 - (b + .02) * ct, y); return (x, y - st * max(0, d) * k * low_, z + ct * max(0, d) * k * low_)
+    def surf(P): n = len(P) - 1; return lambda q, t: hollow((q * H0, float(np.interp(t, range(n + 1), [p[1] for p in P])), float(np.interp(t, range(n + 1), [p[0] for p in P])) - .022 * (1 - q * q) * smooth(1, 4, t if P is top else 9)))
+    Q = sorted({-1, -.985, *span(-.94, .94, 26), .985, 1, *[clamp((x0 + k * (a + o)) / H0, -1, 1) for k in (1, -1) for o in (0, .012, .025, .04, .057)]}); U = [(1 - q) / 2 for q in Q][::-1]
+    def moulding(P, m, r, i0=0, i1=None, fine=1): f = surf(P); i1 = i1 or len(P) - 1; n = (i1 - i0) * fine; sheet(lambda u, v: f(1 - 2 * u, lerp(i0, i1, v)), U, [i / n for i in range(n + 1)], (0, .5, -.6), m, r=r, deep=.012)
+    T_ = M(ins(s, 'top'), s.dashTop); moulding(top, T_, .005); mat = {'metal': PAINT(.97), 'wood': M('wood', wood or '#7c4522'), 'pad': M('plastic', s.dashC), 'sport': M(ins(s, 'top'), s.dashC), 'work': M('part', s.dashC)}[style]
+    if work: moulding(low, mat, .002, 0, 10)
+    elif pad_: moulding(low, mat, .002, 0, 5, 2); moulding(low, T_, .002, 5, 10)
+    else: moulding(low, mat, .002, 0, 8); moulding(low, M('plastic', shade(s.dashC, .8)), .002, 8, 10)
+    F_ = surf(low); on = lambda x, y, o=0.: (lambda p: v3([p[0], y, p[2] - o]))(F_(x / H0, float(np.interp(-y, [-p[1] for p in low], range(len(low))))))      # a place on the panel, o in front of it
+    seam = lambda m, y, r, o: sweep([on(q * H0 * .985, y, o) for q in Q[1:-1]], r, m, out=(0, 1, 0))
+    if pad_:                                                            # a stitched edge
+        f = surf(top); sweep([v3(f(q, 5.6)) + v3([0, .001, -.0012]) for q in Q[1:-1]], round_rect(.0022, .0022, .0008, 1), M('plastic', shade(s.dashTop, 1.55)), out=(0, 1, 0))
+    else: seam(CH, yd - .070, round_rect(.007, .007, .003, 2), .001); seam(CH, yd - .176, round_rect(.006, .006, .0025, 2), .001)
+    # what is on it, from the middle to the passenger
+    sg = -math.copysign(1, c['helm']['at'][0] or 1); ym = yd - (.115 if pad_ else .121); off = abs(c['helm']['at'][0]) > .2; gx = sg * H0 * .60 if glove is None else glove; w = min(.36, c['W'] * .19); cx = 0 if off else gx * .5; free = lambda x, r: abs(x - x0) > a + .03 + r or yd - .12 < Y0 - (b + .075) * ct
+    # the lid of the glove box: a dark seam, the lid proud of it, a lock
+    lh = .070 if pad_ else .088; loop = round_rect(w, lh, .014, 3); sweep([on(gx + p, ym + q, .0005) for p, q in loop], round_rect(.004, .0045, .001, 1), M('matte', '#12100e'), out=(0, 0, -1), closed=True)
+    sheet(lambda u, v: (lambda x, y: on(x, y, .004))(gx + (.5 - u) * (w - .010), ym + (v - .5) * (lh - .010)), 6, 4, (0, 0, -1), mat if not pad_ or work else M(ins(s, 'top'), shade(s.dashC, 1.16)), r=.003, deep=.006); lathe([(.001, .010), (.009, .009), (.012, .004), (.013, 0)], on(gx, ym + lh * .27, .003), CH, '-z', seg=14); box((.0025, .009, .002), on(gx, ym + lh * .27, .0135), M('matte', '#141210'), r=0)
+    if not pad_: tube([on(gx - sg * w * .30 + t * w * .22, ym - lh * .18 + .010 * sin(t * 9) * (1 - t * .5), .006) for t in span(0, 1, 9)], .0016, CH, seg=5, res=2)      # a name in bright wire
+    def knob(x, y, r=.011, col='#e2d6b8'): lathe([(.001, .020), (r * .8, .019), (r, .014), (r * .92, .006), (r * .55, .004), (r * .55, 0)], on(x, y), M('plastic', col), '-z', seg=14, smooth_=50); lathe([(r * 1.35, .001), (r * 1.25, .003), (r * .6, .003)], on(x, y), CH, '-z', seg=14)
+    if radio:
+        box((.176, .056, .010), on(cx, ym, .003), M('metal', '#b9b2a2') if not pad_ else DK, (-3, 0, 0), r=.005, seg=2); box((.098, .024, .004), on(cx, ym + .008, .010), M('plastic', '#d9cda4'), r=.001); box((.0022, .022, .003), on(cx + .018, ym + .008, .0125), M('matte', '#b8382c'), r=0); [box((.0012, .006, .0015), on(cx - .042 + i * .0105, ym + .015, .0125), M('matte', '#3a2f24'), r=0) for i in range(9)]
+        for i in range(5): box((.0165, .011, .010), on(cx - .040 + i * .020, ym - .016, .011), M('plastic', '#efe4c6' if not pad_ else '#cfcac0'), r=.002)
+        for k in (1, -1): knob(cx + k * .070, ym, .0125, '#2b2724' if pad_ else '#e2d6b8')
+    kx = cx + sg * (.155 if radio else .02)
+    if clock and not work and abs(kx - gx) > w / 2 + .045:                           # it stopped long ago
+        lathe([(.040, 0), (.041, .008), (.037, .013), (.033, .010), (.032, .004)], on(kx, ym), CH if not pad_ else DK, '-z', seg=26, smooth_=50); lathe([(.034, .004), (.001, .004)][::-1], on(kx, ym), M('plastic', '#efe4c6' if not pad_ else '#17191a'), '-z', seg=22); ink = M('matte', '#1a1714' if not pad_ else '#e4ddc8')
+        skin(lambda u, v: on(kx + .033 * v * cos(u * TAU), ym + .033 * v * sin(u * TAU), .0045), 20, [.01, 1], (0, 0, -1), M('plastic', '#efe4c6' if not pad_ else '#17191a')); [box((.0022, .006, .001), on(kx + .027 * sin(i * PI / 6), ym + .027 * cos(i * PI / 6), .0055), ink, (0, 0, math.degrees(i * PI / 6)), r=0) for i in range(12)]
+        for ang, l, t_ in ((130, .016, .0030), (262, .024, .0020)): r_ = math.radians(ang); box((t_, l, .001), on(kx + l * .45 * sin(r_), ym + l * .45 * cos(r_), .0065), ink, (0, 0, ang), r=0)
+    if work:                                                            # a plain sheet of steel: screws, switches under a guard, two catches on the lid
+        for x in span(-H0 * .95, H0 * .95, 9):
+            for y in (yd - .072, yd - .190):
+                if free(x, .01): lathe([(.001, .003), (.0045, .0025), (.0055, 0)], on(x, y), M('metal', STEEL), '-z', seg=8)
+        for k in (1, -1): box((.016, .024, .008), on(gx + k * w * .36, ym + lh * .30, .006), M('metal', STEEL), r=.002)
+        for i in range(4):
+            x = cx - sg * (.115 if radio else -.02) - sg * i * .034
+            if abs(x - x0) < a + .02 + .012 and i: continue
+            lathe([(.010, 0), (.010, .003), (.006, .004)], on(x, ym), M('metal', STEEL), '-z', seg=10); rod(on(x, ym, .003), on(x, ym + (.010 if i % 2 else -.010), .021), .0032, M('metal', '#c9c2b0'), 7); box((.020, .006, .001), on(x, ym - .026, .001), M('matte', '#d8d0b8'), r=0)
+    if switches:
+        for i in range(switches): x = cx - (i - (switches - 1) / 2) * .036; box((.026, .038, .006), on(x, ym, .002), DK, r=.002); box((.017, .024, .012), on(x, ym + .002, .008), M('plastic', '#cfcac0' if i % 3 else '#b8402a'), (14 if i % 2 else -14, 0, 0), r=.002)
+    # knobs to pull, on the driver's side of the wheel and beside the radio; an ashtray
+    for x in [x0 + k * (a + o) for k, o in ((1, .085), (-1, .085), (-1, .125))]:
+        if abs(x) < H0 - .06 and abs(x - cx) > (.12 if radio else .05 + switches * .02) and abs(x - kx) > .07 and abs(x - gx) > w / 2 + .03: knob(x, ym, .0095, '#26221f' if pad_ else '#e2d6b8')
+    if vents:
+        for k in (1, -1):
+            vx = k * (H0 - .080)
+            if not free(vx, .06): continue
+            if pad_:
+                box((.108, .058, .008), on(vx, ym, .002), DK, r=.006, seg=2); box((.092, .044, .004), on(vx, ym, .0055), M('matte', '#080808'), r=0); [box((.092, .003, .012), on(vx, ym - .016 + i * .0107, .007), M('plastic', '#4a4540'), (24, 0, 0), r=0) for i in range(4)]; box((.010, .012, .010), on(vx, ym, .013), M('plastic', '#6a645c'), r=.002)
+            else:
+                lathe([(.036, 0), (.037, .008), (.033, .012), (.029, .008), (.028, .001)], on(vx, ym), CH, '-z', seg=22, smooth_=50); skin(lambda u, v: on(vx + .029 * v * cos(u * TAU), ym + .029 * v * sin(u * TAU), .002), 18, [.01, 1], (0, 0, -1), M('matte', '#0b0a09')); [box((2 * math.sqrt(.028 ** 2 - (i * .0105) ** 2), .0025, .009), on(vx, ym + i * .0105, .006), CH, (20, 0, 0), r=0) for i in (-2, -1, 0, 1, 2)]
+    # the tray under it
+    sheet(lambda u, v: [(1 - 2 * u) * (H0 - .02), yd - .315 + .018 * smooth(.8, 1, v), lerp(zc - .04, zc - .25, v)], 4, [0, .5, .85, 1], (0, 1, 0), M('matte', shade(s.dashC, .72)), r=.005, deep=.014, back=M('matte', shade(s.dashC, .5)))
+    binnacle(s, POD.get(s.id), chrome=not pad_, kind='part' if work else ins(s, 'top'))
+POD = {'mallow': '#d9c9a4', 'pip': '#8f6a42', 'nettle': '#26282a', 'tusker': '#2f2d27', 'limo': '#4b2a18', 'wattle': '#3b4144', 'muckle': '#3b302a', 'drover': '#232728', 'pantry': '#3c4042', 'shiv': '#2c2930', 'tippet': '#7d5230', 'choir': '#5e3022'}
+
+
+def mats(s, col='#24211e'):
+    """rubber on the floor where the feet are, bright strips on the sills"""
+    zf = s.zc - .165; z0 = zf - .40; fl = s.floor; m = M('rubber', col)
+    for k in (1, -1):
+        w = s.hw(z0, fl) - .06; a, b = k * .185, k * min(w, .185 + .42)
+        if abs(b - a) < .15: continue
+        rib = lambda u, v: .006 + .004 * (abs(((u * 9) % 1) - .5) < .28 and .10 < u < .90 and .08 < v < .92); us = sorted({0, .06, .10, .90, .94, 1, *[clamp((i + q) / 9, .1, .9) for i in range(1, 9) for q in (-.24, -.20, .20, .24)]}); sheet(lambda u, v: [lerp(a, b, u), fl + rib(u, v), lerp(z0, zf, v)], us, [0, .06, .10, .5, .90, .94, 1], (0, 1, 0), m, r=.004, deep=.006)
+    for n in 'LR':
+        for d in s.doors[n]: k = 1 if n == 'L' else -1; sheet(lambda u, v: [k * (s.hw(lerp(d['z0'] + .05, d['z1'] - .05, v), s.sill) - .020 - .050 * u), s.sill + .008, lerp(d['z0'] + .05, d['z1'] - .05, v)], 1, 4, (0, 1, 0), M('metal', '#8f897e'), r=.002, deep=.006)
+
+
+def cabin(s, back=None, wall=True, tunnel=True, carpet=None, dashY=None, shelf=True, radio=True, glove=None, vents=True, dash=None, switches=0, clock=True, wood=None, mat=True):
     """floor with its carpet, bulkhead, tunnel, dashboard, visors. The dials, the wheel, the stick and the pedals come from the game (GEAR in cars.js)"""
-    zf, zr = s.zc + .045, s.zd - .03 if back is None else back; fl = s.floor; car_ = carpet or shade(s.trim, .5); C = M('matte', car_)
+    zf, zr = s.zc + .045, s.zd - .03 if back is None else back; fl = s.floor; car_ = carpet or shade(s.trim, .5); C = M(ins(s, 'floor', 'matte'), car_)
     skin(lambda u, v: [(1 - 2 * u) * (s.hw(lerp(zr, zf, v), fl) - .025), fl + .004 * sin(u * 40) * 0, lerp(zr, zf, v)], 4, 8, (0, 1, 0), C); skin(lambda u, v: [(1 - 2 * u) * (s.hw(lerp(zr, zf, v), fl) - .025), fl - .028, lerp(zr, zf, v)], 2, 4, (0, -1, 0), M('part', '#3f3732'))
     top = lambda z: s.ft(z) - .045
     for d, m in ((1, M('matte', PRIMER)), (-1, C)): skin(lambda u, v, d=d: [(2 * u - 1) * (s.hw(zf, lerp(s.clear + .07, top(zf), v)) - .02), lerp(s.clear + .07, top(zf), v), zf + (.009 * d)], 4, 4, (0, 0, d), m)
@@ -364,21 +474,10 @@ def cabin(s, back=None, wall=True, tunnel=True, carpet=None, dashY=None, shelf=T
         for d, m in ((1, M('plastic', s.trim)), (-1, M('matte', PRIMER))): skin(lambda u, v, d=d: [(2 * u - 1) * (s.hw(zr, min(lerp(s.clear + .07, yt(0), v), s.belt)) - .03), lerp(s.clear + .07, yt(0), v), zr + .009 * d], 4, 3, (0, 0, d), m)
         if shelf and s.zb - zr > .12: sheet(lambda u, v: [(1 - 2 * u) * (s.up(lerp(zr, s.zb, v), s.belt) - .05), yt(0), lerp(zr - .02, s.zb + .02, v)], 4, 2, (0, 1, 0), M('matte', shade(s.trim, .8)), deep=.03)
     if tunnel: sweep([(0, fl - .02, z) for z in (zr + .02, zf - .10)], [(x, y) for x, y in ((0, -.16), (.05, -.155), (.10, -.125), (.125, -.07), (.125, .07), (.10, .125), (.05, .155), (0, .16))], C, out=(0, 1, 0), sharp=60)
-    # dashboard: one moulding, a soft top with a stitched edge, a bright strip, a shelf below
-    yd = s.belt if dashY is None else dashY; hx = lambda z: min(s.up(z, s.belt), s.up(z, yd + .02)) - .038; zc = s.zc; P = [(zc + .03, max(yd, s.ft(zc) - .012)), (zc - .06, yd + .008), (zc - .16, yd + .010), (zc - .225, yd + .006), (zc - .252, yd - .008), (zc - .262, yd - .030), (zc - .256, yd - .055), (zc - .246, yd - .075), (zc - .238, yd - .15), (zc - .220, yd - .195), (zc - .18, yd - .215), (zc - .08, yd - .235)]; n = len(P) - 1; pr = lambda v: (np.interp(v * n, range(n + 1), [p[0] for p in P]), np.interp(v * n, range(n + 1), [p[1] for p in P]))
-    face = lambda a, b, m, r=.004: sheet(lambda u, v: [(1 - 2 * u) * hx(zc), pr(lerp(a, b, v) / n)[1], pr(lerp(a, b, v) / n)[0] - .02 * (1 - (1 - 2 * u) ** 2) * smooth(1, 4, lerp(a, b, v))], [0, .02, .15, .35, .5, .65, .85, .98, 1], [(i) / (b - a) for i in range(b - a + 1)], (0, .5, -.6), m, r=r, deep=.012)
-    face(0, 7, M('plastic', s.dashTop), .005); face(7, 11, M('plastic', s.dashC)); q = pr(7 / n); sweep([((1 - 2 * u) * hx(zc) * .985, q[1] - .002, q[0] - .022 * (1 - (1 - 2 * u) ** 2)) for u in span(0, 1, 10)], round_rect(.010, .010, .004, 2), M('metal', '#c9c2b0'), out=(0, 1, 0))
-    sg = -math.copysign(1, s.c['helm']['at'][0] or 1); gx = sg * hx(zc) * .60 if glove is None else glove; yy, zz = yd - .115, zc - .262; w = min(.36, s.c['W'] * .2); box((w, .074, .012), (gx, yy, zz + .012), M('plastic', shade(s.dashC, 1.14)), (-6, 0, 0), r=.006, seg=3); box((.05, .012, .012), (gx, yy + .022, zz + .001), M('metal', CHROME), (-6, 0, 0), r=.004)
-    if radio:
-        rx = 0 if abs(s.c['helm']['at'][0]) > .2 else gx * .5; box((.17, .048, .014), (rx, yy, zz + .003), M('metal', '#b9b2a2'), (-6, 0, 0), r=.005); box((.095, .022, .004), (rx, yy + .004, zz - .005), M('plastic', '#d9cda4'), (-6, 0, 0), r=.001); box((.002, .02, .003), (rx + .015, yy + .004, zz - .0075), M('matte', '#b8382c'), (-6, 0, 0), r=0)
-        for k in (1, -1): cyl(.010, .016, (rx + k * .066, yy, zz - .010), M('plastic', '#e2d6b8'), 'z', seg=12)
-    if vents:
-        for k in (1, -1):
-            vx = k * (hx(zc) - .085); box((.112, .046, .010), (vx, yd - .108, zz + .014), M('plastic', DARK), (-6, 0, 0), r=.006)
-            for i in range(4): box((.098, .004, .010), (vx, yd - .092 - i * .0105, zz + .006), M('plastic', '#4a4540'), (22, 0, 0), r=.0015, seg=1)
-    sheet(lambda u, v: [(1 - 2 * u) * (hx(zc) - .02), yd - .315 + .018 * smooth(.8, 1, v), lerp(zc - .04, zc - .25, v)], 4, [0, .5, .85, 1], (0, 1, 0), M('matte', shade(s.dashC, .72)), r=.005, deep=.014, back=M('matte', shade(s.dashC, .5)))
+    dashboard(s, dash or ins(s, 'dash', 'metal' if s.c['era'] == 'old' else 'pad'), dashY, radio, glove, vents, clock, switches, wood)
+    if mat: mats(s, shade(car_, .62))
     for k in (1, -1):                                                   # sun visors, folded up under the roof
-        x = k * s.up(s.zw, s.yg) * .48; zv = s.roof(.5, 1)[2] - .125; pad((.34, .018, .13), (x, s.roof(.45, .97)[1] - .052, zv), M('plastic', shade(s.trim2, .94)), (-7, 0, 0), r=.25)
+        x = k * s.up(s.zw, s.yg) * .48; zv = s.roof(.5, 1)[2] - .125; pad((.34, .018, .13), (x, s.roof(.45, .97)[1] - .052, zv), M(ins(s, 'top'), shade(s.trim2, .94)), (-7, 0, 0), r=.25)
     with half(): tube([(s.up(z, s.yg - .05) - .035, s.yg - .055 - .022 * a, z) for z, a in ((s.zw - .28, 0), (s.zw - .30, 1), (s.zw - .42, 1), (s.zw - .44, 0))], .008, M('plastic', shade(s.trim2, .8)), seg=7, res=3)     # a strap to hold on to
 
 
@@ -389,11 +488,26 @@ def door(s, slot, card=None, frame=True, vent=False, handle='pull', arm=True, st
     with at(slot):
         flank(s, slot, z0, z1, back=None, deep=.034, step=step); hy = s.belt - .15
         inn = lambda z, y, o=.056: s.hw(z, y) - o - .010 * smooth(s.belt - .02, s.sill + .1, y)      # the lining
-        sheet(lambda u, v: [inn(lerp(z0, z1, u), lerp(max(s.sill, s.under(lerp(z0, z1, u)) + .012) + .012, s.belt - .045, v)), lerp(max(s.sill, s.under(lerp(z0, z1, u)) + .012) + .012, s.belt - .045, v), lerp(z0, z1, u) * .985 + (z0 + z1) / 2 * .015], [(z - z0) / (z1 - z0) for z in s.cols(z0, z1, .3)], [0, .28, .3, .72, .74, 1], (-1, 0, 0), M('plastic', card), r=.006, deep=.018)
-        sheet(lambda u, v: [inn(lerp(z0, z1, u), y := lerp(hy - .005, s.belt - .062, v), .064), y, lerp(z0 + .03, z1 - .03, u)], 3, 1, (-1, 0, 0), M('plastic', c2), r=.004, deep=.008)      # a lighter strip
+        sheet(lambda u, v: [inn(lerp(z0, z1, u), lerp(max(s.sill, s.under(lerp(z0, z1, u)) + .012) + .012, s.belt - .045, v)), lerp(max(s.sill, s.under(lerp(z0, z1, u)) + .012) + .012, s.belt - .045, v), lerp(z0, z1, u) * .985 + (z0 + z1) / 2 * .015], [(z - z0) / (z1 - z0) for z in s.cols(z0, z1, .3)], [0, .28, .3, .72, .74, 1], (-1, 0, 0), M(ins(s, 'card') if ins(s, 'card') != 'wood' else 'leather', card), r=.006, deep=.018)
+        kc, kf, ks = ins(s, 'card'), ins(s, 'field'), ins(s, 'strip'); work = kf == 'work'; old = s.c['era'] == 'old' and not work; low_ = lambda z: max(s.sill, s.under(z) + .012) + .015; ya, yb_ = max(hy - .235, s.sill + .20), hy - .008; za_, ze_ = z0 + .035, z1 - .035; nf = max(4, round((ze_ - za_) / (.052 if old else .085)))
+        if work:                                                         # hard and plain: pressed ribs, screws
+            sheet(lambda u, v: [inn(lerp(za_, ze_, u), y := lerp(ya, yb_, v), .061 + .007 * max(0, sin(v * 3 * PI)) ** .5 * smooth(0, .05, u) * smooth(1, .95, u)), y, lerp(za_, ze_, u)], [0, .025, .05, .5, .95, .975, 1], [i / 18 for i in range(19)], (-1, 0, 0), M('plastic', shade(card, 1.10)), r=.003, deep=.006)
+            [cyl(.0055, .004, (inn(z, y, .062), y, z), M('metal', STEEL), 'x', seg=8, r=0) for z in (za_ + .012, (za_ + ze_) / 2, ze_ - .012) for y in (ya + .008, yb_ - .006)]
+        elif old:                                                        # flutes, sewn; the lighter strip above them
+            fl_ = lambda t: .062 + .0075 * abs(sin(t * nf * PI)) ** .6; sheet(lambda u, v: [inn(lerp(za_, ze_, u), y := lerp(ya, yb_, v), fl_(u) - .006 * (abs(2 * v - 1) ** 8)), y, lerp(za_, ze_, u)], sorted({0, 1, *[clamp((i + q) / nf) for i in range(nf + 1) for q in (0, .07, .22, .5, .78, .93)]}), [0, .05, .5, .95, 1], (-1, 0, 0), M(kf, shade(card, 1.12)), r=.003, deep=.006)
+            for y in (ya - .006, yb_ + .006): sweep([(inn(z, y, .066), y, z) for z in span(za_, ze_, 5)], round_rect(.006, .007, .002, 1), M('metal', CHROME), out=(1, 0, 0))
+        else:                                                            # one pressed field with stitches along its edge
+            sheet(lambda u, v: [inn(lerp(za_, ze_, u), y := lerp(ya, yb_, v), .062 + .008 * smooth(0, .06, u) * smooth(1, .94, u) * smooth(0, .12, v) * smooth(1, .88, v)), y, lerp(za_, ze_, u)], [0, .03, .06, .3, .5, .7, .94, .97, 1], [0, .06, .12, .5, .88, .94, 1], (-1, 0, 0), M(kf, shade(card, 1.14) if kf != 'plaid' else s.trim2), r=.003, deep=.006); st_ = M('plastic', shade(c2, 1.1)); e_ = [(lerp(za_, ze_, a_), lerp(ya, yb_, b_)) for a_, b_ in ((.05, .10), (.95, .10), (.95, .90), (.05, .90))]
+            for (p0, q0), (p1, q1) in zip(e_, e_[1:] + e_[:1]):
+                k_ = max(2, round(math.hypot(p1 - p0, q1 - q0) / .022)); [box((.0015, .0016 if q0 == q1 else .010, .010 if q0 == q1 else .0016), (inn(lerp(p0, p1, (i + .5) / k_), lerp(q0, q1, (i + .5) / k_), .0705), lerp(q0, q1, (i + .5) / k_), lerp(p0, p1, (i + .5) / k_)), st_, r=0) for i in range(k_)]
+        sheet(lambda u, v: [inn(lerp(z0, z1, u), y := lerp(hy + .004, s.belt - .062, v), .064), y, lerp(z0 + .03, z1 - .03, u)], 3, 1, (-1, 0, 0), M(ks, '#7c4522' if ks == 'wood' else c2), r=.004, deep=.008)      # a lighter strip
+        sheet(lambda u, v: [inn(z := lerp(z0 + .02, z1 - .02, u), y := lerp(low_(z), low_(z) + .085, v), .060), y, z], [i / 6 for i in range(7)], 1, (-1, 0, 0), M(ins(s, 'floor', 'matte'), shade(card, .45)), r=.002, deep=.006)      # carpet where the shoes knock
         for a, b, o in ((s.belt - .05, 0, .012),): sweep([(s.hw(z, s.belt) - .040, s.belt - .036, z) for z in span(z0 + .004, z1 - .004, 4)], round_rect(.052, .020, .007, 2), M('plastic', shade(card, .8)))
         zm, ln = (z0 + z1) / 2, z1 - z0
-        if arm: pad((.058, .045, ln * .40), (inn(zm, hy - .10) - .024, hy - .10, zm - .04), M('plastic', c2), r=.42, n=3)
+        if arm:                                                          # an armrest with a hollow to pull the door by
+            zl, y_ = ln * .44, hy - .085; ax = lambda t: .058 * (1 - abs(2 * t - 1) ** 5) ** .35; at_z = lambda t: zm - .04 + (t - .5) * zl
+            sheet(lambda u, v: (lambda t, w_: [inn(at_z(t), y_, .064) - ax(t) * (sin(w_ * PI) ** .55), y_ + .026 * cos(w_ * PI) - .010 * smooth(.35, 0, t) + .006 * smooth(.6, 1, t), at_z(t)])(u, v), [0, .02, .06, .14, .3, .5, .7, .86, .94, .98, 1], [0, .06, .16, .32, .5, .68, .84, .94, 1], (-1, 0, 0), M('plastic', c2), hem=False)
+            if s.c['era'] == 'old': sweep([(inn(at_z(t), y_, .064) - ax(t) - .001, y_ - .004, at_z(t)) for t in span(.10, .90, 6)], round_rect(.004, .008, .0015, 1), M('metal', CHROME), out=(1, 0, 0))
         sheet(lambda u, v: [inn(zm, s.sill + .2) - .020 - .016 * sin(v * PI / 2), lerp(max(s.sill + .03, s.under(lerp(zm - ln * .26, zm + ln * .34, u)) + .05), s.sill + .21, v), lerp(zm - ln * .26, zm + ln * .34, u)], 4, 3, (-1, 0, 0), M('plastic', shade(card, .72)), r=.005, deep=.02)      # map pocket
         zh = z0 + .11 if not d['slide'] else z1 - .12; xo = s.hw(zh, hy + .035); lathe([(.001, .010), (.020, .009), (.024, .003), (.024, 0)], (inn(zh, hy + .05) - .002, hy + .05, zh + .06), M('metal', CHROME), rot=(0, 0, 90), seg=14); tube([(inn(zh, hy + .05) - .012, hy + .05, zh + .06), (inn(zh, hy + .05) - .026, hy + .052, zh + .09), (inn(zh, hy + .05) - .026, hy + .047, zh + .15)], .0055, M('metal', CHROME), seg=7, res=3)      # inner handle
         H = M('metal', CHROME) if chrome else M('plastic', '#22252a')
@@ -431,23 +545,23 @@ def lid(s, which, ribs=True, liner='#8d8172', crease=None, step=.18):
 
 def seat(s, slot='seatL', style='bench', c='#8d4a3d', c2='#dcc59a', pleats=6, head=False, wings=0., piping=True):
     """fills its box, looks to +z. Cushion and back are sewn from strips, with piping round the edge, on a frame with runners. style: bench | bucket | sport"""
-    S0 = s.S[slot]; w, h, d = S0['size']; x0, y0, z0 = S0['at']; B = y0 - h / 2; V, V2, IR = M('plastic', c), M('plastic', c2), M('part', IRON); by = h * .26; rest = (h * .52 if head else h * .68); t = math.radians(11); bz = -d / 2 + .09 + sin(t) * rest
+    S0 = s.S[slot]; w, h, d = S0['size']; x0, y0, z0 = S0['at']; B = y0 - h / 2; V, V2, IR = M(ins(s, 'seat'), c), M(ins(s, 'insert'), c2), M('part', IRON); V3 = M(ins(s, 'seat'), c2); by = h * .26; rest = (h * .52 if head else h * .68); t = math.radians(11); bz = -d / 2 + .09 + sin(t) * rest
     def strips(n, W, H, D, at_, rot, m, mm):
         k = W / n
-        for i in range(n): pad((k * 1.03, H, D), rotp(((i + .5) * k - W / 2, 0, 0), at_, rot), m if (i in (0, n - 1) or not mm) else mm, rot, r=.30, n=2, puff=.004)
+        for i in range(n): e_ = i in (0, n - 1); pad((k * 1.04, H * (1.10 if e_ and H < .2 else 1), D * (1.0 if e_ else .985)), rotp(((i + .5) * k - W / 2, 0, 0), at_, rot), m if e_ or not mm else mm, (rot[0], rot[1], (1 if i else -1) * 5 if e_ and H < .2 else 0), r=.42, n=3, puff=.007)
     def rotp(p, at_, rot): a = math.radians(rot[0]); return (at_[0] + p[0], at_[1] + p[1] * cos(a) - p[2] * sin(a), at_[2] + p[1] * sin(a) + p[2] * cos(a))
     with at(slot if slot.startswith('seat') else slot):
-        c0 = (x0, B + by, z0 + .045); strips(pleats, w, .15, d - .09, c0, (-4, 0, 0), V, V2 if style != 'bench' else None); ct = (x0, B + by + .055 + rest / 2 * cos(t), z0 + bz - rest / 2 * sin(t)); strips(pleats, w * (1 if style == 'bench' else .94), rest, .115, ct, (-11, 0, 0), V, V2 if style != 'bench' else None)
+        c0 = (x0, B + by, z0 + .045); strips(pleats, w, .15, d - .09, c0, (-4, 0, 0), V, V2 if style != 'bench' else None); ct = (x0, B + by + .055 + rest / 2 * cos(t), z0 + bz - rest / 2 * sin(t)); strips(pleats, w * (1 if style == 'bench' else .94), rest * (.93 if style == 'bench' else 1), .115, v3(ct) - (v3([0, rest * .035, 0]) if style == 'bench' else 0),  (-11, 0, 0), V, V2 if style != 'bench' else None)
         if piping:
             for q, hh, dd, r0 in ((c0, .076, d - .09, -4),): tube([rotp((sx * (w / 2 - .025), hh, sz * (dd / 2 - .028)), q, (r0, 0, 0)) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))], .0055, M('plastic', c2), seg=6, res=1, closed=True, smooth_=False)
             W = w * (1 if style == 'bench' else .94); tube([rotp((sx * (W / 2 - .022), sy * rest / 2 * .93, .050), ct, (-11, 0, 0)) for sx, sy in ((-1, -1), (-1, .8), (-.8, 1), (.8, 1), (1, .8), (1, -1))], .0055, M('plastic', c2), seg=6, res=1, smooth_=False)
-        if style == 'bench': pad((w * .97, .045, .125), rotp((0, rest * .47, 0), ct, (-11, 0, 0)), V2, (-11, 0, 0), r=.35, n=3)
+        if style == 'bench': pad((w * .985, .062, .118), rotp((0, rest * .475, -.004), ct, (-11, 0, 0)), V3, (-11, 0, 0), r=.42, n=5, puff=.004); [ball(.0085, rotp((x_, rest * .20, .060), ct, (-11, 0, 0)), V3, (1, 1, .5), 8) for x_ in [(i - (pleats - 2) / 2) * w / pleats for i in range(pleats - 1)]]
         if wings:
             for k in (1, -1): pad((.085, .12, (d - .1) * .86), (x0 + k * (w / 2 - .035), B + by + .055, z0 + .045), V, (-4, 0, k * 12), r=.5, n=3); pad((.08, rest * .70, .13), rotp((k * (w / 2 - .045), -.03, .055), ct, (-11, 0, 0)), V, (-11, 0, 0), r=.5, n=3)
         if head:
             pad((w * .52, h * .15, .085), rotp((0, rest / 2 + h * .105, -.01), ct, (-11, 0, 0)), V, (-11, 0, 0), r=.5, n=3)
             for k in (1, -1): rod(rotp((k * .055, rest / 2 - .02, 0), ct, (-11, 0, 0)), rotp((k * .055, rest / 2 + .05, -.005), ct, (-11, 0, 0)), .006, M('metal', STEEL), 6)
-        box((w * .88, .045, (d - .09) * .86), (x0, B + by - .085, z0 + .045), M('part', '#2b2725'), r=.008); sheet(lambda u, v: [x0 + (u - .5) * w * .90, rotp((0, (v - .5) * rest * .94, -.060), ct, (-11, 0, 0))[1], rotp((0, (v - .5) * rest * .94, -.060), ct, (-11, 0, 0))[2]], 2, 2, (0, 0, -1), M('plastic', shade(c, .62)), deep=.01)
+        box((w * .88, .045, (d - .09) * .86), (x0, B + by - .085, z0 + .045), M('part', '#2b2725'), r=.008); sheet(lambda u, v: [x0 + (u - .5) * w * .90, rotp((0, (v - .5) * rest * .94, -.060), ct, (-11, 0, 0))[1], rotp((0, (v - .5) * rest * .94, -.060), ct, (-11, 0, 0))[2]], 2, 2, (0, 0, -1), M('plastic', shade(c, .62)), deep=.01); sheet(lambda u, v: v3(rotp((0, lerp(-rest * .40, rest * .06, v), -.066 - .016 * sin(v * PI * .55) * (1 - abs(2 * u - 1) ** 4)), ct, (-11, 0, 0))) + v3([(u - .5) * w * .66, 0, 0]), [0, .1, .3, .5, .7, .9, 1], [0, .3, .7, 1], (0, 0, -1), M('plastic', shade(c, .5)), r=.004, deep=.006); tube([v3(rotp((0, rest * .06, -.084 + .016 * abs(2 * u - 1) ** 4), ct, (-11, 0, 0))) + v3([(u - .5) * w * .64, 0, 0]) for u in span(0, 1, 6)], .005, V2, seg=6, res=1, smooth_=False)
         for k in (1, -1):
             box((.034, .020, d * .90), (x0 + k * w * .36, B + .010, z0), IR, r=.003)
             for z in (-.14, .16): box((.024, by - .10, .034), (x0 + k * w * .36, B + (by - .09) / 2, z0 + z), IR, r=.003, seg=1)
@@ -461,11 +575,16 @@ def bar(s, slot, sec, mat, wrap=.12, power=3.4, n=16, w=None, dy=0.):
     with at(slot, 'trim' if BYK[mat['k']][1] == 'metal' else 'body'): return sheet(lambda u, v: [(u * 2 - 1) * W, y0 + dy + q(v)[1], z0 + d * (q(v)[0] - wrap * abs(u * 2 - 1) ** power)], [(a + 1) / 2 for a in qs], [i / m for i in range(m + 1)], (0, 0, d), mat, r=.004, deep=.012, back=M('part', '#4b4038'))
 
 
+def dish(R, deep, at_, col='#cfcabc', seg=22):
+    """the bright bowl behind a lamp glass: always seen from the front (a lathe that is open turns its good side away, and one looks through the lamp at the body)"""
+    x, y, z = at_; skin(lambda u, v: [x + R * v * cos(-u * TAU) + 1e-5, y + R * v * sin(-u * TAU), z - deep * (1 - v * v)], seg, [.02, .3, .55, .75, .9, 1], (0, 0, 1), M('metal', col))
+
+
 def headlamp(s, slot='lampL', r=.095, rim=None, hood=False, bars=False, bowl='#cfcabc'):
     """round: a bowl, a bright rim, a ribbed glass with the light behind it. The game shows 'glow' when it is on"""
     x, y, z = s.S[slot]['at']; rim = rim or M('metal', CHROME)
     with at(slot):
-        lathe([(.001, -.075), (r * .45, -.070), (r * .80, -.045), (r * .98, .0), (r * 1.00, .020)], (x, y, z), M('part', '#3a332e'), 'z', seg=18); lathe([(.001, -.040), (r * .4, -.034), (r * .7, -.012), (r * .86, .022)][::-1], (x, y, z), M('metal', bowl), 'z', seg=20); lathe([(r * .84, .022), (r * .86, .034), (r * .92, .040), (r * 1.02, .034), (r * 1.06, .018), (r * 1.04, -.004), (r * .98, -.010)], (x, y, z), rim, 'z', seg=26, smooth_=50); ball(.014, (x, y, z - .004), M('matte', '#efe6c8'), seg=8)
+        lathe([(.001, -.075), (r * .45, -.070), (r * .80, -.045), (r * .98, .0), (r * 1.00, .020)], (x, y, z), M('part', '#3a332e'), 'z', seg=18); dish(r * .87, .062, (x, y, z + .024), bowl); lathe([(r * .84, .022), (r * .86, .034), (r * .92, .040), (r * 1.02, .034), (r * 1.06, .018), (r * 1.04, -.004), (r * .98, -.010)], (x, y, z), rim, 'z', seg=26, smooth_=50); ball(.014, (x, y, z - .004), M('matte', '#efe6c8'), seg=8)
         dome = lambda R, z0, h: (lambda u, v: [x + R * (1 - v) * cos(-u * TAU), y + R * (1 - v) * sin(-u * TAU), z + z0 + h * (1 - (1 - v) ** 2)]); skin(dome(r * .86, .030, .022), 20, [0, .25, .5, .75, 1], (0, 0, 1), M('glass', '#c2d8d4', 'lens')); skin(dome(r * .82, .024, .010), 16, [0, .5, 1], (0, 0, 1), M('glow', '#fff1c9', 'glow'))
         for i in range(-3, 4): q = i * r * .22; e = math.sqrt(max(0, (r * .82) ** 2 - q * q)); tube([(x + q, y - e, z + .031), (x + q, y, z + .031 + .021 * (1 - (q / r) ** 2)), (x + q, y + e, z + .031)], .0012, M('glass', '#e6efec', 'lens'), seg=4, res=2)
         if hood: sweep([(x + r * 1.05 * cos(a), y + r * 1.05 * sin(a), z + .044) for a in span(PI * .10, PI * .90, 10)], [(0, -.030), (.004, -.030), (.004, .030), (0, .030)], rim, out=lambda i, p: (p[0] - x, p[1] - y, 0))
@@ -539,7 +658,39 @@ def _shade(rays=40, far=.42, dark=.80):
                     C[i] *= 1 - dark * (1 - a)
 
 
+def clash(id):
+    """what runs into what inside: seats against doors and shell, the wheel, the hood of the gearbox. Prints where (left, up, forward) and how deep the box of the overlap is"""
+    c = NUM['cars'][id]; S = c['slots']; skip = ('glass', 'glow'); T = {}
+    def tris(part, flip=False, move=(0, 0, 0)):
+        V = []; I = []; o = 0
+        for k, l in BINS.items():
+            if k[0] != part or k[2] in skip: continue
+            for P, N, C, U, J in l:
+                for m in ((1, -1) if k[3] else (1,)): Q = P * [m * (-1 if flip else 1), 1, 1] + v3(move); V.append(Q); I.append(J + o); o += len(P)
+        return (np.concatenate(V), np.concatenate(I)) if V else None
+    def tree(t): return BVHTree.FromPolygons(t[0].tolist(), t[1].tolist())
+    things = {}; own = {k[0] for k in BINS}
+    if 'seatL' in own:
+        for n in S:
+            if n.startswith('seat'): things[n] = tris('seatL', False, v3(S[n]['at']) - v3(S['seatL']['at']))
+    for n in ('doorL', 'doorBL'):
+        if n in own: things[n] = tris(n)
+    h = c['helm']; ct, st = cos(h['tilt']), sin(h['tilt']); ring_ = [(h['at'][0] - R * cos(a), h['at'][1] + R * sin(a) * ct, h['at'][2] + R * sin(a) * st) for a in span(0, TAU, 32)[:-1] for R in (h['r'] - .015, h['r'] + .015)]; n = len(ring_) // 2
+    if h['kind'] not in ('tiller',): things['wheel'] = (np.array(ring_), np.array([t for i in range(n) for t in ((2 * i, 2 * i + 1, (2 * i + 2) % (2 * n)), (2 * i + 1, (2 * i + 3) % (2 * n), (2 * i + 2) % (2 * n)))]))
+    G0 = S['gearbox']; w, d = G0['size'][0] / 2 + .017, G0['size'][2] / 2 + .035; top_ = max(c['lever'][1] - .13, G0['at'][1] + G0['size'][1] / 2 + .012); lo = s_floor = NUM['look'][id]['floor'] + .03; X_ = [(G0['at'][0] + a * w, y, G0['at'][2] + b * d) for y in (lo, top_) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; things['gearhood'] = (np.array(X_), np.array([t for i in range(4) for t in ((i, (i + 1) % 4, 4 + i), ((i + 1) % 4, 4 + (i + 1) % 4, 4 + i))] + [(4, 5, 6), (4, 6, 7)]))
+    names = list(things); B = {n: tree(things[n]) for n in names}; sh = tris('shell'); bs = tree(sh) if sh else None; out = []
+    def say(a, b, ta, pairs):
+        if not pairs: return
+        P = ta[0][ta[1][sorted({p[0] for p in pairs})]].reshape(-1, 3); lo_, hi_ = P.min(0), P.max(0); out.append((len(pairs), f"{a}/{b} {len(pairs)}: x {lo_[0]:.2f}..{hi_[0]:.2f} y {lo_[1]:.2f}..{hi_[1]:.2f} z {lo_[2]:.2f}..{hi_[2]:.2f}"))
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if not (a.startswith('door') and b.startswith('door')): say(a, b, things[a], B[a].overlap(B[b]))
+        if bs and a not in ('gearhood',) and not a.startswith('door'): say(a, 'shell', things[a], B[a].overlap(bs))
+    for n, t in sorted(out, reverse=True)[:12]: print('  clash', t)
+
+
 def write(id):
+    if os.environ.get('CLASH'): clash(id)
     _shade(); q = .0003; out = {'q': q, 'm': []}; total = {}
     for (part, name, kind, half_), l in sorted(BINS.items(), key=lambda x: (x[0][0] != 'shell', x[0][0], x[0][1])):
         P = np.concatenate([x[0] for x in l]); N = np.concatenate([x[1] for x in l]); C = np.concatenate([x[2] for x in l]); uv = all(x[3] is not None for x in l) and len(l) == 1 and kind in ('paint', 'glass'); U = l[0][3] if uv else np.zeros((len(P), 2)); I = []; o = 0

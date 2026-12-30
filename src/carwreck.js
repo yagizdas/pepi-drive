@@ -16,7 +16,7 @@ export const K = {};                                                   // filled
 const sfx = (n, p, v, k) => G.sfx.play(n, p, v, k), kindOf = s => s.startsWith('wheel') ? 'wheel' : s.startsWith('door') ? 'door' : s.replace(/[A-Z].*$/, '');
 
 /* ================= strength: joules per kilo of car that use a part up completely ================= */
-export const TOUGH = { bumper: 72, lamp: 62, mirror: 45, hood: 150, trunk: 150, door: 125, exhaust: 70, radiator: 175, alternator: 260, battery: 260, seat: 420, gearbox: 520, engine: 190, wheel: 150 };
+export const TOUGH = { bumper: 72, lamp: 62, mirror: 45, hood: 150, trunk: 150, door: 125, exhaust: 70, radiator: 175, alternator: 260, battery: 260, seat: 420, gearbox: 520, engine: 190, wheel: 150, turret: 900 };
 const WOBBLY = { mirror: 3, lamp: 1.4, bumper: 1.3, hood: 1.2, trunk: 1.2, door: 1.35, exhaust: 1.5, wheel: 0, engine: 0, gearbox: 0, radiator: .6 };       // how much the general jolt of a crash shakes it
 const LIDS = new Set(['hood', 'trunk']);                                 // they stay on the car: potholes only make them rattle, a knock springs the latch, and it takes a real crash to rip one off
 export const LIMITS = { loose: .17, hang: .62, off: 1.15 };
@@ -193,7 +193,7 @@ const half = (S, x, y, z) => (Math.abs(x) * S[0] + Math.abs(y) * S[1] + Math.abs
 function crush(e, g, W) {
   const r = e.rt, s = e.state, c = CARS[s.body], d = g.d.normalize(), en = g.en, stiff = Math.abs(d.z) > .6 ? .88 : Math.abs(d.x) > .6 ? .55 : d.y < 0 ? .5 : .1, deep = depthOf(en, stiff), reach = deep + .05, spread = Math.max(g.w, g.hi.distanceTo(g.lo) / 2), shake = en * .1; let taken = 0;
   for (const n of Object.keys(r.slots)) {
-    const P = r.slots[n], k = kindOf(n), Tk = TOUGH[k], S = c.slots[n]; if (!Tk || !P) continue; const direct = g.hits[n], geo = W.soft ? moved(W, S.at) / GEO[k] : 0, sz = k === 'wheel' ? [P.def.round?.w || .2, (P.def.round?.r || .3) * 1.6, (P.def.round?.r || .3) * 1.6] : S.size; a.set(...S.at).sub(g.p); const al = a.dot(d), t = direct ? 0 : Math.max(0, al - half(sz, d.x, d.y, d.z)); a.addScaledVector(d, -al); a.set(Math.max(0, Math.abs(a.x) - sz[0] / 2), Math.max(0, Math.abs(a.y) - sz[1] / 2), Math.max(0, Math.abs(a.z) - sz[2] / 2)); const x = direct ? 1 : 1 - smooth(.1 + spread * .6, .75 + spread, a.length()), behind = al < -.3 && !direct;
+    const P = r.slots[n], k = kindOf(n), Tk = TOUGH[k] * (c.shut ? 2.4 : 1), S = c.slots[n]; if (!Tk || !P) continue; const direct = g.hits[n], geo = W.soft ? moved(W, S.at) / GEO[k] : 0, sz = k === 'wheel' ? [P.def.round?.w || .2, (P.def.round?.r || .3) * 1.6, (P.def.round?.r || .3) * 1.6] : S.size; a.set(...S.at).sub(g.p); const al = a.dot(d), t = direct ? 0 : Math.max(0, al - half(sz, d.x, d.y, d.z)); a.addScaledVector(d, -al); a.set(Math.max(0, Math.abs(a.x) - sz[0] / 2), Math.max(0, Math.abs(a.y) - sz[1] / 2), Math.max(0, Math.abs(a.z) - sz[2] / 2)); const x = direct ? 1 : 1 - smooth(.1 + spread * .6, .75 + spread, a.length()), behind = al < -.3 && !direct;
     const sev = behind || d.y > .6 && (k === 'seat' || k === 'battery') ? 0 : en * x * clamp(1 - t / reach), q = Math.max((sev + shake * (WOBBLY[k] ?? .5)) / Tk / BRITTLE, geo) * (.85 + rand() * .3); if (W.soft && SHEET.has(k)) imprint(P, S, W.K, W.u0, W.u); if (q < .03) continue; if (k === 'engine' && geo > .5) K.die(e); if (direct) taken += Tk * .3 * (P.state.hp ?? 1); if (k === 'wheel') { hurtWheel(e, n, q); continue; } strain(e, P, n, k, q, g, W, sev > shake && !W.soft ? deep * x * clamp(1 - t / reach) : 0);
   }
   // the shell takes what the parts in front of it did not
@@ -342,7 +342,7 @@ export function runOver(e) {
 const FLY = 5;      // m/s lost at once. The nose of the car folds and takes the rest, so this is a crash at about 30 km/h: whoever wears no belt goes through the windscreen
 function people(e, W, dV, dv, landed) {
   const s = e.state, c = CARS[s.body]; a.copy(dV).applyQuaternion(qa.copy(e.q).invert()); const stop = -a.z; for (const p of [...G.players.values()]) if (p.seat?.to === e.id) {
-    const held = !!s.buckled?.[p.id] || !!c.escape, at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < FLY || !at || landed) continue;
+    const held = !!s.buckled?.[p.id] || !!c.escape || !!c.shut, at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < FLY || !at || landed) continue;
     const front = at[2] > c.cabin[1] - 1.5; if (!front) { emit('hurt', p, stop * 1.2, 'crash'); continue; } if (glassOf(e, 'windscreen') < 2) smashGlass(e, 'windscreen', 2); if (panes(e).some(m => m.name === 'windscreen') && glassOf(e, 'windscreen') < 2) continue;
     const v = W.v0.clone().multiplyScalar(.82); v.y += 1.6; emit('thrown', p, e, v); if (p.seat?.to === e.id) { stand(p); K.worldOf(e, [at[0], c.H * .85, c.cabin[1] + .5]); p.pos.copy(K.v3); p.vel.copy(v); p.grounded = false; }                 // death.js may do better; without it you simply fly
   }
