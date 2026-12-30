@@ -21,9 +21,19 @@ export function steady(x, y, t) {
   if (odd) { const o = odd; odd = null; if (t - o.t < 80 && x * o.x + y * o.y > 0 && l > o.l * .2) { pace = Math.max(o.l / 16, v); add(o.x + x, o.y + y); return; } }
   if (l > 90 && v > 5 && v > pace * 5 + 2) { odd = { x, y, l, t }; return; } pace = pace * Math.exp(-dt / 60) + v * (1 - Math.exp(-dt / 60)); if (l) add(x, y);
 }
+/* Crouch is Ctrl and forward is W: together they close the tab (user, 30 December 2026). A page cannot forbid that, but the browser asks first when the page wants it to. Only while somebody plays with Ctrl down, so
+   closing with the mouse, or from the menu, asks nothing; and never when the game loads itself anew. In full screen Chrome and Edge give the keys to the game altogether. The program (app/) has no such key. */
+function keepOpen() {
+  if (window.pepiApp) return; let ctrl = -1e9, play = -1e9, own = false; const see = e => { if (e.ctrlKey || e.metaKey) ctrl = e.type === 'keyup' && /^(Control|Meta)/.test(e.code) ? -1e9 : Infinity; else ctrl = -1e9; };
+  addEventListener('keydown', see, true); addEventListener('keyup', see, true); addEventListener('blur', () => { if (ctrl === Infinity) ctrl = performance.now(); }); on('lock', l => { play = l ? Infinity : performance.now(); });
+  window.navigation?.addEventListener('navigate', () => { own = true; setTimeout(() => { own = false; }, 1500); });
+  addEventListener('beforeunload', e => { const t = performance.now() - 500; if (own || play < t || ctrl < t) return; e.preventDefault(); e.returnValue = true; ctrl = -1e9; for (const c of [...down]) input.fake(c, false); });      // the browser keeps the key-up to itself
+  document.addEventListener('fullscreenchange', () => { const k = navigator.keyboard; if (document.fullscreenElement) k?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyN', 'KeyF', 'KeyG', 'KeyH', 'Space']).catch(() => {}); else k?.unlock?.(); });
+}
 export function listen(canvas) {
+  keepOpen();
   const typing = e => /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '');
-  addEventListener('keydown', e => { if (typing(e) || e.repeat) return; if (['Tab', 'Space', 'AltLeft', 'F1'].includes(e.code)) e.preventDefault(); input.fake(e.code, true); });
+  addEventListener('keydown', e => { if (typing(e)) return; if (input.locked && e.ctrlKey && !e.shiftKey) e.preventDefault(); if (e.repeat) return; if (['Tab', 'Space', 'AltLeft', 'F1'].includes(e.code)) e.preventDefault(); input.fake(e.code, true); });
   addEventListener('keyup', e => input.fake(e.code, false)); addEventListener('blur', () => { for (const c of [...down]) input.fake(c, false); });
   let clicked = -1e9; canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); if (!input.locked) { if (!G.menu?.open) input.take(canvas).catch(() => emit('refused')); return; } clicked = performance.now(); input.fake('Mouse' + e.button, true); });
   addEventListener('mouseup', e => input.fake('Mouse' + e.button, false)); addEventListener('contextmenu', e => e.preventDefault());
