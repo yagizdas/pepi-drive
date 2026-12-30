@@ -1,0 +1,4 @@
+// cars that come and go leave nothing behind on the graphics card
+const { G, remove, tick } = P, me = G.me, raf = () => new Promise(r => requestAnimationFrame(r)), n = () => G.renderer.info.memory.geometries, x = me.pos.x, z = me.pos.z + 5; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; await wait(800);
+const batch = async k => { for (let i = 0; i < k; i++) { const had = new Set(G.ents.keys()); G.spawnCar('mallow', { pos: [x, G.height(x + G.origin.x, z + G.origin.z) + .3, z], yaw: 0, wear: .2, charge: 1, fuel: 20 }); tick(); await raf(); await raf(); for (const o of [...G.ents.values()]) if (!had.has(o.id) && !o.gone) remove(o); tick(); await raf(); } await wait(7000); return n(); };
+const a = await batch(4), b = await batch(12); console.log(b - a < 60 ? 'ok ' : 'BAD', 'shapes on the card after 4 cars', a, 'after 16', b); if (b - a >= 60) console.error('failed: shapes pile up'); return b - a;

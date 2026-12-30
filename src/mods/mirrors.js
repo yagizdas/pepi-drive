@@ -39,7 +39,7 @@ const aimAt = p => { if (!p.look && !p.seat) return null; const L = through(p), 
 function grip(p) {
   const out = hand.e.kind === 'mirror', o = (out ? hand.e.mesh : hand.e.mesh.getObjectByName('innerMirror'))?.getObjectByName('mirrorGlass'); if (!o) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); const B = o.geometry.boundingBox; o.updateWorldMatrix(true, false); o.getWorldPosition(a); b.copy(a).sub(p.eye); d.crossVectors(b, G.camera.up).normalize(); const left = out && d.dot(n.set(1, 0, 0).applyQuaternion(p.seat ? get(p.seat.to).mesh.quaternion : hand.e.mesh.quaternion)) < 0 && !!p.seat, s = left ? 1 : -1, w = (B.max.x - B.min.x) / 2;
   a.addScaledVector(d, -s * w * .75).addScaledVector(G.camera.up, -(B.max.y - B.min.y) * .55); b.copy(a).sub(p.eye); if (p.seat && out) { caster.set(p.eye, b.clone().normalize()); const h = caster.intersectObject(get(p.seat.to).mesh, true).find(h => h.object.visible && h.object.userData.glass && h.object.name === 'window' && h.object.scale.y > .02); if (h && h.distance < b.length()) a.copy(h.point).addScaledVector(b.normalize(), -.02); }
-  G.reach = { s, p: a.clone(), n: p.dir.clone().negate(), key: 'mirror', t: G.time };
+  G.reach = { s, p: a.clone(), n: p.dir.clone().negate(), key: 'mirror', t: G.time, in: p.seat ? get(p.seat.to) : null };
 }
 G.adjust = (p, dx, dy) => {                                             // player.js asks before it turns the head
   if (hand && (!input.held('Mouse0') || input.owner || hand.e.gone || p.dead)) { act(hand.e, 'aim', hand.a); hand = null; } if (!hand && !input.owner && input.pressed('Mouse0')) { hand = aimAt(p); if (hand) { hand.a = [...hand.now()]; hand.t = 0; } } if (!hand) return false;

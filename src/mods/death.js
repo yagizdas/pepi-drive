@@ -60,11 +60,11 @@ function getup(p, e) {
 // carwreck.js: a car brushed somebody that cars() below did not see coming. The pain is counted there, so the tumble only hurts where it is worse
 on('runOver', (p, car, speed) => { if (!G.host || !p?.eye || p.dead || p.limp || p.seat || !(speed > 0)) return; const e = limp(p, { vel: p.vel.clone(), why: 'runover' }), d = e && dolls.get(e.id); if (d) { d.by = car || null; d.peak = Math.min(100, (speed - 2.6) * 7.5); } });
 on('thrown', (p, ...a) => {                                           // vehicles.js: somebody leaves through the windscreen
-  if (!G.host || !p?.eye) return; const vel = a.find(x => x && Number.isFinite(x.x) && !x.def) || (Array.isArray(a[0]) ? { x: a[0][0], y: a[0][1], z: a[0][2] } : null), k = Math.random; limp(p, { vel, spin: V(2 + k() * 3, k() * 2 - 1, k() * 2 - 1), why: 'thrown' });
+  if (!G.host || !p?.eye) return; const vel = a.find(x => x && Number.isFinite(x.x) && !x.def) || (Array.isArray(a[0]) ? { x: a[0][0], y: a[0][1], z: a[0][2] } : null), k = Math.random, e = limp(p, { vel, spin: V(2 + k() * 3, k() * 2 - 1, k() * 2 - 1), why: 'thrown' }), d = e && dolls.get(e.id); if (d) { d.from = a.find(x => x?.def) || null; d.clear = G.time + 2.5; }   // they start inside their own car: being pushed out of it is not being run over
 });
 
 /* ================= measured pushes ================= */
-on('impact', (e, f, other) => { if (!is(e, 'flesh')) return; const m = main(e), d = m && dolls.get(m.id); if (!d || other && is(other, 'flesh') && main(other) === m) return; d.J += f * STEP * (e.kind === 'limb2' ? 1.5 : 1); d.by = other || d.by; });
+on('impact', (e, f, other) => { if (!is(e, 'flesh')) return; const m = main(e), d = m && dolls.get(m.id); if (!d || other && (is(other, 'flesh') && main(other) === m || other === d.from && G.time < d.clear)) return; d.J += f * STEP * (e.kind === 'limb2' ? 1.5 : 1); d.by = other || d.by; });
 const pain = (j, k) => Math.max(0, j - k.soft) * k.per;
 function felt(d) {                                                     // one blow is one blow, however often it rattles: only what tops the last one counts
   const j = d.J; d.J = 0; d.peak = (d.peak || 0) * .99; d.quiet -= STEP; if (j < 25) return; const p = G.players.get(d.e.state.of); if (d.quiet <= 0) { snd('bodyThud', d.e.p, clamp(j / 500, .12, 1), clamp(1.25 - j / 1600, .7, 1.25)); d.quiet = .1; if (j > 150) emit('noise', d.e.p.clone(), clamp(j / 900), p || null); }

@@ -218,7 +218,7 @@ HOST.hold = (e, p, o) => { const F = e.state.faults ||= {}, H = e.state.hold ||=
 HOST.steam = (e, p) => emit('hurt', p, 5, 'steam'); HOST.stall = (e, p) => { if (e.state.on) { e.state.on = typeof e.state.on === 'boolean' ? false : 0; touch(e); G.sfx.play('stall', e.p, 1); } };
 HOST.zap = (e, p) => { emit('hurt', p, 5, 'zap'); emit('horn', e); G.sfx.play('zap', e.p, .9); };
 on('repair', (e, k) => { if (e?.state?.hold?.[k]) { delete e.state.hold[k]; touch(e); } });
-function helpers(e) { const H = e.state.hold; if (H) for (const k in H) if (H[k].off && G.time > H[k].off) { if (e.state.faults[k]) e.state.faults[k] = H[k].f0; delete H[k]; touch(e); } }
+function helpers(e) { const H = e.state.hold; if (H) for (const k in H) if (!H[k].off) { const p = G.players.get(H[k].by); if (!p || p.dead || p.seat?.to !== e.id) H[k].off = G.time + .5; }      /* got out, thrown out, dead or offline: that hand is not there any more */ else if (G.time > H[k].off) { if (e.state.faults[k]) e.state.faults[k] = H[k].f0; delete H[k]; touch(e); } }
 
 /* ---------- 8. the windscreen: weather sticks to it, the wipers (state.wipe, a key in vehicles.js) take it off ---------- */
 const WIPE = [0, { t: 1, rest: 2.4, clear: .5 }, { t: .8, rest: 0, clear: 1.4 }, { t: .42, rest: 0, clear: 3 }];      // P goes round: off, slow (one wipe, then a rest), normal, fast. t: seconds from one side to the other

@@ -1,14 +1,17 @@
 // Something broke? 9 keeps the moment: a picture, a film strip of the twelve seconds before, a log of the last minute, and the save. tools/report.mjs reads it and starts the game right there.
 // The black box runs all the time and is small: ten times a second where everybody and their car are, what happened, which keys, every error, every picture that came late.
+// Right after it a small box asks what went wrong. The moment is already kept by then, so typing takes nothing away from it. The words are printed under the picture and lie beside it as note.txt.
 // With friends everybody's side is kept: whoever presses 9 asks the others for theirs, and all of it ends up in the report of whoever pressed, and in the host's.
 // No names, no addresses, no room code, no tokens. Nothing leaves the computers of the people on the trip.
-//   G.report = { now(), list(), on(f), pic(k), zip(keys), forget(k), folder: { can, state, name, pick(), allow(), leave() } }
+//   G.report = { now(), list(), on(f), pic(k), note(k, text), zip(keys), forget(k), asking, folder: { can, state, name, pick(), allow(), leave() } }
 import * as T from 'three';
 import { G, STEP, system, on, get, km } from '../core.js';
+import { input } from '../input.js';
 import { drawer } from '../drawer.js';
 import { draw, blob, canvas } from '../shot.js';
 import { zip } from '../zip.js';
 import { diary } from './net.js';
+import { called } from '../version.js';
 
 const D = drawer('pepi-drive.bugs'), KEEP = 40, WAIT = 5000, NEAR = 25, CELLS = [4, 3], CELL = [384, 216], MAX = 2e6, now = () => performance.now(), r2 = v => Number.isFinite(v) ? Math.round(v * 100) / 100 : String(v), xyz = p => [r2(p.x + G.origin.x), r2(p.y), r2(p.z + G.origin.z)], vec = v => v ? [r2(v.x), r2(v.y), r2(v.z)] : 0;
 const ring = n => { const l = []; return { l, put(x) { l.push(x); if (l.length > n) l.shift(); } }; }, track = ring(750), far = ring(180), acts = ring(400), keys = ring(240), bad = ring(80), odd = ring(120), slow = ring(80), T0 = () => r2(G.time), clock = () => new Date().toTimeString().slice(0, 8);
@@ -33,7 +36,7 @@ const ofCar = e => { const l = e.body?.linvel(), a = e.body?.angvel(); return [e
 const cars = () => { const s = new Set(); for (const p of G.players.values()) { let e = get(p.seat?.to || p.on); if (e && !e.gone && e.body && !e.def.fixed) s.add(e); } for (const e of G.ents.values()) if (e.kind === 'trailer' && e.state.tow && !e.gone) s.add(e); return [...s].slice(0, 8); };
 const strange = (key, what, ...a) => { const t = was.get(key + what) || -9; if (G.time - t < 1) return; was.set(key + what, G.time); odd.put([T0(), what, key, ...a]); };
 function watch() {                                                      // every step: things that do not happen on a normal trip
-  for (const p of G.players.values()) { if (!Number.isFinite(p.pos.x + p.pos.y + p.pos.z)) { strange(p.id, 'place is no number'); continue; } const o = mark(p, () => ({ p: p.pos.clone(), ox: G.origin.x, oz: G.origin.z })); v.set(p.pos.x + G.origin.x - o.p.x - o.ox, p.pos.y - o.p.y, p.pos.z + G.origin.z - o.p.z - o.oz); const d = v.length() / STEP; o.p.copy(p.pos); o.ox = G.origin.x; o.oz = G.origin.z; if (!p.seat && !p.on && !p.dead && !p.limp && d > 22) strange(p.id, 'flies', r2(d), xyz(p.pos)); }
+  for (const p of G.players.values()) { if (!Number.isFinite(p.pos.x + p.pos.y + p.pos.z)) { strange(p.id, 'place is no number'); continue; } const o = mark(p, () => ({ p: p.pos.clone(), ox: G.origin.x, oz: G.origin.z })); v.set(p.pos.x + G.origin.x - o.p.x - o.ox, p.pos.y - o.p.y, p.pos.z + G.origin.z - o.p.z - o.oz); const d = v.length() / STEP; o.p.copy(p.pos); o.ox = G.origin.x; o.oz = G.origin.z; if (p.seat || p.on || p.limp || p.dead) o.free = G.time + .3; else if (d > 22 && !(G.time < o.free)) strange(p.id, 'flies', r2(d), xyz(p.pos)); }
   if (!G.host) return; for (const p of G.players.values()) { const e = p.seat && get(p.seat.to), b = e?.body; if (!b) continue; const l = b.linvel(), a = b.angvel(), o = mark(e, () => ({ x: l.x, y: l.y, z: l.z })), d = Math.hypot(l.x - o.x, l.y - o.y, l.z - o.z), w = Math.hypot(a.x, a.y, a.z); if (d > 5) strange(e.id, 'speed jumps', r2(d), vec(o), vec(l)); if (w > 9) strange(e.id, 'spins', r2(w)); if (l.y > 9) strange(e.id, 'goes up', r2(l.y)); o.x = l.x; o.y = l.y; o.z = l.z; }
 }
 
@@ -59,7 +62,7 @@ function log(name) {
 }
 function caption(c, o) {                                                // the picture says by itself what it needs to: also when it is all that arrives
   if (!c?.width) return null; const k = Math.min(1, 1600 / c.width), w = c.width * k, h = c.height * k, out = canvas(w, h + 52), x = out.getContext('2d'), e = cars()[0], l = e?.body?.linvel(); x.drawImage(c, 0, 0, w, h); x.fillStyle = '#111'; x.fillRect(0, h, w, 52); x.fillStyle = '#eee'; x.font = '15px monospace';
-  x.fillText(`Version ${o.version}  ${o.name}  ${o.host ? 'host' : 'friend ' + o.me} of ${o.players}  ${o.km} km  seed ${o.seed}  at ${o.at.join(' ')}  ${o.machine.fps} fps`, 10, h + 21); const b = o.errors[o.errors.length - 1], s = o.strange[o.strange.length - 1]; x.fillText([e ? `${e.state.body || e.kind} ${Math.round(Math.hypot(l?.x || 0, l?.y || 0, l?.z || 0) * 3.6)} km/h` : '', o.held ? 'holds ' + o.held : '', o.looksAt ? 'looks at ' + o.looksAt.slice(0, 2).join(' ') : '', s ? 'strange: ' + s.slice(1, 4).join(' ') : '', b ? 'error: ' + b[3].split('\n')[0].slice(0, 90) : ''].filter(Boolean).join('  |  '), 10, h + 42); return out;
+  x.fillText(`${called(o.version)}  ${o.name}  ${o.host ? 'host' : 'friend ' + o.me} of ${o.players}  ${o.km} km  seed ${o.seed}  at ${o.at.join(' ')}  ${o.machine.fps} fps`, 10, h + 21); const b = o.errors[o.errors.length - 1], s = o.strange[o.strange.length - 1]; x.fillText([e ? `${e.state.body || e.kind} ${Math.round(Math.hypot(l?.x || 0, l?.y || 0, l?.z || 0) * 3.6)} km/h` : '', o.held ? 'holds ' + o.held : '', o.looksAt ? 'looks at ' + o.looksAt.slice(0, 2).join(' ') : '', s ? 'strange: ' + s.slice(1, 4).join(' ') : '', b ? 'error: ' + b[3].split('\n')[0].slice(0, 90) : ''].filter(Boolean).join('  |  '), 10, h + 42); return out;
 }
 // who played along is known in a save by a secret token: that stays here
 const clean = t => { if (typeof t !== 'string') return null; const i = t.indexOf('\n'), h = JSON.parse(i < 0 ? t : t.slice(0, i)); h.who = Object.fromEntries(Object.values(h.who || {}).map((o, i) => ['friend' + i, o])); return JSON.stringify(h) + (i < 0 ? '' : t.slice(i)); };
@@ -73,7 +76,7 @@ async function gather(name, small) {
 let all = [], last = -1e9, dir = null, allowed = false; const heard = new Set(), tell = () => { for (const f of heard) f(); }, runName = () => String(G.save?.run || stamp()).replace(/[^\d. -]/g, '').slice(0, 24) || 'trip';
 const list = () => [...all].sort((a, b) => b.at - a.at);
 async function keep(name, files, extra) {                               // into the drawer of the browser, and into the folder when there is one
-  let h = all.find(x => x.k === name); if (!h) { h = { k: name, run: runName(), at: Date.now(), km: Math.round(km() * 10) / 10, files: [], ...extra }; all.push(h); for (const o of list().slice(KEEP)) forget(o.k); } for (const n in files) if (!h.files.includes(n)) h.files.push(n); await D.put(h, files); tell(); if (allowed) await flush(h); return h;
+  let h = all.find(x => x.k === name); if (!h) { h = { k: name, run: runName(), at: Date.now(), km: Math.round(km() * 10) / 10, files: [], ...extra }; all.push(h); for (const o of list().slice(KEEP)) forget(o.k); } const anew = () => { if (h.out) h.out = h.out.filter(n => !(n in files)); }; for (const n in files) if (!h.files.includes(n)) h.files.push(n); anew(); await D.put(h, files); anew(); tell(); if (allowed) await flush(h); return h;
 }
 const forget = k => { all = all.filter(h => h.k !== k); tell(); return D.drop(k); }, etc = drawer('pepi-drive.folder');
 let line = Promise.resolve(); const flush = h => line = line.then(() => write(h));
@@ -86,8 +89,30 @@ const loaded = D.heads().then(l => { all.push(...l.filter(h => typeof h?.k === '
 etc.file('dir', 'dir').then(async d => { if (!d?.queryPermission) return; dir = d; allowed = await d.queryPermission({ mode: 'readwrite' }) === 'granted'; tell(); if (allowed) { await loaded; await flushAll(); } }).catch(() => {});
 async function pack(ks) { const f = []; for (const h of list()) if (ks.includes(h.k)) for (const n of h.files) f.push([`${h.run}/${h.k} ${n}`, await D.file(h.k, n)]); return zip(f); }
 
+/* ---------- in your own words ---------- */
+const plain = t => String(t ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/ {2,}/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 400);
+function printed(im, tall, text) {                                       // the words under the picture. tall: how high it is without them
+  const w = im.width, x0 = canvas(1, 1).getContext('2d'), font = `600 ${Math.round(Math.max(18, w / 58))}px system-ui, sans-serif`, step = Math.round(Math.max(18, w / 58) * 1.35), l = []; x0.font = font;
+  for (const p of text ? text.split('\n') : []) { let s = ''; for (const word of p.split(' ').flatMap(t => t.match(/.{1,60}/gu) || [])) { const t = s ? s + ' ' + word : word; if (s && x0.measureText(t).width > w - 32) { l.push(s); s = word; } else s = t; } l.push(s); }
+  const c = canvas(w, tall + (l.length ? l.length * step + 26 : 0)), x = c.getContext('2d'); x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, w, tall, 0, 0, w, tall); x.fillStyle = '#1b1713'; x.font = font; x.textBaseline = 'middle'; l.forEach((s, i) => x.fillText(s, 16, tall + 13 + step * (i + .5))); return c;
+}
+async function note(name, text) {
+  const h = all.find(o => o.k === name); if (!h || (text = plain(text)) === (h.note || '')) return; const f = { 'note.txt': new Blob([text]) }, b = await D.file(name, 'picture.jpg'); if (b) try { const im = await createImageBitmap(b); h.tall ??= im.height; f['picture.jpg'] = await blob(printed(im, h.tall, text), .92); } catch (e) { err('note', e); } if (!f['picture.jpg']) delete f['picture.jpg']; h.note = text; await keep(name, f);
+}
+let shut = null; const box = Object.assign(document.createElement('div'), { id: 'bugnote', hidden: true }), words = Object.assign(document.createElement('textarea'), { rows: 3, maxLength: 400, id: 'bugwords', spellcheck: false }); box.innerHTML = '<label for="bugwords">What went wrong?</label><small><kbd>Enter</kbd> Save</small>'; box.children[0].after(words); document.body.append(box);
+function ask() {                                                         // a promise of what was typed. The mouse stays with the game and nothing you type reaches it. Alone the world waits, with friends it goes on
+  shut?.(); if (!document.body.classList.contains('playing')) return Promise.resolve(''); const mine = input.capture('note'), still = !G.net?.online && !G.paused, pushed = new Set(); if (still) G.paused = true; words.value = ''; box.hidden = false; words.focus({ preventScroll: true });
+  return new Promise(ok => {
+    shut = () => { shut = null; const t = words.value; box.hidden = true; words.onkeydown = words.onblur = null; words.blur(); if (mine) input.release('note'); if (still && !G.menu?.open) G.paused = false; ok(t); };
+    words.onkeydown = e => { if (e.code === 'Escape') return void setTimeout(() => shut?.()); e.stopPropagation(); if (e.repeat && !pushed.has(e.code)) return e.preventDefault(); pushed.add(e.code); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); shut(); } };      // a key held since before (driving) types nothing
+    words.onblur = () => setTimeout(() => { if (shut && document.hasFocus()) words.focus({ preventScroll: true }); });
+  });
+}
+on('lock', l => { if (!l) shut?.(); });
+
 /* ---------- with friends ----------
-   { t: 'bug', n: name, ask: 1 } goes round. Friends send their side to the host in small pieces { n, i, of, d }; the host passes everything on to the friend who pressed. */
+   { t: 'bug', n: name, ask: 1 } goes round. Friends send their side to the host in small pieces { n, i, of, d }; the host passes everything on to the friend who pressed.
+   { n, note } what the friend who pressed wrote, for the report the host has of it. */
 const okName = s => typeof s === 'string' && /^[\d. -]{10,24}$/.test(s), open = new Map(), parts = new Map(), pressed = new Map();
 const b64 = async b => { const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 24576) s += btoa(String.fromCharCode(...a.subarray(i, i + 24576))); return s; }, un64 = s => new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))]), nap = ms => new Promise(r => setTimeout(r, ms));
 async function send(name, who, b, to) {                                 // slowly, so that the game itself is not held up
@@ -100,12 +125,13 @@ async function take(name, by) {                                         // host:
 }
 function hear(m, slot) {
   if (!okName(m.n)) return; if (m.ask) { if (G.host) { const p = pressed.get(slot) || { t: -1e9, n: 0 }; if (now() - p.t < WAIT || p.n > 40 || open.has(m.n)) return; pressed.set(slot, { t: now(), n: p.n + 1 }); } else if (now() - (pressed.get(0)?.t ?? -1e9) < 1500) return; else pressed.set(0, { t: now() }); return void take(m.n, slot).catch(e => err('report', e)); }
+  if (typeof m.note === 'string') { const o = open.get(m.n); if (G.host && o?.by === slot && !o.said) { o.said = true; o.own.then(() => note(m.n, m.note)).catch(e => err('note', e)); } return; }
   if (!open.has(m.n) || !Number.isInteger(m.i) || !Number.isInteger(m.of) || m.of < 1 || m.of > 700 || typeof m.d !== 'string') return; const who = G.host ? slot : Number.isInteger(m.who) && m.who >= 0 && m.who < 6 ? m.who : 0, key = m.n + who; let P = parts.get(key); if (!m.i) parts.set(key, P = { of: m.of, l: [], size: 0 }); if (!P || P.l.length !== m.i || P.of !== m.of || (P.size += m.d.length) > MAX) return void parts.delete(key); P.l.push(m.d); if (P.l.length < P.of) return; parts.delete(key); try { mate(m.n, who, un64(P.l.join(''))).catch(e => err('report', e)); } catch { /* no picture, no harm */ }
 }
 async function report() {
   if (now() - last < WAIT || !G.me) return false; last = now(); const name = stamp(); G.sfx?.play('instant_photo', null, .5); const own = gather(name); open.set(name, { by: 0, own: own.then(f => keep(name, f, { players: G.players.size })) }); if (G.net?.online && G.players.size > 1) G.net.post({ t: 'bug', n: name, ask: 1 });
-  if (!G.host && G.net?.online) own.then(async f => send(name, G.net.slot, await whole(name, f))).catch(e => err('report', e)); await open.get(name).own; const n = all.filter(h => h.run === runName()).length; G.tell?.(`Bug report ${n} saved. ` + (allowed ? 'It is in your folder.' : 'Files: Esc, Bug reports.'), 5); return name;
+  if (!G.host && G.net?.online) own.then(async f => send(name, G.net.slot, await whole(name, f))).catch(e => err('report', e)); const own1 = open.get(name).own; ask().then(async t => { await own1; if (plain(t)) { await note(name, t); if (!G.host && G.net?.online) G.net.post({ t: 'bug', n: name, note: plain(t) }); } const n = all.filter(h => h.run === runName()).length; G.tell?.(`Bug report ${n} saved. ` + (allowed ? 'It is in your folder.' : 'Files: Esc, Bug reports.'), 5); }).catch(e => err('note', e)); await own1; return name;
 }
-addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !(e.code === 'Digit9' || e.code === 'Numpad9')) return; report().catch(x => err('report', x)); });
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !(e.code === 'Digit9' || e.code === 'Numpad9')) return; if (document.body.classList.contains('playing')) e.preventDefault(); report().catch(x => err('report', x)); });
 on('ready', () => { if (G.net) G.net.onbug = hear; if (G.host) G.save.run ||= stamp().slice(0, 16); });
-G.report = { now: report, list, on: f => { heard.add(f); }, pic: k => D.file(k, 'picture.jpg'), zip: pack, forget, folder, stamp };
+G.report = { now: report, list, on: f => { heard.add(f); }, pic: k => D.file(k, 'picture.jpg'), note, get asking() { return !!shut; }, zip: pack, forget, folder, stamp };

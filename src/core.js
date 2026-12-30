@@ -6,7 +6,7 @@ import './quick.js';
 import { clamp } from './lib.js';
 
 export const STEP = 1 / 60, REBASE = 1024;
-export const LAYER = { GROUND: 1, CAR: 2, ITEM: 4, PLAYER: 8, MOB: 16, SENSOR: 32, PART: 64, WALK: 128 };      // WALK: people walk against it, although it feels nothing of them. A car is like that: whoever leans on it does not push it
+export const LAYER = { GROUND: 1, CAR: 2, ITEM: 4, PLAYER: 8, MOB: 16, SENSOR: 32, PART: 64, WALK: 128, FURN: 256 };      // FURN: furniture is ground too, but doors have to tell it from the walls they hang in. WALK: people walk against it, although it feels nothing of them. A car is like that: whoever leans on it does not push it
 export const layers = (is, hits) => ((is << 16) | hits) >>> 0;
 const HITS = { [LAYER.GROUND]: 0xffff, [LAYER.CAR]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PLAYER | LAYER.MOB, [LAYER.ITEM]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB, [LAYER.PLAYER]: LAYER.GROUND | LAYER.CAR, [LAYER.MOB]: LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB };
 
@@ -50,9 +50,15 @@ export function spawn(kind, o = {}) {
   }
   G.ents.set(e.id, e); def.spawned?.(e); emit('spawn', e); return e;
 }
+// The shapes of what is gone: without dispose() the graphics card keeps every one for good (a car: 53 of them, 4 MB). Many are shared, so every few seconds one look at the scene tells which nobody uses any more.
+// Letting go of one that comes back later does no harm, it is simply sent to the card again
+const left = new Set(); let idle = [], lookT = 0;
+export function tidy(dt) {
+  for (let i = 0; i < 24 && idle.length; i++) idle.pop().dispose(); if ((lookT += dt) < 4 || idle.length || !left.size) return; lookT = 0; G.scene.traverse(o => { if (o.geometry) left.delete(o.geometry); }); idle = [...left]; left.clear();
+}
 export function remove(e) {
   if (!G.ents.has(e.id)) return; for (const k of [...G.ents.values()]) if (k.mount?.to === e.id) remove(k);
-  emit('remove', e); e.def.removed?.(e); G.ents.delete(e.id); e.mesh.removeFromParent(); if (e.body) G.phys.removeRigidBody(e.body); e.body = null; e.gone = true;
+  emit('remove', e); e.def.removed?.(e); G.ents.delete(e.id); e.mesh.traverse(o => { if (o.geometry) left.add(o.geometry); }); e.mesh.removeFromParent(); if (e.body) G.phys.removeRigidBody(e.body); e.body = null; e.gone = true;
 }
 // Fix a thing onto another one (a wheel on a hub, a crate strapped in a truck bed). Its own body sleeps meanwhile.
 export function mount(e, to, slot, pos = [0, 0, 0], rot = [0, 0, 0, 1]) {

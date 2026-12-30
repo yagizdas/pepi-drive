@@ -91,7 +91,7 @@ const comOf = e => { const c = e.body.localCom(), o = V(c.x, c.y, c.z).applyQuat
 let moved = 0; on('rebase', () => { moved = 2; G.phys.propagateModifiedBodyPositionsToColliders(); });
 const P1 = V(), VP = V();
 function strikes(e, K, o, C) {                                         // would some point of the shell go in there fast enough?
-  const B = e.body, l = B.linvel(), w = B.angvel(), m = comOf(e), n = K.ns, R = strikes.R ||= M3(); mat(e.q, R); const soft = o.ent?.rt ? act.get(o.ent) || shadow(o.ent) : null; o.soft = soft; const low = e.q, up = 1 - 2 * (low.x * low.x + low.z * low.z); if (o.k === 'ground' && up > .8 && l.y > -4.5) return ahead(e, K, o, C, R, l);
+  const B = e.body, l = B.linvel(), w = B.angvel(), m = comOf(e), n = K.ns, R = strikes.R ||= M3(); mat(e.q, R); const soft = o.ent?.rt ? act.get(o.ent) || shadow(o.ent) : null; o.soft = soft; const low = e.q, up = 1 - 2 * (low.x * low.x + low.z * low.z); if (o.k === 'ground' && up > .8 && l.y > -10) return ahead(e, K, o, C, R, l);
   // slower than a crash against each other: nothing to look for. Slow ones reach each other slowly and are asked less often
   const ow = o.body ? o.body.angvel() : null, sp = Math.hypot(l.x - o.v.x, l.y - o.v.y, l.z - o.v.z) + (Math.hypot(w.x, w.y, w.z) + (ow ? Math.hypot(ow.x, ow.y, ow.z) : 0)) * 2; if (sp < START) return false; const nth = clamp(Math.floor(.2 / (sp * STEP)), 1, 5); if (nth > 1 && (e.id + Math.round(G.time / STEP)) % nth) return false;
   // only points close to it, measured in its own box

@@ -54,9 +54,10 @@ function* cutting(mesh, D, C, M, key) {                              // stops no
   const g = new T.BufferGeometry(), seen = new Map(), to = new Uint32Array(out.length), at = []; let pos, nor; for (const [t, k] of names.entries()) { const s = sizes[t], B = new Float32Array(out.length * s); out.forEach((v, i) => { for (let j = 0; j < s; j++) B[i * s + j] = v[off[t] + j]; }); g.setAttribute(k, new T.BufferAttribute(B, s)); if (k === 'position') pos = B.slice(); if (k === 'normal') nor = B.slice(); yield; }
   for (const [i, v] of out.entries()) { if (i % 256 === 0) yield; const k = Math.round(v[op] * 2000) + ',' + Math.round(v[op + 1] * 2000) + ',' + Math.round(v[op + 2] * 2000); let u = seen.get(k); if (u === undefined) { seen.set(k, u = at.length / 3); P0.set(v[op], v[op + 1], v[op + 2]); if (M) P0.applyMatrix4(M); at.push(P0.x, P0.y, P0.z); } to[i] = u; } if (mesh.geometry !== base) mesh.geometry.dispose(); mesh.geometry = g; return mesh.userData.fine = { key, g, pos, nor, to, at: new Float32Array(at), moved: new Float32Array(at.length) };
 }
+// A window that is down is bent as if it were up: rolled down it has no height, and there is no way back from that
 function bend(mesh, D, C, rel, root) {
   const base = mesh.userData.unbent ||= mesh.geometry; if (!D?.length && !C) return unbend(mesh); if (!base.attributes.position) return;
-  let M = null; if (mesh !== root) { m4.identity(); for (let o = mesh; o && o !== root; o = o.parent) { o.updateMatrix(); m4.premultiply(o.matrix); } M = m4; i4.copy(m4).invert(); }
+  let M = null; if (mesh !== root) { m4.identity(); for (let o = mesh; o && o !== root; o = o.parent) { o.updateMatrix(); if (o.userData.y0 !== undefined) { P0.copy(o.position).setY(o.userData.y0); m4.premultiply(i4.compose(P0, o.quaternion, o1.set(1, 1, 1))); } else m4.premultiply(o.matrix); } if (!m4.determinant()) return; M = m4; i4.copy(m4).invert(); }
   if (!C) { base.boundingSphere || base.computeBoundingSphere(); const bs = base.boundingSphere; P0.copy(bs.center); if (M) P0.applyMatrix4(M); if (!touches(D, P0.x, P0.y, P0.z, bs.radius)) return unbend(mesh); }
   const key = C ? 'c' : JSON.stringify(D), F = mesh.userData.fine?.key === key && mesh.geometry === mesh.userData.fine.g ? mesh.userData.fine : fine(mesh, C ? null : D, C, M, key), { at, moved, to, pos, nor, g } = F, r0 = o2.set(0, 0, 0); if (rel) { if (D) field(D, 0, 0, 0, r0); if (C) flow(C, 0, 0, 0, r0); }
   for (let i = 0; i < at.length; i += 3) { o1.set(0, 0, 0); if (D) field(D, at[i], at[i + 1], at[i + 2], o1); if (C) flow(C, at[i], at[i + 1], at[i + 2], o1, true); P0.set(at[i] + o1.x - r0.x, at[i + 1] + o1.y - r0.y, at[i + 2] + o1.z - r0.z); if (M) P0.applyMatrix4(i4); moved[i] = P0.x; moved[i + 1] = P0.y; moved[i + 2] = P0.z; }
@@ -155,9 +156,11 @@ function wreck(e, W) {
   { const A = CARS[e.state.body].armour; if (A) { W.en *= A; for (const h of W.list) h.en *= A; } }
   const r = e.rt, s = e.state, c = CARS[s.body], l = e.body.linvel(), dV = V(l.x - W.v0.x, l.y - W.v0.y, l.z - W.v0.z), dv = dV.length(), groups = [];
   for (const h of W.list) { let g = groups.find(g => g.d.dot(h.d) > .55 * g.d.length() && g.p.distanceTo(h.p) < 1.6); if (!g) groups.push(g = { p: V(), d: V(), en: 0, hits: {}, lo: V(9, 9, 9), hi: V(-9, -9, -9), w: 0 }); g.p.multiplyScalar(g.en).addScaledVector(h.p, h.en).multiplyScalar(1 / (g.en + h.en)); g.d.addScaledVector(h.d, h.en); g.en += h.en; g.lo.min(h.p); g.hi.max(h.p); g.w = Math.max(g.w, h.w); if (h.slot) g.hits[h.slot] = (g.hits[h.slot] || 0) + h.en; }
-  const at = groups.reduce((x, g) => g.en > x.en ? g : x), p = K.worldOf(e, [at.p.x, at.p.y, at.p.z]).clone(); if (dv > 1.2) { emit('crash', e, dv, p, W.other); emit('noise', p, clamp(dv / 12, .15, 1), null); sfx(dv > 8 ? 'crash_big' : dv > 4 ? 'crash' : 'bump', p, clamp(dv / 9, .25, 1), 1.15 - Math.min(.4, r.M / 6000)); } for (let i = 0; i < Math.min(30, W.en * .7); i++) K.spark(p, W.v0.x * .3, 2, W.v0.z * .3);
+  const at = groups.reduce((x, g) => g.en > x.en ? g : x), p = K.worldOf(e, [at.p.x, at.p.y, at.p.z]).clone(); if (dv > 2.5) e.rt.hitAt = G.time; if (dv > 1.2) { emit('crash', e, dv, p, W.other); emit('noise', p, clamp(dv / 12, .15, 1), null); sfx(dv > 8 ? 'crash_big' : dv > 4 ? 'crash' : 'bump', p, clamp(dv / 9, .25, 1), 1.15 - Math.min(.4, r.M / 6000)); } for (let i = 0; i < Math.min(30, W.en * .7); i++) K.spark(p, W.v0.x * .3, 2, W.v0.z * .3);
   if (W.en > 8 && s.strap) { s.strap = false; r.cmd.gas = 0; } if (W.en > 5) r.abuse = Math.min(1, r.abuse + W.en * .003); if (!(r.last?.en > W.en && G.time - r.last.t < 5)) r.last = { en: W.en, dv, t: G.time };
-  for (const g of groups) { g.en *= G.weld?.blow(e, g) ?? 1; crush(e, g, W); } people(e, W, dV, dv); if (W.en > 100 && s.on && rand() < W.en / 560) K.die(e); touch(e);
+  // coming down on the wheels: springs and floor are made for that. A jump costs nothing much, a fall from a roof still does
+  const flat = !W.other && 1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z) > .75, soft = flat ? lerp(.06, 1, smooth(7, 15, -W.v0.y)) : 1, under = g => g.d.y > .6 * g.d.length() ? soft : 1, eased = flat && under(at) < 1 ? Math.hypot(dV.x, dV.z, dV.y * lerp(.45, 1, soft)) : dv;
+  for (const g of groups) { g.en *= (G.weld?.blow(e, g) ?? 1) * under(g); crush(e, g, W); } people(e, W, dV, eased, flat && under(at) < .5); if (W.en > 100 && s.on && rand() < W.en / 560) K.die(e); touch(e);
 }
 // metres a part may be carried along before it has to let go, compared to how far the metal under it went
 const BRITTLE = .74, GEO = { bumper: .19, lamp: .15, mirror: .22, hood: .72, trunk: .72, door: .5, exhaust: .46, radiator: .42, alternator: 1, battery: 1, seat: 1, gearbox: 1.6, engine: 1.4, wheel: .5 }, SHEET = new Set(['bumper', 'hood', 'trunk', 'door']);
@@ -296,9 +299,9 @@ export function runOver(e) {
 
 /* ================= people inside ================= */
 const FLY = 5;      // m/s lost at once. The nose of the car folds and takes the rest, so this is a crash at about 30 km/h: whoever wears no belt goes through the windscreen
-function people(e, W, dV, dv) {
+function people(e, W, dV, dv, landed) {
   const s = e.state, c = CARS[s.body]; a.copy(dV).applyQuaternion(qa.copy(e.q).invert()); const stop = -a.z; for (const p of [...G.players.values()]) if (p.seat?.to === e.id) {
-    const held = !!s.buckled?.[p.id] || !!c.escape, at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < FLY || !at) continue;
+    const held = !!s.buckled?.[p.id] || !!c.escape, at = c.sit[p.seat.i]; if (dv > 6.5) emit('hurt', p, Math.min(120, (dv - 6.5) * 4.2 * (held ? .5 : 1)), 'crash'); if (held || stop < FLY || !at || landed) continue;
     const front = at[2] > c.cabin[1] - 1.5; if (!front) { emit('hurt', p, stop * 1.2, 'crash'); continue; } if (glassOf(e, 'windscreen') < 2) smashGlass(e, 'windscreen', 2); if (panes(e).some(m => m.name === 'windscreen') && glassOf(e, 'windscreen') < 2) continue;
     const v = W.v0.clone().multiplyScalar(.82); v.y += 1.6; emit('thrown', p, e, v); if (p.seat?.to === e.id) { stand(p); K.worldOf(e, [at[0], c.H * .85, c.cabin[1] + .5]); p.pos.copy(K.v3); p.vel.copy(v); p.grounded = false; }                 // death.js may do better; without it you simply fly
   }

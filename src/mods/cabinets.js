@@ -15,7 +15,7 @@ const move = s => R3.movesOf(s.m)[s.i], way = m => m.how === 'slide' ? [0, 0, 1]
 // how far: a drawer four fifths of its depth; a door swings away from its hinge, to the front; a lid stands up a little past straight, a flap lies level
 const reach = m => m.how === 'slide' ? [0, m.size[2] * .72] : m.how === 'door' ? m.hinge[0] < 0 ? [-2, 0] : [0, 2] : m.how === 'lid' ? [-1.85, 0] : [0, 1.5], far = m => { const [x, y] = reach(m); return Math.abs(x) > y ? x : y; };
 const NOISE = { slide: ['wood_creak', .25, 1.5], door: ['door_open', .5, 1.25], lid: ['lid_open', .7, 1], flap: ['latch', .7, .9] };
-const flap = define('flap', { mass: 2, nosave: true, layer: LAYER.GROUND, hits: 0xffff & ~LAYER.GROUND, tags: ['nograb', 'place'], drag: .1, spin: .4, feel: 300, state: { of: 0, m: '', i: '', in: 0 },
+const flap = define('flap', { mass: 2, nosave: true, layer: LAYER.GROUND, hits: 0xffff & ~(LAYER.GROUND | LAYER.FURN), tags: ['nograb', 'place'], drag: .1, spin: .4, feel: 300, state: { of: 0, m: '', i: '', in: 0 },
   model(e) { const s = e.state, p = s.in && G.places?.roomAt?.(e.p); let m4; if (p?.real) m4 = new T.Matrix4().compose(e.p, e.q, one).premultiply(new T.Matrix4().compose(p.root.position, p.root.quaternion, one).invert()); const g = R3.thingOf(s.m + '/' + s.i, p?.real?.inside.userData, m4); e.forget = g.userData.forget; return g; },
   shape: e => { const m = move(e.state), l = R3.flapShape(m), v = l.reduce((n, s) => n + s[0] * s[1] * s[2], 0), kg = kilos(e.state); return l.map(([w, h, d, x, y, z]) => ({ w: Math.max(.008, w), h: Math.max(.008, h), d: Math.max(.008, d), at: [x, y, z], mass: kg * w * h * d / v, friction: .6 })); },
   spawned(e) {

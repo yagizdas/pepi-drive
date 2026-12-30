@@ -14,7 +14,7 @@ const faces = () => { front ||= canvas(1120, 704, (x, w, h) => {
 export const BOARDS = [-1, 1].map(s => ({ x: -4.95, y: 2.02, z: s * 5.2, ry: Math.PI / 2 + s * .35 }));
 export function notices() {
   const [a, b] = faces(), out = new T.Group(); for (const p of BOARDS) {
-    const k = kit().box(W + .14, H + .14, .09, '#2d2a28', 0, 0, 0).box(.14, .5, .1, '#8b8c86', -W / 2 + .5, -H / 2 - .2, 0).box(.14, .5, .1, '#8b8c86', W / 2 - .5, -H / 2 - .2, 0).box(W * .8, .1, .24, '#2d2a28', 0, H / 2 + .2, .16).mesh('metal'), l = kit().box(W * .76, .03, .14, '#ffd58a', 0, H / 2 + .14, .18).mesh('glow', false);
+    const k = kit().box(W + .14, H + .14, .09, '#2d2a28', 0, 0, 0).box(.14, .5, .1, '#8b8c86', -W / 2 + .5, -H / 2 - .2, 0).box(.14, .5, .1, '#8b8c86', W / 2 - .5, -H / 2 - .2, 0).box(W * .8, .1, .24, '#2d2a28', 0, H / 2 + .2, .16).box(.04, .2, .04, '#2d2a28', -W * .3, H / 2 + .12, .02).box(.04, .2, .04, '#2d2a28', W * .3, H / 2 + .12, .02).box(.04, .04, .2, '#2d2a28', -W * .3, H / 2 + .2, .06).box(.04, .04, .2, '#2d2a28', W * .3, H / 2 + .2, .06).mesh('metal'), l = kit().box(W * .76, .03, .14, '#ffd58a', 0, H / 2 + .14, .18).mesh('glow', false);
     const g = group(k, l, ...[[a, 1], [b, -1]].map(([m, s]) => { const f = new T.Mesh(new T.PlaneGeometry(W, H), m); f.position.z = s * .05; if (s < 0) f.rotation.y = Math.PI; f.receiveShadow = true; return f; })); g.position.set(p.x, p.y, p.z); g.rotation.y = p.ry; out.add(g); }
   return out;
 }

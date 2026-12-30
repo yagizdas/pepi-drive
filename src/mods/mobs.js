@@ -123,6 +123,7 @@ function struck(m, n, dir, by, weapon, J) {
   if (was === 'roll') return void B.applyImpulse({ x: D.x * extra, y: 0, z: D.z * extra }, true); shoveIt(); m.grace = .3; if (m.mode === 'dead' || LOOSE.has(was)) return;
   m.wob = Math.min(1, m.wob + j / k.mass * ({ head: 1.5, chest: 1.05, foot: 1.9 }[slot])); if (m.wob > .97) return flop(m, null, 0, .7); if (m.kind === 'heaver' && m.wob < .2) return; if (j > 5) go(m, 'stagger');
 }
+const fastest = (m, C) => { const l = m.e.body.linvel(); return (cars.get(C?.id)?.sp || 0) + Math.hypot(l.x, l.y, l.z) + 1; };      // squeezed between a car and the road the push says nothing about the speed: "crashes" at 450 km/h
 // A car, or something else with an engine's worth of momentum, arrives.
 function rammed(m, car, rel, told) {
   if (m.grace > 0 && !told) return; const e = m.e, r = cars.get(car.id), cv = r?.v || a.set(0, 0, 0), sp = rel, mass = m.k.mass, light = clamp(1.12 - mass / 620, .55, 1.08); m.grace = .5; b.copy(e.p).sub(car.p); b.y = 0; b.normalize(); const dir = c.copy(cv).setY(0); if (dir.lengthSq() < 1) dir.copy(b); dir.normalize(); const D = dir.clone(), out = b.clone(), side = D.x * out.z - D.z * out.x;
@@ -132,7 +133,8 @@ function rammed(m, car, rel, told) {
   if (sp > 3.5 && sp < 17 && Math.abs(side) < .55 && mass < 90 && R3() < .28) hook(m, car);
 }
 function hook(m, car) {                                                // caught on the bumper by the belt loops: comes along for a while
-  const h = a.copy(m.e.p); h.y -= .1; d.copy(h).sub(car.p).applyQuaternion(q.copy(car.q).invert()); d.y = Math.max(.35, d.y * .7); m.snag = { car, joint: G.phys.createImpulseJoint(G.R.JointData.spherical({ x: d.x, y: d.y, z: d.z }, { x: 0, y: m.c * .5, z: 0 }), car.body, m.e.body, true), t: 1 + R3() * 3 }; sound(m, 'mobYelp', .8);
+  d.copy(m.e.p).sub(car.p).applyQuaternion(q.copy(car.q).invert()); d.y = Math.max(.35, d.y * .7); const h = a.copy(d).applyQuaternion(car.q).add(car.p).sub(m.e.p).applyQuaternion(q.copy(m.e.q).invert());      // the same point on both, as they are now: any gap between the two is a blow for the car
+  m.snag = { car, joint: G.phys.createImpulseJoint(G.R.JointData.spherical({ x: d.x, y: d.y, z: d.z }, { x: h.x, y: h.y, z: h.z }), car.body, m.e.body, true), t: 1 + R3() * 3 }; sound(m, 'mobYelp', .8);
 }
 function free(m) { const s = m.snag; m.snag = null; if (s && s.joint && (s.part || s.car).body && m.e.body && s.joint.isValid()) G.phys.removeImpulseJoint(s.joint, true); }
 
@@ -248,7 +250,7 @@ function act(m, dt) {
   const v = B.linvel();
   if (LOOSE.has(m.mode)) return lie(m, v, dt);
   // contacts have been adding up for two steps: a car, or a wall while rolling
-  if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar, rel = J / k.mass; m.Jc = 0; m.Jn = 0; if (m.grace <= 0) { const r = C && cars.get(C.id); if (r) { if (m.mode === 'roll') { mine = true; emit('crash', C, rel * .3, e.p.clone(), e); mine = false; return r.sp > 5 ? rammed(m, C, rel) : bonk(m, rel); } if (rel > 2.8 && r.sp > 1.8) return rammed(m, C, rel); if (rel > 4.5) { m.wob = Math.min(1, m.wob + rel * .1); m.grace = 1; sound(m, 'mobBonk', .9, 1.2); return go(m, 'stagger'); } } else if (m.mode === 'roll' ? rel > 4 : rel > 5) { if (m.mode === 'roll') return bonk(m, rel); m.wob = Math.min(1, m.wob + rel * .12); m.grace = .6; return go(m, 'stagger'); } } }
+  if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar, rel = Math.min(J / k.mass, fastest(m, C)); m.Jc = 0; m.Jn = 0; if (m.grace <= 0) { const r = C && cars.get(C.id); if (r) { if (m.mode === 'roll') { mine = true; emit('crash', C, rel * .3, e.p.clone(), e); mine = false; return r.sp > 5 ? rammed(m, C, rel) : bonk(m, rel); } if (rel > 2.8 && r.sp > 1.8) return rammed(m, C, rel); if (rel > 4.5) { m.wob = Math.min(1, m.wob + rel * .1); m.grace = 1; sound(m, 'mobBonk', .9, 1.2); return go(m, 'stagger'); } } else if (m.mode === 'roll' ? rel > 4 : rel > 5) { if (m.mode === 'roll') return bonk(m, rel); m.wob = Math.min(1, m.wob + rel * .12); m.grace = .6; return go(m, 'stagger'); } } }
   m.wob = Math.max(0, m.wob - dt * 1.15);
   if (m.mode === 'rise') { balance(m, dt, lerp(24, 78, clamp(m.t / .8)), 60, 11); if (m.tilt < .28 && m.t > .4) { grip(m); return NEXT.rise(m); } if (m.t > 2.4) { m.t = .3; if (++m.tries > 2) lift(m, m.floor + m.c + .03); else B.applyImpulse({ x: (R3() - .5) * k.mass, y: k.mass * 2.2, z: (R3() - .5) * k.mass }, true); } const f = Math.exp(-6 * dt); B.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, true); m.vx = m.vz = 0; return; }
   if (m.mode !== 'roll') { balance(m, dt); if (m.tilt > .92 && m.mode !== 'leap') { sound(m, 'mobYelp', .5, 1.1); return flop(m, null, 0, .5); } }
@@ -266,7 +268,7 @@ function act(m, dt) {
 function lie(m, v, dt) {
   const sp = Math.hypot(v.x, v.y, v.z), s = m.e.state, y = m.e.p.y; if (y < m.floor + m.k.r - .12 && m.floor > -1e8) { a.copy(m.e.p); a.y = m.floor + m.k.r; m.e.body.setTranslation(a, true); if (v.y < 0) m.e.body.setLinvel({ x: v.x * .9, y: 0, z: v.z * .9 }, true); }
   if (m.snag) { m.snag.t -= dt; const r = cars.get(m.snag.car.id); if (!r || r.sp < 1.5 || m.snag.t < 0) { free(m); m.grace = .5; } else if (R3() < .12) puff(m, 'dust', 1); m.grace = .3; } if (sp > 5 && y < m.floor + m.k.r + .15 && R3() < .3) puff(m, 'dust', 1);
-  if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar; m.Jc = m.Jn = 0; const r = C && cars.get(C.id), rel = J / m.k.mass; if (r && r.sp > 4 && rel > 3.5 && m.grace <= 0 && m.mode !== 'dead') return rammed(m, C, rel * .7); }
+  if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar; m.Jc = m.Jn = 0; const r = C && cars.get(C.id), rel = Math.min(J / m.k.mass, fastest(m, C)); if (r && r.sp > 4 && rel > 3.5 && m.grace <= 0 && m.mode !== 'dead') return rammed(m, C, rel * .7); }
   if (m.mode === 'dead' && (m.snag || pulled(m))) { m.t = Math.min(m.t, 2.5); m.still = 0; }
   if (false) for (const r of cars.values()) if (r.sp > 7 && flat(r.e.p, m.e.p) < 3.4 && gapTo(m, r.e) < .25) { const rel = Math.hypot(r.v.x - v.x, r.v.z - v.z); if (rel > 6) { rammed(m, r.e, rel * .7); break; } }
   m.still = sp < .8 ? m.still + dt : 0; if (m.mode === 'flop') { if (m.t > m.down && (m.still > .35 || m.t > 5)) getUp(m); return; } if (m.t > 7 && (m.still > .5 || m.t > 14)) { if (!s.what) { s.what = 'flat'; touch(m.e); stiffen(m); } m.sag = (m.sag || 0) + dt; if (m.sag > 2.6) { puff(m, 'dust', 6); vanish(m); } }
