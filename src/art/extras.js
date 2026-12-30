@@ -112,7 +112,7 @@ const GLAZE = new T.MeshStandardMaterial({ vertexColors: true, roughness: .26, m
 export const makeExtras = H => {
 const { beltOf } = H, RUSTY = two('#8a5230', '#4b372c', .5, 18, 4), CASTAL = two('#aca69a', '#827b70', .45, 13, 2), IRON = two('#5b5550', '#403a36', .45, 14, 3), RUB = '#211e1c', BRASS = two('#bd9447', '#7d5f31', .4, 22, 6), COPPER = two('#b8693c', '#70432d', .4, 24, 8);
 // a part that is not an engine: kits in, aged, every mesh gets its zone
-const part = (zone, size, k, m, o = {}, ...more) => { const K = kit(), M = kit(); age(k, K, size, o); age(m, M, size, { ...o, ...(o.metal || {}) }); const g = group(K.empty() ? null : K.mesh('matte'), M.empty() ? null : M.mesh('metal'), ...more); for (const c of g.children) c.userData.zone = zone; g.name = zone; return g; };
+const part = (zone, size, k, m, o = {}, ...more) => { const K = kit(), M = kit(); age(k, K, size, o); age(m, M, size, { ...o, ...(o.metal || {}) }); const g = group(K.empty() ? null : K.mesh('part'), M.empty() ? null : M.mesh('metal'), ...more); for (const c of g.children) c.userData.zone = zone; g.name = zone; return g; };
 const sizeOf = (o, d) => o?.size ? [...o.size] : d;
 
 /* ==================== engines ==================== */

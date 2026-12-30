@@ -1,0 +1,3 @@
+// What is special about things whose model comes from art/things (see things.js, tools/forge/README.md). One file per family, so that two people never meet in one
+import containers from './containers.js'; import drinks from './drinks.js'; import food from './food.js'; import furniture from './furniture.js'; import guns from './guns.js'; import household from './household.js'; import melee from './melee.js'; import shields from './shields.js'; import tools from './tools.js'; import toys from './toys.js';
+export default { ...containers, ...drinks, ...food, ...furniture, ...guns, ...household, ...melee, ...shields, ...tools, ...toys };

@@ -139,9 +139,11 @@ const MELEE = {
 };
 const SNAP = { wood: 7200, cloth: 3400, whip: 2600, pop: 4200 };    // newtons that break the thing itself in one go
 for (const k in MELEE) { const [mass, reach, dmg, knock, time, wear, heavy, sound, worth] = MELEE[k]; item(k, mass, 'melee', sound === 'wood' ? 'wood' : 'metal', worth, { melee: { reach, dmg, knock, time, wear, heavy, snd: sound, snap: SNAP[sound] || 9000 }, feel: 60, hold: .78, grip: [.33, -.36, 0], pose: [-.5, PI, 0], state: { wear: 0 }, ccd: true }); }
+// at rest these are turned so that you see their side or their front, not an edge or the back (a blow has its own angles: arc)
+for (const [k, y] of [['fireaxe', PI - .8], ['hedgeblade', PI - .8], ['panpan', 0]]) G.defs[k].pose = [-.5, y, 0];
 // two more that were never meant for this
 item('stiffish', 1.8, 'melee food', 'soft', 8, { feel: 60, melee: { snap: 6000, reach: .5, dmg: 17, knock: 7, time: .32, wear: .05, heavy: .15, snd: 'slap' }, hold: .75, grip: [.3, -.34, 0], pose: [-.45, PI, 0], bites: 5, gives: { food: 6, water: -5, rest: 0, poop: 4 }, rot: 90, state: { wear: 0 }, uses: (e, p, L) => freeE(e, p, L) ? [none[0], { id: 'bite' + e.state.bites, key: 'KeyE', icon: 'eat', hold: .8 }] : none });
-item('slipper', .3, 'melee junk', 'soft', 4, { feel: 40, melee: { snap: 1e9, reach: .3, dmg: 5, knock: 12, time: .2, wear: .004, heavy: 0, snd: 'slap' }, hold: .7, grip: [.28, -.3, 0], pose: [-.4, PI, 0], state: { wear: 0 } });
+item('slipper', .3, 'melee junk', 'soft', 4, { feel: 40, melee: { snap: 1e9, reach: .3, dmg: 5, knock: 12, time: .2, wear: .004, heavy: 0, snd: 'slap' }, hold: .7, grip: [.28, -.3, 0], pose: [-.4, 0, 0], state: { wear: 0 } });
 
 /* guns: guns.js pulls the trigger, gunview.js shows it in your hands. ammo p pistol, r rifle, s shells; cap rounds, dmg, J the push in newton seconds, time between shots, spread in radians, ads what is left of it when aiming, kick, seconds to reload (one: shell by shell),
    muzzle where the barrel ends, sight how high you look along it, fore where the left hand goes [y, z], pellets, shove what it does to whoever fires it in m/s, slide how far the moving part runs back [metres, 'auto' | 'hand' | 'break'], zoom, scope */
@@ -215,7 +217,7 @@ const ROUND = {                                                       // r, w, g
   bikewheel: [.33, .04, .7, .35, .03, .35, 1.8, 'metal'], pizzawheel: [.25, .04, .6, .1, .14, .12, 1.4, 'soft'], watermelon: [.2, .4, .5, .2, .3, .1, 7, 'soft'], lifering: [.32, .15, .85, .7, .06, .4, 2.5, 'soft'], logslice: [.31, .15, .55, .05, .15, .75, 17, 'wood'], gong: [.33, .06, .2, .1, .03, .7, 9, 'gong'], hugecog: [.33, .1, 1.05, 0, .3, 1, 34, 'metal'], silverplatter: [.26, .03, .15, .1, .02, .3, 1.5, 'gong'],
 };
 const TREATS = { cheesewheel: [12, 9, -2, 0, 5, 200], pizzawheel: [8, 8, -1, 0, 4, 45], watermelon: [9, 3, 9, 0, 3, 70] };
-for (const k in ROUND) { const [r, w0, grip, bounce, lumps, hp, mass, sound] = ROUND[k], t = TREATS[k]; item(k, mass, 'round ' + (t ? 'food' : 'junk'), sound, k === 'silverplatter' ? 45 : 5 + mass * .4, { round: { r, w: w0, grip, bounce, lumps, hp }, pose: [0, PI / 2 - .25, 0], ...(sound === 'gong' || sound === 'drum' ? { ring: sound } : {}), ...(t ? { bites: t[0], gives: { food: t[1], water: t[2], rest: t[3], poop: t[4] }, rot: t[5] } : {}) }); }
+for (const k in ROUND) { const [r, w0, grip, bounce, lumps, hp, mass, sound] = ROUND[k], t = TREATS[k]; item(k, mass, 'round ' + (t ? 'food' : 'junk'), sound, k === 'silverplatter' ? 45 : 5 + mass * .4, { round: { r, w: w0, grip, bounce, lumps, hp }, pose: [0, (k === 'pizzawheel' ? -PI : PI) / 2 - .25, 0], ...(sound === 'gong' || sound === 'drum' ? { ring: sound } : {}), ...(t ? { bites: t[0], gives: { food: t[1], water: t[2], rest: t[3], poop: t[4] }, rot: t[5] } : {}) }); }
 
 /* ================================ junk, toys and noise ================================ */
 const junk = (k, mass, sound, worth, o) => item(k, mass, 'junk', sound, worth, o), toy = (k, mass, sound, worth, play, o) => item(k, mass, 'junk toy', sound, worth, { play, ...o });

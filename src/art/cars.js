@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
-import { CARS, ENGINES, BATTERIES, WHEELS, PARTS, SPRINGS } from '../cardata.js';
+import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, TUNE } from '../cardata.js'; import * as Th from './things.js';
 import { springPair } from './under.js';
 import { trailerArt, drawbar } from './trailers.js';
 import { gunseat } from './gunseat.js';
@@ -654,11 +654,11 @@ function radiator(o = {}) {
 }
 function alternator(o = {}) {
   const K = kit(), M = kit(), F = kit(); M.cyl(.075, .075, .1, C.alu, 0, 0, -.01, PI / 2, 0, 0, 14); for (const z of [.05, -.07]) M.lathe([[.001, .02], [.04, .018], [.07, .002], [.078, -.008]], shade(C.alu, .88), 0, 0, z + (z > 0 ? 0 : 0), z > 0 ? PI / 2 : -PI / 2, 0, 0, 14); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; K.box(.016, .034, .004, C.black, Math.sin(a) * .045, Math.cos(a) * .045, .063, -.25 * Math.cos(a), .25 * Math.sin(a), -a); } K.cyl(.076, .076, .03, C.copper, 0, 0, -.01, PI / 2, 0, 0, 14); K.box(.03, .035, .04, C.iron, 0, .085, .02); K.box(.03, .035, .04, C.iron, 0, -.085, .0); K.cyl(.009, .009, .02, C.red, .04, .03, -.09, PI / 2, 0, 0, 6);
-  F.lathe([[.001, -.014], [.034, -.014], [.026, 0], [.034, .014], [.012, .015], [.001, .02]], C.iron, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < 3; i++) F.box(.007, .02, .004, C.black, Math.sin(i * 2.1) * .02, Math.cos(i * 2.1) * .02, .015, 0, 0, -i * 2.1); const f = tag(F.mesh('matte'), 'pulley', 'alternator', { spin: 'z' }); f.position.z = .085; const g = group(M.mesh('metal'), K.mesh('matte'), f); for (const m of g.children) m.userData.zone = 'alternator'; return g;
+  F.lathe([[.001, -.014], [.034, -.014], [.026, 0], [.034, .014], [.012, .015], [.001, .02]], C.iron, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < 3; i++) F.box(.007, .02, .004, C.black, Math.sin(i * 2.1) * .02, Math.cos(i * 2.1) * .02, .015, 0, 0, -i * 2.1); const f = tag(F.mesh('part'), 'pulley', 'alternator', { spin: 'z' }); f.position.z = .085; const g = group(M.mesh('metal'), K.mesh('part'), f); for (const m of g.children) m.userData.zone = 'alternator'; return g;
 }
 
 /* ---------- engines: belts and pulleys look to +z; children with userData.spin turn about z with the crank ---------- */
-const spinner = (K, name, x, y, z) => { const m = tag(K.mesh('matte'), name, null, { spin: 'z' }); m.position.set(x, y, z); return m; };
+const spinner = (K, name, x, y, z) => { const m = tag(K.mesh('part'), name, null, { spin: 'z' }); m.position.set(x, y, z); return m; };
 const pulley = (r, c = C.iron, face = C.steel) => { const K = kit(); K.lathe([[.001, -.016], [r, -.016], [r * .84, 0], [r, .016], [r * .5, .017], [r * .4, .008], [.001, .01]], c, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < 4; i++) K.cyl(r * .13, r * .13, .004, C.black, Math.sin(i * PI / 2) * r * .62, Math.cos(i * PI / 2) * r * .62, .016, PI / 2, 0, 0, 6); K.cyl(r * .14, r * .16, .016, face, 0, 0, .014, PI / 2, 0, 0, 6); return K; };
 const beltOf = (K, list, z, w = .02) => { const pts = []; const n = list.length; for (let i = 0; i < n; i++) { const [x, y, r] = list[i], [px, py] = list[(i + n - 1) % n], [qx, qy] = list[(i + 1) % n]; const a0 = Math.atan2(y - py, x - px) - PI / 2, a1 = Math.atan2(qy - y, qx - x) - PI / 2; let d = a1 - a0; while (d < 0) d += TAU; for (let j = 0; j <= 4; j++) { const a = a0 + d * j / 4; pts.push([x + Math.cos(a) * (r + .004), y + Math.sin(a) * (r + .004)]); } } for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > .002) bar(K, [a[0], a[1], z], [b[0], b[1], z], .007, w, C.black, [0, 0, 1]); } };
 const plug = (K, p, q, c = C.wire) => { K.cyl(.011, .014, .045, C.cream, p[0], p[1] + .02, p[2], 0, 0, 0, 7); hose(K, [[p[0], p[1] + .045, p[2]], [lerp(p[0], q[0], .35), Math.max(p[1], q[1]) + .1, lerp(p[2], q[2], .3)], q], .0075, c, 7, 5); };
@@ -733,7 +733,7 @@ const ENG = {
   },
 };
 function engine(id, o = {}) {
-  const K = kit(), M = kit(), extra = ENG[id](K, M, o), g = group(K.mesh('matte'), M.empty() ? null : M.mesh('metal'), ...extra); if (K.hat) g.add(tag(K.hat.mesh('metal'), 'hat', 'engine')); if (K.hot) { const h = tag(K.hot.mesh('glow', false), 'glow:hot'); h.visible = false; g.add(h); } for (const m of g.children) if (!m.userData.zone) m.userData.zone = m.userData.spin ? 'belt' : 'engine'; g.name = id; return g;
+  const K = kit(), M = kit(), extra = ENG[id](K, M, o), g = group(K.mesh('part'), M.empty() ? null : M.mesh('metal'), ...extra); if (K.hat) g.add(tag(K.hat.mesh('metal'), 'hat', 'engine')); if (K.hot) { const h = tag(K.hot.mesh('glow', false), 'glow:hot'); h.visible = false; g.add(h); } for (const m of g.children) if (!m.userData.zone) m.userData.zone = m.userData.spin ? 'belt' : 'engine'; g.name = id; return g;
 }
 
 /* ---------- batteries ---------- */
@@ -745,7 +745,7 @@ const BAT = {
   batterySliver(K, M) { pad(K, .3, .06, .22, '#e2e7e5', 0, -.015, 0, 0, 0, 0, .18, [3, 1, 3]); K.box(.302, .008, .222, C.teal, 0, -.015, 0); K.box(.12, .004, .05, '#2b3234', 0, .017, .05); for (let i = 0; i < 4; i++) K.box(.018, .005, .03, '#8fe0c4', -.036 + i * .024, .018, .05); return [.11, .02, -.06]; },
   batteryVault(K, M) { pad(K, .42, .17, .22, '#2b3032', 0, -.012, 0, 0, 0, 0, .14, [4, 2, 2]); for (let i = 0; i < 9; i++) K.box(.012, .10, .226, '#434a4d', -.16 + i * .04, -.03, 0); K.box(.424, .012, .224, '#e07a28', 0, .045, 0); K.box(.12, .004, .05, '#0f1516', 0, .074, .05); for (let i = 0; i < 5; i++) K.box(.014, .005, .03, '#8fe0c4', -.04 + i * .02, .076, .05); hose(M, [[-.05, .07, -.04], [-.05, .1, -.04], [.05, .1, -.04], [.05, .07, -.04]], .007, C.steel, 10, 6); return [.17, .065, -.05]; },
 };
-function battery(id) { const K = kit(), M = kit(), W = kit(), [x, y, z] = BAT[id](K, M, W); for (const s of [1, -1]) { M.cyl(.011, .013, .03, s > 0 ? C.copper : C.steel, s * x, y + .012, z, 0, 0, 0, 9); ring(K, .016, .005, s > 0 ? C.red : C.black, s * x, y + .004, z, PI / 2, 0, 0, 4, 10); } const g = group(K.mesh('matte'), M.mesh('metal')); for (const m of g.children) m.userData.zone = 'battery'; if (!W.empty()) { const w = W.mesh('glass', false); w.renderOrder = 2; w.userData.zone = 'battery'; g.add(w); } g.name = id; return g; }
+function battery(id) { const K = kit(), M = kit(), W = kit(), [x, y, z] = BAT[id](K, M, W); for (const s of [1, -1]) { M.cyl(.011, .013, .03, s > 0 ? C.copper : C.steel, s * x, y + .012, z, 0, 0, 0, 9); ring(K, .016, .005, s > 0 ? C.red : C.black, s * x, y + .004, z, PI / 2, 0, 0, 4, 10); } const g = group(K.mesh('plastic'), M.mesh('metal')); for (const m of g.children) m.userData.zone = 'battery'; if (!W.empty()) { const w = W.mesh('glass', false); w.renderOrder = 2; w.userData.zone = 'battery'; g.add(w); } g.name = id; return g; }
 
 /* ---------- the table vehicles.js asks: partArt[kind](opts) ---------- */
 const WHEEL_ART = {
@@ -763,4 +763,7 @@ for (const k in SPRINGS) partArt[k] = () => springPair(k);
 for (const k in EXTRA.PART_ART) partArt[k] = o => { const g = EXTRA.PART_ART[k](o), z = PARTS[k]?.is || k; g.traverse(m => { if (m.userData.zone) m.userData.zone = z; }); return g; };      // another kind of radiator is still a radiator to the pump nozzle
 for (const k in ENGINES) if (ENG[k]) partArt[k] = o => engine(k, o);
 for (const k in BATTERIES) if (BAT[k]) partArt[k] = () => battery(k);
+const OWN = { exhaust: { grub: 'exhaust_stack', foreman: 'exhaust_stack', drover: 'exhaust_stack', shiv: 'exhaust_pair' } };                    // cars whose own part looks different
+const forged = (id, zone) => o => { const own = OWN[id]?.[o?.body], k = own && Th.has(own) ? own : id, g = new T.Group(), at = Th.moves(k); if (zone === 'radiator' && o?.size) g.scale.x = o.size[0] / .62; g.name = k; for (const p of Th.parts(k)) { const m = new T.Mesh(Th.geo(k, p.part, p.only), p.only === 'glass' ? Th.pane(p) : p.only === 'glow' ? Th.lamp(p) : Th.skin(k)), how = at[p.part]?.how; m.castShadow = m.receiveShadow = !p.only; m.userData.zone = how === 'spin' && zone !== 'radiator' ? 'belt' : zone; if (p.part) { m.name = p.part; m.position.set(...at[p.part].at); } if (how === 'spin') m.userData.spin = 'z'; if (p.only === 'glass') m.renderOrder = 2; if (p.only === 'glow') { m.name = zone === 'wheel' ? 'glow' : 'glow:hot'; m.visible = zone === 'wheel'; } g.add(m); } return g; };      // modelled in Blender (things.js): the same names and zones as the ones drawn here
 for (const k in WHEELS) if (k !== 'wheelSpoke') partArt[k] = () => { const g = wheel({ r: WHEELS[k].round.r, w: WHEELS[k].round.w, ...WHEEL_ART[k] }); for (const m of g.children) m.userData.zone = 'wheel'; return g; };
+for (const [zone, l] of [['engine', ENGINES], ['battery', BATTERIES], ['gearbox', GEARBOXES], ['wheel', WHEELS], ['', { radiator: 1, alternator: 1, exhaust: 1, fuelCan: 1, oilTin: 1, waterJug: 1, ...PARTS, ...TUNE, solarPanel: 1, windCharger: 1 }]]) for (const k in l) if (Th.has(k)) partArt[k] = forged(k, zone || PARTS[k]?.is || k);

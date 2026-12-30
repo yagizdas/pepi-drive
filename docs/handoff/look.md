@@ -42,3 +42,19 @@
 - Processor: 2 to 5 ms a picture, everything included. Graphics: 7 to 18 ms, the depot is the dearest. Drawing the world is most of it; contact shadows, fog and the gritty pass together about 2 ms, the shadow map under 1 ms, painting things that end up hidden next to nothing. 900 lines instead of 1200 take half the time.
 - So `src/mods/smooth.js` draws fewer lines when the graphics chip cannot keep up (`G.ease`, down to 62 %), and all of them again when it can. It leaves slow processors and 30 Hz screens alone. Test: `test/smooth.js`.
 - `test/places/ab.js` compares settings back and forth (`&steps=1` each step of the picture, `&over=1` how often a pixel is painted). Single measurements differ by half, because the chip changes its speed: only compare like this.
+
+## What a thing is made of (29 December 2026)
+Small things (`src/art/props.js`) used to get wood grain whenever they were brown, so bread, bricks and gold looked carved. Colour decides nothing any more: the kit a piece is built with does.
+- In `prop(id, …, ({ wood, plastic, paint, metal, chrome, gold, rubber, cloth, leather, paper, stone, china, crust, peel, husk, flesh, wet, foam, matte }) => …)` take the kit of the right material. A colour made with `wood()` goes to the timber kit by itself, the grain runs along the longest side.
+- New finish: name at the end of `FINISH` in look.js (32 at most, the order is the place in the atlas), roughness and metalness in `FIN` of props.js, a branch in `KIND.prop`.
+- Things without the atlas: `MAT.plastic` (batteries, cans), `MAT.part` (engines and car parts: old paint, oil, rust), `MAT.foam` (sponges). `MAT.matte` has a cloth weave, so it is for seats and cloth. `KIND.board` is the old guess by colour, only for the train and the parachute box.
+- Bumps are only worked out within about 4.5 m. `test/places/bench.js` before and after: same time in `start` and `depot`.
+
+## Things modelled in Blender (30 December 2026)
+Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and cargo are no longer put together in code. `tools/forge/make/*.py` models them, bakes them down and writes `src/art/things/<name>.json`. How to make or change one: `tools/forge/README.md`.
+- If a file with the name of a kind exists it is used, otherwise the old drawing in `props.js`, `cars.js` or `extras.js`. So the old drawings stay: they still give the hull, the balance and the mouth, and taking a file away brings them back.
+- `src/art/looks/<family>.js` says which file a state shows (half eaten, open, lit), its tint, and what is drawn on top (a liquid, a flame).
+- A car with its own version of a part: `OWN` in `cars.js` (`exhaust_stack` on the trucks).
+- After baking, run `node tools/forge/squeeze.mjs` once: about an eighth smaller, every file only once.
+- Look at a thing in the game: `node tools/forge/hold.mjs out.png kind +kind !kind` (in the hand, on the road, broken). A hand beside it: give it a line in `HANDLE` of `handview.js`.
+- When things break, `fine()` in `breaks.js` halves triangles and the halves share their corners: never move the corners afterwards, or lids turn into spikes.

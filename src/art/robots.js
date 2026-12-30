@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { notices, noticeShapes } from './notice.js';
-import { kit, MAT, group as grouped, rng, hash, clamp, lerp, PI, TAU, vnoise } from '../lib.js';
+import * as Th from './things.js'; import { kit, MAT, group as grouped, rng, hash, clamp, lerp, PI, TAU, vnoise } from '../lib.js';
 const group = (...l) => l.length ? grouped(...l) : new T.Group();          // three complains about adding nothing
 
 export const C = { cream: '#cdbf9c', yellow: '#cf9a2b', orange: '#c4622c', teal: '#4f756d', red: '#9f3b2a', blue: '#4a6785', dark: '#2d2a28', steel: '#8b8c86', pale: '#b4afa2', conc: '#958e82', rust: '#7a4a30', wood: '#a9804f', wood2: '#8b683e', black: '#1b1918', glow: '#ffd58a', green: '#6f8a4a' };
@@ -328,8 +328,15 @@ const MAKE = {
 };
 export const LAB = { forms: ['PAPERS', 'KEEP DRY', 'mail', '#e6dcc3', '#3d4a63'], mugs: ['MUGS', 'FRAGILE', 'mug', '#e6dcc3', '#a5402c'], bust: ['STONE BUST', 'HEAVY\nTHIS SIDE UP', 'up', '#e6dcc3', '#2d2a28'], cables: ['LIVE CABLES', 'PAT TO CALM', 'plug', '#d6a72c', '#1d1b1c'], globe: ['GLOBE', 'ROLLS', 'globe', '#e6dcc3', '#3c6474'], soup: ['ANTIFREEZE', 'THIS SIDE UP', 'drop', '#e6dcc3', '#2a7d76'], magnet: ['MAGNET', 'PULLS METAL', 'magnet', '#e6dcc3', '#a5402c'], ice: ['ICE', 'KEEP COLD', 'snow', '#dfeaea', '#355f86'], cards: ['CARD HOUSE', 'NO BUMPS', 'cards', '#e6dcc3', '#8a2f3f'], sponge: ['SPONGE', 'KEEP DRY', 'wave', '#e6dcc3', '#355f86'], clocks: ['ALARM CLOCKS', 'PAT TO STOP', 'bell', '#e6dcc3', '#4a4a78'], cheese: ['CHEESE', 'SMELLS', 'stink', '#efe3b0', '#5f6b2c'], balloons: ['BALLOONS', 'HOLD ON', 'balloon', '#f0d8dc', '#a53a58'], springs: ['SPRINGS', 'BOUNCES', 'spring', '#e6dcc3', '#4f5a3a'], pole: ['FLAG POLE', 'LONG', 'flag', '#e6dcc3', '#a5402c'] };
 export const cargoLabel = id => label(id, ...LAB[id]);
+// Goods modelled in Blender (things.js): cargo_<id>, and cargo_<id>_broken from stage 2 on if there is one. In between they are pushed in like the drawn ones. HARD: does not dent
+const HARD = new Set(['bust', 'globe', 'soup', 'ice', 'pole', 'springs']);
+function forgedCargo(id, size, stage, seed) {
+  const bad = `cargo_${id}_broken`, name = stage > 1 && Th.has(bad) ? bad : 'cargo_' + id, v = seed % 3, r = new T.Mesh(once(`thing|${name}|${stage}|${v}`, () => { const g = Th.geo(name).clone(), n = g.attributes.normal.clone(); if (!HARD.has(id)) { crush(g, name === bad ? stage - 1 : stage, v + 1, size); g.setAttribute('normal', n); } return g; }), Th.skin(name)); r.castShadow = r.receiveShadow = true;
+  for (const p of Th.parts(name)) if (p.only === 'glass') { const m = new T.Mesh(Th.geo(name, '', 'glass'), Th.pane(p)); m.renderOrder = 2; r.add(m); } r.userData.paint = c => { r.material = r.material.clone(); r.material.color.set(c); }; return r;
+}
 export function cargo(id, size, stage, seed) {
-  const v = seed % 3, key = `${id}|${stage}|${v}`, geo = once(key, () => { const k = kit(); MAKE[id](k, size, stage, v + 1); const g = k.geo(); return ['forms', 'mugs', 'cables', 'magnet', 'clocks', 'balloons', 'springs', 'cards'].includes(id) ? crush(g, stage, v + 1, size) : g; }); const m = new T.Mesh(geo, id === 'ice' || id === 'globe' || id === 'forms' ? MAT.matte : ['soup', 'magnet', 'pole', 'springs'].includes(id) ? MAT.metal : MAT.matte); m.castShadow = m.receiveShadow = true; return m;
+  if (Th.has('cargo_' + id)) return forgedCargo(id, size, stage, seed);
+  const v = seed % 3, key = `${id}|${stage}|${v}`, geo = once(key, () => { const k = kit(); MAKE[id](k, size, stage, v + 1); const g = k.geo(); return ['forms', 'mugs', 'cables', 'magnet', 'clocks', 'balloons', 'springs', 'cards'].includes(id) ? crush(g, stage, v + 1, size) : g; }); const m = new T.Mesh(geo, id === 'ice' || id === 'globe' || id === 'forms' ? MAT.matte : ['soup', 'magnet', 'pole', 'springs'].includes(id) ? MAT.metal : id === 'sponge' ? MAT.foam : MAT.matte); m.castShadow = m.receiveShadow = true; return m;
 }
 export const cardTower = tiers => once('tower' + tiers, () => { const k = kit(), r = rng(4), a = .3, h = .125; for (let t = 0; t < 4; t++) for (let i = 0; i < 4 - t; i++) { const x = (i - (3 - t) / 2) * .115, y = t * (h + .006); if (t < tiers) { k.box(.004, h, .1, '#f0e9d6', x - .02, y + h / 2, 0, 0, 0, -a).box(.004, h, .1, '#c23a34', x + .02, y + h / 2, 0, 0, 0, a); if (i) k.box(.12, .004, .1, '#e8dfc8', x - .057, y + h + .002, 0); } else for (let j = 0; j < 2; j++) k.box(.09, .003, .125, r() < .5 ? '#c23a34' : '#f0e9d6', (r() - .5) * .42, .004 + r() * .02, (r() - .5) * .4, 0, r() * 3, (r() - .5) * .1); } if (k.empty()) k.box(.01, .01, .01, '#fff'); return k.geo(); });
 export const cableGeo = i => once('cable' + i, () => { const k = kit(), c = ['#26272b', '#8a2f26', '#d3b13a', '#3c5a7c'][i % 4]; k.tube([[0, 0, 0], [.04, .12, .02], [-.05, .22, .03], [.05, .33, 0], [0, .42, .03]], .017, c, 14, 6).box(.055, .07, .045, c, 0, .45, .03).box(.01, .05, .012, C.steel, -.014, .5, .03).box(.01, .05, .012, C.steel, .014, .5, .03); return k.geo(); });

@@ -544,3 +544,60 @@ Photographs of paintings from the open access collection of the Cleveland Museum
 | [Jeremiah Belknap](https://www.clevelandart.org/art/1919.1016) | Joseph Badger | 1919.1016 |
 | [Portrait of Jean Terford David](https://www.clevelandart.org/art/1916.1979.1) | Thomas Sully | 1916.1979.1 |
 | [On Bos'n's Hill](https://www.clevelandart.org/art/1992.398) | Edmund C. Tarbell | 1992.398 |
+
+## Modelled things (src/art/things)
+Modelled in Blender by the scripts in `tools/forge/make`. Some are, or contain, CC0 1.0 models by Poly Haven (polyhaven.com), cut down, changed and baked again; names and marks on them were covered:
+
+| Model | Title | Made by |
+|---|---|---|
+| [alarm_clock_01](https://polyhaven.com/a/alarm_clock_01) | Alarm Clock 01 | Yann Kervran, James Ray Cock |
+| [ammo_box](https://polyhaven.com/a/ammo_box) | Ammo Box | DanKit |
+| [antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01) | Antique Ceramic Vase 01 | James Ray Cock |
+| [bananas](https://polyhaven.com/a/bananas) | Bananas | Alexander Shulha |
+| [barrel_03](https://polyhaven.com/a/barrel_03) | Barrel 03 | Serhii Khromov |
+| [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01) | Cardboard Box 01 | Rahul Chaudhary |
+| [combination_wrench](https://polyhaven.com/a/combination_wrench) | Combination Wrench | BKS |
+| [dartboard](https://polyhaven.com/a/dartboard) | Dartboard | Satyaki Mandal |
+| [fancy_picture_frame_02](https://polyhaven.com/a/fancy_picture_frame_02) | Fancy Picture Frame 02 | Rob Tuytel, Rico Cilliers |
+| [food_apple_01](https://polyhaven.com/a/food_apple_01) | Food Apple 01 | Oliver Harries |
+| [Lantern_01](https://polyhaven.com/a/Lantern_01) | Lantern 01 | Rajil Jose Macatangay |
+| [marble_bust_01](https://polyhaven.com/a/marble_bust_01) | Marble Bust 01 | Rico Cilliers |
+| [metal_jerrycan](https://polyhaven.com/a/metal_jerrycan) | Metal Jerrycan | Sean Buckley |
+| [metal_jerrycan_green](https://polyhaven.com/a/metal_jerrycan_green) | Metal Jerrycan Green | Ulan Cabanilla |
+| [metal_jug](https://polyhaven.com/a/metal_jug) | Metal Jug | Anzor Lezhava |
+| [metal_tool_chest](https://polyhaven.com/a/metal_tool_chest) | Metal Tool Chest | Yann Kervran, John Hutcheson |
+| [multi_cleaner_5_litre](https://polyhaven.com/a/multi_cleaner_5_litre) | Multi Cleaner 5 Litre | James Ray Cock |
+| [oil_tin](https://polyhaven.com/a/oil_tin) | Oil Tin | Niklas |
+| [painted_wooden_stool](https://polyhaven.com/a/painted_wooden_stool) | Painted Wooden Stool | Kirill Sannikov |
+| [plastic_bottle_gallon](https://polyhaven.com/a/plastic_bottle_gallon) | Plastic Bottle Gallon | Rahul Chaudhary |
+| [plastic_jerrycan](https://polyhaven.com/a/plastic_jerrycan) | Plastic Jerrycan | Ulan Cabanilla |
+| [plastic_thermos](https://polyhaven.com/a/plastic_thermos) | Plastic Thermos | PierreB3D |
+| [plunger](https://polyhaven.com/a/plunger) | Plunger | James Ray Cock |
+| [propane_torch](https://polyhaven.com/a/propane_torch) | Propane Torch | Jan W |
+| [retro_multimeter](https://polyhaven.com/a/retro_multimeter) | Retro Multimeter | elli moeller |
+| [rubber_duck_toy](https://polyhaven.com/a/rubber_duck_toy) | Rubber Duck Toy | Plat251 |
+| [rusted_spade_01](https://polyhaven.com/a/rusted_spade_01) | Rusted Spade 01 | Blemonade |
+| [screwdriver](https://polyhaven.com/a/screwdriver) | Screwdriver | PierreB3D |
+| [service_pistol](https://polyhaven.com/a/service_pistol) | Service Pistol | Mateusz Sadek |
+| [sledgehammer_01](https://polyhaven.com/a/sledgehammer_01) | Sledgehammer 01 | Dylan Guzman |
+| [small_oil_can_01](https://polyhaven.com/a/small_oil_can_01) | Small Oil Can 01 | Raven van de Werken |
+| [small_plastic_torch](https://polyhaven.com/a/small_plastic_torch) | Small Plastic Torch | Abiyyu Panggalih (Abiyyu_xyz) |
+| [spray_paint_bottles_02](https://polyhaven.com/a/spray_paint_bottles_02) | Spray Paint Bottles 02 | Riley Queen |
+| [Television_01](https://polyhaven.com/a/Television_01) | Television 01 | Gabriel Radić |
+| [tire_pump](https://polyhaven.com/a/tire_pump) | Tire Pump | Garrison Gager |
+| [vintage_suitcase](https://polyhaven.com/a/vintage_suitcase) | Vintage Suitcase | Maximilian Schuster |
+| [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01) | Wooden Bucket 01 | James Ray Cock |
+| [wooden_hammer_01](https://polyhaven.com/a/wooden_hammer_01) | Wooden Hammer 01 | James Ray Cock |
+| [wooden_stool_01](https://polyhaven.com/a/wooden_stool_01) | Wooden Stool 01 | Kuutti Siitonen |
+| [yellow_onion](https://polyhaven.com/a/yellow_onion) | Yellow Onion | Kuutti Siitonen |
+
+Surfaces of the others were baked with these CC0 1.0 pictures by Poly Haven:
+
+| Picture | Title | Made by |
+|---|---|---|
+| [brown_leather](https://polyhaven.com/a/brown_leather) | Brown Leather | Rob Tuytel |
+| [concrete_wall_003](https://polyhaven.com/a/concrete_wall_003) | Concrete Wall 003 | Dimitrios Savva, Rico Cilliers |
+| [metal_plate](https://polyhaven.com/a/metal_plate) | Metal Plate | Rob Tuytel |
+| [rough_linen](https://polyhaven.com/a/rough_linen) | Rough Linen | colormass, Rico Cilliers |
+| [rough_wood](https://polyhaven.com/a/rough_wood) | Rough Wood | Rob Tuytel |
+| [wood_table_001](https://polyhaven.com/a/wood_table_001) | Wood Table 001 | Dimitrios Savva, Rico Cilliers |

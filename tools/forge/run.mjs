@@ -1,0 +1,4 @@
+// node tools/forge/run.mjs tools/forge/make/<file>.py name ... [-q]    runs one file of make/ in Blender and prints only what matters. -q: a rough bake to judge the shape by.   BLENDER: where blender is; FORGE_OUT, FORGE_CACHE: see forge.py
+import { spawn } from 'child_process'; import { slot } from './slot.mjs'; const [file, ...a] = process.argv.slice(2), free = await slot('bake', 5);
+const p = spawn(process.env.BLENDER || 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '--python', file, '--', ...a]); let rest = '';
+const say = d => { const l = (rest + d).split(/\r?\n/); rest = l.pop(); for (const s of l) if (s.trim() && !/^Fra:|^Saved|Blender quit|INFO|Baking map|^Blender \d|^Read prefs/.test(s)) console.log(s.slice(0, 400)); }; p.stdout.on('data', say); p.stderr.on('data', say); p.on('close', c => { say('\n'); free(); process.exit(c ?? 1); }); p.on('error', e => { console.log('no Blender: set BLENDER.', e.message); free(); process.exit(1); });

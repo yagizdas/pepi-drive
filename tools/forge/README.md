@@ -1,0 +1,75 @@
+# Forge: real models for the things in the game
+
+Things used to be put together in code from boxes and cylinders (`src/art/props.js`, `cars.js`). That looks like toy bricks. Here they are modelled in Blender in as much detail as you like (or taken from a photo scan), and baked down to one small mesh with one small picture. The game shows the new one as soon as `src/art/things/<name>.json` exists; nothing else has to be changed.
+
+    node tools/forge/run.mjs tools/forge/make/<file>.py <name> ... -q      rough bake to judge the shape (about 5 s)
+    node tools/forge/run.mjs tools/forge/make/<file>.py <name> ...         the real one (10 to 30 s each)
+    node tools/forge/look.mjs out.png <name>[:#tint] ...                   a row each, four views. OLD=1 adds the old one from code on the right. SIZE=300 for smaller cells
+    node tools/forge/hold.mjs out.png <kind>[:v] +<kind> ...               the real game: each in the hand; with + it lies on the road
+
+`BLENDER` is the path of Blender 4.5, `FORGE_CACHE` a folder for downloads, `FORGE_OUT` another place to write to.
+
+## Where is what
+
+| | |
+|---|---|
+| `forge.py` | the library: surfaces, shapes, scans, baking. Read it before you start, it is the reference |
+| `make/<family>.py` | the models, one function each. `make/gearboxes.py`, `fourSpeed`, is a good example of a modelled thing, `make/containers.py`, `jerrycan`, of a scan |
+| `src/art/things.js` | shows them in the game |
+| `src/art/looks/<family>.js` | what is special about a thing: which model at which stage, its colour, prints on top |
+
+## Axes and size
+
+Metres, real size. In the game y is up, the label side is +z, spouts and muzzles point to -z. In Blender z is up and the label side is -y. `G(x, y, z)` turns a point of the game into one of Blender: `(x, -z, y)`.
+
+A new thing takes the exact place of the old one: the same origin, way round and about the same size (within 10 %), because the hand, the mouth of a can, the muzzle, hinges and shelves are set for it. The old one's box, mouth and moving parts are in the list you were given, its shape in `prop('<kind>', ...)` in `src/art/props.js` or in `cars.js`. The hand closes round `HANDLE[kind]` in `src/mods/handview.js`: [x, y, z, axis, radius] seen from the middle of the box (from the origin when the thing has `keep`).
+
+## How to make one look real
+
+Think of one particular real object, 1950 to 1985, used for twenty years and found in a garage in the desert. Then model that: how was it made (cast, pressed from 1 mm sheet, turned, moulded in two halves, sewn), what holds it together, where do hands wear it.
+
+1. The outline decides. Real things are hardly ever a plain box, cylinder or ball: they taper, swell, are pinched, have a lip, a seam, a foot. Handles are oval and swell in the middle. Sheet metal is thin and folded or rolled at its edge. Nothing floats, nothing is stuck through something else without a joint.
+2. Every edge is rounded, by as much as the real one: 0.3 mm on turned steel, 2 mm on a casting, 5 mm on plastic. No two things have the same rounding.
+3. Three sizes of detail: the big shape, the parts (caps, screws, hinges, ribs, straps), and the fine things (stamped letters, seams, scratches). The last go in `with detail():`, they cost no triangles.
+4. Proportions from the real object, not from the old model. The old one is often a caricature: heads too big, handles too fat. Keep the total size and where it is held.
+5. Colours of real materials. Few strong colours, and then faded. Paint is worn where it is touched, dirt sits in corners. Do not overdo rust and dirt: food, glass and paper are mostly clean, and a thing still has to be recognised from three metres at a glance.
+6. Things that the old one had as a joke (a missing bolt, a face, a nail through it) stay, but built as it would really be.
+7. No real brands, logos or names of companies. Invented short labels are fine. If a scan shows one, cover it or use another scan.
+
+A scan (`scan('name')`) of the right object is nearly always better than modelling. Not every scan fits: wrong era, wrong object, brand on it. Mixing is fine: a scanned handle with a modelled head.
+
+## Budget
+
+| | triangles | tex | KB |
+|---|---|---|---|
+| small things (food, tins, toys) | 400 to 900 | 256 to 320 | 25 to 45 |
+| tools, weapons, cans, things held close to the eyes | 900 to 1600 | 384 to 448 | 45 to 75 |
+| furniture, chests | 900 to 2000 | 384 to 448 | 50 to 80 |
+| wheels, batteries, gearboxes | 1500 to 2800 | 448 to 512 | 70 to 140 |
+| engines | 3000 to 4200 | 512 to 640 | 130 to 190 |
+
+`tris` is where thinning starts: the thinned-out mesh is measured against the full one, and gets up to 4.4 times as many (`most=`) until it strays less than 0.12 % of its size. The line with TRY says what it took; FORGE_TRY=1 only measures, without a bake. Round things get enough sides for their radius by themselves (`round_`), and fewer than 8 (tubes: 5) stay as asked: nuts, wires. After a bake with `cut` look at the result: now and then a cut swallows the whole piece, then move it by a millimetre.
+
+Everything is downloaded by every player: stay at the lower end when it looks the same. Things that share a model (three colours of one bottle) are one file with a `tint`.
+
+## Traps
+
+- The detailed model is baked onto a thinned-out copy of itself. Thin rods (under 3 mm) and small spheres lose their shape first: give them fewer corners from the start (`seg=8`), or make them a little thicker.
+- Pieces that touch must overlap by a millimetre or have a gap of one: faces in the same plane flicker and bake black.
+- `detail` must lie within 3 mm of a real surface (`cage=` in `finish` for more).
+- In `with detail():` give paint `wear=0`: such thin skins count as edges, and labels and stripes come out worn away.
+- Bake says "hidden faces out": inner faces are removed. An open vessel needs a real inside wall (`solid`), else you look through it.
+- Glass (`glass()`) is not baked: keep it a simple clean shape, single wall. What is inside a glass is a normal part.
+- `part(...)` takes the hinge in Blender's axes. Names of parts must be those of the old model.
+- `tint=True` leaves the painted part to the game (light grey there), rust, bare metal and dirt keep their colour.
+
+## src/art/looks
+
+    export default { kind: { name: o => 'which_model', tint: o => '#rrggbb', over: (m, o) => { m.label('id', w, h, x, y, z, rx, ry, rz); } } };
+
+All three are optional; without an entry the model called like the kind is shown as it is. `o`: `v` which look (0..), `f` how much is left (1 whole, 0 gone), `on`, `tag` the liquid, `old` 0..2 how far gone food is. `over` gets the drawing bench of props.js (`m.label`, `m.wrap`, `m.disc` for prints, `m.paint.box(...)` for small pieces), in the thing's own axes. Print that never changes belongs into the model (`text` in `detail`), not here. What `o` changed in the old model has to change here too: look at its `prop(...)`.
+Every model a kind can turn into needs the same origin.
+
+## When there is more than one of you
+
+Only touch your own file in `make/` and in `looks/`. `src/art/things/index.js` is written by the tool. No commits, no stash, no checkout. If the game does not build because of a file that is not yours, wait half a minute and try again.

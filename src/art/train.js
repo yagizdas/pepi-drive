@@ -113,7 +113,7 @@ export function stretch(pts, seed, bare, earth = C.sand) {
 const bedMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'matte');
 // a pole of the old telegraph line that follows the rails
 export const pole = () => kit().cyl(.09, .13, 6.4, worn(C.wood2, .1, -4, 6), 0, 3, 0, 0, 0, 0, 8).box(1.5, .1, .1, C.wood2, 0, 5.8, 0).box(1.1, .1, .1, C.wood2, 0, 5.35, 0).cyl(.03, .03, .14, C.bone, .65, 5.92, 0, 0, 0, 0, 6).cyl(.03, .03, .14, C.bone, -.65, 5.92, 0, 0, 0, 0, 6).mesh(rough);
-const board = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), 'prop');
+const board = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), 'board');
 // one side of the crossing: mast with crossed boards, two lamps, a bell, and the arm that comes down. The arm points along +x
 export function gate(len = 5.2) {
   const g = new T.Group(), k = kit().box(.9, .5, .9, '#8a8377', 0, .2, 0).cyl(.07, .09, 4.1, C.steel, 0, 2.2, 0, 0, 0, 0, 12).box(1.15, .12, .1, C.dark, 0, 2.6, 0).cyl(.2, .24, .14, C.steel, 0, 4.3, 0, 0, 0, 0, 16).box(.46, .9, .42, worn(C.ash, .7, 0, 1.6), 0, .9, 0), b = kit(); for (const s of [-1, 1]) { k.cyl(.27, .27, .05, C.black, s * .46, 2.6, .02, PI / 2, 0, 0, 24).cyl(.15, .15, .2, C.black, s * .46, 2.6, .1, PI / 2, 0, 0, 16); b.box(1.7, .24, .035, p => Math.abs(p.x) > .55 ? C.ox : C.bone, 0, 3.5, .09 + s * .02, 0, 0, s * .62); }
