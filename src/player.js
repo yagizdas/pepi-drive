@@ -118,8 +118,8 @@ function walk(p, i) {
   p.body.setNextKinematicTranslation(p.pos);
 }
 function eyes(p, crouch) {
-  const e = p.seat && get(p.seat.to); p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
-  if (e) { const s = e.def.seats(e)[p.seat.i]; v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); if (s.flip) q.multiply(OVER); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
+  const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i]; p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
+  if (s) { v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); if (s.flip) q.multiply(OVER); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
   else { p.duck = damp(p.duck || 0, crouch ? .55 : 0, 12, STEP); p.eye.copy(p.pos); p.eye.y += EYE - p.duck; }
   p.dir.set(0, 0, -1).applyQuaternion(p.camq);
 }
@@ -141,6 +141,7 @@ system({ name: 'player', order: 10,
     const p = G.me; if (!p) return; const free = !input.owner; if (p.seat && !get(p.seat.to)) { p.seat = null; p.col.setEnabled(true); }
     if (!p.seat && !p.dead && G.dev?.fly && !p.limp) G.dev.move(p); else if (!p.seat && !p.dead) walk(p, free ? { f: input.axis('KeyS', 'KeyW'), s: input.axis('KeyA', 'KeyD'), run: input.held('ShiftLeft'), jump: input.held('Space'), crouch: input.held('ControlLeft') || input.held('KeyC') } : { f: 0, s: 0 });
     if (G.host) { for (const o of G.players.values()) { if (o.held) pull(o); else o.was = null; if (o.tug) haul(o); } if (airy.size) letLoose(); }
+    else { for (const o of G.players.values()) { const e = get(o.held); if (e?.body && !e.mount && !o.swing) airyNow(e, false); } for (const e of [...airy.keys()]) { const p = !e.gone && G.players.get(e.holder); if (!p || p.held !== e.id || e.mount || p.swing) solidAgain(e); } }      // a guest: the same rule, or one stumbles over the chair in one's own hands
   },
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
   frame(dt) {

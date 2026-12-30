@@ -2,6 +2,7 @@
 // never a hitch: the places are copied in one go, the rest is written in slices of a millisecond. Two copies take turns, so a failed save cannot hurt the last good one.
 //   G.save      plain JSON any module may keep things in (small!)        G.loaded   true from the first init on when this world comes from a save: do not hand out starter things
 //   G.keep      { found, now(), forget(), stats }                         emit('kept') after every save
+//               take() the next whole save as text (a promise, null when there is none), put(text) makes such a text the trip that a reload goes on with
 import * as T from 'three';
 import { G, system, define, spawn, remove, mount, place, get, on, emit, touch } from '../core.js';
 import * as P from '../player.js';
@@ -11,8 +12,8 @@ const VER = 1, KEY = 'pepi-drive', EVERY = 20, NEAR = 1500, LIMIT = 900000, PART
 const query = new URLSearchParams(location.search), off = query.has('seed') && !query.has('save'), box = (() => { try { return window.localStorage; } catch { return null; } })();      // ?seed= is for trying things out: it never touches the real trip
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v), nums = (a, n) => Array.isArray(a) && a.length === n && a.every(N), r3 = v => Math.round(v * 1000) / 1000, short = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? (N(v) ? Math.round(v * 1e4) / 1e4 : 0) : v;
 const sum = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-const K = G.keep = { found: false, stats: { size: 0, things: 0, frames: 0, worst: 0, total: 0, dropped: 0, failed: 0, n: 0 }, now: () => finish(), forget };
-let used = [], job = null, last = 0, clock = 0, slot = 'a', serial = 0, pending = null, dead = false, ready = false, cut = 0;
+const K = G.keep = { found: false, stats: { size: 0, things: 0, frames: 0, worst: 0, total: 0, dropped: 0, failed: 0, n: 0 }, now: () => finish(), forget, take, put };
+let used = [], job = null, last = 0, clock = 0, slot = 'a', serial = 0, pending = null, dead = false, ready = false, cut = 0, fresh = null; const takers = [];
 
 /* ---------- choosing ---------- */
 const root = e => { for (let i = 0; e?.mount && i < 9; i++) e = get(e.mount.to); return e; };
@@ -39,7 +40,7 @@ function* write() {
   const old = list.map((x, i) => i).filter(i => rows[i] && list[i][1]).sort((a, b) => list[b][1] - list[a][1] || (list[a][0].born || 0) - (list[b][0].born || 0)); let given = 0, tries = 0; const drop = until => { while (size > until && given < old.length) { const i = old[given++]; size -= rows[i].length + 1; rows[i] = null; } };
   drop(Math.min(LIMIT, cut || LIMIT)); yield 1; const to = slot === 'a' ? 'b' : 'a';
   for (;;) {
-    let failed = false; const sizes = [], sums = [], text = [head, ...rows.filter(Boolean)].join('\n'); yield 1;
+    let failed = false; const sizes = [], sums = [], text = [head, ...rows.filter(Boolean)].join('\n'); if (takers.length) fresh = text; yield 1;
     try { box.removeItem(`${KEY}/${to}`); } catch {}
     for (let i = 0, p = 0; p < text.length; i++, p += PART) { const s = text.slice(p, p + PART); try { box.setItem(`${KEY}/${to}.${i}`, s); } catch { failed = true; break; } sizes.push(s.length); sums.push(sum(s)); yield 1; }
     if (!failed) try { wipe(to, sizes.length); box.setItem(`${KEY}/${to}`, JSON.stringify({ v: VER, n: serial + 1, sizes, sums })); } catch { failed = true; }
@@ -48,8 +49,12 @@ function* write() {
   }
 }
 const begin = () => { job = write(); Object.assign(K.stats, { frames: 0, worst: 0, total: 0 }); }, may = () => ready && !dead && !off && box && G.host && !pending && G.me;
-function step(budget) { const t = now(), S = K.stats; let r; do r = job.next(); while (!r.done && !(budget < 1e6 && r.value) && now() - t < budget); const d = now() - t; S.frames++; S.total += d; S.worst = Math.max(S.worst, d); if (r.done) { job = null; emit('kept', r.value); } }
+function step(budget) { const t = now(), S = K.stats; let r; do r = job.next(); while (!r.done && !(budget < 1e6 && r.value) && now() - t < budget); const d = now() - t; S.frames++; S.total += d; S.worst = Math.max(S.worst, d); if (r.done) { job = null; const t = fresh; fresh = null; if (t) for (const f of takers.splice(0)) f(t); emit('kept', r.value); } }
 function finish() { if (!may()) return false; begin(); while (job) step(Infinity); return K.stats; }     // the page is closing: everything at once
+function take() { return new Promise(ok => { if (!may()) return ok(null); takers.push(ok); }); }      // frame() below starts the writing, in the usual slices
+function put(text) {                                                    // like the end of write(), but at once: the page is loaded anew right after it
+  if (!box) return false; dead = true; job = null; const to = slot === 'a' ? 'b' : 'a'; for (const all of [false, true]) try { if (all) wipe(slot); wipe(to); const sizes = [], sums = []; for (let i = 0, p = 0; p < text.length; i++, p += PART) { const s = text.slice(p, p + PART); box.setItem(`${KEY}/${to}.${i}`, s); sizes.push(s.length); sums.push(sum(s)); } box.setItem(`${KEY}/${to}`, JSON.stringify({ v: VER, n: serial + 1, sizes, sums })); return true; } catch { /* full: without the other copy it fits */ } dead = false; return false;
+}
 function forget() { dead = true; job = null; try { wipe('a'); wipe('b'); } catch {} location.reload(); }
 
 /* ---------- reading ---------- */
@@ -86,7 +91,7 @@ system({ name: 'save', order: -990,
   },
   fixed() { if (pending) { const m = pending; pending = null; try { restore(m); } catch (e) { console.error('[save]', e.stack || e); } } },
   frame(dt) {
-    if (!may()) return; clock += dt; if (job) step(SLICE); else if (clock - last > EVERY) { last = clock; begin(); }
+    if (!may()) return; clock += dt; if (job) step(SLICE); else if (clock - last > EVERY || takers.length) { last = clock; begin(); }
     if (!G.ents.size || (sweepAt += dt) < 1) return; sweepAt = 0; let lo = Infinity, k = 0; for (const p of G.players.values()) lo = Math.min(lo, p.pos.z - NEAR);         // what lies far behind everybody is forgotten in the world, too
     for (const e of G.ents.values()) { if (e.mount || e.holder || used.includes(e.id) || e.p.z > lo) continue; if (used.some(i => get(i)?.p.distanceToSquared(e.p) < LOAD * LOAD)) continue; tired.push(e); if (++k > 30) break; } for (const e of tired) remove(e); tired.length = 0;
   } });

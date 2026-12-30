@@ -11,7 +11,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, PERCH, EYES, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 27, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 28, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -262,7 +262,7 @@ const sky = () => { const o = {}; for (const [k, v] of Object.entries(G.weather 
 const globals = () => copy({ bank: G.bank ?? null, save: G.save ?? {}, day: G.day ?? null, sky: sky(), o: [G.origin.x, G.origin.z] });
 on('remove', e => { if (G.host && guests.size && e.n?.in) gone.push(e.id); }); on('mount', e => { if (G.host && guests.size && e.n?.in) moved.add(e); }); on('unmount', e => { if (G.host && guests.size && e.n?.in) moved.add(e); });
 on('rebase', (dx, dz) => { for (const g of guests.values()) if (g.p) { g.p.put.x -= dx; g.p.put.z -= dz; } });
-on('throw', p => { p.threw = true; }); on('stand', p => { p.put?.copy(p.pos); });
+on('throw', p => { if (p) p.threw = true; }); on('stand', p => { p.put?.copy(p.pos); });
 
 function openRoom() {
   if (!G.host || S.online) return; S.online = true; let tries = 0; const old = cleanCode(session.get('pepi-room')); if (old.length === 5) S.code = old;
@@ -328,7 +328,7 @@ function guide(g) {                                                   // every s
 const tidyArg = (v, box = { n: 80 }, deep = 0) => { if (--box.n < 0 || deep > 5) return null; if (typeof v === 'number') return N(v) ? v : 0; if (typeof v === 'string') return v.slice(0, 80); if (typeof v === 'boolean') return v; if (Array.isArray(v)) return v.slice(0, 40).map(x => tidyArg(x, box, deep + 1)); if (!plain(v)) return v === undefined ? undefined : null; const o = {}; for (const k of Object.keys(v).slice(0, 24)) if (!bad(k)) o[k.slice(0, 32)] = tidyArg(v[k], box, deep + 1); return o; };
 const slide = (v, dz, p) => { if (dz && v && typeof v === 'object') { if (N(v.x) && N(v.y) && N(v.z) && Math.abs(v.z - p.z) > 512) v.z += dz; else for (const k in v) slide(v[k], dz, p); } return v; };       // said just before the world slid
 function ask(g, m) {
-  const p = g.p; if (!g.asks()) return; if (p.dead || p.limp) { const e = m.id === 'self' && p.dead && Number.isInteger(m.e) && get(m.e); if (e?.kind === 'body' && e.state.of === p.id) e.def.act(e, 'self', p); return; } if (m.id === 'letgo') return P.letGo(p); if (m.id === 'stand') { if (p.seat) P.stand(p); return; } if (m.id === 'drop' || m.id === 'throw') { P.drop(p, m.id === 'throw' ? 14 : 0); return; }
+  const p = g.p; if (!g.asks()) return; if (m.id === 'respawn') return void G.respawn?.(p); if (p.dead || p.limp) { const e = m.id === 'self' && p.dead && Number.isInteger(m.e) && get(m.e); if (e?.kind === 'body' && e.state.of === p.id) e.def.act(e, 'self', p); return; } if (m.id === 'letgo') return P.letGo(p); if (m.id === 'stand') { if (p.seat) P.stand(p); return; } if (m.id === 'drop' || m.id === 'throw') { P.drop(p, m.id === 'throw' ? 14 : 0); return; }
   const e = Number.isInteger(m.e) && get(m.e); if (!e || typeof m.id !== 'string' || !/^[\w:. -]{1,40}$/.test(m.id) || !reach(p, e)) return;
   if (m.id === 'tug') { const at = vec(m.arg) && V(m.arg[0] - G.origin.x, m.arg[1], m.arg[2] - G.origin.z); if (at && at.distanceTo(p.eye) < 3.5 && box(e, at) < .6) { P.letGo(p); P.tug(p, e, at); } return; }
   if (m.id === 'grab') { if (P.canGrab(e)) P.grab(p, e); return; } if (m.id === 'sit') { const s = e.def.seats?.(e); if (s && Number.isInteger(m.arg) && s[m.arg] && !P.seated(e, m.arg)) P.sit(p, e, m.arg); return; }
@@ -338,7 +338,7 @@ function ask(g, m) {
 function heard(g, m) {
   if (m.t === 'who') { if (okWho(m.w) && g.asks()) { S.cast[g.slot] = m.w; told(); paint(); } return; }
   if (m.t === 'ready') return enter(g); if (m.t === 'q') { if (N(m.n)) { const r = now() - m.n; if (r >= 0 && r < 20000) g.ping = g.ping ? g.ping * .6 + r * .4 : r; } return; } if (m.t === 'p') return void g.link.send({ t: 'q', n: N(m.n) ? m.n : 0 }); if (m.t === 'bye') { g.link.close(); return part(g); } if (!g.in) return;
-  if (m.t === 'pic') return S.onpic?.(m, g.slot, g.id);
+  if (m.t === 'pic') return S.onpic?.(m, g.slot, g.id); if (m.t === 'bug') return S.onbug?.(m, g.slot);
   if (m.t === 'pad') g.p.pad = N(m.s) && N(m.g) && N(m.b) ? { s: clamp(m.s, -1, 1), g: clamp(m.g), b: clamp(m.b) } : null; else if (m.t === 'ask') ask(g, m); else if (m.t === 'grip') { const p = g.p; if (N(m.d)) p.grip.dist = clamp(m.d, .5, 2.2); if (Array.isArray(m.q) && m.q.length === 4 && m.q.every(N) && Math.hypot(...m.q) > .1) p.grip.q.set(...m.q).normalize(); }
   else if (m.t === 'ev' && Array.isArray(m.a) && typeof m.a[0] === 'string' && Object.hasOwn(EV, m.a[0])) { const name = m.a[0], d = EV[name]; if (!d.up || !(g.rates[name] ||= bucket(...d.rate))()) return; const a = unpack(m.a); if (d.up(g, a) !== true) return; echo = { name, slot: g.slot }; if (name === '~') { said = true; try { emit(name, ...a); } finally { said = false; } } else emit(name, ...a); echo = null; }
 }
@@ -430,7 +430,7 @@ function hear(m) {
   said = true; try {
     if (m.t === 'full') { slideTo(m.g?.o); me.n = m.n; me.lost = false; moving.clear(); for (const p of [...G.players.values()]) { if (p.held) P.drop(p); if (p.seat && !m.s.some(r => r[0] === p.seat.to)) P.stand(p); } born(m.s, true); for (const b of base) b.fill(0); for (const r of m.pl) if (Number.isInteger(r[0]) && r[0] >= 0 && r[0] < SEATS && okInts(r, 1, PN)) { base[r[0]].set(r.slice(1)); crew(r[0], base[r[0]]); } G.time = m.T * STEP - me.delay; me.err = 0; world([0, m.g]); me.full = true; S.stats.full = (S.stats.full || 0) + 1; document.body.classList.remove('joining'); paint(); }
     else if (m.t === 'tp') { if (vec(m.at) && Number.isInteger(m.n)) { me.tp = m.n; G.me.pos.set(m.at[0] - G.origin.x, m.at[1], m.at[2] - G.origin.z); G.me.vel.set(0, 0, 0); G.me.body.setTranslation(G.me.pos, false); } }
-    else if (m.t === 'pic') S.onpic?.(m, 0);
+    else if (m.t === 'pic') S.onpic?.(m, 0); else if (m.t === 'bug') S.onbug?.(m, 0);
     else if (m.t === 'me') { if (plain(m.needs)) for (const k in G.me.needs) if (N(m.needs[k])) G.me.needs[k] = m.needs[k]; }
     else if (m.t === 'w' && me.full) {
       if (m.o) slideTo(m.o); for (const id of m.r || []) { const e = get(id); if (e) { if (e.holder) letGo(e); remove(e); } } if (m.s) born(m.s); for (const r of m.m || []) { const e = get(r[0]); if (!e) continue; if (r[1] && okMount(r.slice(1))) fix(e, r.slice(1)); else loosen(e); }
@@ -445,10 +445,15 @@ function pose(e) {                                                    // where a
 }
 function hold(e) {                                                    // what I carry answers my own hand at once, the host's truth only corrects it
   const p = G.me, m = e.def.mass, h = me.hand ||= { p: e.p.clone(), q: e.q.clone(), eye: p.eye.clone(), ox: G.origin.x, oz: G.origin.z }; h.p.x += h.ox - G.origin.x; h.p.z += h.oz - G.origin.z; h.eye.x += h.ox - G.origin.x; h.eye.z += h.oz - G.origin.z; h.ox = G.origin.x; h.oz = G.origin.z;
-  _u.subVectors(p.eye, h.eye); if (_u.lengthSq() < 9) h.p.add(_u); h.eye.copy(p.eye); const hit = ray(p.eye, p.dir, p.grip.dist + .2, LAYER.GROUND | LAYER.CAR), d = hit ? Math.max(.45, Math.min(p.grip.dist, hit.d - .12)) : p.grip.dist; _w.copy(p.eye).addScaledVector(p.dir, d); if (e.def.grip) _w.add(_v.set(...e.def.grip).applyQuaternion(p.camq));
-  const tr = e.n.tr; if (tr?.n) { tr.read(tr.newest, _p, _r2); _p.x -= G.origin.x; _p.z -= G.origin.z; const gap = _p.distanceTo(_w); if (gap > 1.1) _w.lerp(_p, clamp((gap - 1.1) * 1.5, 0, .8)); }
-  h.p.lerp(_w, 1 - Math.exp(-16 / (1 + m / 22) * STEP)); h.q.slerp(_q.copy(p.camq).multiply(p.grip.q), 1 - Math.exp(-13 / (1 + m / 18) * STEP)); e.body.setNextKinematicTranslation(h.p); e.body.setNextKinematicRotation(h.q);
-} const _r2 = new T.Quaternion();
+  _u.subVectors(p.eye, h.eye); if (_u.lengthSq() < 9) h.p.add(_u); h.eye.copy(p.eye); const hit = ray(p.eye, p.dir, p.grip.dist + .2, LAYER.GROUND | LAYER.CAR, e), d = hit ? Math.max(.45, Math.min(p.grip.dist, hit.d - .12)) : p.grip.dist; _w.copy(p.eye).addScaledVector(p.dir, d); if (e.def.grip) _w.add(_v.set(...e.def.grip).applyQuaternion(p.camq));
+  const tr = e.n.tr; if (tr?.n) { truth(p, tr); const gap = _p.distanceTo(_w); if (gap > 1.1) _w.lerp(_p, clamp((gap - 1.1) * 1.5, 0, .8)); }
+  h.p.lerp(_w, 1 - Math.exp(-16 / (1 + m / 22) * STEP)); h.q.slerp(_q.copy(p.camq).multiply(p.grip.q), 1 - Math.exp(-13 / (1 + m / 18) * STEP)); _u.copy(h.p); const c = get(p.seat?.to || p.on); if (c?.n?.tr?.n && moving.has(c)) { c.n.tr.read(G.time + STEP, _cp, _cq); _cp.x -= G.origin.x; _cp.z -= G.origin.z; _cp.sub(c.p); if (_cp.lengthSq() < 4) _u.add(_cp); }      /* the car is a step further when this gets there */ e.body.setNextKinematicTranslation(_u); e.body.setNextKinematicRotation(h.q);
+} const _r2 = new T.Quaternion(), _cp = V(), _cq = new T.Quaternion();
+// Where the host has it, seen from where I am now. What the host says is a moment old: in a car at 60 km/h that is metres behind, and the thing in the hand was torn back by them again and again. So it is measured against the car, or against me, as they were at that same moment
+function truth(p, tr) {
+  tr.read(tr.newest, _p, _r2); const c = get(p.seat?.to || p.on), a = base[S.slot]; if (c?.n?.tr?.n) { c.n.tr.read(tr.newest, _cp, _cq); _p.sub(_cp).applyQuaternion(_cq.invert()).applyQuaternion(c.q).add(c.p); return; }
+  if (!c && !a[I.on] && !a[I.seat] && (a[I.x] || a[I.z])) { _p.x += p.pos.x - a[I.x] / PQ; _p.y += p.pos.y - a[I.y] / PQ; _p.z += p.pos.z - a[I.z] / PQ; return; } _p.x -= G.origin.x; _p.z -= G.origin.z;
+}
 function hauled(p) {                                                  // where the pulling hand is, and how it holds its owner back
   const g = p.tug, r = g.root = root(g.e); if (g.e.gone || !r || r.gone) { p.tug = null; return; } _u.set(...g.at).applyQuaternion(r.q).add(r.p); g.p[0] = _u.x; g.p[1] = _u.y; g.p[2] = _u.z; if (p !== G.me || p.seat) return; if (!g.on) { g.on = 1; g.d = Math.max(.5, p.eye.distanceTo(_u)); } _w.copy(p.eye).addScaledVector(p.dir, g.d).sub(_u); const d = Math.hypot(_w.x, _w.z); if (d > .25) { const k = Math.min(6, (d - .25) * 9) * STEP * 8 / d; p.vel.x -= _w.x * k; p.vel.z -= _w.z * k; }
 }

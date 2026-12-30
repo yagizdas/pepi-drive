@@ -121,7 +121,7 @@ function update(p, dt) {
 const slip = (W, f) => { for (const H of [W.r, W.l]) if (H.mode === 'tug') { H.kv.set((Math.random() - .5) * 1.5, 1.4 + f / 1700, -2 - f / 620); } G.sfx.play('gloveSlip', G.me.eye, .5); };
 on('tear', part => { for (const p of G.players.values()) if (p.tug?.e === part) { const W = pairs.get(p.id); if (W) for (const H of [W.r, W.l]) if (H.mode === 'tug') H.kv.set(0, .8, -1.6); } });
 on('jab', (p, s) => { const W = pairOf(p); W.jab = { s, t: G.time }; }); on('recoil', (p, k) => { const W = pairs.get(p.id); if (W) for (const H of [W.r, W.l]) if (H.mode === 'hold') H.kv.set((Math.random() - .5) * k * 4, k * 9, -k * 16); });
-on('leave', p => pairs.delete(p.id)); on('throw', p => { const W = pairs.get(p.id); if (W) for (const H of [W.r, W.l]) if (H.mode === 'hold') H.kv.set(0, .6, 3.2); });
+on('leave', p => pairs.delete(p.id)); on('throw', p => { const W = pairs.get(p?.id); if (W) for (const H of [W.r, W.l]) if (H.mode === 'hold') H.kv.set(0, .6, 3.2); });
 
 /* ================================ what can be taken: a warm outline, thin for what must be tugged ================================ */
 const rim = new T.MeshBasicMaterial({ color: '#ffe2a0', side: T.BackSide, transparent: true, depthWrite: false, toneMapped: false }); rim.onBeforeCompile = s => { s.uniforms.uFat = rim.userData.fat; s.vertexShader = 'uniform float uFat;\n' + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vec3 nv = normalize(normalMatrix * normal); mvPosition.xyz += nv * uFat * (.35 - mvPosition.z); gl_Position = projectionMatrix * mvPosition;'); }; rim.userData.fat = { value: .004 };

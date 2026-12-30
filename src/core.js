@@ -111,10 +111,19 @@ export async function boot({ canvas, seed = 1, host = true }) {
 // Following a thrown thing between two steps also cuts short the way of every other fast body that touches something: a car scraping over a rough road stood still for half a step, again and again.
 // So it is only on while such a thing really flies (bodies with enableCcd), and then with enough part steps for the others to catch up.
 function swift() { for (const e of G.ents.values()) { const b = e.body; if (!b || e.mount || e.def.fixed || e.def.parts || b.isSleeping() || !b.isCcdEnabled()) continue; if (e.follow && G.time > e.follow) { e.follow = 0; b.enableCcd(!!e.def.ccd); continue; } const l = b.linvel(); if (l.x * l.x + l.y * l.y + l.z * l.z > 25) return true; } return false; }
+// Something thin and fast can slip through the ground between two steps. It is put back up, and with it whatever hangs on it: a cupboard without its door, or a body without its arm,
+// would be torn at by eighty metres of stretched joint and fly over the hills.
+const DOWN = new T.Vector3(), UPW = { x: 0, y: 1, z: 0 };
+function through(e) { const l = e.body.linvel(); if (l.y > -9) return false; const y = G.height(e.p.x + G.origin.x, e.p.z + G.origin.z); return e.p.y < y - 1 && !!ray(e.p, UPW, y - e.p.y + 1.5, LAYER.GROUND, e); }      // ground above it: not just a hole or a cellar
+function back(e) {
+  DOWN.copy(e.p); const all = [...G.ents.values()].filter(o => o === e || o.body && !o.mount && !o.def.fixed && o.body.isDynamic() && o.p.distanceToSquared(DOWN) < 36 && o.p.y < G.height(o.p.x + G.origin.x, o.p.z + G.origin.z) - .5), ball = new R.Ball(.45), at = new T.Vector3(); let dy = 0;
+  for (let i = 0; i < 25; i++) { const k = i * 2.4, f = i * .22; at.set(DOWN.x + Math.sin(k) * f, 0, DOWN.z + Math.cos(k) * f); const y = G.height(at.x + G.origin.x, at.z + G.origin.z) + .6; dy = y - DOWN.y; at.y = y; if (!G.phys.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, ball, undefined, layers(0xffff, LAYER.CAR | LAYER.ITEM | LAYER.PART))) break; }      // beside the car it came from, not inside it
+  const dx = at.x - DOWN.x, dz = at.z - DOWN.z; for (const o of all) { o.p.x += dx; o.p.y += dy; o.p.z += dz; place(o, o.p); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+}
 export function tick() {                                              // one fixed step, also used by headless tests
   for (const e of G.ents.values()) { e.p0.copy(e.p); e.q0.copy(e.q); }
   run('fixed', STEP); G.phys.maxCcdSubsteps = swift() ? 4 : 0; G.phys.step(queue, G.hooks); G.time += STEP;
-  for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { const t = e.body.translation(), r = e.body.rotation(); e.p.set(t.x, t.y, t.z); e.q.set(r.x, r.y, r.z, r.w); if (G.host && t.y < -80) { e.p.y = G.height(t.x + G.origin.x, t.z + G.origin.z) + 1; place(e, e.p); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }
+  for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { const t = e.body.translation(), r = e.body.rotation(); e.p.set(t.x, t.y, t.z); e.q.set(r.x, r.y, r.z, r.w); if (G.host && (t.y < -80 || through(e))) back(e); }
   if (G.host) feel(); run('after', STEP);
 }
 let acc = 0, then = 0;

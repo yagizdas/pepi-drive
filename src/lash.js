@@ -31,6 +31,8 @@ on('spawn', e => { if (e.kind === 'towrope') ropes.add(e); if (e.state.hang && i
 /* ---------- a tow rope between two cars. state.tie = { a: [car, x, y, z], b, len } ---------- */
 function cut(r) { const j = r.joint; r.joint = null; if (j) try { if (j.isValid()) G.phys.removeImpulseJoint(j, true); } catch {} }
 export function untie(r, snapped) { cut(r); const t = r.state.tie; if (!t) return; r.state.tie = null; const A = get(t.a[0]); if (r.mount) unmount(r); if (snapped) { G.sfx.play('rope_snap', r.p, 1); emit('noise', r.p, .8, null); } else G.sfx.play('rope_tie', r.p, .5); if (A?.body) A.body.wakeUp(); touch(r); }
+// does this belong to what is tied to the car? The arm of a tied friend does, whichever part of them the rope holds
+export const ownLoad = (o, car) => { if (!o) return false; if (o.hang?.to === car) return true; if (!o.def?.tags.includes('flesh')) return false; const m = o.kind === 'body' ? o : get(o.state.b); if (!m) return false; if (m.hang?.to === car) return true; for (const id of m.state.limbs || []) if (get(id)?.hang?.to === car) return true; return false; };
 const near = (car, p) => { for (const r of ropes) { const t = r.state.tie; if (!t?.b) continue; for (const s of [t.a, t.b]) if (s[0] === car.id && out(car, s.slice(1), b).distanceTo(p) < .55) return r; } return null; };
 export const ropeAct = (car, L) => { const r = L?.p && near(car, L.p); return r ? [{ id: 'untie', arg: r.id, icon: 'open', hold: .6 }] : []; };
 export const ropeDo = id => { const r = get(id); if (r) untie(r); };
@@ -90,4 +92,4 @@ export function ropeFrame() {
     for (let i = 1; i <= 10; i++) { const k = i / 10; n.lerpVectors(a, b, k); n.y -= sag * 4 * k * (1 - k) * .6; const gy = G.height ? G.height(n.x + G.origin.x, n.z + G.origin.z) + .02 : 0; if (n.y < gy) n.y = gy; d.copy(n).sub(p); s.y = d.length() || .001; q.setFromUnitVectors(UP, d.normalize()); m.compose(c.copy(p).add(n).multiplyScalar(.5), q, s); r.line.setMatrixAt(i - 1, m); p.copy(n); } r.line.instanceMatrix.needsUpdate = true; }
 }
 on('remove', e => { if (e.line) { e.line.removeFromParent(); e.line.dispose(); e.line = null; } });
-G.lash = { aims: (p, L) => isRope(get(p.held)) && !!aimed(p, L), lash, unlash, untie, ropes, lashed, ropeOf, useRope, freeRope };
+G.lash = { ownLoad, aims: (p, L) => isRope(get(p.held)) && !!aimed(p, L), lash, unlash, untie, ropes, lashed, ropeOf, useRope, freeRope };
