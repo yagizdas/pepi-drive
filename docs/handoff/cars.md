@@ -136,3 +136,10 @@ User: "totally amazing ideas please do them".
 - `seam`: where it is sawn. `longhalf` (mods/limo.js) takes the car's place and draws it from CARS plus the list of parts, cut by `cut()` in art/limo.js. All of it runs off `state.t`; the host only does the hit, through `sos` with `m: 'end'` (`free` when there was nothing in reach).
 - Times written with toFixed can lie a hair ahead of G.time: never treat "a little below zero" as broken.
 - `lacquer`, `BRIGHT`, `polish` in art/cars.js: paint and chrome without the rust photo, for `LOOK.clean`.
+
+## Bodies from Blender (2026-12-31)
+- All cars except the foreman wear bodies, doors, lids, bumpers, seats, lamps and mirrors from `src/art/bodies/<id>.json`, written by `tools/forge/make/car_<id>.py` (see "Cars" in tools/forge/README.md). `src/art/bodies.js` reads them, `GEAR` in cars.js is what is still drawn in code. Take a file away and the old drawing comes back.
+- Numbers for collisions, seats, wheels, fillers and engine did not change. `car_wattle.py` and `car_limo.py` borrow helpers from `car_nettle.py`.
+- A pane without its own coordinates gets them from its place (`geometry` in bodies.js): the wipers and the dirt on the windscreen need them.
+- About twice the triangles of before, same time to draw (six cars in view: 12.7 against 12.5 ms).
+- A part of another car keeps the way it opens from the car it hangs on (`state.cut`).

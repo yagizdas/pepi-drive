@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
-import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, TUNE } from '../cardata.js'; import * as Th from './things.js';
+import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, TUNE } from '../cardata.js'; import * as Th from './things.js'; import * as Made from './bodies.js';
 import { springPair } from './under.js';
 import { trailerArt, drawbar } from './trailers.js';
 import { gunseat } from './gunseat.js';
@@ -289,6 +289,12 @@ function doorInto(B, k, d, o = {}) {
   B.M.box(.012, .02, .1, C.steel, xi(zh, hy + .06) - k * .02, hy + .06, zh + .09); const w = kit(); w.cyl(.014, .018, .03, C.steel, 0, 0, 0, 0, 0, PI / 2, 8); w.box(.01, .014, .085, C.steel, -k * .02, 0, .035); w.cyl(.01, .012, .034, C.black, -k * .036, 0, .072, 0, 0, PI / 2, 8); const zw = lerp(z0, z1, .66), wm = tag(w.mesh('metal'), 'winder', o.blind ? zone : 'winder'); at(wm, xi(zw, hy) - k * .008, hy, zw); B.g.add(wm);
   const hz = o.slide ? null : z1 - .02; if (hz) for (const y of [s.sill + .12, s.belt - .14]) B.M.box(.03, .06, .04, C.iron, k * (s.hw(hz, y) - .05), y, hz + .012);
 }
+function insideMirror(B, o = {}) {
+  const s = B.s, c = s.c, K = B.K;
+  {                                              // turned halfway to the driver; in tall cars it sits lower on the glass
+    const e = c.sit[0], y = o.mirrorY ?? Math.min(s.H - .16, e[1] + .85), z = s.zA(y) - .07, m = kit(); rod(K, [0, y + .05, s.zA(y + .05) - .008], [0, y - .01, z + .008], .006, C.dark, 5); pad(m, .27, .08, .024, C.dark, 0, 0, 0, 0, 0, 0, .3, [2, 1, 1]); const g = seeing(new T.PlaneGeometry(.25, .064)); g.rotation.y = PI; g.position.z = -.0145;
+    const q = group(m.mesh('matte', false), g), dz = Math.max(.25, z - e[2] - .1); q.position.set(0, y - .02, z); q.rotation.set(-.18, -Math.atan2(e[0], dz) * .55, 0, 'YXZ'); q.name = 'innerMirror'; q.userData.zone = 'innerMirror'; B.g.add(q); }
+}
 function interior(B, o = {}) {                                         // floor, bulkheads, dashboard shelf, small comforts
   const s = B.s, c = s.c, L = s.k, K = B.K, M = B.M, fl = s.floor, zf = s.zc + .045, zr = o.back ?? s.zd - .03, tc = worn(o.carpet || shade(L.trim, .5), .3, '#8b7a62', 7, s.seed);
   solid(K, (u, v) => { const z = lerp(zr, zf, v); return [(1 - 2 * u) * (s.hw(z, fl) - .02), fl, z]; }, 2, 4, [0, 1, 0], .03, tc, C.dark);
@@ -301,9 +307,7 @@ function interior(B, o = {}) {                                         // floor,
   if (o.dash !== false) { const vs = P.map((_, i) => i / n), f = (u, v) => { const i = Math.round(v * n), q = 1 - 2 * u; return [q * x(P[i][0]), P[i][1], P[i][0] - (i > 2 ? .02 * (1 - q * q) : 0)]; }; const col = p => p.z > s.zc - .225 ? top : p.y > yd - .1 ? L.dashC : shade(L.dashC, .72); solid(K, f, 4, vs, [0, .5, -.6], .01, col, C.dark);
     const gx = o.glove ?? -Math.sign(c.helm.at[0] || 1) * x(s.zc) * .62, gz = s.zc - .272, gw = Math.min(.36, c.W * .2); K.box(gw, .085, .012, shade(L.dashC, 1.12), gx, yd - .1, gz - .004, .22); M.box(.04, .012, .012, C.chrome, gx, yd - .075, gz - .012); for (const k of [1, -1]) { const vx = k * (x(s.zc) - .09); for (let i = 0; i < 3; i++) K.box(.1, .007, .01, C.black, vx, yd - .035 - i * .017, gz + .004); }
     K.box(x(s.zc) * 1.8, .014, .17, L.dashC, 0, yd - .31, s.zc - .17); K.box(x(s.zc) * 1.8, .03, .012, L.dashC, 0, yd - .3, s.zc - .255); }
-  if (o.mirror !== false) {                                              // turned halfway to the driver; in tall cars it sits lower on the glass
-    const e = c.sit[0], y = o.mirrorY ?? Math.min(s.H - .16, e[1] + .85), z = s.zA(y) - .07, m = kit(); rod(K, [0, y + .05, s.zA(y + .05) - .008], [0, y - .01, z + .008], .006, C.dark, 5); pad(m, .27, .08, .024, C.dark, 0, 0, 0, 0, 0, 0, .3, [2, 1, 1]); const g = seeing(new T.PlaneGeometry(.25, .064)); g.rotation.y = PI; g.position.z = -.0145;
-    const q = group(m.mesh('matte', false), g), dz = Math.max(.25, z - e[2] - .1); q.position.set(0, y - .02, z); q.rotation.set(-.18, -Math.atan2(e[0], dz) * .55, 0, 'YXZ'); q.name = 'innerMirror'; q.userData.zone = 'innerMirror'; B.g.add(q); }
+  if (o.mirror !== false) insideMirror(B, o);
   if (o.dome !== false) { const y = s.H - .075; K.cyl(.045, .05, .014, C.cream, 0, y, (s.zw + s.zb) / 2, 0, 0, 0, 12); }
   for (const [n, x0, y, z, bk] of c.seats) { const w = (c.seatSize || [.48])[0]; K.box(w * .8, .025, .06, C.iron, x0, y - (c.seatSize || [0, .85])[1] / 2 - .008, z + .16); K.box(w * .8, .025, .06, C.iron, x0, y - (c.seatSize || [0, .85])[1] / 2 - .008, z - .16); if (Math.max(0, y - (c.seatSize || [0, .85])[1] / 2 - fl) > .05) K.box(w * .75, y - (c.seatSize || [0, .85])[1] / 2 - fl, .36, shade(L.trim, .7), x0, (y - (c.seatSize || [0, .85])[1] / 2 + fl) / 2 - .01, z); }
 }
@@ -747,6 +751,31 @@ const BAT = {
 };
 function battery(id) { const K = kit(), M = kit(), W = kit(), [x, y, z] = BAT[id](K, M, W); for (const s of [1, -1]) { M.cyl(.011, .013, .03, s > 0 ? C.copper : C.steel, s * x, y + .012, z, 0, 0, 0, 9); ring(K, .016, .005, s > 0 ? C.red : C.black, s * x, y + .004, z, PI / 2, 0, 0, 4, 10); } const g = group(K.mesh('plastic'), M.mesh('metal')); for (const m of g.children) m.userData.zone = 'battery'; if (!W.empty()) { const w = W.mesh('glass', false); w.renderOrder = 2; w.userData.zone = 'battery'; g.add(w); } g.name = id; return g; }
 
+/* ---------- cars modelled in Blender (tools/forge/make/car_*.py, bodies.js) ----------
+   The model brings the sheet metal, the glass, the inside and the lights. What moves or counts is still drawn here: dials, wheel, stick, pedals, key, fillers, what holds the engine, the inner mirror. GEAR[id]: that part of the old drawing */
+const GEAR = {
+  mallow: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#d9c9a4', wheel: '#e6dabb', stick: 'crank', knob: '#e6dabb', stickBase: true, console: '#4d3a2f' }); },
+  pip: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#8f6a42', wheel: '#e2d3ac', stick: 'crank', stickH: .24, knob: C.mustard, dial: { face: '#efe2bd' }, pedalZ: .66 }); },
+  nettle: B => { bay(B); plumbing(B, { fuel: '#2f3335' }); insideMirror(B); cockpit(B, { pod: '#26282a', wheel: '#1f2022', stickH: .3, knob: '#e8e2d2', console: '#2f3234' }); },
+  tusker: B => { bay(B); plumbing(B, { fuel: '#2f3335' }); insideMirror(B); cockpit(B, { pod: '#2f2d27', wheel: '#22231f', stickH: .34, knob: '#d9d2bd', console: '#38342b' }); },
+  limo: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#4b2a18', wheel: '#1b1513', stick: 'crank', knob: '#e6dabb', stickBase: true, console: '#32171a', dial: { face: '#efe6cf' } }); },
+  wattle: B => { bay(B); plumbing(B, { fuel: '#2f3335' }); insideMirror(B); cockpit(B, { pod: '#3b4144', stick: 'stub', wheel: '#2f3335', console: '#3b4144', stickH: .16 }); },
+  muckle: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#3b302a', wheel: C.black, stickH: .34, knob: C.oxblood }); },
+  drover: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#232728', wheel: '#24272a', stickH: .36, knob: '#d8792a', console: '#34393b' }); },
+  pantry: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#3c4042', stick: 'stub', console: '#53585a', knob: '#2f3335', stickH: .18, pedalZ: 1.5 }); },
+  shiv: B => { bay(B); plumbing(B, { fuel: C.dark }); insideMirror(B, { mirrorY: .99 }); cockpit(B, { pod: '#2c2930', wheel: '#1f1c22', stickH: .18, console: '#2c2930', knob: C.steel, pedalZ: .74 }); },
+  tippet: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#7d5230', wheel: '#7d5230', wheelM: C.steel, stick: 'crank', knob: C.cream, stickH: .22, console: '#4a4a36', pedalZ: .74 }); },
+  choir: B => { bay(B); plumbing(B); insideMirror(B); cockpit(B, { pod: '#5e3022', wheel: C.dark, wheelM: C.brass, knob: C.cream, stickH: .5, console: '#4a3227', pedalZ: 2.96 }); },
+  grub: B => { bay(B); plumbing(B, { tankBox: false, oilPipe: b => [b, [b[0], b[1] - .1, b[2]], [b[0] * .6, b[1] - .22, b[2] + .02]] }); cockpit(B, { pod: '#33302c', wheel: C.dark, stick: 'long', knob: C.red, stickH: .4, console: '#3b3a36', stand: true, pedalZ: .5, foot: B.s.floor }); },
+};
+for (const id in GEAR) if (Made.has(id)) carArt[id] = e => { const s = form(id), clean = s.k.clean, colour = colourOf(id, e), B = shop(s, colour); GEAR[id](B); const g = B.done(); g.add(...Made.build(id, 'shell', { paint: clean ? lacquer(colour) : paintMat(colour), clean: clean ? BRIGHT : null }).children); return clean ? polish(g) : g; };
+// a part of such a car: its model, and from the old drawing only what the game works with
+function made(o, slot, old, keep = null) {
+  const id = o.body, c = CARS[id], clean = LOOK[id].clean, p = paintOf(o, id), zone = { door: slot, lamp: 'lamp', seat: 'seat', bumper: 'bumper', mirror: 'mirror' }[PARTOF(slot)] || slot, g = Made.build(id, slot, { paint: clean ? lacquer(p) : paintMat(p), clean: clean ? BRIGHT : null, slots: c.slots, zone });
+  if (keep) for (const m of [...old(o).children]) if (keep.test(m.name)) g.add(m); return g;
+}
+const PARTOF = s => s.replace(/(L|R|F|B|BL|BR|\d)+$/, ''), KEEP = { door: /^(window|winder)$/, mirror: /^mirrorGlass$/ };
+
 /* ---------- the table vehicles.js asks: partArt[kind](opts) ---------- */
 const WHEEL_ART = {
   wheelCrumb: { rim: .56, style: 'moon', tread: 'slim', c: '#d9d2c0', cap: '#d9d2c0', wall: '#e8dfc8' }, wheelPlain: { rim: .64, style: 'steel', c: '#9b978d' }, wheelPillow: { rim: .58, style: 'cap', c: '#c9bfa4', cap: C.chrome, wall: '#e4d9bd' }, wheelMudlark: { rim: .56, style: 'dish', tread: 'knob', c: '#8d6a3a' },
@@ -758,6 +787,7 @@ partArt.wheelSpoke = () => { const g = bikeWheel(); for (const m of g.children) 
 partArt.engineSingle = () => { const g = bikeEngine(); for (const m of g.children) m.userData.zone = 'engine'; return g; };
 const EXTRA = makeExtras({ C, beltOf }); Object.assign(ENG, EXTRA.ENGINE_ART); Object.assign(BAT, EXTRA.BATTERY_ART);
 Object.assign(carArt, trailerArt); partArt.drawbar = drawbar; partArt.gunseat = gunseat;
+for (const k of ['door', 'hood', 'trunk', 'bumper', 'lamp', 'mirror', 'seat']) { const f = partArt[k]; partArt[k] = o => GEAR[o?.body] && o.slot && CARS[o.body].slots[o.slot] && Made.has(o.body, o.slot) ? tag(made(o, o.slot, f, KEEP[k]), k) : f(o); }
 for (const k of ['door', 'hood', 'trunk', 'bumper', 'lamp', 'mirror']) { const f = partArt[k]; partArt[k] = o => LOOK[o?.body]?.clean ? polish(f(o)) : f(o); }
 for (const k in SPRINGS) partArt[k] = () => springPair(k);
 for (const k in EXTRA.PART_ART) partArt[k] = o => { const g = EXTRA.PART_ART[k](o), z = PARTS[k]?.is || k; g.traverse(m => { if (m.userData.zone) m.userData.zone = z; }); return g; };      // another kind of radiator is still a radiator to the pump nozzle

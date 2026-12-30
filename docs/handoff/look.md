@@ -58,3 +58,8 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 - After baking, run `node tools/forge/squeeze.mjs` once: about an eighth smaller, every file only once.
 - Look at a thing in the game: `node tools/forge/hold.mjs out.png kind +kind !kind` (in the hand, on the road, broken). A hand beside it: give it a line in `HANDLE` of `handview.js`.
 - When things break, `fine()` in `breaks.js` halves triangles and the halves share their corners: never move the corners afterwards, or lids turn into spikes.
+
+## Who can go on the trip (31 December 2026)
+- `CAST` is ten Pepis first, then the people of `src/art/crowd.js`; the menu shows the new people first and the Pepis as a group of their own. The place in CAST travels to friends and is kept as the choice: never put anybody in between.
+- **Pepis** keep their files; `src/art/flesh.js` gives them pores, wrinkles, weave, leather and hairs in the shader, meant to be far too real. Everything is measured in the rest pose (attribute `rest`: place and kind). Fine bumps fade with distance, or they sparkle.
+- **New people** have their own joints and long legs. Anything that puts a person somewhere takes `who`: `seatRoot(at, k, who)`, `eyesOf(who)`, `rigOf(who)`, `buildOf(who)`.

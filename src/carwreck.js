@@ -18,9 +18,10 @@ const sfx = (n, p, v, k) => G.sfx.play(n, p, v, k), kindOf = s => s.startsWith('
 /* ================= strength: joules per kilo of car that use a part up completely ================= */
 export const TOUGH = { bumper: 72, lamp: 62, mirror: 45, hood: 150, trunk: 150, door: 125, exhaust: 70, radiator: 175, alternator: 260, battery: 260, seat: 420, gearbox: 520, engine: 190, wheel: 150 };
 const WOBBLY = { mirror: 3, lamp: 1.4, bumper: 1.3, hood: 1.2, trunk: 1.2, door: 1.35, exhaust: 1.5, wheel: 0, engine: 0, gearbox: 0, radiator: .6 };       // how much the general jolt of a crash shakes it
+const LIDS = new Set(['hood', 'trunk']);                                 // they stay on the car: potholes only make them rattle, a knock springs the latch, and it takes a real crash to rip one off
 export const LIMITS = { loose: .17, hang: .62, off: 1.15 };
 const HANGS = new Set(['bumper', 'hood', 'trunk', 'door', 'lamp', 'mirror', 'exhaust']), PANELS = new Set(['bumper', 'hood', 'trunk', 'door']);
-const BOND = { bumper: 1500, hood: 2300, trunk: 2300, door: 2500, lamp: 300, mirror: 220, exhaust: 1200 };
+const BOND = { bumper: 1500, hood: 9000, trunk: 9000, door: 2500, lamp: 300, mirror: 220, exhaust: 1200 };
 export const depthOf = (en, stiff) => stiff * (1 - Math.exp(-en / 230));     // metres of crushed car
 
 /* ================= dents ================= */
@@ -157,7 +158,8 @@ on('impact', (e, f, other, hit) => {
   const r = e.rt; if (!r?.cols || !G.host || e.mount) return; let J = f * STEP; if (slight(other)) { if (rubs(r, other)) return; J = Math.min(J, other.body.mass() * Math.max(30, 1.3 * r.pv.length())); } if (J / r.M < .12 || G.lash?.ownLoad(other, e)) return; const o = r.cols.get(hit.col.handle); if (!o) return; /* what is tied on leans and rubs, that is no crash: a friend tied to the bumper used to grind the whole car down */ const P = V(); let n = 0, lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9);
   G.phys.contactPair(hit.col, hit.otherCol, m => { for (let i = 0; i < m.numSolverContacts(); i++) { const q = m.solverContactPoint(i); if (!q) continue; P.add(q); lo.min(q); hi.max(q); n++; } }); if (n) P.multiplyScalar(1 / n); else P.copy(hit.col.translation());
   const l = e.body.linvel(), d = V(...hit.dir).normalize(); a.set(l.x - r.pv.x, l.y - r.pv.y, l.z - r.pv.z); if (d.dot(a) < 0 && a.lengthSq() > .01) d.negate(); const w = r.w0; b.copy(P).sub(e.p); c3.crossVectors(w, b).add(r.pv); if (other?.body && !other.def.fixed) { const m = Math.max(.5, other.def.parts ? other.rt?.M || 1000 : other.body.mass()), u = other.body.velocityAtPoint(P); c3.x -= u.x + d.x * J / m; c3.y -= u.y + d.y * J / m; c3.z -= u.z + d.z * J / m; }
-  const tip = 1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z), vn = Math.max(0, -c3.dot(d)), en = .5 * J * vn / r.M * (other?.body && !other.def.fixed ? .5 : 1) * (other || tip > .7 ? 1 : 3.2);                 // roof and sides are thin: a tumbling car suffers more
+  const tip = 1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z), vn = Math.max(0, -c3.dot(d)); let en = .5 * J * vn / r.M * (other?.body && !other.def.fixed ? .5 : 1) * (other || tip > .7 ? 1 : 3.2);                 // roof and sides are thin: a tumbling car suffers more
+  if (CARS[e.state.body].trailer) en *= slight(other) ? .06 : .45;      // it is a tenth of a car and made to be loaded: what is thrown on it or slides about does not fold it up
   if (en < .02) return; qa.copy(e.q).invert(); const W = r.crash ||= { t: 0, en: 0, list: [], v0: r.pv.clone(), w0: w.clone(), other: null }; W.en += en; if (other) W.other = other; W.list.push({ slot: o.slot, en, J, p: P.sub(e.p).applyQuaternion(qa), d: d.applyQuaternion(qa), w: n ? hi.sub(lo).length() / 2 : .1 });
 });
 // after(): blows of three steps belong together
@@ -206,7 +208,7 @@ function strain(e, P, n, k, q, g, W, bentBy) {
   const s = P.state, hp = s.hp ?? 1, load = q + (1 - hp) * .3 + (s.loose || 0) * .3; s.hp = clamp(hp - q * .32, .04, 1); touch(P); const c = CARS[e.state.body];
   if (bentBy > .015 && PANELS.has(k)) { const S = c.slots[n], R = qb.setFromEuler(eu.set(...S.rot)).invert(), lp = V().copy(g.p).sub(a.set(...S.at)).applyQuaternion(R), ld = V().copy(g.d).applyQuaternion(R); dent(s, lp, ld, Math.min(bentBy, k === 'bumper' ? .16 : .4), .3 + bentBy); if ((k === 'hood' || k === 'trunk') && Math.abs(g.d.z) > .6 && S.size[1] < .2) dent(s, V(0, 0, S.size[2] * (g.d.z < 0 ? .12 : -.12)), V(0, 1, 0), Math.min(.34, bentBy * .8), S.size[2] * .42, 9); }
   if (k === 'radiator') { const RV = P.def.variant; if (q > (RV?.thin ? .12 : .2) && !RV?.tough) K.setFault(e, 'radiatorLeak', clamp(q * (RV?.thin ? 1.5 : 1), .3, 1)); } if (k === 'engine') { s.wear = Math.min(1, (s.wear || 0) + q * .25); } if (k === 'lamp' && s.hp < .55 && !s.dead) { s.dead = 1; sfx('glass_break', K.worldOf(e, c.slots[n].at), .4, 1.5); }
-  if (load > LIMITS.off) return tear(e, P, n, W, load, !!g.hits[n]); if (load > LIMITS.hang && HANGS.has(k)) return dangle(e, P, n); if (q > LIMITS.loose * .5 && load > LIMITS.loose) { s.loose = clamp((s.loose || 0) + q * .9, .15, .95); sfx('part_loose', K.worldOf(e, c.slots[n].at), .5); }
+  if (load > LIMITS.off * (LIDS.has(k) ? 1.7 : 1)) return tear(e, P, n, W, load, !!g.hits[n]); if (load > LIMITS.hang && HANGS.has(k)) return dangle(e, P, n); if (q > LIMITS.loose * .5 && load > LIMITS.loose) { s.loose = clamp((s.loose || 0) + q * .9, .15, .95); sfx('part_loose', K.worldOf(e, c.slots[n].at), .5); }
 }
 // unmount() reads the drawn car, which can be several steps behind the real one: bring it up to date before a part leaves
 export const snap = e => { e.mesh.position.copy(e.p); e.mesh.quaternion.copy(e.q); };
@@ -270,7 +272,7 @@ export function hurtWheel(e, n, q) {
 }
 
 /* ================= loose things work themselves looser ================= */
-export function jolt(e, k) { for (const n in e.rt.slots) { const P = e.rt.slots[n], l = P.state.loose; if (!l) continue; P.state.loose = l + k * .012 * (.4 + l) * (.5 + rand()); if (P.state.loose >= 1) { P.state.loose = 0; HANGS.has(kindOf(n)) ? dangle(e, P, n) : tear(e, P, n); } touch(P); } }
+export function jolt(e, k) { for (const n in e.rt.slots) { const P = e.rt.slots[n], l = P.state.loose; if (!l) continue; P.state.loose = Math.min(LIDS.has(kindOf(n)) ? .85 : 9, l + k * .012 * (.4 + l) * (.5 + rand())); if (P.state.loose >= 1) { P.state.loose = 0; HANGS.has(kindOf(n)) ? dangle(e, P, n) : tear(e, P, n); } touch(P); } }
 
 /* ================= hands ================= */
 const HANGS_OPEN = new Set(['door', 'hood', 'trunk']), hungCar = P => P.hang?.to?.rt?.hung;

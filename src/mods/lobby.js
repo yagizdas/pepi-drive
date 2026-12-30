@@ -69,7 +69,7 @@ function people(dt) {
   list.forEach((i, n) => {
     const who = i === mine ? G.who : S.cast[i] ?? i; let c = crew.get(i); if (!c || c.p.who !== who) { c?.p.root.removeFromParent(); const p = makePerson(who); scene.add(p.root); c = { p, hi: c || i !== mine ? 1.9 : 0, yaw: 0, pitch: 0, o: { vx: 0, vz: 0, hands: [null, null], yaw: 0, pitch: 0 }, hand: V() }; crew.set(i, c); }
     const [x, z, r] = SPOT[n]; c.p.root.position.set(x, hill(x, z) + .01, z); c.p.root.rotation.y = PI + r; const w = G.time * .7 + n * 2 + t; c.hi = Math.max(0, c.hi - dt); c.yaw = damp(c.yaw, i === mine ? clamp(-mouse.x * .5 + .05, -.7, .7) : Math.sin(w * .5) * .4, 5, dt); c.pitch = damp(c.pitch, i === mine ? clamp(mouse.y * .22, -.3, .3) : 0, 5, dt); c.o.yaw = c.yaw; c.o.pitch = c.pitch;
-    c.o.hands[1] = c.hi > 0 ? c.hand.set(-.56 + Math.sin(t * 13) * .09, 1.28, .2) : null; c.p.pose(c.o, dt);
+    c.o.hands[1] = c.hi > 0 ? c.hand.set(-.56 + Math.sin(t * 13) * .09, c.p.eyes * .97, .2) : null; c.p.pose(c.o, dt);
   });
 }
 const view = { scene: null, camera }; addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; });

@@ -52,7 +52,8 @@ on('ready', () => { G.bagActs['tow.bar'] = (p, k) => { const e = get(p.held), c 
 
 /* ---------- every step ---------- */
 function step1(t) {
-  const e = get(t.state.tow); if (!e?.body || e.mount || !t.body || !towAt(t)) { t.lost = (t.lost || 0) + STEP; if (t.lost > 3) free(t); return; } t.lost = 0; if (t.jointTo !== e.id || !t.joint?.isValid()) { cut(t); const [x, y, z] = ballOf(C(e)), [X, Y, Z] = towAt(t); t.joint = G.phys.createImpulseJoint(G.R.JointData.spherical({ x, y, z }, { x: X, y: Y, z: Z }), e.body, t.body, true); t.jointTo = e.id; t.gapT = 0; }
+  const e = get(t.state.tow); if (!e?.body || e.mount || !t.body || !towAt(t)) { t.lost = (t.lost || 0) + STEP; if (t.lost > 3) free(t); return; } t.lost = 0; if (t.jointTo !== e.id || !t.joint?.isValid()) { cut(t); const [x, y, z] = ballOf(C(e)), [X, Y, Z] = towAt(t); t.joint = G.phys.createImpulseJoint(G.R.JointData.spherical({ x, y, z }, { x: X, y: Y, z: Z }), e.body, t.body, true); t.joint.setContactsEnabled(false); t.jointTo = e.id; t.gapT = 0; }      // the two never hit each other: folded up they used to crush one another and jump
+  fold(e, t);
   const gap = ball(e, b).distanceTo(eye(t, a)); if (gap > 2.5) {                                   // the car was put somewhere else: the trailer goes along, straight behind it
     t.q.copy(e.q); b.set(...ballOf(C(e))).sub(d.set(...towAt(t))).applyQuaternion(e.q).add(e.p); t.p.copy(b); t.q0?.copy(t.q); t.p0?.copy(t.p); t.body.setTranslation({ x: b.x, y: b.y + .02, z: b.z }, true); t.body.setRotation({ x: e.q.x, y: e.q.y, z: e.q.z, w: e.q.w }, true); t.body.setLinvel(e.body.linvel(), true); t.body.setAngvel({ x: 0, y: 0, z: 0 }, true); t.rt.pv.copy(e.rt.pv); touch(t);
   } else if (gap > .35) { t.gapT += STEP; if (t.gapT > .25) return free(t, true); } else t.gapT = 0;
@@ -60,6 +61,12 @@ function step1(t) {
   if (isTrailer(t)) { const lit = !!(e.state.lights && (e.rt.power ?? 1) > .05); if (t.state.lights !== lit) { t.state.lights = lit; touch(t); } }
 }
 on('crash', (c, dv) => { if (!G.host || !(dv > 9)) return; for (const t of set) if (t.state.tow && (t === c || t.state.tow === c.id) && Math.random() < (dv - 8) / 14) t.tornT = 1; });
+// How far the drawbar swings sideways. Past that it leans on the stop, softly, and both turn together
+const FOLD = 1.05, fa = V(), fb = V(), tw = { x: 0, y: 0, z: 0 };
+function fold(e, t) {
+  fa.set(0, 0, 1).applyQuaternion(e.q); fb.set(0, 0, 1).applyQuaternion(t.q); const ang = Math.atan2(fa.z * fb.x - fa.x * fb.z, fa.x * fb.x + fa.z * fb.z), over = Math.abs(ang) - FOLD; if (over <= 0 || !stands(e) || !stands(t)) return; const s = Math.sign(ang), w1 = t.body.angvel().y, w2 = e.body.angvel().y, m1 = t.rt.M || 300, L1 = C(t).L, I1 = m1 * L1 * L1 / 5, acc = Math.max(-90, Math.min(90, -s * over * 130 - (w1 - w2) * 14)); if (acc * s > 0) return;
+  tw.y = acc * I1 * STEP; t.body.applyTorqueImpulse(tw, true); tw.y = -tw.y; e.body.applyTorqueImpulse(tw, true);
+}
 const cmd = { bot: 1, steer: 0, gas: 0, brake: 0, hand: 0 };
 G.tow = { of: behind, hook, free, match, eye, ball, leave, bolt, towAt, driver: t => {
   cmd.steer = 0; if (!t.state.tow) { if (!t.drags || !isTrailer(t)) return null; t.drags = t.rt.vs < .4 ? t.drags + STEP : .01; if (t.drags > .6) { t.drags = 0; t.state.park = true; touch(t); return null; } cmd.brake = .35; return cmd; }      // torn off, its drawbar ploughs along the ground until it stands

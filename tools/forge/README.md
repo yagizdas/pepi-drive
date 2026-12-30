@@ -73,3 +73,20 @@ Every model a kind can turn into needs the same origin.
 ## When there is more than one of you
 
 Only touch your own file in `make/` and in `looks/`. `src/art/things/index.js` is written by the tool. No commits, no stash, no checkout. If the game does not build because of a file that is not yours, wait half a minute and try again.
+
+## Cars
+Bodies, doors, lids, bumpers, seats, lamps and mirrors of the cars: `car.py` (the library), `make/car_<id>.py` (one car each), `src/art/bodies/<id>.json` (written, never edited), `src/art/bodies.js` (reads them), `GEAR` in `src/art/cars.js` (what stays drawn in code: dials, wheel, stick, pedals, key, fillers, engine mounts, inner mirror, winders).
+- `node tools/forge/run.mjs tools/forge/make/car_mallow.py mallow` (5 seconds), then `node tools/forge/show.mjs out.png mallow:fbsqdijo` (photographs in the real game, half a minute). Look at the picture, change, again.
+- Axes of the GAME: x left, y up, z forward, ground 0. A car has no picture: only colours, and shade worked out from the shape. Kinds of surface: `M('paint' | 'matte' | 'plastic' | 'part' | 'metal' | 'rubber' | 'glass' | 'glow', '#rrggbb')`. `PAINT()` takes the colour of the car: never give paint a colour of its own.
+- Everything hangs on `Form(id)`: its functions (`hw`, `up`, `ft`, `top`, `zA`, `zR`, `on`) follow the numbers in `cardata.js` and `LOOK`, which collisions, seats, engine and wheels use too. So the outline stays; what changes is how it is made. `Form(id, swage=[...], flare=..., corner=...)` adds pressed lines and round corners, `more=f(z, y)` anything else.
+- Names matter: painted sheet of the shell is called fenderL, quarterL, midL, sideL, nose, tail, roof (others: frame); panes are windscreen, rearwindow, windowL, windowR ...; dents, holes, spraying and breaking glass go by them. Model the left side in `with half():`, the right one is its mirror image. Text and anything lopsided goes outside of it.
+- A part is drawn where it hangs in the car (`with at('doorL'):`). doorL is also doorR, seatL is every seat, lampL is lampR. A slot nobody modelled keeps the old drawing.
+- Budget: 25 to 45 thousand triangles for the shell, 3 thousand a part, 300 KB a file. The run prints where they went.
+
+## People
+The travellers beside the Pepis: `person.py` (the library), `make/people.py` (who they are), `src/art/crowd/<name>.json` (written, never edited), `src/art/crowd.js` (reads them; `ORDER` is what friends tell each other and what is kept as the choice: new ones go to the END).
+- `node tools/forge/run.mjs tools/forge/make/people.py rosa -q` (rough, half a minute; without -q the real one), then `node tools/forge/crowd.mjs out.png 10:fshbdc` (number = place in CAST, 10 and up are these).
+- Needs the MakeHuman data and clothes packs on your own disk: `FORGE_MH` = MPFB's `data` folder, `FORGE_WEAR` = the unpacked packs. Take only pieces marked CC0: some boots in the shoes pack are AGPL.
+- They belong to the game's style, like the props: big head and hands, hair in thick locks, clean colours, soft worn cloth. Not photo real.
+- One skinned mesh, two bones a corner, own joints in metres. The eyes are 1.56 m up. Sitting bends the hip by 80 degrees: skirts tear, skin comes through trousers (`s.under(lo, hi)` takes it away).
+- The body for falling and dying is worked out from the joints (`rigOf` in `src/art/death.js`).

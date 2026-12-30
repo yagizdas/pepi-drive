@@ -601,3 +601,14 @@ Surfaces of the others were baked with these CC0 1.0 pictures by Poly Haven:
 | [rough_linen](https://polyhaven.com/a/rough_linen) | Rough Linen | colormass, Rico Cilliers |
 | [rough_wood](https://polyhaven.com/a/rough_wood) | Rough Wood | Rob Tuytel |
 | [wood_table_001](https://polyhaven.com/a/wood_table_001) | Wood Table 001 | Dimitrios Savva, Rico Cilliers |
+
+## People
+
+The eight travellers who are not Pepi (`src/art/crowd/`) were made in Blender with the human base mesh, body shapes, skins and eyes of [MakeHuman](http://www.makehumancommunity.org/) and MPFB, released by the MakeHuman team as CC0 1.0. Hair, hats, scarves, glasses and everything else on them is modelled for this game. Clothes, all CC0 1.0, recoloured:
+
+| Piece | Made by |
+|---|---|
+| male_worksuit01, male_casualsuit01, 03 and 05, female_elegantsuit01, shoes02, shoes03, shoes04 | MakeHuman team |
+| [cortu_cargo_pants](http://www.makehumancommunity.org/node/2798) | Cortu |
+| toigo_ankle_boots_male, toigo_wool_pants | MargaretToigo (MRT) |
+| namuhekam_male_polo_shirt | Namuhekam |
