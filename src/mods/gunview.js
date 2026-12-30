@@ -4,6 +4,7 @@ import * as T from 'three';
 import { G, LAYER, layers, system, on, get, ray, is } from '../core.js';
 import { clamp, damp, lerp, smooth, rng } from '../lib.js';
 import { mist } from './breaks.js';
+import { see, guess, sheet, skinned, HOLE, PIT, GRAZE } from '../holes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), n = V(), q = new T.Quaternion(), eu = new T.Euler(), m4 = new T.Matrix4(), ONE = V(1, 1, 1), NONE = new T.Matrix4().makeScale(0, 0, 0), rand = Math.random, snd = (s, p, k, r) => G.sfx.play(s, p, k, r);
 
@@ -21,8 +22,9 @@ const crater = () => pic(64, g => { const r = rng(5); g.translate(32, 32); const
 function hole(p, nn, size) { m4.compose(a.copy(p).addScaledVector(nn, .006), q.setFromUnitVectors(b.set(0, 0, 1), nn).multiply(new T.Quaternion().setFromAxisAngle(b, rand() * 6.28)), n.setScalar(size)); holes.setMatrixAt(hi, m4); spots[hi] = m4.clone(); hi = (hi + 1) % HOLES; holes.instanceMatrix.needsUpdate = true; holes.visible = true; }
 /* One bullet as everybody sees it: the line, and what it does to whatever it meets. */
 export function streak(from, eye, d, g, skip, own, heavy) {
-  const r = new G.R.Ray(eye, d), h = G.phys.castRayAndGetNormal(r, 160, true, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PART | LAYER.MOB), undefined, skip?.body || undefined, c => !c.isSensor() && c.parent()?.userData?.id !== own), t = h ? h.timeOfImpact : 160, at = V().copy(eye).addScaledVector(d, t), len = from.distanceTo(at);
+  const r = new G.R.Ray(eye, d), h = G.phys.castRayAndGetNormal(r, 160, true, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PART | LAYER.MOB), undefined, skip?.body || undefined, c => !c.isSensor() && c.parent()?.userData?.id !== own && !skinned(c.parent()?.userData)), on = see(eye, d, h ? h.timeOfImpact : 160, { skip: own }), car = on?.own ? on : null, t = car ? car.t : h ? h.timeOfImpact : 160, at = V().copy(eye).addScaledVector(d, t), len = from.distanceTo(at);
   if (len > 1.5 && (g.pellets ? heavy : true)) { const L = lines[li = (li + 1) % LN]; L.m.position.copy(from); L.m.lookAt(at); L.m.visible = true; L.t = 0; L.len = len; L.w = g.pellets ? .006 : .011; }
+  if (car) { const slant = Math.abs(d.dot(car.n)) < (g.ammo === 'r' ? .16 : .3), few = g.pellets ? 2 : 6; mist(at, '#ffd58a', few + 2, 4.5, .013, car.n, .32, 9); mist(at, '#ff9b3d', few, slant ? 6 : 2.6, .01, car.n, .5, 9); guess(car, slant ? GRAZE : sheet(car) ? HOLE : PIT, g.pellets ? .0085 : g.ammo === 'r' ? .0145 : .0125, slant ? d : null); return; }      // sparks where the metal is, and for a guest the hole before the host has said so
   if (!h) return; const e = h.collider.parent()?.userData || null, nn = V(h.normal.x, h.normal.y, h.normal.z), few = g.pellets ? 2 : 6; if (is(e, 'mob')) return;
   if (e && (e.def.parts || is(e, 'part') || /metal|tin/.test(G.sfx.stuffOf?.(e) || '') || e.kind === 'hoop')) { mist(at, '#ffd58a', few + 2, 4.5, .013, nn, .32, 9); mist(at, '#ff9b3d', few, 2.6, .01, nn, .5, 9); return; }
   mist(at, e ? '#b9a88f' : '#c9ab7c', few + 2, g.pellets ? 1.6 : 3, e ? .035 : .07, nn, .8, 1.5); if ((!e || e.def.fixed) && t < 90) hole(at, nn, g.pellets ? .07 : g.ammo === 'r' ? .13 : .1);

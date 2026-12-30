@@ -637,7 +637,7 @@ const SILVER = new T.MeshStandardMaterial({ color: '#8fa0a6', roughness: .35, me
 function mirror(o = {}) {
   let glass; const id = bodyOf(o), K = kit(), M = kit(), box = ['wattle', 'pantry', 'shiv', 'muckle', 'choir', 'nettle', 'tusker', 'drover'].includes(id), col = { drover: '#24272a', nettle: '#26282a', tusker: '#2b2a26', wattle: '#2f3335', pantry: '#34383a', shiv: '#2a2333', muckle: C.dark, choir: C.dark }[id];
   if (box) { const w = .17, h = id === 'shiv' ? .09 : .14; glass = seeing(new T.PlaneGeometry(w * .88, h * .84), 'mirror'); glass.position.set(.015, 0, -.0295); pad(K, w, h, .055, col, .015, 0, .0, 0, 0, 0, .28, [2, 2, 1]);  }
-  else { const r = .07; glass = seeing(new T.CircleGeometry(r * .95, 24), 'mirror'); glass.position.set(.025, 0, -.0235); K.lathe([[.001, .035], [r * .5, .03], [r * .9, .008], [r, -.014], [r * .96, -.022]], id === 'tippet' ? C.brass : '#cfc7b8', .025, 0, 0, PI / 2, 0, 0, 16);  M.cyl(.008, .01, .03, C.chrome, .012, -.072, .006, 0, 0, 0, 8); }
+  else { const r = .07; glass = seeing(new T.CircleGeometry(r * .95, 24), 'mirror'); glass.position.set(.025, 0, -.0235); K.lathe([[r * .96, -.022], [r, -.014], [r * .9, .008], [r * .5, .03], [.001, .035]], id === 'tippet' ? C.brass : '#cfc7b8', .025, 0, 0, PI / 2, 0, 0, 16);  M.cyl(.008, .01, .03, C.chrome, .012, -.072, .006, 0, 0, 0, 8); }
   glass.rotation.y = PI; const g = group(K.mesh('matte'), M.empty() ? null : M.mesh('metal')); g.add(glass); for (const m of g.children) m.userData.zone = 'mirror'; if (o.side === -1) flipX(g); return g;
 }
 function exhaust(o = {}) {

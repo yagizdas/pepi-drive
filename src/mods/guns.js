@@ -6,7 +6,8 @@ import { G, STEP, LAYER, layers, spawn, remove, system, on, emit, get, is, touch
 import { drop } from '../player.js';
 import { input } from '../input.js';
 import { clamp, lerp, damp } from '../lib.js';
-import { panes, smashGlass, isDown } from '../carwreck.js';
+import { panes, smashGlass, isDown, batter, inside, dent } from '../carwreck.js';
+import { see, scar, sheet, skinned, round, HOLE, OUT, PIT, GRAZE } from '../holes.js';
 import { spread, streak, muzzle, kicked } from './gunview.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), d = V(), q = new T.Quaternion(), rand = Math.random, loading = new Set(), guns = new Set(), spare = (p, g) => G.pockets?.bag(p)?.state.ammo[g.ammo] || 0;
@@ -23,27 +24,46 @@ const wide = (p, g, e) => { const ride = carOf(p)?.body?.linvel(), run = p.seat 
 const HITS = () => layers(0xffff, LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.PART | LAYER.MOB);
 function fire(e, p, arg, own = gunOf(p) === e) {
   const s = e.state, g = e.def.gun, busy = e.reT && !(g.one && s.ammo > 0); if (!own || busy || G.time < (e.next || 0) - .02) return; if (!Array.isArray(arg) || arg.length < 3 || arg.length > 4 || !arg.every(Number.isFinite)) return; if (!(s.ammo > 0)) { e.next = G.time + .25; if (!reload(e, p)) G.sfx.play('gun_dry', p.eye, .8); return; }
-  if (e.reT) { e.reT = 0; s.re = 0; loading.delete(e); } e.next = G.time + g.time * .94; s.ammo--; s.k = (s.k || 0) + 1; d.set(arg[0], arg[1], arg[2]); if (d.lengthSq() < .1) d.copy(p.dir); d.normalize(); const mid = d.clone(), hard = g.ammo !== 'p', sum = new Map(), car = carOf(p); ownGlass(p, mid, hard); s.sd = Math.abs(Math.round(arg[3] || s.k)) % 1e6;
-  for (const dir of spread(mid, wide(p, g, e), g.pellets || 1, s.sd)) { const o = bullet(e, p, g, dir, hard); if (!s.to2) s.to2 = o.at; const S = o.t && sum.get(o.t); if (S) { S.dmg += o.dmg; S.n++; } else if (o.t) sum.set(o.t, { ...o, n: 1 }); }
+  if (e.reT) { e.reT = 0; s.re = 0; loading.delete(e); } e.next = G.time + g.time * .94; s.ammo--; s.k = (s.k || 0) + 1; d.set(arg[0], arg[1], arg[2]); if (d.lengthSq() < .1) d.copy(p.dir); d.normalize(); const mid = d.clone(), hard = g.ammo !== 'p', sum = new Map(), metal = new Map(), car = carOf(p); ownGlass(p, mid, hard); s.sd = Math.abs(Math.round(arg[3] || s.k)) % 1e6;
+  for (const dir of spread(mid, wide(p, g, e), g.pellets || 1, s.sd)) { const o = bullet(e, p, g, dir, hard); if (!s.to2) s.to2 = o.at; if (o.on) { const M = o.on.car || o.on.own; metal.has(M) || metal.set(M, []); metal.get(M).push(o); if (!o.who) continue; } const S = o.t && sum.get(o.t); if (S) { S.dmg += o.dmg; S.n++; } else if (o.t) sum.set(o.t, { ...o, n: 1 }); }
   const at = s.to2; delete s.to2; s.to = [+(at.x + G.origin.x).toFixed(2), +at.y.toFixed(2), +(at.z + G.origin.z).toFixed(2)]; touch(e); G.sfx.play(g.snd, p.eye, 1, (g.pitch || 1) * (.97 + rand() * .06)); emit('noise', p.eye.clone(), hard ? 1 : .8, p); emit('shot', p);
   if (e.body && !e.mount) { const m = e.body.mass() * (1.2 + g.kick * 5); e.body.applyImpulse({ x: -mid.x * m, y: m * .3, z: -mid.z * m }, true); } if (car?.body) car.body.applyImpulseAtPoint({ x: -mid.x * g.J * 1.6, y: 0, z: -mid.z * g.J * 1.6 }, p.eye, true);      // what goes out of the window that way pushes the car the other way
+  for (const [t, l] of metal) shell(t, l, g, p);
   for (const [t, o] of sum) land(p, g, t, o, o.dmg, g.J * o.n / (g.pellets || 1), hard);
 }
-/* one bullet: { t: what it met, at, dir, dmg, col } */
+/* one bullet: { t: what it met, at, dir, dmg, on: the metal of a car it went into, as drawn (holes.js) } */
 function bullet(e, p, g, d, hard) {
-  const FAR = 160, own = p.seat?.to, h = G.phys.castRayAndGetNormal(new G.R.Ray(p.eye, d), FAR, true, undefined, HITS(), undefined, e.body || undefined, c => !c.isSensor() && c.parent()?.userData?.id !== own); let far = h ? h.timeOfImpact : FAR, who = null, head = 1;
+  const FAR = 160, own = p.seat?.to, h = G.phys.castRayAndGetNormal(new G.R.Ray(p.eye, d), FAR, true, undefined, HITS(), undefined, e.body || undefined, c => !c.isSensor() && c.parent()?.userData?.id !== own && !skinned(c.parent()?.userData)); let far = h ? h.timeOfImpact : FAR, who = null, head = 1, held = false, on = see(p.eye, d, far, { skip: own });
+  for (const x of on?.panes || []) { const was = x.own.state.glass?.[x.name]?.[0] || 0; smashGlass(x.own, x.name, hard || was ? 2 : 1, x.at); if ((x.own.state.glass?.[x.name]?.[0] || 0) === was) { far = x.t; on = null; held = true; G.sfx.play('metal_dent', x.p, .6, 1.6); break; } } if (on?.own) far = on.t; else on = null;       // a pane that does not give (armour) stops it
   for (const o of G.players.values()) { if (o === p || o.id === p.id || o.dead) continue; v.copy(o.pos).sub(p.eye); const t = v.dot(d); if (t < .3 || t > far) continue; w.copy(p.eye).addScaledVector(d, t).sub(o.pos); w.y = Math.max(0, Math.abs(w.y) - .55); if (w.length() < .3) { far = t; who = o; } }
-  const blk = h?.collider.parent()?.userData; for (const f of G.marks || []) for (const o of f()) { v.copy(o.at).sub(p.eye); const t = v.dot(d); if (t < .3 || t > far + (blk === o.car ? 2.2 : 0)) continue; w.copy(p.eye).addScaledVector(d, t).sub(o.at); if (w.length() < o.r) { far = t; who = o.e; } }      // drivers of other cars, through their windows and doors
+  const blk = held ? null : on ? on.car || on.own : h?.collider.parent()?.userData; for (const f of G.marks || []) for (const o of f()) { v.copy(o.at).sub(p.eye); const t = v.dot(d); if (t < .3 || t > far + (blk === o.car ? 2.2 : 0)) continue; w.copy(p.eye).addScaledVector(d, t).sub(o.at); if (w.length() < o.r) { far = t; who = o.e; } }      // drivers of other cars, through their windows and doors
   let near = null; if (!who && !is(blk, 'mob')) for (const m of G.mobs?.list || []) { const e1 = m.e; if (e1.gone || !(e1.state.hp > 0)) continue; v.copy(e1.p).sub(p.eye); const t = v.dot(d); if (t < .3 || t > far + .2 || t > 60) continue; w.copy(p.eye).addScaledVector(d, t).sub(e1.p); w.y = Math.max(0, Math.abs(w.y) - m.c); if (w.length() < m.k.r + (g.pellets ? .03 : .1 + Math.min(.08, t * .004))) { far = Math.max(.3, t - m.k.r); near = e1; } }      // a hair's breadth past somebody counts
-  const at = p.eye.clone().addScaledVector(d, far), t = who || near || blk || null, m = is(t, 'mob') && t.sag; if (m && (at.y - t.p.y + m.c) / (2 * m.c) > .72) head = g.pellets ? 1.25 : 1.6; if (h) emit('shotat', at);
-  return { t, who, at, dir: d.clone(), col: h?.collider, dmg: g.dmg * head * (g.pellets ? lerp(1, .3, clamp((far - 9) / 28)) : lerp(1, .7, clamp((far - 50) / 100))) };
+  const at = p.eye.clone().addScaledVector(d, far), t = who || near || blk || null, m = is(t, 'mob') && t.sag; if (m && (at.y - t.p.y + m.c) / (2 * m.c) > .72) head = g.pellets ? 1.25 : 1.6; if (h || on) emit('shotat', at); if (on && t !== blk && at.distanceTo(p.eye) < on.t) on = null;
+  return { t, who, on, at, dir: d.clone(), dmg: g.dmg * head * (g.pellets ? lerp(1, .3, clamp((far - 9) / 28)) : lerp(1, .7, clamp((far - 50) / 100))) };
 }
 function land(p, g, t, o, dmg, J, hard) {
   const { at, dir } = o; if (o.who) return void emit('hit', o.who, dmg * .8, dir, p, null);
   if (is(t, 'mob')) { const look = p.look; p.look = { e: t, p: at }; emit('hit', t, dmg, dir, p, null, J); p.look = look; return; }
   const b = t.body; if (b && !t.def.fixed && !t.mount) b.applyImpulseAtPoint({ x: dir.x * J * .7, y: dir.y * J * .7 + J * .12, z: dir.z * J * .7 }, at, true);
-  if (t.def.parts) { const c = t.rt?.cols?.get(o.col.handle), P = c?.slot?.startsWith('wheel') && t.rt.slots[c.slot]; G.sfx.play('metal_dent', at, .6, 1.4); glass(t, p.eye, dir, hard, at.distanceTo(p.eye) + 1.5); if (P && !P.state.flat && 'faults' in t.state && P.def.tags.includes('part')) { P.state.flat = 1; touch(P); (t.state.faults ||= {})['puncture:' + c.slot] = 1; touch(t); G.sfx.play('valve', at, .8); } return; }
   if (!t.def.fixed || t.def.shot) { const look = p.look; p.look = { e: t, p: at }; emit('hit', t, dmg, dir, p, null); p.look = look; }
+}
+/* Metal. A bullet makes a hole and hardly a dent; at a slant it glances off (always, no dice); thick things (bumper, engine, exhaust) only get a pit. A rifle goes through the whole car unless a machine is in the way.
+   A load of shot from close by caves the panel in and tears it open, from further off every pellet makes its own small hole. t: the car, or a panel that lies about */
+const SLANT = { p: .28, r: .16, s: .3 }, SIZE = { p: .0125, r: .0145, s: .0085 };
+function flat(c, P) { const n = P.mount?.slot; if (P.state.flat || !P.def.tags.includes('part') || !c.state.faults) return; P.state.flat = 1; touch(P); if (n) c.state.faults['puncture:' + n] = 1; touch(c); G.sfx.play('valve', P.mesh.getWorldPosition(w), .8); }
+function pierce(t, o, g, dmg, en) {
+  const { on, dir } = o, car = on.car, own = on.own, k = g.ammo, big = dmg > 100; if (round(own)) { G.sfx.play('metal_dent', on.p, .6, 1.4); if (car) flat(car, own); return; }
+  if (Math.abs(dir.dot(on.n)) < SLANT[k]) { scar(on, GRAZE, k === 's' ? .012 : .017, dir); G.sfx.play('clang', on.p, .35, 2.1 + rand() * .5); if (car) batter(car, on.p, dir, { on, en: en * .2, shot: true }); return; }
+  const thin = sheet(on); scar(on, thin ? HOLE : PIT, SIZE[k] * (big ? 1.5 : 1)); if (k !== 's' || rand() < .4) G.sfx.play('metal_dent', on.p, .55, 1.5 + rand() * .2); if (!car) return;
+  batter(car, on.p, dir, { on, en, deep: big ? .025 : 0, w: .09, shot: true }); if (!thin || k === 's' && o.at.distanceTo(o.eye) > 7) return; const stop = inside(car, on.p, dir, k === 'r' ? 6 : .5, en); if (k !== 'r' || stop) return;
+  const back = see(v.copy(on.p).addScaledVector(dir, 9).clone(), dir.clone().negate(), 9, { only: car }); for (const x of back?.panes || []) smashGlass(x.own, x.name, 2, x.at); if (back?.own && on.p.distanceTo(back.p) > .12 && sheet(back)) scar(back, OUT, SIZE.r * (big ? 1.8 : 1.35));      // and out on the other side
+}
+function shell(t, l, g, p) {
+  const b = t.body; for (const o of l) { o.eye = p.eye; o.at = o.on.p; } if (b && !t.def.fixed && !t.mount) { const J = g.J * l.length / (g.pellets || 1), { at, dir } = l[0]; b.applyImpulseAtPoint({ x: dir.x * J * .7, y: dir.y * J * .7 + J * .12, z: dir.z * J * .7 }, at, true); }
+  if (!g.pellets) { for (const o of l) pierce(t, o, g, o.dmg, o.dmg * .2); return; }
+  const c = V(), body = l.filter(o => !round(o.on.own)); let dmg = 0, r = 0; for (const o of body) { c.addScaledVector(o.at, 1 / body.length); dmg += o.dmg; } for (const o of body) r += o.at.distanceTo(c) / body.length; const near = body.reduce((x, o) => !x || o.at.distanceTo(c) < x.at.distanceTo(c) ? o : x, null);
+  let rip = 0; if (near && body.length > 3 && r < .3) { rip = Math.max(0, dmg * .0007 * (1 - r / .2)); if (rip < .03 || !sheet(near.on)) rip = 0; const deep = dmg * .0012 / (1 + r * 2), wide = clamp(.1 + r * 1.2, .13, .5); if (near.on.car) { batter(near.on.car, near.at, near.dir, { on: near.on, deep, w: wide, en: dmg * .5, rip, shot: true }); if (sheet(near.on)) inside(near.on.car, near.at, near.dir, .5, dmg * .5); } else { dent(near.on.own.state, near.on.p0, near.on.n0.clone().negate(), deep, wide, .3, rip); touch(near.on.own); G.sfx.play('metal_crunch', near.at, .7); } }
+  let n = 0; for (const o of l) if (!(rip && o !== near && o.at.distanceTo(near.at) < rip * 1.1) && !(rip && o === near) && n++ < 10) pierce(t, o, g, o.dmg, body.length > 3 && r < .3 ? .5 : o.dmg * .3);
 }
 /* the click, for the one who clicked: no waiting for the host */
 function boom(e, p, dir, seed) {
@@ -59,7 +79,7 @@ const ry = new T.Ray(), im = new T.Matrix4(), hitAt = V();
 function glass(c, from, dir, hard, far) {                               // the nearest pane on the way
   let best = null, bd = far; c.mesh.updateWorldMatrix(true, true);
   for (const own of [c, ...Object.values(c.rt.slots)]) for (const m of own?.mesh ? panes(own) : []) { if ((own.state.glass?.[m.name]?.[0] || 0) > 1 || isDown(m)) continue; m.geometry.boundingBox || m.geometry.computeBoundingBox(); ry.origin.copy(from); ry.direction.copy(dir); ry.applyMatrix4(im.copy(m.matrixWorld).invert()); if (!ry.intersectBox(m.geometry.boundingBox, hitAt)) continue; const l = hitAt.applyMatrix4(m.matrixWorld).distanceTo(from); if (l < bd) { bd = l; best = [own, m.name]; } }
-  if (best) smashGlass(best[0], best[1], hard || best[0].state.glass?.[best[1]]?.[0] ? 2 : 1);
+  if (best) smashGlass(best[0], best[1], hard || best[0].state.glass?.[best[1]]?.[0] ? 2 : 1); return best ? bd : 1e9;
 }
 function ownGlass(p, dir, hard) { const c = carOf(p), s = c?.def.seats(c)[p.seat.i]; if (c && !s.roof && Math.abs(p.lean) <= .6) glass(c, p.eye, dir, hard, 3); }
 const uses = (e, p) => { const g = e.def.gun, a = [{ id: 'none', key: 'Mouse0', icon: null, run() {} }, { id: 'none', key: 'Mouse2', icon: null, run() {} }]; if (!e.state.re && e.state.ammo < g.cap && spare(p, g)) a.push({ id: 'reload', key: 'KeyR', icon: e.state.ammo <= g.cap / 3 ? 'turn' : null, text: 'Reload' }); return a; };
