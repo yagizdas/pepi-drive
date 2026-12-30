@@ -332,9 +332,9 @@ export const CARS = {
   }),
   // 12. What the people of the big machine kept for the day it turns on them: a crawler walled in with steel, concrete and steel. Stands inside it (bay.js) and nowhere else. A blade in front, slits to look through, six seats in the dark. escape: its fan gives way to this one, it carries no bomb, and the wave takes it apart to the seats (escape.js). tracks: the six wheels run inside two chains; bare: what is left to slide on
   foreman: car('foreman', {
-    name: 'Foreman', from: 1e9, escape: true, tracks: true, without: ['mirror', 'bumperF', 'bumperB'], bare: { size: [1.5, .24, 2.9], at: [0, .78, -.36] }, era: 'modern', look: 'a bulldozer walled in with slabs of steel and concrete: huge striped blade, two crawler tracks, narrow slits all round, six seats in the dark', paint: '#8f8c80',
+    name: 'Foreman', from: 1e9, armour: .2, escape: true, tracks: true, without: ['mirror', 'bumperF', 'bumperB'], bare: { size: [1.5, .24, 2.9], at: [0, .78, -.36] }, era: 'modern', look: 'a bulldozer walled in with slabs of steel and concrete: huge striped blade, two crawler tracks, narrow slits all round, six seats in the dark', paint: '#8f8c80',
     L: 5.8, W: 2.5, H: 2.7, clear: .46, belt: 1.7, cabin: [-2.12, 1.36], hoodY: 1.40, tailY: 0, rake: [.04, .04], tuck: .2, track: 1.94, wheelR: .47, axles: [['F', 1.75], ['M', 0], ['B', -1.75]], wheel: 'wheelGrubber', dashBox: false,
-    mass: 3300, com: [0, .72, .0], drive: 'FMB', steer: .5, steerBack: true, travel: .12, hz: 2.1, damp: .4, brake: 46000, drag: 1.7, side: 9, box: 'haulFive',
+    mass: 3300, com: [0, .72, .0], drive: 'FMB', steer: .5, steerBack: true, travel: .12, hz: 2.1, damp: .8, brake: 46000, drag: 1.7, side: 9, box: 'haulFive',
     dial: 100, engine: { at: [0, .98, 1.98], size: 3, stock: 'engineBasso' }, battery: [.60, .84, 1.60], stockBattery: 'batteryOxtwin', radiator: [0, 1.02, 2.50], alternator: [-.42, 1.0, 1.72],
     hood: { at: [0, 1.42, 1.98], size: [1.84, .06, 1.2], hinge: { at: [0, 0, -.6], axis: 'x', angle: -1.0 } },
     seats: [['seatL', .50, 1.22, .56], ['seatR', -.50, 1.22, .56], ['seatBL', .50, 1.22, -.46], ['seatBR', -.50, 1.22, -.46], ['seatCL', .50, 1.22, -1.48], ['seatCR', -.50, 1.22, -1.48]], sit: [[.50, 1.90, .70], [-.50, 1.90, .70], [.50, 1.90, -.32], [-.50, 1.90, -.32], [.50, 1.90, -1.34], [-.50, 1.90, -1.34]],

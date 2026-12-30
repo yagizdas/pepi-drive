@@ -65,6 +65,25 @@ export function real(base, { S, tone, head = 2.48 }) {
   m.customProgramCacheKey = function () { return key.call(this) + 'real' + head; }; return m;
 }
 
+/* A mouth that opens. The lower lip and the chin hang on the bone after the last of BONES (cast.js); how far that one has come down is how far the mouth is open, and the opening is drawn where the skin is now, not where it was: coarse triangles do not show. So everybody with the same face still talks for themselves.
+   lip: [height of the line between the lips in the middle, how much higher it is in the corners, half its width, painted on or modelled, colour of the lip] */
+export function talks(base, lip, jaw, head) {
+  const m = base.clone(), was = base.onBeforeCompile, key = base.customProgramCacheKey, n = v => v.toFixed(5), [y, up, w, drawn, colour] = lip;
+  m.onBeforeCompile = function (s, r) {
+    was.call(this, s, r); s.uniforms.uLip = { value: new T.Vector4(y, up, w, drawn) }; s.uniforms.uLipC = { value: new T.Color(colour) };
+    s.vertexShader = 'varying vec4 vLip;uniform vec4 uLip;\n' + s.vertexShader.replace('#include <project_vertex>', `vLip=vec4(position,0.);
+#ifdef USE_SKINNING
+{mat4 d=inverse(getBoneMatrix(${n(head)}))*getBoneMatrix(${n(jaw)});vec4 q=vec4(0.,uLip.x,uLip.w>.5?.2:.13,1.),r=vec4(position,1.);vLip.w=skinIndex.w>.5?0.:length((d*q-q).xyz);/* 1 in the fourth place: a tuft of hair, no mouth on that */if(int(skinIndex.z)==${jaw})vLip.xyz=mix(r.xyz,(d*r).xyz,skinWeight.z/max(skinWeight.x+skinWeight.y+skinWeight.z,1e-4));}
+#endif
+#include <project_vertex>`);
+    s.fragmentShader = 'varying vec4 vLip;uniform vec4 uLip;uniform vec3 uLipC;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float o=vLip.w,u=vLip.x/uLip.z,c=max(o*.5,1e-5),v=uLip.x+uLip.y*u*u-vLip.y-c,lipH=.0075*smoothstep(0.,.006,o),e=u*u+v*v/(c*c),e2=u*u/1.17+v*v/((c+lipH)*(c+lipH)),a=fwidth(e),a2=fwidth(e2),on=step(.0008,o)*step(.04,vLip.z)*step(.005,uLip.z);
+ float rim=(1.-smoothstep(1.-a2,1.+a2,e2))*smoothstep(-.2*c,.2*c,v)*uLip.w,hole=1.-smoothstep(1.-a,1.+a,e);vec3 inside=vec3(.030,.008,.008);inside=mix(inside,vec3(.22,.040,.038),smoothstep(.15*c,.75*c,v)*smoothstep(.75,.45,abs(u)));inside=mix(inside,mix(vec3(.40,.36,.29),vec3(.62,.57,.46),uLip.w),smoothstep(-.34*c,-.42*c,v)*smoothstep(.80,.74,abs(u))*smoothstep(.003,.007,o));
+ diffuseColor.rgb=mix(mix(diffuseColor.rgb,uLipC*(.8+.35*smoothstep(c+lipH,c,v)),rim*on),inside,hole*on); }
+#include <roughnessmap_fragment>`);
+  };
+  m.customProgramCacheKey = function () { return key.call(this) + 'talks'; }; return m;
+}
+
 /* Hairs: on arms and legs (more of them on a bare chest), short ones on the head's outline, wild ones out of the hair. Every blade is two thin crossed strips of three corners that hang on the bone of the skin below */
 export function hairs(d, { K, S, HEAD, LIMBS, CHEST, seed = 1, tint }) {
   let h = seed * 7919 + 17; const r = () => (h = (h * 16807) % 2147483647) / 2147483647; const { P, N, C, X, B, W } = d, spots = [], area = []; let sum = 0; const matte = d.parts.filter(p => p[0] === 'matte');

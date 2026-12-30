@@ -150,3 +150,12 @@ User: "totally amazing ideas please do them".
 - `turret` is a part (`TURRETS`) and works like the gunner's seat: `holds()` in mods/gunseat.js. The host gives every new one a `heavygun` once (`state.armed`), and that gun never comes off.
 - Meshes named `cover` in the body lie over the ring and go away while a turret is on.
 - Neither is in the shops or in LEFT of places.js: the car stands in the yard `dugout`, the turret lies in `warfield` (see stops.md).
+
+## Reports of 31 December 2026
+- **A heavy car on a light one**: `bear` in carwreck.js adds up what lies and rolls on the roof, `sink` in softcar.js presses the roof down to the belt line when that is more than it carries (`BEAR`, `HARD`). Wheels on another car are springs that build up slowly and press on that car too; they used to be thrown up.
+- **Poles, trees, cacti**: once felled they lie there for people, not for cars (`pin` in giveway.js); a car climbed them like a ramp. `BREAKS.flask` in world.js is the cactus. The Foreman got `armour`.
+- **Doors of another car** (user: "only attached"): `doorAt` in vehicles.js puts them on hinge and sill in their own size, mirrored on the other side, and `drive` in carwreck.js turns their swing round. Their collider is as big as the gap while they are on, or a tall one hits the ground and tears off. Bonnets, lids and bumpers are still made to fit.
+- **Pushing**: `SHOVE`, `STROLL`. Anything held for longer takes two thirds of what is written (`brisk` in player.js). One press does one thing: `spent(key)`, or the end of bolting something on already pushes the car away.
+- **On its roof or side** the engine dies (`rt.tip`, reason `upside`) and the wheels run down.
+- **Big and small wheels on one axle** (user: the car should "bend over"): each side has its own height in `roomFor`, the small one stays at its hub and the car leans, up to `LEAN`; above that the big one stands beside the arch.
+- Tests: `QUERY='?seed=7' node test/vehicles/run.mjs press|swap|roof|gas|odd <outdir>`, and `posts` with seed 666505365.

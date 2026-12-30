@@ -142,7 +142,7 @@ function rockets(c, dt) {
 /* ---------- what a hit does ---------- */
 const good = e => e.state.wl?.q ?? .8;                                // how well it was welded; .8 for what was there before
 function off(e, c, l) { const x = c.r?.was || l || c.body.linvel(); snd('part_rip', c.p, .9, 1.1); loosen(e, c, [x.x + (rand() - .5) * 4, x.y + 1.5 + rand() * 2.5, x.z + (rand() - .5) * 4]); K.limbo?.(e, c); }
-on('impact', (c, f, other, hit) => { if (!G.host || !c.rt?.cols || !of(c).list.length) return; const o = c.rt.cols.get(hit?.col?.handle); if (!o?.key?.startsWith('weld:')) return; const v = f * STEP / (c.rt.M || 1000); const e = get(+o.key.slice(5)); if (e && welded(e) && v > 1.6 * (.6 + .5 * good(e))) { (c.torn ||= new Set()).add(e); } });
+on('impact', (c, f, other, hit) => { if (!G.host || !c.rt?.cols || !of(c).list.length) return; const o = c.rt.cols.get(hit?.col?.handle); if (!o?.key?.startsWith('weld:')) return; const v = f * STEP / (c.rt.M || 1000); const e = get(+o.key.slice(5)); if (e && welded(e) && e.def.boom && v > 3.5) return G.breaks.bang(e); if (e && welded(e) && v > 1.6 * (.6 + .5 * good(e))) { (c.torn ||= new Set()).add(e); } });
 on('crash', (c, dv) => { if (!G.host || !(dv > 7) || !c.rt?.slots) return; for (const { e } of of(c).list) if (rand() < (dv - 6) / (e.def.mass > 20 ? 18 : 28) * (1.8 - good(e))) (c.torn ||= new Set()).add(e); });
 
 /* ---------- every step, every frame ---------- */
