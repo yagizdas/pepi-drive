@@ -51,10 +51,11 @@ export const LAVA = { mid: .5, w: .044, near: 13, full: 30 }, BRINE = [.55, .61]
 
 export const landDecl = `precision highp sampler2DArray;uniform sampler2DArray t_land;uniform vec4 uLA[${MAXB}],uLA2[${MAXB}],uLB[${MAXB}],uLB2[${MAXB}],uLC[${MAXB}],uLD[${MAXB}],uLP[${MAXB}],uLay[${MAXB}],uLo[${MAXB}],uHi[${MAXB}],uSoft[${MAXB}],uPress;uniform sampler2D t_press;flat in vec2 vBio;
   ${zoneGLSL('lava')}${zoneGLSL('pool')}
+  float gK=1.;     // from far away the pictures of the ground are laid out larger: small ones side by side draw a net over the land
   vec2 rt(vec2 p,vec2 k){return vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.;}
   vec4 cell4(vec2 P,vec2 k){return textureGrad(uN,rt(P,k),rt(pX.xz,k),rt(pY.xz,k));}
   // one kind of ground: colour in rgb, height 0..1 in a. t: its colour and which picture, own: how much of the photograph's play of colours, s: which of its two copies, side: a cliff, seen from the side, so nothing is stretched. g: its slope (metres a metre) where near is not 0
-  vec4 lay(vec4 t,float own,float s,float side,float near,inout vec2 g){int l=int(t.w+.5);vec4 a=uLay[l],lo=uLo[l];vec2 k=s<.5?vec2(a.x,0.):a.zw,p=vWp.xz,x=pX.xz,y=pY.xz;if(side>.5){bool q=abs(vWn.x)>abs(vWn.z);p=q?vWp.zy:vWp.xy;x=q?pX.zy:pX.xy;y=q?pY.zy:pY.xy;if(side>1.5)k*=.25;near=0.;}
+  vec4 lay(vec4 t,float own,float s,float side,float near,inout vec2 g){int l=int(t.w+.5);vec4 a=uLay[l],lo=uLo[l];vec2 k=s<.5?vec2(a.x,0.):a.zw,p=vWp.xz,x=pX.xz,y=pY.xz;if(side>.5){bool q=abs(vWn.x)>abs(vWn.z);p=q?vWp.zy:vWp.xy;x=q?pX.zy:pX.xy;y=q?pY.zy:pY.xy;if(side>1.5)k=floor(k*.25+.5);near=0.;}else k=floor(k*gK+.5);
     vec2 q=rt(p,k)+s*.37,qx=rt(x,k),qy=rt(y,k);vec3 c=textureGrad(t_land,vec3(q,t.w),qx,qy).rgb;
     if(near>.01){const vec2 e=vec2(.0035,0.);vec2 d=vec2(textureGrad(t_land,vec3(q+e,t.w),qx,qy).g,textureGrad(t_land,vec3(q+e.yx,t.w),qx,qy).g)-c.g;g+=vec2(d.x*k.x-d.y*k.y,d.x*k.y+d.y*k.x)/(1024.*e.x)*a.y*near;}
     return vec4(t.rgb*pow(max(c.r*2.,.02),lo.w*(1.5-.95*smoothstep(35.,170.,distance(vWp,cameraPosition))))*mix(vec3(1.),mix(lo.rgb,uHi[l].rgb,c.b),own),c.g);}
@@ -76,6 +77,7 @@ export const groundColor = pud => `
   float far=cell4(P,vec2(5.,-3.)).r;vec4 n0=cell4(P,vec2(13.,8.)),n1=cell4(P,vec2(47.,-26.)),n2=cell4(P,vec2(210.,150.)),n3=cell4(P,vec2(1024.,0.));float big=far*.62+n0.r*.38;
   int ia=int(vBio.x+.5),ib=int(vBio.y+.5);float ks=0.;if(ia!=ib){float kk=smoothstep(.12,.88,vDet.z+(far-.5)*.5+(n0.r-.5)*.2);ks=clamp((kk+((n1.r-.5)*1.1+(n2.r-.5)*.5)*4.*kk*(1.-kk)-.5)*2.6+.5,0.,1.);}
   #define ON(i) ((ia==i?1.-ks:0.)+(ib==i?ks:0.))
+  {float q=ds+(n2.r-.5)*26.+(n1.r-.5)*30.;gK=q>95.?.13:q>38.?.31:1.;}
   float cp=step(.5,fract(n1.r*2.+n0.r)+(n3.g-.5)*.16),w,o1,o2;vec4 t1,t2,m=vec4(0.);vec2 g=vec2(0.),g2=vec2(0.),z;{int b=ks>.5?ib:ia;pick(b,big,n1.r,n2.r,nW.y,t1,t2,w,z);o1=o2=uLA2[b].w;}
   if(ks>.001&&ks<.999){vec4 q1,q2;float v;vec2 y;int b=ks>.5?ia:ib;pick(b,big,n1.r,n2.r,nW.y,q1,q2,v,y);if(w>.5){t1=t2;z.x=z.y;}t2=v>.5?q2:q1;z.y=v>.5?y.y:y.x;o2=uLA2[b].w;w=ks>.5?1.-ks:ks;}        // where two lands meet: the main ground of each
   float cl=ds+(n2.r-.5)*30.>42.?2.:1.;if(w<.999)m=lay(t1,o1,cp,z.x*cl,near,g);if(w>.001){vec4 q=lay(t2,o2,cp,z.y*cl,near,g2);w=w>.999?1.:clamp((w-.5+(q.a-m.a)*.5)*3.+.5,0.,1.);m=mix(m,q,w);g=mix(g,g2,w);}
@@ -99,7 +101,7 @@ export const groundColor = pud => `
   c*=1.-.18*vLine.y;vec3 base=c;
   float old=uEnd-vWp.z-uSkew*u,neu=1.-smoothstep(120.,650.,old),wear=vRoad.z*(1.-neu),fresh=max(vLine.z,neu),wetp=.45*smoothstep(900.,700.,old)+.55*smoothstep(330.,250.,old);
   float edge=3.52-(n2.r*.55+n1.r*.5)*(.08+wear*.75)*(1.-fresh);float rd=smoothstep(edge+.05,edge-.05,au)*step(0.,old);
-  if(au<9.){
+  gK=1.;if(au<9.){
     vec2 ga=vec2(0.);vec4 ap=lay(vec4(vec3(1.),12.),0.,0.,0.,near,ga);float tk=smoothstep(.52,.0,abs(abs(au-1.75)-.78)),mz=mod(vWp.z,1024.),sec=floor((mz+n1.r*.0)/64.),hs=fract(sin(sec*91.7)*4375.5);
     // sun has bleached it, wheels have polished two tracks into it, oil dripped between them
     vec3 as=mix(vec3(.105,.100,.094),vec3(.235,.222,.204),clamp(n0.r*.35+n0.r*.25+hs*.30+wear*.28,0.,1.));as=mix(as*mix(.55,1.5,clamp(ap.r*.5,0.,1.)),as*.92,.35*tk);as*=1.-.20*tk*(1.-.5*wear);as*=1.-.22*smoothstep(.42,.05,abs(au-1.75)+(n2.r-.5)*.3)*smoothstep(.35,.7,n1.r);float rough=ap.a;

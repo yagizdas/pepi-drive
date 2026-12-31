@@ -26,7 +26,7 @@ function forget(g) { const s = g.userData.seen; if (!s) return; s.t.dispose(); g
 // One's own body is seen in mirrors only. Its surfaces are made ready on the side long before that; until then it is missing in them: made at the first look they stopped the game for seconds
 const warm = new WeakSet(); let warming = false, bodyT = 0;
 function prepare(p) { if (warming || !G.renderer || performance.now() < bodyT) return; bodyT = performance.now() + 700; if (!p.crew && G.whoOf) p.crew = makePerson(G.whoOf(p)); const own = p.crew?.root, l = []; if (!own) return; own.traverse(o => { if (o.material && [].concat(o.material).some(m => m && !warm.has(m))) l.push(o); }); if (!l.length) return; let r = null; warming = true; const end = () => { warming = false; for (const o of l) for (const m of [].concat(o.material)) if (m) warm.add(m); };
-  asPicture(G.renderer, () => { r = G.renderer.compileAsync({ traverse: f => l.forEach(f), traverseVisible() {} }, G.camera, G.scene); }); if (r) r.then(end, end); else warming = false; }
+  asPicture(G.renderer, () => { r = G.renderer.compileAsync({ traverse: f => l.forEach(f), traverseVisible() {} }, G.camera, G.scene); }); if (r) Promise.race([r, new Promise(f => setTimeout(f, 30000))]).then(end, end); else warming = false; }      // (a surface thrown away while it is made is never ready: without an end to the waiting one stayed missing in mirrors)
 const dressed = own => { let ok = true; own.traverse(o => { if (ok && o.visible && o.material) for (const m of [].concat(o.material)) if (m && !warm.has(m)) ok = false; }); return ok; };
 const live = new Set(); let turn = 0, frame = 0;
 function draw(g, kind, c) {
