@@ -90,7 +90,7 @@ system({ name: 'save', order: -990,
     G.origin.x = 0; G.origin.z = Math.floor(m.me.at[2] / 1024) * 1024;      // whole steps of 1024: everything drawn on the ground is counted in them
     emit('kept');
   },
-  fixed() { if (pending) { const m = pending; pending = null; try { restore(m); } catch (e) { console.error('[save]', e.stack || e); } } },
+  fixed() { if (pending) { const m = pending; pending = null; G.restoring = true; try { restore(m); } catch (e) { console.error('[save]', e.stack || e); } finally { G.restoring = false; } } },
   frame(dt) {
     if (!may()) return; clock += dt; if (job) step(SLICE); else if (clock - last > EVERY || takers.length) { last = clock; begin(); }
     if (!G.ents.size || (sweepAt += dt) < 1) return; sweepAt = 0; let lo = Infinity, k = 0; for (const p of G.players.values()) lo = Math.min(lo, p.pos.z - NEAR);         // what lies far behind everybody is forgotten in the world, too

@@ -130,3 +130,20 @@ world/lit.js
 world/sidedepot.js
 world/sideroads.js
 world/train.js
+places/comeback.js
+vehicles/leftrunning.js
+net/dropout.mjs
+vehicles/anycar.mjs SEED=1
+vehicles/anycar.mjs SEED=2
+items/every.js KINDS=1/40
+items/every.js KINDS=14/40
+items/every.js KINDS=27/40
+net/every.mjs KINDS=1/60
+net/every.mjs KINDS=21/60
+net/every.mjs KINDS=41/60
+places/every.js ONLY=depot
+places/every.js ONLY=garage
+places/every.js ONLY=casino
+places/every.js ONLY=clinic
+places/newcar.js
+vehicles/anycar.mjs SEED=1517 CARS=1

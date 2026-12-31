@@ -30,14 +30,14 @@ Follow pepi-drive-workflow for pulling, pushing and the shared files. This page 
 
 ## Tests worth knowing
 
-- `npm test` first: the whole game without a browser, also with friends, and only what the change can reach. `node test/fast.mjs test/<script>` runs one, `AGAINST=origin/main` shows what a change changed (docs/handoff/fast.md). Use a real browser only for what is seen or heard.
+- How and where to test: pepi-drive-testing. Fast tests first, big runs on GitHub in the background, a real browser only for what is seen or heard.
 - `sh test/places/run.sh script.js outdir` runs a script inside the whole game, with helpers from test/places/_real.js
 - `node test/menu.mjs`, `node test/net/guest.mjs`, `node test/net/coop.mjs`
 - Change what friends see: run at least one test from test/net.
 
 ## Finish
 
-1. Run the tests of every area you touched. Say plainly what failed or was not run.
+1. Test as pepi-drive-testing says. Say plainly what failed or was not run.
 2. Write what the next person cannot see from the code into the handoff page of that area, a few lines.
 3. Commit. Push only if the person you work for has said so for this work. Then look whether the page really went live.
 4. Report in a few lines: what changed, what to try, which files the other person should know about.

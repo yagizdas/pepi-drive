@@ -522,7 +522,7 @@ function tankOf(e) {                                                   // one th
 }
 const looseVessel = e => !e.mount && !!e.body && !!holdsWhat(e), mouth = (e, o) => { const b = G.hands?.boxOf(e); o.set(is(e, 'radiator') && b ? b.max.x * .6 : 0, b ? b.max.y : .25, 0); return o; }; let assembling = false;
 on('unmount', (e, to) => { const f = G.host && to?.rt && holdsWhat(e); if (!f || !to.state[f]) return; e.state.tank = { cap: to.state[f].cap, mix: to.state[f].mix }; to.state[f].mix = {}; if (to.state.drain === f) to.state.drain = null; to.rt.food = null; touch(e); touch(to); });
-on('mount', (e, to, slot) => { const f = G.host && to.rt && CARS[to.state.body]?.slots[slot] && holdsWhat(e); if (!f || assembling || !to.state[f]) return; const T0 = e.state.tank || (fluid.total(to.state[f]) > .01 || G.time < 1 ? null : tankOf(e)); if (T0) fluid.pour(T0, to.state[f], 99); delete e.state.tank; to.rt.food = null; touch(e); touch(to); });
+on('mount', (e, to, slot) => { const f = G.host && to.rt && CARS[to.state.body]?.slots[slot] && holdsWhat(e); if (!f || assembling || !to.state[f]) return; const T0 = e.state.tank || (fluid.total(to.state[f]) > .01 || G.time < 1 || G.restoring ? null : tankOf(e)); if (T0) fluid.pour(T0, to.state[f], 99); delete e.state.tank; to.rt.food = null; touch(e); touch(to); });
 
 /* ================= pouring and draining ================= */
 const streams = [];                                                    // { p, v, color } drawn as drips this frame

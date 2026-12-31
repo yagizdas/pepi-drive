@@ -19,7 +19,8 @@ Every push to main goes live to players within minutes.
 1. Make the change in src/. Never edit the built index.html.
 2. Commit, then git pull --rebase.
 3. Run npm ci if packages changed, then npm run build. Have me open index.html in Chrome and drive for 30 seconds.
-4. If it works, push to main. Push small and often.
+4. Test it as the pepi-drive-testing skill says: a minute here, the rest on GitHub's computers in the background.
+5. If it works, push to main. Push small and often. Do not wait for the long tests.
 
 ## Big or risky change (multiplayer, physics, new systems)
 

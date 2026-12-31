@@ -388,8 +388,9 @@ export function scarcity(km = far()) { return clamp(1 / (1 + km / 24), .3, 1); }
 // The serum keeps its own books: nothing for the first few kilometres after the last one, then ever more likely. About one per ten kilometres, sooner while a friend lies in the back.
 const SERUM = { rare: .8, kitchen: .12, workshop: .12, depot: .1, garage: .09, roadside: .05, junk: .03, fuel: .05 };
 function serumDue(table, z, r = Math.random) {
+  const roll = r();                                                      // always one draw: skipped while none was due, it gave every shelf other things the second time one came by
   if (!G.host || !SERUM[table] || !(z > 0)) return false; const S = G.save ||= {}, km = (z - (S.serum ?? 1500)) / 1000; let dead = 0; for (const p of G.players.values()) if (p.dead) dead = 1;
-  const due = smooth(dead ? 1.5 : 4, dead ? 7 : 13, km); if (!(due > 0) || r() > SERUM[table] * due * (dead ? 2 : 1)) return false; S.serum = z; return true;
+  const due = smooth(dead ? 1.5 : 4, dead ? 7 : 13, km); if (!(due > 0) || roll > SERUM[table] * due * (dead ? 2 : 1)) return false; S.serum = z; return true;
 }
 // a new trip starts with one, in the sand beside the car, under a cone so that somebody asks
 on('ready', () => {                                                     // the jugs and cans that come with the car can be drunk from like every other

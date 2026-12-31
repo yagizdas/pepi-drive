@@ -1,0 +1,7 @@
+// The first car of a new model on the trip still stands there, the same model, when the players drive on and come back.
+//   node test/fast.mjs test/places/newcar.js
+const { G } = window.PEPI, me = G.me; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; G.dev.god = true; await wait(2500); G.edge = { z: 1e9, speed: 0, past: z => z - 1e9 };
+const go = async z => { const x = G.roadX(z); G.warp(z / 1000); me.pos.set(x - G.origin.x, G.height(x, z) + 1.2, z - G.origin.z); me.body.setTranslation(me.pos, true); await wait(1500); for (let i = 0; i < 6; i++) { G.places.now(); await wait(300); } };
+const cars = p => [...G.ents.values()].filter(e => typeof e.state.at === 'string' && e.state.at.startsWith(p.id + '/c') && e.state.body).map(e => e.state.at.split('/').pop() + ':' + e.state.body).sort().join(), met = () => Object.keys(G.save.met || {}).length;
+let seen = 0; for (const p of G.places.plan(4000, 40000)) { if (p.kind === 'event') continue; const before = met(); await go(p.z); const a = cars(p); if (met() === before || !a) continue; seen++; await go(p.z + 1500); await go(p.z); const b = cars(p); if (a !== b) console.error(`${p.type} at km ${(p.z / 1000).toFixed(1)}: ${a} became ${b || 'nothing'}`); if (seen > 1) break; }
+if (!seen) console.error('no new model was met'); return { seen };

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs index.html",
-    "test": "node test/fast.mjs"
+    "test": "node test/fast.mjs",
+    "cloud": "node tools/cloud.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

@@ -1,7 +1,13 @@
+# The fast tests (test/fast.mjs) on 19 computers at once, about two minutes. Never blocks anything and never publishes.
+#   A side branch tests/<anything> runs test/fast/good.txt, tests/night-<anything> the long bug hunt (night.txt). tools/cloud.mjs makes such a branch, waits and cleans up.
+#   Every night the long one runs on main, if something changed that day.
 name: Fast tests
 on:
   push:
-    branches: ['tests/**'] # a side branch: tested, never published
+    branches: ['tests/**']
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
@@ -10,20 +16,28 @@ permissions:
 jobs:
   fast:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      PART: ${{ matrix.part }}/19
+      JOBS: 4
+      LIMIT: 240
+      LIST: ${{ (github.event_name != 'push' || startsWith(github.ref_name, 'tests/night')) && 'night' || 'good' }}
+      ROLL: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+      - id: news
+        if: github.event_name == 'schedule'
+        run: test $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt 90000 || echo "none=1" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        if: ${{ !steps.news.outputs.none }}
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: ${{ !steps.news.outputs.none }}
       - run: node test/fast.mjs
-        env:
-          PART: ${{ matrix.part }}/19
-          JOBS: 4
-          LIMIT: 200
+        if: ${{ !steps.news.outputs.none }}

@@ -1,0 +1,172 @@
+# The long bug hunt: once a night on GitHub (.github/workflows/tests.yml), or LIST=night node test/fast.mjs. good.txt has a slice of the same. ROLL is another number every night, so it meets other worlds and other cars each time; the log says which
+items/every.js KINDS=1/12
+items/every.js KINDS=2/12
+items/every.js KINDS=3/12
+items/every.js KINDS=4/12
+items/every.js KINDS=5/12
+items/every.js KINDS=6/12
+items/every.js KINDS=7/12
+items/every.js KINDS=8/12
+items/every.js KINDS=9/12
+items/every.js KINDS=10/12
+items/every.js KINDS=11/12
+items/every.js KINDS=12/12
+net/every.mjs KINDS=1/48
+net/every.mjs KINDS=25/48
+net/every.mjs KINDS=2/48
+net/every.mjs KINDS=26/48
+net/every.mjs KINDS=3/48
+net/every.mjs KINDS=27/48
+net/every.mjs KINDS=4/48
+net/every.mjs KINDS=28/48
+net/every.mjs KINDS=5/48
+net/every.mjs KINDS=29/48
+net/every.mjs KINDS=6/48
+net/every.mjs KINDS=30/48
+net/every.mjs KINDS=7/48
+net/every.mjs KINDS=31/48
+net/every.mjs KINDS=8/48
+net/every.mjs KINDS=32/48
+net/every.mjs KINDS=9/48
+net/every.mjs KINDS=33/48
+net/every.mjs KINDS=10/48
+net/every.mjs KINDS=34/48
+net/every.mjs KINDS=11/48
+net/every.mjs KINDS=35/48
+net/every.mjs KINDS=12/48
+net/every.mjs KINDS=36/48
+net/every.mjs KINDS=13/48
+net/every.mjs KINDS=37/48
+net/every.mjs KINDS=14/48
+net/every.mjs KINDS=38/48
+net/every.mjs KINDS=15/48
+net/every.mjs KINDS=39/48
+net/every.mjs KINDS=16/48
+net/every.mjs KINDS=40/48
+net/every.mjs KINDS=17/48
+net/every.mjs KINDS=41/48
+net/every.mjs KINDS=18/48
+net/every.mjs KINDS=42/48
+net/every.mjs KINDS=19/48
+net/every.mjs KINDS=43/48
+net/every.mjs KINDS=20/48
+net/every.mjs KINDS=44/48
+net/every.mjs KINDS=21/48
+net/every.mjs KINDS=45/48
+net/every.mjs KINDS=22/48
+net/every.mjs KINDS=46/48
+net/every.mjs KINDS=23/48
+net/every.mjs KINDS=47/48
+net/every.mjs KINDS=24/48
+net/every.mjs KINDS=48/48
+places/every.js KINDS=1/41
+places/every.js KINDS=2/41
+places/every.js KINDS=3/41
+places/every.js KINDS=4/41
+places/every.js KINDS=5/41
+places/every.js KINDS=6/41
+places/every.js KINDS=7/41
+places/every.js KINDS=8/41
+places/every.js KINDS=9/41
+places/every.js KINDS=10/41
+places/every.js KINDS=11/41
+places/every.js KINDS=12/41
+places/every.js KINDS=13/41
+places/every.js KINDS=14/41
+places/every.js KINDS=15/41
+places/every.js KINDS=16/41
+places/every.js KINDS=17/41
+places/every.js KINDS=18/41
+places/every.js KINDS=19/41
+places/every.js KINDS=20/41
+places/every.js KINDS=21/41
+places/every.js KINDS=22/41
+places/every.js KINDS=23/41
+places/every.js KINDS=24/41
+places/every.js KINDS=25/41
+places/every.js KINDS=26/41
+places/every.js KINDS=27/41
+places/every.js KINDS=28/41
+places/every.js KINDS=29/41
+places/every.js KINDS=30/41
+places/every.js KINDS=31/41
+places/every.js KINDS=32/41
+places/every.js KINDS=33/41
+places/every.js KINDS=34/41
+places/every.js KINDS=35/41
+places/every.js KINDS=36/41
+places/every.js KINDS=37/41
+places/every.js KINDS=38/41
+places/every.js KINDS=39/41
+places/every.js KINDS=40/41
+places/every.js KINDS=41/41
+vehicles/anycar.mjs SEED=ROLL+1
+vehicles/anycar.mjs SEED=ROLL+2
+vehicles/anycar.mjs SEED=ROLL+3
+vehicles/anycar.mjs SEED=ROLL+4
+vehicles/anycar.mjs SEED=ROLL+5
+vehicles/anycar.mjs SEED=ROLL+6
+vehicles/anycar.mjs SEED=ROLL+7
+vehicles/anycar.mjs SEED=ROLL+8
+vehicles/anycar.mjs SEED=ROLL+9
+vehicles/anycar.mjs SEED=ROLL+10
+vehicles/anycar.mjs SEED=ROLL+11
+vehicles/anycar.mjs SEED=ROLL+12
+vehicles/anycar.mjs SEED=ROLL+13
+vehicles/anycar.mjs SEED=ROLL+14
+vehicles/anycar.mjs SEED=ROLL+15
+vehicles/anycar.mjs SEED=ROLL+16
+vehicles/anycar.mjs SEED=ROLL+17
+vehicles/anycar.mjs SEED=ROLL+18
+vehicles/anycar.mjs SEED=ROLL+19
+vehicles/anycar.mjs SEED=ROLL+20
+vehicles/anycar.mjs SEED=ROLL+21
+vehicles/anycar.mjs SEED=ROLL+22
+vehicles/anycar.mjs SEED=ROLL+23
+vehicles/anycar.mjs SEED=ROLL+24
+vehicles/anycar.mjs SEED=ROLL+25
+vehicles/anycar.mjs SEED=ROLL+26
+vehicles/anycar.mjs SEED=ROLL+27
+vehicles/anycar.mjs SEED=ROLL+28
+vehicles/anycar.mjs SEED=ROLL+29
+vehicles/anycar.mjs SEED=ROLL+30
+vehicles/anycar.mjs SEED=ROLL+31
+vehicles/anycar.mjs SEED=ROLL+32
+vehicles/anycar.mjs SEED=ROLL+33
+vehicles/anycar.mjs SEED=ROLL+34
+vehicles/anycar.mjs SEED=ROLL+35
+vehicles/anycar.mjs SEED=ROLL+36
+vehicles/anycar.mjs SEED=ROLL+37
+vehicles/anycar.mjs SEED=ROLL+38
+vehicles/anycar.mjs SEED=ROLL+39
+vehicles/anycar.mjs SEED=ROLL+40
+net/chaos.mjs SEED=ROLL+1 ROUNDS=4
+net/chaos.mjs SEED=ROLL+2 ROUNDS=4
+net/chaos.mjs SEED=ROLL+3 ROUNDS=4
+net/chaos.mjs SEED=ROLL+4 ROUNDS=4
+net/chaos.mjs SEED=ROLL+5 ROUNDS=4
+net/chaos.mjs SEED=ROLL+6 ROUNDS=4
+net/chaos.mjs SEED=ROLL+7 ROUNDS=4
+net/chaos.mjs SEED=ROLL+8 ROUNDS=4
+net/chaos.mjs SEED=ROLL+9 ROUNDS=4
+net/chaos.mjs SEED=ROLL+10 ROUNDS=4
+net/chaos.mjs SEED=ROLL+11 ROUNDS=4
+net/chaos.mjs SEED=ROLL+12 ROUNDS=4
+net/chaos.mjs SEED=ROLL+13 ROUNDS=4
+net/chaos.mjs SEED=ROLL+14 ROUNDS=4
+net/chaos.mjs SEED=ROLL+15 ROUNDS=4
+net/chaos.mjs SEED=ROLL+16 ROUNDS=4
+net/chaos.mjs SEED=ROLL+17 ROUNDS=4
+net/chaos.mjs SEED=ROLL+18 ROUNDS=4
+net/chaos.mjs SEED=ROLL+19 ROUNDS=4
+net/chaos.mjs SEED=ROLL+20 ROUNDS=4
+net/dropout.mjs SEED=ROLL+1
+net/dropout.mjs SEED=ROLL+2
+net/dropout.mjs SEED=ROLL+3
+net/dropout.mjs SEED=ROLL+4
+places/comeback.js FROM=26 TO=60
+places/comeback.js FROM=60 TO=100
+places/saveload.mjs AT=1700,5200 SEED=ROLL+1
+places/saveload.mjs AT=9000,14000 SEED=ROLL+2
+places/saveload.mjs AT=21000,28000 SEED=ROLL+3
+places/saveload.mjs AT=35000,47000 SEED=ROLL+4

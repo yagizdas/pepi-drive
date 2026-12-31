@@ -1,0 +1,17 @@
+// Every kind of place along the road, everything in it that offers something: with empty hands and with a few things in them that places have a use for. After each one the world has to be in order.
+//   node test/fast.mjs test/places/every.js     KINDS=2/6 a part of all kinds, ONLY=depot,diner just these, LOUD=1 says all it does
+// KIT items/_every.js
+G.dev.god = true; G.edge = { z: 1e9, speed: 0, past: z => z - 1e9 };      // the whole road is made, however far
+const first = {}; for (let z = 0; z < 200000; z += 20000) for (const p of G.places.plan(z, z + 20000)) { const k = p.kind === 'depot' ? 'depot' : p.type; first[k] ||= p; }
+let kinds = Object.keys(first).sort(); if (env.ONLY) kinds = env.ONLY.split(','); else if (env.KINDS) { const [a, b] = env.KINDS.split('/').map(Number); kinds = kinds.filter((k, i) => i % b === a - 1); }
+const fill = e => { if (e.kind === 'jerrycan') e.state.tank = { cap: 20, mix: { petrol: 15 } }; return e; }, hands = [null, 'jerrycan', 'batteryBrick', 'prybar', 'basketball'], ray = window.PEPI.ray;
+const stop = async () => { if (me.dead) { well(); await wait(900); } await free(); if (me.seat) stand(me); if (me.held) drop(me); well(); G.bank = 500; };
+for (const kind of kinds) { const p = first[kind]; now = kind; await stop(); G.warp(p.z / 1000); await wait(1500); { const x = Number.isFinite(p.x) ? p.x : G.roadX(p.z); me.pos.set(x - G.origin.x, G.height(x, p.z) + 1.2, p.z - G.origin.z); } me.body.setTranslation(me.pos, true); G.places.now(); await wait(1200); for (let i = 0; i < 24 && !(G.places.live.get(p.id)?.stage >= 3); i++) { G.places.now(); await wait(400); } if (!(G.places.live.get(p.id)?.stage >= 3)) cannot.push(`${kind}: only stage ${G.places.live.get(p.id)?.stage}`); const mid = V(p.x - G.origin.x, 0, p.z - G.origin.z), here = () => [...G.ents.values()].filter(e => !e.gone && e.mesh && (e.def.actions || e.def.uses) && !/^bag|satchel/.test(e.kind) && Math.hypot(e.p.x - (p.x - G.origin.x), e.p.z - (p.z - G.origin.z)) < (p.def?.r || 20) + 14);
+  const done = new Set(), n0 = count; if (!here().length) cannot.push(kind + ': nothing in it');
+  for (const h of hands) { const seen = {}; for (const e of here()) { if (e.gone || (seen[e.kind] = (seen[e.kind] || 0) + 1) > (h ? 1 : 3)) continue; let i = 0, n = 0;
+    while (n < (h ? 4 : 14) && !e.gone) { const s = spots(e)[i]; if (!s) break; await stop(); let x = null; if (h) { x = fill(spawn(h, { pos: [s.x, s.y + 1.5, s.z] })); grab(me, x); }
+      let a = null; for (let d = 0; d < 8 && !a; d++) { const w = d * Math.PI / 4 + (e.id % 7) * .1; me.pos.set(s.x + Math.sin(w) * 1.15, Math.max(G.height(s.x + G.origin.x, s.z + G.origin.z) + 1.15, e.p.y + .2), s.z + Math.cos(w) * 1.15); me.vel.set(0, 0, 0); me.body.setTranslation(me.pos, true); for (let q = 0; q < 3; q++) { await wait(35); aim(s); } await wait(35); a = offer.find(a => a.e && a.e !== x && !done.has(name(a) + (h || '')) && !(h && done.has(name(a)))) || null; if (me.look?.e === e) break; }
+      if (a) { done.add(name(a) + (h || '')); n++; await press(a, `${kind}${h ? ' with ' + h : ''}`); } else i++; if (x && !x.gone) { if (me.held === x.id) drop(me); if (!x.mount) remove(x); } } } }
+  if (env.LOUD) console.log(`${kind}: ${count - n0} actions`); }
+await stop(); const empty = kinds.filter(k => k === 'billboard' || k === 'nothing').length;      // nobody can do anything there
+if (empty) cannot.length = 0; end(kinds.length + ' kinds of places', kinds.length - empty);
