@@ -1,17 +1,20 @@
 // Who can go on the trip: first the ten Pepis, then the people of crowd.js. tools/cast.mjs packs the finished character files into cast.json; here they are unpacked the first time somebody needs them.
 //   CAST          [{ name, tone, shirt, pepi }]    who = place in this list; the two colours are for the hands in your own view
-//   figure(who)   => { mesh, bones }         one skinned body; every bone is set in the space of its parent object, arms and legs hang down along -y at rest
+//   figure(who)   => { mesh, bones, say(k) } say: the mouth, 0 shut .. 1 wide open. One skinned body; every bone is set in the space of its parent object, arms and legs hang down along -y at rest
 //   chunk(who, names, c)                     => Group with only the triangles of those bones, seen from the point c of the rest pose: a loose piece for the doll
 // Both are there at once and fill themselves in a moment later.
 import * as T from 'three';
-import { MAT } from '../lib.js';
+import { MAT, lerp } from '../lib.js';
 import data from './cast.json';
 import { PEOPLE, SEES, read } from './crowd.js';
-import { kinds, real, hairs } from './flesh.js';
+import { kinds, real, hairs, talks } from './flesh.js';
 
 export const S = .54, BONES = ['hips', 'chest', 'head', 'upperL', 'foreL', 'upperR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR', 'handL', 'handR', 'footL', 'footR'], KNEE = .36;
 // joints of the rest pose, in the units of the files (feet at 0, 3 high); the same for every Pepi. Everybody: jointsOf(who), in metres
 export const JOINT = { hips: [0, .72, 0], chest: [0, .8, 0], head: [0, 2.08, .01], upperL: [.545, 1.665, 0], foreL: [.545, 1.245, 0], handL: [.545, .785, 0], thighL: [.26, .72, 0], shinL: [.26, KNEE, 0], footL: [.26, .1, 0], upperR: [-.545, 1.665, 0], foreR: [-.545, 1.245, 0], handR: [-.545, .785, 0], thighR: [-.26, .72, 0], shinR: [-.26, KNEE, 0], footR: [-.26, .1, 0] };
+// where everybody has the mouth: see talks() in flesh.js. Measured on the finished faces, in metres. No width: that mouth is open as it is and only gets longer
+const LIPS = [[1.198, 0, .039, 1, '#a8463c'], [1.198, 0, .039, 1, '#a8463c'], [1.199, 0, .001, 1, '#000'], [1.198, .006, .039, 1, '#a5443c'], [1.198, .006, .039, 1, '#a8463c'], [1.186, 0, .046, 1, '#d8485e'], [1.194, .010, .039, 1, '#b04a40'], [1.196, .009, .039, 1, '#a04038'], [1.200, 0, .001, 1, '#000'], [1.187, .019, .047, 1, '#b8605a'],
+  [1.4833, 0, .029, 0], [1.4750, 0, .027, 0], [1.4817, 0, .029, 0], [1.4730, 0, .027, 0], [1.4797, 0, .027, 0], [1.4805, -.001, .031, 0], [1.4770, 0, .029, 0], [1.4700, 0, .026, 0]], JAW = BONES.length, HEAD = 2;
 const linear = c => new T.Color().setRGB(...c, T.LinearSRGBColorSpace);
 export const CAST = data.map(d => ({ name: d.name, tone: linear(d.mats[d.name === 'Berkay' ? 12 : 1]), shirt: linear(d.shirt), pepi: true })), PEPIS = CAST.length, okWho = w => Number.isInteger(w) && w >= 0 && w < CAST.length;
 CAST.push(...PEOPLE); const PEPI = Object.fromEntries(BONES.map(n => [n, JOINT[n].map(v => v * S)])); export const jointsOf = who => CAST[who]?.joint || PEPI, eyesOf = who => CAST[who]?.joint ? SEES : 2.44 * S;
@@ -38,13 +41,22 @@ const marked = [], scarred = who => marked[who] ||= (() => {
 })();
 const attr = (g, d) => { g.setAttribute('position', new T.BufferAttribute(d.P, 3)); g.setAttribute('normal', new T.BufferAttribute(d.N, 3)); g.setAttribute('color', new T.BufferAttribute(d.C, 3)); g.setAttribute('uv', new T.BufferAttribute(d.U, 2)); if (d.K) g.setAttribute('rest', new T.BufferAttribute(d.K, 4)); return g; };
 
+// which part of the head goes down with the jaw: the lower lip, the chin and what grows on it, less and less towards the ears and the neck. A tuft moves in one piece, and one that starts above the mouth (a moustache) stays where it is
+const slope = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+function jawed(d, [y, up, w, drawn]) {
+  const B = d.B.slice(), W = d.W.slice(), P = d.P, n = P.length / 3, tuft = new Map(), at = drawn ? null : Array.from({ length: n }, (_, i) => i), root = i => { while (at[i] !== i) i = at[i] = at[at[i]]; return i; };
+  if (at) { for (let i = 0; i < d.X.length; i += 3) { at[root(d.X[i])] = root(d.X[i + 1]); at[root(d.X[i + 1])] = root(d.X[i + 2]); } const same = new Map(); for (let i = 0; i < n; i++) { const k = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2], j = same.get(k); if (j === undefined) same.set(k, i); else at[root(i)] = root(j); }
+    for (let i = 0; i < n; i++) { const r = root(i), t = tuft.get(r); if (!t) tuft.set(r, { n: 1, top: i }); else { t.n++; if (P[i * 3 + 1] > P[t.top * 3 + 1]) t.top = i; } } }
+  for (let i = 0; i < n; i++) { const t = at && tuft.get(root(i)), from = t && t.n < 120 ? t.top : i; if (from !== i || t && t.n < 120) B[i * 4 + 3] = 1; const h = B[i * 4] === HEAD ? 0 : B[i * 4 + 1] === HEAD && W[i * 4 + 1] ? 1 : -1; if (h < 0 || W[i * 4 + 2]) continue; const x = Math.abs(P[from * 3]), u = Math.min(x / w, 1.3), k = slope(0, drawn ? .014 : lerp(.003, .02, slope(.7, 1.2, u)), y + up * u * u - P[from * 3 + 1]) * (drawn ? slope(.135, .055, x) * slope(.04, .12, P[from * 3 + 2]) : slope(.075, .045, x) * slope(.045, .10, P[from * 3 + 2])); if (k < .01) continue; const all = W[i * 4 + h], j = Math.round(all * k); W[i * 4 + h] = all - j; B[i * 4 + 2] = JAW; W[i * 4 + 2] = j; }
+  return { B, W };
+}
 const whole = [];
 export function figure(who) {
-  const J = jointsOf(who), root = new T.Group(), bones = BONES.map(n => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); return b; }), f = { root, bones, mesh: null, props: [] }; root.add(...bones);
-  const inv = BONES.map(n => new T.Matrix4().makeTranslation(...J[n].map(v => -v)));
+  const J = jointsOf(who), root = new T.Group(), bones = BONES.map(n => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); return b; }), f = { root, bones, mesh: null, props: [] }, lip = LIPS[who], drawn = lip[3], jaw = new T.Bone(), hinge = [0, lip[0] + (drawn ? .05 : .03), drawn ? 0 : .03]; root.add(...bones); jaw.name = 'jaw'; jaw.position.fromArray(hinge).sub(bones[HEAD].position); bones[HEAD].add(jaw); f.say = k => { jaw.rotation.x = k * (drawn ? .16 : .17); };
+  const inv = [...BONES.map(n => J[n]), hinge].map(a => new T.Matrix4().makeTranslation(...a.map(v => -v)));
   f.ready = load(who).then(d => {
-    let W = whole[who]; if (!W) { const g = attr(new T.BufferGeometry(), d); g.setAttribute('skinIndex', new T.BufferAttribute(d.B, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(d.W, 4, true)); g.setIndex(new T.BufferAttribute(d.X, 1)); W = whole[who] = { list: d.parts.map(([cls, start, count]) => { const p = new T.BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(g.index); p.setDrawRange(start, count); return [cls, p]; }) }; }
-    const sk = new T.Skeleton(bones, inv); for (const [cls, g] of W.list) { const m = new T.SkinnedMesh(g, d.mats[cls]); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = cls !== 'glass' && cls !== 'hairs'; m.receiveShadow = cls !== 'glass' && cls !== 'glow'; m.userData.ghost = true; m.raycast = () => {}; if (cls === 'glass') m.renderOrder = 1; root.add(m); if (cls === 'propL') f.props[0] = m; if (cls === 'propR') f.props[1] = m; } return f;
+    let W = whole[who]; if (!W) { const g = attr(new T.BufferGeometry(), d), q = jawed(d, lip); g.setAttribute('skinIndex', new T.BufferAttribute(q.B, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(q.W, 4, true)); g.setIndex(new T.BufferAttribute(d.X, 1)); W = whole[who] = { mats: Object.fromEntries(Object.entries(d.mats).map(([k, m]) => [k, k === 'skin' || k === 'matte' || k.startsWith('tex') ? talks(m, lip, JAW, HEAD) : m])), list: d.parts.map(([cls, start, count]) => { const p = new T.BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(g.index); p.setDrawRange(start, count); return [cls, p]; }) }; }
+    const sk = new T.Skeleton([...bones, jaw], inv); for (const [cls, g] of W.list) { const m = new T.SkinnedMesh(g, W.mats[cls]); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = cls !== 'glass' && cls !== 'hairs'; m.receiveShadow = cls !== 'glass' && cls !== 'glow'; m.userData.ghost = true; m.raycast = () => {}; if (cls === 'glass') m.renderOrder = 1; root.add(m); if (cls === 'propL') f.props[0] = m; if (cls === 'propR') f.props[1] = m; } return f;
   }); return f;
 }
 

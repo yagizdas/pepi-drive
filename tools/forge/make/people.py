@@ -72,14 +72,15 @@ def glasses(s, frame, lens, w=.026, h=.020, y=None, round_=1., r=.0024, z=.006):
 
 
 def scarf(s, mat, y=None, r=.016, drop=.0, tris=700, wide=.0, tail=True):
-    """cloth round the neck"""
+    """cloth round the neck. It hangs from the nape and lies on the chest, 17 degrees down: straight under the chin it went through the mouth of whoever looked at the ground"""
+    c, si = cos(.297), sin(.297); lay = lambda p, wx=1.: np.array([p[0] * wx, s.J['head'][1] - .012 + (p[1] - s.J['head'][1] + .012) * c - (p[2] + .04) * si, ((p[1] - s.J['head'][1] + .012) * si + (p[2] + .04) * c) * .92 - .04])
     J = s.J; y = J['head'][1] - .035 if y is None else y; P = []
     for i in range(14):
         a = TAU * i / 14; o = Vector((sin(a), 0, cos(a))); s.ray((0, 0, 1)); h = s.tree.ray_cast(Vector((0, y, J['head'][2])) + o * .4, -o, .5); p = np.array(h[0]) if h[0] else np.array([o.x * .07, y, J['head'][2] + o.z * .07]); P.append(p + np.array(o) * (r * .55 + wide) + [0, -.022 * cos(a) - drop * max(0, cos(a)), 0])
-    s.own(F.tube([g(p) for p in P], r, mat, seg=8, res=2, closed=True, radii=[1 + .22 * sin(i * 2.3) for i in range(14)]), 'chest', tris)
+    s.own(F.tube([g(lay(p, 1.14)) for p in P], r, mat, seg=8, res=2, closed=True, radii=[1 + .22 * sin(i * 2.3) for i in range(14)]), 'chest', tris)
     if tail:
         p = P[0]
-        for k in (1, -1): s.own(F.tube([g(p + [k * .004, .0, .004]), g(p + [k * .022, -.035, .016]), g(p + [k * .034, -.085, .012])], r * .9, mat, seg=6, res=3, radii=[.6, 1.1, .5]), 'chest', 90)
+        for k in (1, -1): s.own(F.tube([g(lay(p + q)) for q in ([k * .004, .0, .004], [k * .022, -.035, .016], [k * .034, -.085, .012])], r * .9, mat, seg=6, res=3, radii=[.6, 1.1, .5]), 'chest', 90)
 
 
 check = lambda n, c, a, b, size: None

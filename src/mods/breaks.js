@@ -80,7 +80,9 @@ on('tear', (part, to) => { if (part.kind === 'shard' && !part.gone) snd(part.def
 /* ================================ the judge ================================ */
 const middle = i => { let k = 0; a.set(0, 0, 0); try { G.phys.contactPair(i.col, i.otherCol, m => { for (let j = 0; j < m.numSolverContacts(); j++) { const s = m.solverContactPoint(j); if (s) { a.x += s.x; a.y += s.y; a.z += s.z; k++; } } }); } catch {} return k ? a.divideScalar(k).clone() : null; };
 export function strike(e, force, point, dir, other) {
-  if (!G.host || e.gone || e.mount) return; const s = e.state;
+  if (!G.host || e.gone) return; const s = e.state;
+  if (full(e)) { const top = point && a.copy(point).sub(e.p).applyQuaternion(q.copy(e.q).invert()).y > size(e.kind).y * .3; if (force > (other === 'blow' ? .5 : 1.25) * DENT[e.kind] && !(top && force < DENT[e.kind] && !s.jet && !e.mount)) return bang(e); if (!top || s.jet || e.mount) return; }      // gas in it: no dents, it holds or it goes up. A knock against the top still takes the valve off
+  if (e.mount) return;
   if (e.kind === 'shard') { let near = null, nd = 1e9; for (const x of hung) if (x.hang.to === e) { const d = point ? x.p.distanceToSquared(point) : hash(x.id); if (d < nd) { nd = d; near = x; } } if (near && force > near.hang.strength * .55) { near.hang.hp -= force / near.hang.strength * .45; if (near.hang.hp <= 0) unhang(near, true); } return; }
   const F = FRAIL[e.kind]; if (F) { const S = strength(e); if (force > S) return burst(e, dir, point); if (force > S * .6 && F[1] !== 'wet') { s.crack = Math.min(1, (s.crack || 0) + (force / S) ** 2 * .3); snd(F[1] === 'glass' ? 'glassCrack' : F[1] === 'wood' || F[1] === 'wreck' ? 'woodCreak' : 'tinCreak', e.p, .5); touch(e); } }
   const D = DENT[e.kind]; if (D && force > D) {
@@ -94,7 +96,7 @@ on('impact', (e, force, other, i) => {
   if (!e.def.mine && e.kind !== 'shard' || G.time - e.born < .12 || e.gone || e.mount) return; const weak = Math.min(FRAIL[e.kind]?.[0] * .3 || 1e9, DENT[e.kind] * .5 || 1e9, e.def.valve * .9 || 1e9); if (force < weak && e.kind !== 'shard') return; if (e.kind === 'shard' && force < 90) return;
   strike(e, force, middle(i), n.set(...i.dir).clone(), other);
 });
-on('hit', (e, dmg, dir, by, w) => { if (!G.host || !e?.def || e.gone || (!e.def.mine && e.kind !== 'shard') || w?.struck) return; strike(e, dmg * 78, by?.look?.e === e ? by.look.p : null, dir); });       // blows without a body behind them: 78 N per point
+on('hit', (e, dmg, dir, by, w) => { if (!G.host || !e?.def || e.gone || (!e.def.mine && e.kind !== 'shard') || w?.struck) return; strike(e, dmg * 78, by?.look?.e === e ? by.look.p : null, dir, 'blow'); });       // blows without a body behind them: 78 N per point
 
 /* ================================ holes and dents, seen and felt ================================ */
 const old = V(), level = e => { const t = e.state.tank; let l = 0; for (const k in t.mix) l += t.mix[k]; return l; };
@@ -126,7 +128,7 @@ function drift(dt) { if (busy <= 0) return; busy -= dt; const w = G.weather?.win
 
 system({ name: 'breaks', order: 58,
   init() { mgeo = new T.BufferGeometry(); for (const [k, arr, n] of [['position', mp, 3], ['color', mc, 3], ['size', ms, 1], ['fade', mo, 1]]) mgeo.setAttribute(k, new T.BufferAttribute(arr, n)); const m = new T.Points(mgeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute float size; attribute float fade; attribute vec3 color; varying vec4 c; void main() { c = vec4(color, fade); vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = size * 900. / max(.2, -p.z); }', fragmentShader: 'varying vec4 c; void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1. || c.a < .01) discard; gl_FragColor = vec4(c.rgb, c.a * (1. - d * d)); \n#include <colorspace_fragment>\n }' })); m.frustumCulled = false; m.raycast = () => {}; G.scene.add(m); },
-  fixed(dt) { if (!G.host) return; for (const e of jets) thrust(e, dt); for (const e of G.items?.mine || []) if (e.state.leaks && !e.mount) leak(e, dt); if (Math.random() < .02) for (const e of [...shards]) { if (e.holder || e.mount) continue; let d = 1e9; for (const p of G.players.values()) d = Math.min(d, p.pos.distanceToSquared(e.p)); if (d > 65 * 65 || (d > 100 && G.time - e.born > 240)) remove(e); } },
+  fixed(dt) { if (!G.host) return; for (const [e, t] of due) if (G.time >= t) { due.delete(e); if (full(e)) goUp(e); } for (const e of jets) thrust(e, dt); for (const e of G.items?.mine || []) if (e.state.leaks && !e.mount) leak(e, dt); if (Math.random() < .02) for (const e of [...shards]) { if (e.holder || e.mount) continue; let d = 1e9; for (const p of G.players.values()) d = Math.min(d, p.pos.distanceToSquared(e.p)); if (d > 65 * 65 || (d > 100 && G.time - e.born > 240)) remove(e); } },
   frame(dt) {
     for (const e of G.items?.mine || []) { const s = e.state; if (s.dents) crumple(e); if (s.leaks) { if (!G.host) for (const [i, k] of s.leaks.entries()) { (e.holes ||= [])[i] ||= { p: V(), r: k[3] }; e.holes[i].p.set(k[0], k[1], k[2]).applyQuaternion(e.mesh.quaternion).add(e.mesh.position); } let r = 0; for (const h of e.holes || []) if (h.r) { r += h.r; if (Math.random() < dt * (10 + h.r * 260)) mist(h.p, G.items.inkOf(e), 1, .5, .012, a.copy(h.p).sub(e.mesh.position).normalize(), .5, 9.8); old.copy(h.p); old.y = Math.max(G.height(old.x + G.origin.x, old.z + G.origin.z), e.p.y - .6); G.items.puddle(old, col.set(G.items.inkOf(e)), dt, h.r); } if (r && !e.drip) e.drip = G.sfx.loop('leakDrip', () => e.p); e.drip?.set({ vol: clamp(r * 8) }); if (!r && e.drip) { e.drip.stop(); e.drip = null; } } else if (e.drip) { e.drip.stop(); e.drip = null; } }
     for (const e of G.items?.mine || []) if (e.def.jet) { const s = e.state, on1 = s.jet === 1 || s.spray, h = e.holder && G.players.get(e.holder); if (on1) { n.copy(UP).applyQuaternion(e.mesh.quaternion); a.copy(e.mesh.position).addScaledVector(n, size(e.kind).y * .5); if (s.jet !== 1 && h) { a.addScaledVector(h.dir, .12); n.copy(h.dir); } mist(a, e.def.foam, s.jet === 1 ? 3 : 2, s.jet === 1 ? 9 : 6, s.jet === 1 ? .09 : .06, n, s.jet === 1 ? 1.1 : .7, e.kind === 'puffer' ? 1.5 : -.4); e.hissing ||= G.sfx.loop('gasJet', () => e.p); e.hissing.set({ vol: s.jet === 1 ? 1 : .5, pitch: .7 + (s.gas || 0) * .6 }); } else if (e.hissing) { e.hissing.stop(); e.hissing = null; } }
@@ -136,4 +138,13 @@ on('rebase', (dx, dz) => { for (let i = 0; i < N; i++) { mp[i * 3] -= dx; mp[i *
 // a puffer sprays while the mouse is held
 let spraying = null; system({ name: 'spray', order: 6, frame() { const e = get(G.me?.held), want = e?.def.trigger && input.held('Mouse0') && !G.me.mouseWait && !input.owner; if (want && spraying !== e) { spraying = e; G.host ? e.def.act(e, 'spray', G.me, 1) : emit('ask', { e: e.id, id: 'spray', arg: 1 }); } else if (!want && spraying) { const o = spraying; spraying = null; if (!o.gone) G.host ? o.def.act(o, 'spray', G.me, 0) : emit('ask', { e: o.id, id: 'spray', arg: 0 }); } } });
 export const spray = (e, id, p, arg) => { if (id === 'spray') { e.state.spray = arg && e.state.gas > 0 && !e.state.jet ? 1 : 0; if (e.state.spray) jets.add(e); touch(e); } };
-G.breaks = { strike, burst, strength, shards, pieces, mist, spray, FRAIL, DENT };
+/* ---------- a gas bottle with gas in it goes up: by a bullet, a heavy blow, a crash, or another one beside it. Loose, in a hand or welded to a car ---------- */
+const full = e => !!e.def.boom && e.state.gas > .02 && !e.gone, due = new Map();
+export function bang(e, wait = 0) { if (G.host && full(e) && !due.has(e)) due.set(e, G.time + wait); }      // in the next step: whoever asks is often in the middle of the physics
+function goUp(e) {
+  const u = e.mesh.getWorldPosition(V()), gas = e.state.gas, r = 3.2 + 2.6 * gas; remove(e); for (const o of G.ents.values()) if (full(o) && !due.has(o) && o.mesh.getWorldPosition(a).distanceTo(u) < r) bang(o, .12 + Math.random() * .25);
+  G.situations?.blow(u, r, 5200 * gas); const h = G.height(u.x + G.origin.x, u.z + G.origin.z); G.situations?.burn(V(u.x, u.y - h < 1.5 ? h + .03 : u.y, u.z), u.y - h < 1.5 ? .55 : .1, u.y - h < 1.5 ? 9 : 2, 1);
+}
+on('shotat', u => { if (G.host) for (const e of G.items?.mine || []) if (full(e) && !due.has(e)) { const S = size(e.kind); e.mesh.updateWorldMatrix(true, false); e.mesh.worldToLocal(a.copy(u)); if (Math.hypot(a.x, a.z) < S.x / 2 + .07 && Math.abs(a.y) < S.y / 2 + .07) bang(e); } });
+
+G.breaks = { strike, bang, burst, strength, shards, pieces, mist, spray, FRAIL, DENT };

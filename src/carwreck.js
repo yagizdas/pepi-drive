@@ -9,7 +9,7 @@ import { stand } from './player.js';
 import { clamp, damp, lerp, smooth, vnoise, PI } from './lib.js';
 import { CARS } from './cardata.js';
 import { see, scar, sheet, scarShow, SLIT, SCUFF, GRAZE, PIT } from './holes.js';
-import { flow, bentOf, imprint, ease, crashStep, crashAfter } from './softcar.js';
+import { flow, bentOf, imprint, ease, sink, crashStep, crashAfter } from './softcar.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), rand = Math.random, eu = new T.Euler(), a = V(), b = V(), c3 = V(), f3 = V(), qa = Q(), qb = Q();
 export const K = {};                                                   // filled by vehicles.js: worldOf, fit, limbo, spark, puff, setFault, blow, die, kindOf
@@ -189,6 +189,20 @@ function reshape(e, done) {
   const r = e.rt; r.springs = null; const S = r.crumple, c = CARS[e.state.body]; if (!done) return; r.undressed = true; e.state.cageN = (e.state.cageN || 0) + 1; e.state.dentN = (e.state.dentN || 0) + 1; touch(e);
 }
 export const crash = cars => crashStep(cars), crashed = () => crashAfter(report, reshape);
+/* What rests on the roof, or the roof on: read off the contacts of the last step, and off the wheels that stand on it (r.bears, from carStep). See sink() in softcar.js */
+const ROOF = [], qr = Q();
+export function bear(e, cars) {
+  const r = e.rt, s = e.state, c = CARS[s.body], bears = r.bears; r.bears = null; if (!G.host || s.bare || c.trailer || c.roof === false || c.H - c.belt < .15 || !r.cols || (r.clock + e.id) % 3) return; const up = 1 - 2 * (e.q.x * e.q.x + e.q.z * e.q.z); if (up > .3 && !bears && !r.sink) { let near = false; for (const o of cars) if (o !== e && o.body && !o.mount && o.p.distanceToSquared(e.p) < 36 && o.p.y > e.p.y + .3) { near = true; break; } if (!near) return; }
+  ROOF.length = 0; qr.copy(e.q).invert(); const add = (x, y, z, f) => { a.set(x, y, z).sub(e.p).applyQuaternion(qr); if (a.y > c.belt + .02 && a.z > c.cabin[0] - .15 && a.z < c.cabin[1] + .15) ROOF.push([a.x, a.z, f]); };
+  for (const o of r.cols.values()) { if (!o.c.isEnabled() || o.slot && !/^door/.test(o.slot)) continue; G.phys.contactPairsWith(o.c, k => { const ent = k.parent()?.userData; if (slight(ent)) return; G.phys.contactPair(o.c, k, m => { const n = m.normal(); b.set(n.x, n.y, n.z).applyQuaternion(qr); if (Math.abs(b.y) < .5) return; for (let i = 0, l = m.numSolverContacts(); i < l; i++) { const p = m.solverContactPoint(i), J = m.contactImpulse(i); if (p && J > 0) add(p.x, p.y, p.z, J / STEP * Math.abs(b.y)); } }); }); }
+  if (bears && up > 0) for (const w of bears) add(w[0], w[1], w[2], w[3]);
+  const D = sink(e, ROOF, STEP * 3); if (!D) return; s.cageN = (s.cageN || 0) + 1; s.dentN = (s.dentN || 0) + 1; r.springs = null; r.undressed = true; wakeAll(e, cars); for (const n in r.slots) if (SHEET.has(kindOf(n)) && c.slots[n].at[1] + c.slots[n].size[1] / 2 > c.belt) { imprint(r.slots[n], c.slots[n], D.K, D.u0, D.u); touch(r.slots[n]); }
+  const at = K.worldOf(e, [0, c.H * .8, (c.cabin[0] + c.cabin[1]) / 2]); if (!(G.time - (r.groan || 0) < .28)) { r.groan = G.time; sfx(D.h < .12 || rand() < .35 ? 'metal_crunch' : 'part_loose', at, .5 + rand() * .3, .7 + rand() * .3); emit('noise', at.clone(), .5, null); }
+  const g = D.h > .22 ? 2 : D.h > .06 ? 1 : 0; if (g) { for (const n of ['windscreen', 'rearwindow', 'windowL', 'windowR']) if (rand() < .4) smashGlass(e, n, g); for (const n in r.slots) if (kindOf(n) === 'door' && rand() < .4) smashGlass(r.slots[n], 'window', g); }
+  for (const p of [...G.players.values()]) if (p.seat?.to === e.id) { const q = c.sit[p.seat.i]; if (!q) continue; const y = c.H + shift(e, q[0], c.H, q[2], o1.set(0, 0, 0)).y; if (y < q[1] - .02) emit('hurt', p, Math.min(30, 6 + D.d * 160), 'crash'); }                 // no room left for the head
+  touch(e);
+}
+const wakeAll = (e, cars) => { e.body.wakeUp(); for (const o of cars) if (o !== e && o.body && o.p.distanceToSquared(e.p) < 36) { o.body.wakeUp(); if (o.rt) o.rt.idle = 0; } };
 const half = (S, x, y, z) => (Math.abs(x) * S[0] + Math.abs(y) * S[1] + Math.abs(z) * S[2]) / 2;
 function crush(e, g, W) {
   const r = e.rt, s = e.state, c = CARS[s.body], d = g.d.normalize(), en = g.en, stiff = Math.abs(d.z) > .6 ? .88 : Math.abs(d.x) > .6 ? .55 : d.y < 0 ? .5 : .1, deep = depthOf(en, stiff), reach = deep + .05, spread = Math.max(g.w, g.hi.distanceTo(g.lo) / 2), shake = en * .1; let taken = 0;
@@ -232,7 +246,8 @@ export function ajar(e, P, n, bust = false) {
   if (bust) P.state.bust = 1; P.state.open = 0; P.state.how = { slot: n }; snap(e); hang(P, e, { at, axis: H.axis === 'x' ? [1, 0, 0] : [0, 1, 0], ...lim, strength: BOND[kindOf(n)] * (bust ? .8 : 1.6), slot: n }); follow(e, P); drive(P, S, 0, 0, bust ? .25 : .7); P.went = false; P.prop = false; P.shove = null; return P.hang;
 }
 // hinge motors are force based here: scale by the panel's own inertia, so a tailgate and a mirror flap answer alike. A short lid has little of it but still weighs something: never less than it takes to lift it.
-const drive = (P, S, rest, k, c) => { const H = S.hinge, L = Math.hypot(...H.at) + .05, I = P.def.mass * Math.max(L * L * 1.33, H.axis === 'x' ? 2.8 * L / Math.abs(H.angle) : 0); swing(P, rest, k * I, c * I); };
+// A door of the other side stands turned round on its hinge: nought is half a turn away for it, or it opened into the car
+const drive = (P, S, rest, k, c) => { if (P.hang?.slot && S.fits === 'door' && flippedDoor(P, P.hang.slot)) rest += rest > 0 ? -PI : PI; const H = S.hinge, L = Math.hypot(...H.at) + .05, I = P.def.mass * Math.max(L * L * 1.33, H.axis === 'x' ? 2.8 * L / Math.abs(H.angle) : 0); swing(P, rest, k * I, c * I); };
 export function openness(e, P, n) { const S = CARS[e.state.body].slots[n], H = hinge(S); if (!H) return 0; qa.copy(e.q).invert().multiply(P.q); if (flippedDoor(P, n)) qa.multiply(qb.setFromAxisAngle(b.set(0, 1, 0), PI)); let w = 2 * Math.atan2(H.axis === 'x' ? qa.x : qa.y, qa.w); if (w > PI) w -= 2 * PI; if (w < -PI) w += 2 * PI; return (w - zero(S)) / H.angle; }
 export function shove(e, P, n, open) { const S = CARS[e.state.body].slots[n], H = hinge(S); if (!H || !P.hang) return; P.prop = false; P.shove = { t: open ? .7 : .8, open }; drive(P, S, zero(S) + (open ? H.angle * 1.02 : -H.angle * .12), open ? 30 : 46, open ? 6 : 5); }
 function latch(e, P, n, hard) { P.state.open = 0; if (!K.fit(P, e, n)) return; delete P.state.how; sfx(kindOf(n) + '_shut', K.worldOf(e, CARS[e.state.body].slots[n].at), hard ? 1 : .55, .9 + rand() * .15); if (hard) emit('noise', P.p, .3, null); K.habit(e, 'shut'); }
@@ -260,7 +275,7 @@ const holding = P => { for (const p of G.players.values()) if (p.tug?.e === P) r
 function lift(e, P, n, S, dt) {
   const L = P.lift, B = P.body; if (G.time - L.at > .4) { P.lift = null; return; } const v = B.linvel(), q0 = K.slotRot(S, n, P); a.set(...S.at).applyQuaternion(e.q).add(e.p).sub(P.p); const far = a.length(), u = e.body.velocityAtPoint(P.p), m = P.def.mass; f3.copy(a).multiplyScalar(m * 60).add(b.set(u.x - v.x, u.y - v.y + 9.81 / 14, u.z - v.z).multiplyScalar(m * 14)).clampLength(0, 520); B.applyImpulse({ x: f3.x * dt, y: f3.y * dt, z: f3.z * dt }, true);
   qa.copy(e.q).multiply(q0).multiply(qb.copy(P.q).invert()); if (qa.w < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w); const ang = 2 * Math.acos(clamp(qa.w, -1, 1)), w = B.angvel(), [X, Y, Z] = S.size.map(v => v * v * m / 12), t = b.set(qa.x, qa.y, qa.z).multiplyScalar(2 * 70).sub(c3.set(w.x, w.y, w.z).multiplyScalar(13)).applyQuaternion(qb.copy(P.q).invert()); t.set(t.x * (Y + Z), t.y * (X + Z), t.z * (X + Y)).clampLength(0, 160).applyQuaternion(P.q); B.applyTorqueImpulse({ x: t.x * dt, y: t.y * dt, z: t.z * dt }, true);
-  L.ok = far < .16 && ang < .45 ? (L.ok || 0) + dt : 0; if ((L.tick = (L.tick || 0) + dt) > .45) { L.tick = 0; if (L.ok) sfx('ratchet', P.p, .5, .9 + rand() * .2); } if (L.ok > .9) { P.lift = null; delete P.state.how; P.state.bust = 0; P.state.loose = 0; P.state.open = 0; K.fit(P, e, n); sfx('bolt_on', P.p, .9); }
+  L.ok = far < .16 && ang < .45 ? (L.ok || 0) + dt : 0; if ((L.tick = (L.tick || 0) + dt) > .3) { L.tick = 0; if (L.ok) sfx('ratchet', P.p, .5, .9 + rand() * .2); } if (L.ok > .6) { P.lift = null; delete P.state.how; P.state.bust = 0; P.state.loose = 0; P.state.open = 0; K.fit(P, e, n); sfx('bolt_on', P.p, .9); }
 }
 // something held only by a save file or a scene change: hang it up again
 export function rehang(e, P) { const h = P.state.how; if (!h || e.rt.slots[h.slot] || e.rt.hung[h.slot] || P.p.distanceTo(K.worldOf(e, CARS[e.state.body].slots[h.slot].at)) > 2.6) { delete P.state.hang; delete P.state.how; touch(P); return; } hinge(CARS[e.state.body].slots[h.slot]) ? ajar(e, P, h.slot, !!P.state.bust) : dangle(e, P, h.slot, h.sd); }

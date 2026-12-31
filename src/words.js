@@ -134,6 +134,7 @@ const WHY = {
   terminals: () => ['The battery terminals are dirty', 'battery', 'Look at the battery and press E.'], starter: () => ['The starter is stuck', 'engine', 'Look at the engine and press E.'], plugs: () => ['The spark plugs are sooty', 'engine', 'Keep holding E, or look at the engine and press E.'],
   noWater: () => ['There is no water in the boiler', '', 'Pour water into the radiator cap.'], dry: E => [E?.electric ? 'There is no battery acid in it' : 'The fuel tank is empty', '', `Pour ${fuels(E)} into the fuel cap. If there is none anywhere, there is the red button.`], wrongFuel: E => ['The wrong fuel is in the tank', '', `This engine needs ${fuels(E)}. Let the old fuel out first: hold E on the drain under the fuel cap.`], poorFuel: E => ['The fuel is bad', '', `Keep holding E. This engine wants ${fuels(E)}.`],
   hot: () => ['The engine is too hot', '', 'Wait until it has cooled down.'], short: () => ['You let go too early', '', 'Hold E until the engine runs.'], worn: () => ['The engine is worn out', '', 'Keep holding E. It takes a while.'], keep: () => ['Almost', '', 'Keep holding E.'],
+  upside: () => ['An engine does not run upside down', '', 'Put the car on its wheels first: look at it, hold E and push.'],
   seized: () => ['It got too hot', 'radiator', 'Let it cool down, then check the radiator.'], flatRun: () => ['The battery is flat and nothing charges it', 'battery', 'Swap the battery. Check the alternator and the fan belt.'], stalled: () => ['It stalled', '', 'Hold E to start it again.'],
 };
 export function whyLine(car) {
