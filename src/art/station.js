@@ -5,6 +5,7 @@ import * as T from 'three';
 import { C, F } from './buildings.js';
 import { real, aj, rich, bed, books, washroom, current, light, lightswitch, wallLamp, litter, board, part, cable, dim, tiles, wain } from './homes.js';
 import { layoutOf, ROOMS, HALL, WING, BACK, BELT } from './robots.js';
+import { rampart } from './haven.js';
 import { lerp, PI } from '../lib.js';
 
 export const LAY = { wash: 0, booth: 0, tyre: 0, slots: 0, van: 0, dose: 1 };      // what cargo.js puts there
@@ -116,6 +117,6 @@ export function build(b) {
     else if (t === 'stack') { b.box(.85, 2.4, .85, '#7d5a4a', 0, 0, 0, { big: true }); b.box(1, .14, 1, C.concrete, 0, 2.4, 0); b.cyl(.18, .2, .6, rust, 0, 2.54, 0, { m: 'metal' }); }
     else { b.box(4.4, .55, .6, '#8b8c84', 0, .4, 0, { m: 'metal', big: true }); for (let j = 0; j < 6; j++) b.box(.04, .62, .67, '#6f7068', -1.9 + j * .76, .37, 0, { m: 'metal' }); for (const x of [-2, 2]) b.box(.7, 1, .7, '#7c7d76', x, 0, 0, { m: 'metal' }); }
   }));
-  return b;
+  rampart(b); return b;
 }
 export const STATION = { id: 'station', r: 20, off: 0, w: 0, fuel: 0, build };

@@ -89,7 +89,7 @@ G.guns = { uses, take, out, aims, act(e, id, p, arg) { if (id === 'fire') fire(e
 
 /* ---------- Sags carry things in their stuffing now and then, more often far out ---------- */
 on('sagdown', e => {
-  if (!G.host || !G.items) return; const km = Math.max(0, (e.p.z + G.origin.z) / 1000), r = rand(), ammo = .05 + clamp(km / 60) * .13, arms = .035 + clamp(km / 80) * .03; let kind = null, state; if (r < ammo) { kind = G.items.boxed(rand, km); state = { n: Math.round((3 + rand() * (4 + clamp(km / 40) * 5)) * (kind === 'ammobox_shell' ? .8 : 1.6)) }; } else if (r < ammo + arms) { if (rand() < clamp(km / 45, 0, .6)) { kind = G.items.armed(rand, km); state = { ammo: Math.ceil(G.defs[kind].gun.cap * rand() * .6) }; } else { const l = Object.values(G.defs).filter(k => k.mine && k.melee && k.mass < 5); kind = l[Math.floor(rand() * l.length)].kind; } }
+  if (!G.host || !G.items || e.sag?.byDepot) return; const km = Math.max(0, (e.p.z + G.origin.z) / 1000), r = rand(), ammo = .05 + clamp(km / 60) * .13, arms = .035 + clamp(km / 80) * .03; let kind = null, state; if (r < ammo) { kind = G.items.boxed(rand, km); state = { n: Math.round((3 + rand() * (4 + clamp(km / 40) * 5)) * (kind === 'ammobox_shell' ? .8 : 1.6)) }; } else if (r < ammo + arms) { if (rand() < clamp(km / 45, 0, .6)) { kind = G.items.armed(rand, km); state = { ammo: Math.ceil(G.defs[kind].gun.cap * rand() * .6) }; } else { const l = Object.values(G.defs).filter(k => k.mine && k.melee && k.mass < 5); kind = l[Math.floor(rand() * l.length)].kind; } }
   if (kind) spawn(kind, { pos: [e.p.x, e.p.y + .35, e.p.z], state, vel: [rand() - .5, 1.6, rand() - .5] });
 });
 

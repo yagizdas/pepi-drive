@@ -9,7 +9,7 @@ import * as R3 from '../art/real.js'; const { rb, cy } = R3;
 import { LOGIC, BOLTS, keep, live, rec, props } from './places.js';
 
 const snd = (n, p, v = 1, r = 1) => G.sfx.play(n, p, v, r), sum = t => { let n = 0; for (const k in t?.mix || {}) n += t.mix[k]; return n; }, a = new T.Vector3(), all = (l, u = {}) => { const g = new T.Group(); g.add(...l); Object.assign(g.userData, u); return g; }, at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
-const placeOf = e => live.get(e.state.at), mains = e => placeOf(e)?.mains !== false, near = (e, d) => [...G.players.values()].some(p => p.pos.distanceToSquared(e.p) < d * d);
+const placeOf = e => live.get(e.state.at), mains = e => G.mains(placeOf(e)), near = (e, d) => [...G.players.values()].some(p => p.pos.distanceToSquared(e.p) < d * d);
 const wetM = (o = {}) => new T.MeshStandardMaterial({ color: '#bfd6da', roughness: .06, transparent: true, opacity: .55, depthWrite: false, ...o });
 const box = (w, h, d, x, y, z) => ({ w, h, d, at: [x, y + h / 2, z] }), glow = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
 
@@ -32,7 +32,7 @@ LOGIC.fuses = {
   frame(e, dt) { const on = this.is(e), p = placeOf(e), u = e.mesh.userData; if (p?.b?.grid?.by === 'box') p.mains = on; u.l.rotation.x = damp(u.l.rotation.x, on ? -.75 : .75, 16, dt); u.g.visible = on; },
 };
 A.MODEL.fuses = () => { const l = at(R3.partOf([R3.rb(.024, .17, .024, .008, '#8d2a1e', 0, .06, 0), R3.cy(.018, .018, .05, '#55585a', 0, 0, 0, { rz: PI / 2 })]), .215, .24, .04), g = at(new T.Mesh(new T.SphereGeometry(.009, 8, 6), glow('#7dff8a')), .1, .44, .11); return all([R3.thingOf('power_box_01'), l, g], { l, g }); }; A.SHAPE.fuses = () => [box(.44, .5, .12, .03, 0, .05)];
-G.mains = p => !p || p.mains !== false;
+G.mains = p => !p || p.mains !== false && !p.dark;
 
 // the telephone on the wall, and a pump with a counter that runs
 BOLTS.phone = [1.4e4, 14]; A.MODEL.phone = () => { const h = new T.Group(); return all([at(R3.thingOf('korean_public_payphone_01'), 0, -.12, 0), h], { hand: h }); }; A.SHAPE.phone = () => [box(.4, .72, .28, 0, -.12, 0)];

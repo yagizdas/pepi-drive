@@ -31,6 +31,10 @@ This writes `index.html`. Open it in Chrome.
 
 `index.html` is not in git. It is one 13 MB file made from the source, so two people changing it would conflict every time. Edit `src/`, never the built page.
 
+## Bug reports
+
+Press 9 in the game, write what went wrong, and put the zip into a folder named `bugs` in your copy of this repo. Claude Code solves what lies there with its next task and removes the zip. Git ignores the folder.
+
 ## Where things are
 
 | Folder | What is in it |

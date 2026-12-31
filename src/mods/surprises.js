@@ -31,7 +31,7 @@ const sink = o => { const e = o.e; if (e.gone || o.t < 0) return true; if (o.dow
 const smell = o => { if (o.e.gone) return true; if (o.t < 0) { const an = rand() * TAU, l = 22 + rand() * 14, m = G.mobs.spawn(o.e.p.z + G.origin.z < LEGS || rand() < .7 ? 'dawdler' : 'skitter', V(o.e.p.x + Math.sin(an) * l, -1e9, o.e.p.z + Math.cos(an) * l), { armour: null }); if (m?.sag) { m.sag.hear = o.e.p.clone(); m.sag.hearT = 25; } return true; } };
 on('rebase', (dx, dz) => { for (const o of live) if (o.to) { o.to.x -= dx; o.to.z -= dz; } });
 
-const FIRST = 3600, GAP = [3500, 6000], LEGS = 14000; let wait = 0;
+const FIRST = 5000, GAP = [8000, 13000], LEGS = 14000; let wait = 0;
 const calm = z => { if (G.edge?.past && G.edge.past(z + 420) > 0) return false; for (const e of G.ents.values()) if (/depot|station|kiosk|gate|scale/.test(e.kind) && Math.abs(e.p.z + G.origin.z - z - 180) < 170) return false; return true; };
 function start(kind, L = lead()) { const K = KIND[kind]; if (!K || !L || K.ok && !K.ok(L)) return false; let ok = false; try { ok = K.run(L); } catch (e) { console.error('surprise', kind, e); } return ok; }
 system({ name: 'surprises', order: 46, fixed() {

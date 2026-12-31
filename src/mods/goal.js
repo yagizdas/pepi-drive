@@ -9,7 +9,7 @@ import { U, M, LAG } from '../art/nature.js';
 
 /* ---------- the numbers of the chase: km/h and metres ----------
    far: its pace in game time, always, also while everybody sleeps. near: what is left of it once somebody can watch, because the heavy work starts then. walk: for whoever honks. */
-export const PACE = { start: 20000, far: 45, near: 10, walk: 3.6, slowFrom: 1800, slowTo: 900, quickFrom: 1300, quickTo: 2300, horn: 40, notice: 700 };
+export const PACE = { start: 30000, far: 45, near: 10, walk: 3.6, slowFrom: 1800, slowTo: 900, quickFrom: 1300, quickTo: 2300, horn: 40, notice: 700 };
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), CELL = 100, DEG = 180 / PI, UP = V(0, 1, 0), LIDS = ['#ff7a3a', '#3f8a80', '#f2c14e', '#7d5ba6', '#d8472f', '#5b8fd9'];
 const v = V(), w = V(), u = V(), q = new T.Quaternion(), eul = new T.Euler(0, 0, 0, 'YXZ');
@@ -99,7 +99,7 @@ function buildCell(i) {
   const put = (z, off) => { beside(z, off, u); u.x += G.origin.x; u.z += G.origin.z - z0; return u; };
   if (i === 0) { const s = A.slabModel(); beside(38, H + 2.2, v); s.position.copy(v); s.rotation.set(-.07, turn(38) + .62, .05, 'YXZ'); at(s); at(flatDecal(A.stencilTex(), 2.3, 2.3, 62, -H * .5, .5)); }
   if (k0 < 6) { const k = kit(); let n = 0; for (let j = 0; j < 9; j++) if (hash(i, j, 41) > k0 / 6) { const z = z0 + hash(i, j, 42) * CELL, o = hash(i, j, 43) > .35 ? (hash(i, j, 44) - .5) * .3 : (hash(i, j, 45) - .5) * H * 1.8; put(z, o); A.tuft(k, u.x, u.y, u.z, 1.1 + hash(i, j, 46), i * 31 + j); n++; } if (n) g.add(k.mesh('matte', false)); }
-  if (i % 10 === 0 && k0 >= 10 && k0 < 20) at(flatDecal(A.numberTex(i / 10), 3.0, 1.5 * 1.6, z0 + 3, -H * .5, .92));
+  if (i % 10 === 0 && k0 >= 10 && k0 < PACE.start / 1000) at(flatDecal(A.numberTex(i / 10), 3.0, 1.5 * 1.6, z0 + 3, -H * .5, .92));
   g.traverse(o => { if (o.isMesh) o.raycast = () => {}; }); root.add(g); return g;
 }
 function stock(i) {                                                    // the solid things, made by the host
@@ -107,9 +107,9 @@ function stock(i) {                                                    // the so
   if (i % 10 === 0 && i > 0) { const n = i / 10, last = n === PACE.start / 1000; once('post' + n, null, key => { const l = last ? 0 : .42 * Math.pow(clamp(1 - n / 9), 1.3), s = hash(n, 5) > .5 ? 1 : -1, wear = last ? 0 : n < 3 ? lerp(1, .5, n / 3) : lerp(.28, 0, clamp((n - 3) / 8)), palms = [], mine = friendColour(G.me);
     if (last && S().palm) palms.push({ by: 'me', color: S().palm, x: 0, y: -.05, r: -.12 }); const old = b.old; if (old && Math.round(old.km) === n && !last) palms.push({ color: mine, x: .25, y: .2, r: .3 }); for (const f of b.friends) if (Math.round(f.km) === n) palms.push({ color: f.color, x: (hash(palms.length, n) - .5) * .8, y: (hash(palms.length, n, 2) - .5) * .7, r: hash(n, palms.length) - .5 });
     beside(z0, -(H + .85), v); spawn('lidPost', { pos: [v.x, v.y - l * .1, v.z], rot: tilt(l * (hash(n, 6) - .3), turn(z0) + (hash(n, 7) - .5) * l, l * s), state: { key, text: String(n), wear, seed: n, palms, wet: last } }); }); }
-  const bucket = Math.floor(i / 9), pickZ = bucket * 9 + 1 + Math.floor(hash(bucket, 11, G.seed) * 7); if (i === pickZ && k0 >= 1) { const n = 1 + Math.floor(hash(i, 12) * 3.4), z = z0 + hash(i, 13) * 80; once('drums' + i, here(z), key => { const s = hash(i, 14) > .5 ? 1 : -1, neat = k0 >= 3; for (let j = 0; j < n; j++) { const look = k0 < 3 ? 0 : k0 < 10 ? (hash(i, j, 15) > .5 ? 1 : 0) : 2, off = neat ? s * (H + .7 + (j === 2 ? .64 : 0)) : s * (H * .55 + hash(i, j, 16) * 4), zz = z + (neat ? (j % 2) * .66 : j * 2.3 + hash(i, j, 17)); beside(zz, off, v);
+  const bucket = Math.floor(i / 25), pickZ = bucket * 25 + 1 + Math.floor(hash(bucket, 11, G.seed) * 23); if (i === pickZ && k0 >= 1) { const n = 1 + Math.floor(hash(i, 12) * 3.4), z = z0 + hash(i, 13) * 80; once('drums' + i, here(z), key => { const s = hash(i, 14) > .5 ? 1 : -1, neat = k0 >= 3; for (let j = 0; j < n; j++) { const look = k0 < 3 ? 0 : k0 < 10 ? (hash(i, j, 15) > .5 ? 1 : 0) : 2, off = neat ? s * (H + .7 + (j === 2 ? .64 : 0)) : s * (H * .55 + hash(i, j, 16) * 4), zz = z + (neat ? (j % 2) * .66 : j * 2.3 + hash(i, j, 17)); beside(zz, off, v);
       const lying = !neat && hash(i, j, 18) > .3, e = spawn('paintDrum', { pos: [v.x, v.y + (lying ? .31 : .45), v.z], rot: lying ? tilt(0, hash(i, j, 19) * 6, PI / 2) : tilt(0, hash(i, j, 19) * 6, 0), state: { key: key + '.' + j, look, paint: look === 2 && hash(i, j, 20) > .45 ? 6 : 0 } }); e.body.sleep(); } }); }
-  if (k0 >= 10 && i % 17 === 5) { const z = z0 + 10, s = hash(i, 21) > .5 ? 1 : -1; once('cones' + i, here(z + 14), key => { for (let j = 0; j < 9; j++) { beside(z + j * 3.5, s * (H - .35), v); spawn('cone', { pos: [v.x, v.y + .285, v.z], rot: tilt(0, turn(z), 0), state: { key: key + '.' + j } }).body.sleep(); } }); }
+  if (k0 >= 10 && i % 43 === 5) { const z = z0 + 10, s = hash(i, 21) > .5 ? 1 : -1; once('cones' + i, here(z + 14), key => { for (let j = 0; j < 9; j++) { beside(z + j * 3.5, s * (H - .35), v); spawn('cone', { pos: [v.x, v.y + .285, v.z], rot: tilt(0, turn(z), 0), state: { key: key + '.' + j } }).body.sleep(); } }); }
   if (i === 60) once('liner', here(6000), key => { spawn('liner', { state: { key, z: 6000 } }); });
   if (i === 0 && S().beacon) once('beacon0', here(20), key => { beside(20, H + .9, v); spawn('amberLamp', { pos: [v.x, v.y + .3, v.z], state: { key } }); });
   const old = b.old; if (old && Math.floor(old.km * 10) === i && old.km > .4) once('wreck', null, key => { if ([...G.ents.values()].some(e => e.state.trip && e.state.trip === old.token)) return; const z = old.km * 1000; beside(z, H + 2.4, v); spawn('recordWreck', { pos: [v.x, v.y, v.z], rot: tilt(.02, turn(z) + .34, .05), state: { key, car: { kind: old.kind, state: old.state, parts: old.parts }, taken: b.salvaged } }); });

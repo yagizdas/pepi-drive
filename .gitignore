@@ -8,3 +8,5 @@ node_modules/
 .env*
 *.log
 __pycache__/
+# bug reports (key 9 in the game) waiting to be solved: they hold somebody's saved trip
+/bugs/

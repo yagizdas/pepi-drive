@@ -1,6 +1,6 @@
 // node test/net/stops.mjs [outdir]   Two people in the casino: both see the same machines, the guest bets with a real key, both see the same chips, the same ball and the same money.
 import { lab, wait, until } from './lib.mjs';
-const L = await lab({ out: process.argv[2], mods: 'all', toys: false }), { ok } = L, ev = (p, f, ...a) => p.evaluate(f, ...a), host = await L.page('host', '?bus&seed=7'); await ev(host, () => { const { G } = PEPI; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; G.edge.push?.(4e4); G.net.open(); }); await until(host, () => PEPI.G.net.ready, 15000);
+const L = await lab({ out: process.argv[2], mods: 'all', toys: false }), { ok } = L, ev = (p, f, ...a) => p.evaluate(f, ...a), host = await L.page('host', '?bus&seed=7'); await ev(host, () => { const { G } = PEPI; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; G.edge.push?.(9e4); G.net.open(); }); await until(host, () => PEPI.G.net.ready, 15000);
 const g = await L.page('guest', '?bus#' + await ev(host, () => PEPI.G.net.code)); await until(g, () => PEPI.G.net.test.me()?.full, 15000);
 const where = p => ev(p, () => Math.round(PEPI.G.places.plan(0, 60000).find(p => p.type === 'casino').z)), [a, b] = await Promise.all([where(host), where(g)]); ok('the same casino for both', a === b, a + ' ' + b);
 // the host takes everybody along: once for the ground, once more when the house stands

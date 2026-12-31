@@ -6,7 +6,7 @@ import { kit, group, hash } from '../lib.js';
 import { PLACES, about } from '../words.js';
 
 const bridges = (a, b) => { const l = [], seen = new Set(); for (let z = a - 60; z < b + 60; z += 60) { const f = G.road?.feature?.(z); if (f?.t === 'bridge' && !seen.has(f)) { seen.add(f); if (f.z >= a && f.z < b && f.z > 2500 && f.D > 1.8 && hash(Math.round(f.z), G.seed, 402) < .65) l.push(f); } } return l; };
-const takes = p => p.post ? true : p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < .4 && p.z > 2500), home = p => Math.round(p.home ?? p.z);
+const takes = p => p.post ? true : p.kind === 'building' && (p.on ? p.drop : hash(p.seed, 401) < (G.save?.road >= 4 ? .85 : .4) && p.z > 2500), home = p => Math.round(p.home ?? p.z);
 // every address between a and b: { k: 'p', id, z, name, side, turn }
 function drops(a, b) {
   const l = []; for (const p of G.places?.plan(a, b) || []) if (takes(p)) l.push({ k: 'p', id: p.id, z: home(p), name: PLACES[p.type], side: p.on ? p.on.side : p.side, ...(p.on ? { turn: Math.round(p.on.z0) } : {}) });

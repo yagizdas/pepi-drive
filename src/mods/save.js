@@ -86,8 +86,9 @@ function restore(m) {
 /* ---------- when ---------- */
 system({ name: 'save', order: -990,
   init() {
-    G.save ||= {}; G.loaded = false; if (!G.host) return; G.save.road = off && +new URLSearchParams(location.search).get('road') || 4; if (off) return; const m = read(); if (!m) return; pending = m; K.found = G.loaded = true; G.seed = m.seed; G.time = m.t; G.bank = N(m.bank) ? m.bank : 0; if (N(m.day)) G.day = m.day; G.save.road = 1; Object.assign(G.save, m.save); G.roster = plain(m.who) ? m.who : {};
-    G.origin.x = 0; G.origin.z = Math.floor(m.me.at[2] / 128) * 128; emit('kept');
+    G.save ||= {}; G.loaded = false; if (!G.host) return; G.save.road = off && +new URLSearchParams(location.search).get('road') || 5; G.save.unlit = 1; if (off) return; const m = read(); if (!m) return; pending = m; K.found = G.loaded = true; G.seed = m.seed; G.time = m.t; G.bank = N(m.bank) ? m.bank : 0; if (N(m.day)) G.day = m.day; G.save.road = 1; G.save.unlit = 0; Object.assign(G.save, m.save); G.roster = plain(m.who) ? m.who : {};
+    G.origin.x = 0; G.origin.z = Math.floor(m.me.at[2] / 1024) * 1024;      // whole steps of 1024: everything drawn on the ground is counted in them
+    emit('kept');
   },
   fixed() { if (pending) { const m = pending; pending = null; try { restore(m); } catch (e) { console.error('[save]', e.stack || e); } } },
   frame(dt) {
