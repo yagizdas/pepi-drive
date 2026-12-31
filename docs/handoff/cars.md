@@ -165,3 +165,6 @@ User: "totally amazing ideas please do them".
 - **On its roof or side** the engine dies (`rt.tip`, reason `upside`) and the wheels run down.
 - **Big and small wheels on one axle** (user: the car should "bend over"): each side has its own height in `roomFor`, the small one stays at its hub and the car leans, up to `LEAN`; above that the big one stands beside the arch.
 - Tests: `QUERY='?seed=7' node test/vehicles/run.mjs press|swap|roof|gas|odd <outdir>`, and `posts` with seed 666505365.
+
+## The first look into a mirror (31 December 2026)
+One's own body is only drawn in mirrors. Its surfaces were made at that moment and stopped the game for seconds. `prepare` in mods/mirrors.js now builds the figure early and has its shaders made on the side; until they are ready it is missing in the mirror (`dressed`).
