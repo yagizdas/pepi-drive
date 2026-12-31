@@ -26,7 +26,7 @@ def tuft(P, w, h, nx, ny, mat, btn=None, deep=.016, out=(0, 0, 1), r=.0055):
     if btn:
         for i in range(1, nx * 2):
             for j in range(1, ny * 2):
-                if (i + j) % 2 == 0: p = v3(P((i / nx / 2 - .5) * w, (j / ny / 2 - .5) * h, .002)); n = unit(v3(P((i / nx / 2 - .5) * w, (j / ny / 2 - .5) * h, .012)) - p); a = np.cross(n, v3([.3, .9, .1])); a = unit(a); b = np.cross(n, a); mesh([p + (a * cos(t) + b * sin(t)) * r for t in span(0, TAU, 6)[:-1]] + [p + n * r * .55], [(k, (k + 1) % 6, 6) for k in range(6)], btn, 80)
+                if (i + j) % 2 == 0: p = v3(P((i / nx / 2 - .5) * w, (j / ny / 2 - .5) * h, .002)); n = unit(v3(P((i / nx / 2 - .5) * w, (j / ny / 2 - .5) * h, .012)) - p); a = np.cross(n, v3([.3, .9, .1])); a = unit(a); b = np.cross(n, a); mesh([p + (a * cos(t) + b * sin(t)) * r for t in span(0, TAU, 5)[:-1]] + [p + n * r * .55], [(k, (k + 1) % 5, 5) for k in range(5)], btn, 80)
 
 
 @car
@@ -42,7 +42,7 @@ def limo():
     c = s.c; H = s.H; dF, dB = s.doors['L']; af, ab = s.arches; CH = M('chrome', '#dedbd2'); BR = M('metal', '#c79c45'); ST = M('metal', STEEL); GOLD = M('matte', '#c9a24a'); zs = c['seam']; RED, WINE, CRE = '#8c2830', '#3f1519', '#d3c096'; LEA, DLEA, CLEA = M('leather', RED), M('leather', WINE), M('leather', CRE); WAL, WAL2 = M('wood', '#a8704a'), M('wood', '#7d5238'); BLK = M('plastic', '#101012'); VIN = M('leather', '#17171a'); CARP = '#4d1a1f'; CAR_ = M('carpet', CARP); LIN = '#e9dcc0'; BTN = M('leather', '#e2c98e'); FR, BK = (0, 0, 1), (0, 0, -1); N = lambda x, y, o=0.: v3(s.on('nose', x, y)) + v3([0, 0, o]); E = lambda x, y, o=0.: v3(s.on('tail', x, y)) - v3([0, 0, o])
     for z in ('windscreen', 'rearwindow', 'lens'): MATS[('glass', '#c2d8d4', z)] = (M('glass', SMOKE if z != 'lens' else '#c3d8d4', z), 0, 0, 0)      # smoked glass in the library's own screens
     LACQ = M('metal', '#6b1019'); seam_ = lambda z: crest(z) + .040 + (s.ys(z) - .006 - crest(z) - .040) * (1 - .62 * smooth(2.95, 3.55, z))      # the hollow above the wave is lacquered in wine red up to here
-    def side_(S, name, z0, z1, back=PRIMER, deep=.02, top=True, rows=None, step=.13, low=None, shoulder=(.14, .32, .55, .78, 1)):
+    def side_(S, name, z0, z1, back=PRIMER, deep=.02, top=True, rows=None, step=.13, low=None, shoulder=(.17, .40, .68, 1)):
         """like flank() of the kit, but in three pieces that follow the wave: black below, red in the hollow, black over the shoulder"""
         ex = [e for e in (*sa, *sb) if z0 + .02 < e < z1 - .02]; zs_ = [z0]; [zs_.append(z) for z in sorted([z for z in S.cols(z0, z1, .19)[1:-1] if all(abs(z - e) > .036 for e in ex)] + ex) if z in ex or z - zs_[-1] > .036]; zs_.append(z1); us = [(z1 - z) / (z1 - z0) for z in reversed(zs_)]; Z = lambda u: lerp(z1, z0, u); out_ = lambda p: (.9, .45, 0); PT = M('paint', '#ffffff', name)
         def low_(u, v): z = Z(u); y = max(lerp(S.sill, crest(z) - .002, v), min(S.under(z, low), S.ys(z) - .02) + .022 * v * .8); return [S.hw(z, y), y, z]
@@ -214,7 +214,7 @@ def limo():
             if front: L_.speaker(zb - .150, t0 - .110, .050, col='#241013', rim=BR, o=.078)
     # lids: a ridge with a bright line on the bonnet, the shape of a wheel pressed into the boot
     cr = lambda q, w: .014 * math.exp(-(q / .045) ** 2) + .012 * math.exp(-((abs(q) - lerp(.76, .40, w)) / .045) ** 2); lid(s, 'hood', ribs=False, crease=cr, liner='#2f2c2b'); underlid(s, 'hood', '#5a1f25', '#4a4644', cells=(7, 4), crease=cr); bay(s, plate_='#c9b27a')
-    rq = lambda q, w: math.hypot(q * .75, (w - .47) * .98); ct = lambda q, w: .016 * smooth(.345, .30, rq(q, w)) - .008 * smooth(.235, .20, rq(q, w)); lid(s, 'trunk', ribs=False, crease=ct, liner='#2f2c2b'); underlid(s, 'trunk', '#5a1f25', '#4a4644', cells=(6, 3), crease=lambda q, w: ct(q, 1 - w) - .0015, front=False, stay=False)
+    rq = lambda q, w: math.hypot(q * .75, (w - .47) * .98); ct = lambda q, w: .016 * smooth(.345, .30, rq(q, w)) - .008 * smooth(.235, .20, rq(q, w)); lid(s, 'trunk', ribs=False, crease=ct, liner='#2f2c2b'); underlid(s, 'trunk', '#5a1f25', '#4a4644', cells=(6, 3), crease=lambda q, w: -.0015 - .009 * smooth(.93, .80, abs(q)) * smooth(.07, .20, w) * smooth(.93, .80, w), front=False, stay=False)
     with at('hood'): zz_ = lambda w: lerp(s.F['z0'], s.F['z1'], w); line([(0, s.top(0, zz_(w)) + .0155, zz_(w)) for w in span(.02, .93, 8)], CH, .006, out=(0, 1, 0), h=.006); [line([(k * lerp(.76, .40, w) * .76, s.top(.4, zz_(w)) + .0125, zz_(w)) for w in span(.06, .92, 6)], CH, .004, out=(0, 1, 0), h=.004) for k in (1, -1)]
     with at('trunk'):
         zq = lerp(s.B['z1'], s.B['z0'], .47); lathe([(.001, .010), (.034, .008), (.044, .001), (.046, -.006)], (0, s.top(0, zq) + .012, zq), CH, 'y', seg=20); lathe([(.001, .0125), (.022, .0115), (.025, .008)], (0, s.top(0, zq) + .012, zq), M('plastic', '#a5262f'), 'y', seg=16); z = s.B['z0'] + .070; y = s.top(0, z) + .004; pad((.20, .022, .036), (0, y + .012, z), CH, r=.5, n=3); lathe([(.001, .006), (.013, .005), (.017, 0)], (.15, y + .001, z), CH, 'y', seg=14)
@@ -230,7 +230,7 @@ def limo():
     with at('seatL'):
         C.cushion(LEA, LEA, taper=curve([(-1, .80), (-.7, .90), (-.3, .97), (.3, 1.), (1, .99)]), pleats=5, bolster=.075, rise=.014, across=(.60,), groove=.010, thick=1.10); C.back(LEA, LEA, taper=tb, w=.575, wrap=.022, pleats=0, bolster=.085, rise=.020, q0=.09, q1=.41); C.piping(CLEA, r2=(.05, .42), r=.0042)
         g_ = lambda a, b, o: v3(C.f2(a / (C.W * 1.0) * 2 * .98, lerp(.095, .345, b + .5))) + C.fw * (o + .0012); tuft(lambda a, b, o: g_(a, b, o), C.W - .185, 1, 4, 3, LEA, BTN, .017, tuple(C.fw), r=.0065)
-        lace = lambda u, v, o=.0090: (lambda q, t: (lambda p, c_: p + unit(p - c_) * o)(v3(C.f2(q * .60, t)), C.on2(0, C.R * .72, 0)))(2 * u - 1, lerp(.350 + .008 * abs(sin(u * PI * 7)), .585, v)); sheet(lace, 14, 8, lambda p: tuple(unit(v3(p) - C.on2(0, C.R * .70, 0))), M('cloth', '#cbbd9c'), r=.001, deep=.0028)
+        lace = lambda u, v, o=.0112: (lambda q, t: (lambda p, c_: p + unit(p - c_) * o)(v3(C.f2(q * .60, t)), C.on2(0, C.R * .72, 0)))(2 * u - 1, lerp(.350 + .008 * abs(sin(u * PI * 7)), .585, v)); sheet(lace, 14, 11, lambda p: tuple(unit(v3(p) - C.on2(0, C.R * .70, 0))), M('cloth', '#cbbd9c'), r=.001, deep=.0050)
         C.shell(DLEA, -.86, .74, bulge=.010); W, R, T = C.W, C.R, C.T2; t_ = lambda a, b, o: C.on2(a, b * R, -.0725 - o)
         sheet(lambda u, v: t_((u - .5) * .400, lerp(.02, .52, v), .008), [0, .03, .5, .97, 1], [0, .05, .5, .95, 1], BK, WAL, r=.005, deep=.018); sweep([t_(a, .27 + b / R, .009) for a, b in round_rect(.350, .115, .012, 2)], [(-.002, -.002), (.0015, -.0016), (.0015, .0016), (-.002, .002)], GOLD, out=BK, closed=True); pad((.050, .014, .016), t_(0, .49, .014), BR, (-11, 0, 0), r=.4, n=2); [pad((.018, .060, .016), t_(e * .206, .06, .004), BR, (-11, 0, 0), r=.4, n=2) for e in (1, -1)]
         sheet(lambda u, v: t_((u - .5) * .400, lerp(-.70, -.12, v), .002 + .022 * sin(v * PI / 2) * (1 - abs(2 * u - 1) ** 4)), 6, 4, BK, LEA, r=.004, deep=.012); tube([t_((q - .5) * .400, -.12, .005 + .022 * (1 - abs(2 * q - 1) ** 4)) for q in span(.02, .98, 6)], .0045, CLEA, seg=5, res=1); tube([t_(a, b, o) for a, b, o in ((-.15, .62, -.026), (-.15, .62, .030), (.15, .62, .030), (.15, .62, -.026))], .008, BR, seg=8, res=3)
@@ -239,4 +239,4 @@ def limo():
         sheet(lambda u, v: C.on1((.5 - u) * C.w * .90, lerp(-.150, -.050, v), C.D / 2 - .030), 3, 1, FR, DLEA, r=.003, deep=.010)
 
 
-if __name__ == '__main__': run()
+if __name__ == '__main__': run()      # with LIGHT=2.3: left alone the lighter goes one step further for the last 200 triangles
