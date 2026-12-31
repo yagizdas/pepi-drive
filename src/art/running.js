@@ -13,7 +13,7 @@ export const RUN = {
   tusker: { F: ['coil', 'disc'], B: ['coil', 'disc'], col: '#c8742a' }, drover: { F: ['leaf', 'drum'], M: ['leaf', 'drum'], B: ['leaf', 'drum'] }, limo: { F: ['arms', 'drum'], B: ['leaf', 'drum'], col: '#4c4a46' }, weevil: { F: ['leaf', 'drum'], B: ['leaf', 'drum'] }, foreman: { F: ['hub', 'drum'], M: ['hub', 'drum'], B: ['hub', 'drum'] },
 };
 export const SEAT = { wheelCrumb: [.030, .094], wheelPlain: [.026, .160], wheelPillow: [.040, .160], wheelMudlark: [.022, .175], wheelLick: [.018, .182], wheelCarter: [-.044, .250], wheelGrubber: [.002, .212], wheelHalo: [.036, .208], wheelSpoke: [-.062, .180], wheelGravel: [.010, .176], wheelTrail: [.006, .182], wheelHaul: [.024, .254],
-  wheelTitan: [.032, .330] };
+  wheelGiant: [.032, .330] };
 export const seatOf = ({ r = .32, w = .19, rim = .62, style = 'steel' } = {}) => [w / 2 * (style === 'wood' || style === 'wire' ? -.1 : .1), Math.max(.03, r * rim * .84 - .006)];
 const plan = c => c.run || RUN[c.id] || Object.fromEntries(c.axles.map(([n, , one]) => [n, c.trailer || c.axles.length > 2 ? ['leaf', 'drum'] : one === 0 ? ['fork', 'drum'] : c.era === 'old' ? [n === 'F' ? 'arms' : 'leaf', 'drum'] : ['arms', 'disc']]));
 // the plain part of a long piece [from, to] and its whole length: only that is drawn out

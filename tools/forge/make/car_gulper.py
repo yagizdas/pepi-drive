@@ -3,6 +3,7 @@ from car import *
 import car as C_
 from car_muckle import *                                                # the tool chest lies there
 from car_muckle import _tube, _basis
+import oldies as O_; from thin import thin
 
 ORANGE, TOOTH, MAW, YOLK, INK = '#ee7a22', '#efe6cc', '#4a1420', '#f2c230', '#14181a'
 AX, HUB = 1.68, .84                                                     # where the axles stand, how high the hubs are
@@ -100,7 +101,7 @@ def hood_(s, CR, AL, K):
     F_ = s.F; a, b = F_['z0'] + .005, F_['z1'] - .005; W = lambda z: s.hx(z) - .006; f = lambda u, v: (lambda z: (lambda x: v3([x, s.top(x, z) + .002, z]))((1 - 2 * u) * W(z)))(lerp(a, b, v)); hx, ha, hb = .250, 1.215, 1.705; wz = W((ha + hb) / 2); u0, u1, v0, v1 = (1 - hx / wz) / 2, (1 + hx / wz) / 2, (ha - a) / (b - a), (hb - a) / (b - a)
     us = sorted({0, .008, .035, .10, .19, .27, u0, (u0 + .5) / 2, .5, (u1 + .5) / 2, u1, .73, .81, .90, .965, .992, 1}); vs = sorted({0, .015, .06, .15, v0, .36, .46, v1, .72, .82, .90, .95, .985, 1}); LN = M('matte', '#3a3431'); y_ = lambda x, z: s.top(x, z)
     with at('hood'):
-        sheet(f, us, vs, (0, 1, 0), M('paint', '#ffffff', 'hood'), r=.005, deep=.018, hole=(u0, u1, v0, v1)); skin(lambda u, v: f(u, v) - v3([0, .016, 0]), us, vs, (0, -1, 0), LN) if 0 else None
+        sheet(f, us, vs, (0, 1, 0), M('paint', '#ffffff', 'hood'), r=.005, deep=.018, hole=(u0, u1, v0, v1))
         Q = [(clamp(x, -hx, hx), clamp(z, ha, hb)) for x, z in ((p, (ha + hb) / 2 + q) for p, q in round_rect(2 * hx, hb - ha, .012, 2))]; sweep([(x, y_(x, z) + .003, z) for x, z in Q], [(-.026, -.012), (.014, -.014), (.024, -.004), (.022, .010), (-.026, .012)], M('rubber', '#17191a'), out=(0, 1, 0), closed=True, sharp=60)
         sheet(lambda u, v: f(u, v) - v3([0, .017, 0]), us, vs, (0, -1, 0), LN, hem=False, hole=(u0, u1, v0, v1)); rr = round_rect(.018, .055, .007, 2); P = lambda x, z, d=.030: v3([x, y_(x, z) - d, z])
         for z in (a + .085, 1.165, 1.755, b - .085): sweep([P(q * W(z) * .90, z) for q in span(-1, 1, 8)], rr, LN, out=(0, 1, 0))
@@ -139,7 +140,7 @@ def bed_(s, y0, z0, z1, w, top, ZT, CR, K, KP, FR):
         spots_([(.40, yh + .110, zh + .02, .086)], '#c3c3bb'); rod((.40, yh + .02, zh), (.40, yh + .05, zh), .012, KP, 6)
     rod((-.55, 2.22, zh), (.52, yh - .06, zh), .021, FR, 7); rod((-.540, 2.40, -1.68), (.540, 2.40, -1.68), .021, FR, 7)
     # it breathes over the cab: two bright stacks, the right one is the part that comes off
-    x, y, z = s.S['exhaust']['at']; [tube([(k * .52, 1.50, z + .02), (k * .60, 1.60, z + .01), (k * abs(x), y0 + .02, z), (k * abs(x), y - .335, z)], .043, M('metal', '#a89a86'), seg=12, res=3) for k in (1, -1)] if 0 else None
+    x, y, z = s.S['exhaust']['at'];
     for k in (1, -1): lathe([(.050, y0 - .01), (.050, 2.275), (.056, 2.280), (.056, 2.305), (.040, 2.310)], (k * abs(x), 0, z), M('metal', '#9a8a78'), seg=14); lathe([(.075, y0 + .001), (.075, y0 + .010), (.052, y0 + .014)], (k * abs(x), 0, z), KP, seg=12)
     lathe([(.044, 2.30), (.044, 2.96), (.052, 3.02), (.060, 3.06), (.056, 3.06), (.048, 3.02), (.001, 2.90)], (abs(x), 0, z), CR, seg=16, smooth_=50); lathe([(.060, 2.40), (.060, 2.88)], (abs(x), 0, z), M('metal', '#b9b5aa'), seg=16); [slit((abs(x) + .0605 * sin(a), 2.46 + i * .055, z + .0605 * cos(a)), (sin(a), 0, cos(a)), .030, .012, DARK_S()) for a in span(0, TAU, 9)[:-1] for i in range(8)]
 
@@ -176,12 +177,11 @@ def frame_(s, FR, KP, ST, AL, CR):
         for z, x in ((.74, .90), (-.28, .90), (-.66, .88)): rod((.41, 1.470, z), (x, 1.475, z), .024, FR, 7)
         for z in (.55, -.55): box((.060, .070, .070), (.36, 1.10, z), KP, r=.004)          # where the long arms of the axles are bolted on
         for z in (.55, -.55): box((.050, .070, .060), (.30, 1.44, z), KP, r=.004)
-        rod((.41, 1.10, 0), (.41, 1.10, .001), .02, FR, 5) if 0 else None
     for z in (-2.20, -1.26, 1.26, 2.18): rod((-.41, 1.47, z), (.41, 1.47, z), .026, FR, 8)
     for z in (-.70, 0, .70): rod((-.38, 1.10, z), (.38, 1.10, z), .024, FR, 8)
     rod((-.41, 1.47, -1.26), (.41, 1.47, -2.20), .020, FR, 7)
     # the transfer box, a shaft from above, a plate under it
-    pad((.30, .28, .26), (0, 1.18, 0), AL, r=.22, n=2); [lathe([(.080, 0), (.080, .02), (.050, .03), (.046, .07)], (0, 1.12, k * .12), KP, 'z' if k > 0 else '-z', seg=14) for k in (1, -1)]; [nut((.075 * cos(a), 1.12 + .066 * sin(a), k * .142), (0, 0, k), .008, ST) for k in (1, -1) for a in span(0, TAU, 6)[:-1]]; [box((.32, .012, .016), (0, 1.18 + q, 0), AL, r=.002) for q in (-.06, 0, .06)]; tube([(0, 1.30, .06), (0, 1.40, .26), (0, 1.52, .44)], .038, KP, seg=9, res=1, smooth_=False); box((.62, .010, .60), (0, 1.052, 0), AL, r=.003); [rod((k * .30, 1.056, q), (k * .36, 1.10, q), .012, KP, 6) for k in (1, -1) for q in (-.24, .24)]
+    pad((.30, .28, .26), (0, 1.18, 0), AL, r=.22, n=2); [lathe([(.080, 0), (.080, .02), (.050, .03), (.046, .07)], (0, 1.12, k * .12), KP, 'z' if k > 0 else '-z', seg=14) for k in (1, -1)]; [nut((.075 * cos(a), 1.12 + .066 * sin(a), k * .142), (0, 0, k), .008, ST) for k in (1, -1) for a in span(0, TAU, 6)[:-1]]; [box((.32, .012, .016), (0, 1.18 + q, 0), AL, r=.002) for q in (-.06, 0, .06)]; tube([(0, 1.30, .06), (0, 1.40, .26), (0, 1.52, .44)], .038, KP, seg=9, res=1, smooth_=False); box((.62, .010, .60), (0, 1.036, 0), AL, r=.003); [rod((k * .30, 1.040, q), (k * .36, 1.10, q), .012, KP, 6) for k in (1, -1) for q in (-.24, .24)]
     # left a round tank of bright metal, right the box for the battery
     TK = M('metal', '#c9cac4'); ty, tz, tx, L = 1.215, -.46, .830, .270; lathe([(.001, -L - .016), (.12, -L - .012), (.180, -L + .012), (.196, -L + .045), (.196, L - .045), (.180, L - .012), (.12, L + .012), (.001, L + .016)], (tx, ty, tz), TK, 'z', seg=26, smooth_=50)
     for z in (tz - .16, tz + .16): ring(.198, .007, (tx, ty, z), KP, 'z', seg=26, n=4); rod((.41, 1.47, z), (tx - .06, ty + .185, z), .016, KP, 6); rod((.38, 1.10, z), (tx - .185, ty - .05, z), .016, KP, 6)
@@ -207,20 +207,20 @@ def legs_(CR, KP, ST, AL):
     """what moves with the wheels, each round its own origin; art/legs.js hangs them in the car. axle: middle between two wheels, its nose to the rear. coil, link, shaft: from y 0 to 1. ram: foot at 0, rod: head at 0, both upright"""
     GD = M('part', '#c98a2a'); BK = M('part', '#26282a')
     with at('axle', 'axle'):
-        y = 0; pad((.40, .40, .34), (0, y, 0), BK, r=.75, n=3); lathe([(.001, .200), (.070, .198), (.130, .180), (.165, .150), (.172, .120)], (0, y, 0), GD, 'z', seg=20, smooth_=60); lathe([(.186, .100), (.186, .126), (.160, .134)], (0, y, 0), AL, 'z', seg=20); [nut((.174 * cos(a), .174 * sin(a), .128), (0, 0, 1), .011, ST) for a in span(0, TAU, 12)[:-1]]
-        lathe([(.115, .10), (.085, .19), (.062, .23), (.062, .29), (.078, .295), (.078, .315), (.001, .318)], (0, y, 0), BK, '-z', seg=16)
-        for k in both(): lathe([(.110, .14), (.086, .22), (.080, .72), (.112, .735), (.112, .775), (.150, .780), (.150, .90), (.125, .93), (.070, .945), (.060, 1.02), (.001, 1.022)], (0, y, 0), BK, 'x', seg=18, smooth_=40); lathe([(.152, .800), (.152, .875)], (0, y, 0), GD, 'x', seg=18); [nut((.932, .098 * cos(a), .098 * sin(a)), (1, 0, 0), .011, ST) for a in span(0, TAU, 8)[:-1]]
+        y = 0; pad((.40, .40, .34), (0, y, 0), BK, r=.75, n=3); lathe([(.001, .200), (.070, .198), (.130, .180), (.165, .150), (.172, .120)], (0, y, 0), GD, 'z', seg=14, smooth_=60); lathe([(.186, .100), (.186, .126), (.160, .134)], (0, y, 0), AL, 'z', seg=16); [nut((.174 * cos(a), .174 * sin(a), .128), (0, 0, 1), .011, ST) for a in span(0, TAU, 8)[:-1]]
+        lathe([(.115, .10), (.085, .19), (.062, .23), (.062, .29), (.078, .295), (.078, .315), (.001, .318)], (0, y, 0), BK, '-z', seg=10)
+        for k in both(): lathe([(.110, .14), (.086, .22), (.080, .72), (.112, .735), (.112, .775), (.150, .780), (.150, .90), (.118, .92), (.112, 1.180), (.190, 1.195), (.190, 1.218), (.075, 1.222), (.070, 1.232), (.001, 1.232)], (0, y, 0), BK, 'x', seg=9, smooth_=40); lathe([(.152, .800), (.152, .875)], (0, y, 0), GD, 'x', seg=14); [nut((1.214, .160 * cos(a), .160 * sin(a)), (1, 0, 0), .014, ST) for a in span(0, TAU, 8)[:-1]]
         for k in both():
             tube([(.0, .235, 0), (.10, .225, 0), (.62, .110, 0), (.70, .075, 0)], .020, GD, seg=7, res=1, smooth_=False); rod((.30, .185, 0), (.24, .07, 0), .013, GD, 6); rod((.30, .185, 0), (.40, .07, 0), .013, GD, 6)      # a truss over it
             for q in (-.17, .17): box((.090, .024, .080), (.765, .095, q), KP, r=.004); rod((.765, .095, q), (.70, .02, q * .45), .020, KP, 7); cyl(.011, .090, (.765, .118, q), ST, 'x', seg=6)
             box((.050, .070, .110), (.56, -.060, -.105), KP, r=.005); box((.05, .06, .10), (.15, .205, -.060), KP, r=.005)
             cyl(.026, .10, (.800, .0, .215), KP, 'y', seg=10); tube([(.80, .03, .10), (.80, .03, .17), (.80, .03, .22)], .022, KP, seg=7, res=1, smooth_=False)
-        rod((-.80, 0, .245), (.80, 0, .245), .021, AL, 8); cyl(.042, .52, (.18, .075, .235), KP, 'x', seg=12); rod((-.60, .075, .235), (.44, .075, .235), .016, CR, 8); [cyl(.047, .022, (.18 + q, .075, .235), GD, 'x', seg=12) for q in (-.26, .26)]; [rod((.18 + q, .075, .235), (.18 + q, .02, .10), .016, KP, 6) for q in (-.20, .20)]; rod((-.60, .075, .235), (-.62, .0, .245), .016, KP, 6)      # it steers with a ram
-    with at('coil', 'coil'): n = 9; tn = 11; _tube([(.066 * cos(i / tn * TAU), clamp(.012 + (i / (n * tn)) * .976, .012 + .010 * min(1, i / tn), .988), .066 * sin(i / tn * TAU)) for i in range(n * tn + 1)], .0125, M('plastic', YOLK), seg=6, res=1, smooth_=False)
-    with at('ram', 'ram'): lathe([(.001, -.01), (.022, -.01), (.040, .03), (.040, .47), (.034, .49), (.018, .495)], (0, 0, 0), M('metal', '#9a9c98'), seg=14, smooth_=40); lathe([(.078, .030), (.080, .042), (.040, .046)], (0, 0, 0), KP, seg=16); cyl(.028, .040, (0, -.012, 0), KP, 'x', seg=12); lathe([(.001, .20), (.024, .205), (.024, .42), (.001, .425)], (0, 0, .100), M('metal', '#c3a24a'), seg=10); [box((.030, .014, .075), (0, q, .060), KP, r=.002) for q in (.25, .38)]
-    with at('rod', 'rod'): lathe([(.001, .0), (.0165, -.0), (.0165, -.62), (.001, -.622)][::-1], (0, 0, 0), CR, seg=10); lathe([(.040, -.050), (.080, -.044), (.080, -.032), (.030, -.026)], (0, 0, 0), KP, seg=16); cyl(.028, .040, (0, .008, 0), KP, 'x', seg=12)
-    with at('link', 'link'): tube([(0, 0, 0), (0, .03, 0), (0, .06, 0), (0, .94, 0), (0, .97, 0), (0, 1, 0)], .027, M('plastic', ORANGE), seg=9, res=1, smooth_=False, radii=[.55, .55, 1, 1, .55, .55]); [cyl(.034, .046, (0, q, 0), KP, 'x', seg=12) for q in (0, 1)]
-    with at('shaft', 'shaft'): lathe([(.001, .0), (.030, .0), (.030, .10), (.044, .13), (.044, .52), (.036, .54), (.036, .87), (.030, .90), (.030, 1.0), (.001, 1.0)], (0, 0, 0), M('metal', '#8d8f8b'), seg=14, smooth_=40); [box((.095, .055, .038), (0, q, 0), KP, r=.006) for q in (.05, .95)]; [box((.038, .055, .095), (0, q, 0), KP, r=.006) for q in (.075, .925)]
+        rod((-.80, 0, .245), (.80, 0, .245), .021, AL, 8); cyl(.042, .52, (.18, .075, .235), KP, 'x', seg=7); rod((-.60, .075, .235), (.44, .075, .235), .016, CR, 8); [cyl(.047, .022, (.18 + q, .075, .235), GD, 'x', seg=8) for q in (-.26, .26)]; [rod((.18 + q, .075, .235), (.18 + q, .02, .10), .016, KP, 6) for q in (-.20, .20)]; rod((-.60, .075, .235), (-.62, .0, .245), .016, KP, 6)      # it steers with a ram
+    with at('coil', 'coil'): n = 7; tn = 8; _tube([(.066 * cos(i / tn * TAU), clamp(.012 + (i / (n * tn)) * .976, .012 + .010 * min(1, i / tn), .988), .066 * sin(i / tn * TAU)) for i in range(n * tn + 1)], .0130, M('plastic', YOLK), seg=4, res=1)
+    with at('ram', 'ram'): lathe([(.001, -.01), (.022, -.01), (.040, .03), (.040, .47), (.034, .49), (.018, .495)], (0, 0, 0), M('metal', '#9a9c98'), seg=9, smooth_=40); lathe([(.078, .030), (.080, .042), (.040, .046)], (0, 0, 0), KP, seg=9); cyl(.028, .040, (0, -.012, 0), KP, 'x', seg=7); lathe([(.001, .20), (.024, .205), (.024, .42), (.001, .425)], (0, 0, .100), M('metal', '#c3a24a'), seg=7); [box((.030, .014, .075), (0, q, .060), KP, r=.002) for q in (.25, .38)]
+    with at('rod', 'rod'): lathe([(.001, .0), (.0165, -.0), (.0165, -.62), (.001, -.622)][::-1], (0, 0, 0), CR, seg=7); lathe([(.040, -.050), (.080, -.044), (.080, -.032), (.030, -.026)], (0, 0, 0), KP, seg=9); cyl(.028, .040, (0, .008, 0), KP, 'x', seg=7)
+    with at('link', 'link'): tube([(0, 0, 0), (0, .06, 0), (0, .94, 0), (0, 1, 0)], .027, M('plastic', ORANGE), seg=7, res=1, smooth_=False, radii=[.55, 1, 1, .55]); [cyl(.034, .046, (0, q, 0), KP, 'x', seg=7) for q in (0, 1)]
+    with at('shaft', 'shaft'): lathe([(.001, .0), (.030, .0), (.030, .10), (.044, .13), (.044, .52), (.036, .54), (.036, .87), (.030, .90), (.030, 1.0), (.001, 1.0)], (0, 0, 0), M('metal', '#8d8f8b'), seg=9, smooth_=40); [box((.095, .055, .038), (0, q, 0), KP, r=.006) for q in (.05, .95)]; [box((.038, .055, .095), (0, q, 0), KP, r=.006) for q in (.075, .925)]
 
 
 def bumpers_(s, CR, KP):
@@ -265,9 +265,9 @@ def cabin_(s, back):
     with half():
         xw = lambda y, z, o=.052: (s.up(z, y) if y > s.belt else s.hw(z, y)) - o; tube([(0, yr, zh), (.40, yr, zh), (xw(yr - .05, zh), yr - .055, zh), (xw(yr - .16, zh), yr - .16, zh), (.835, s.belt - .02, zh), (.835, fl + .01, zh)], R_, FR, seg=8, res=2); za = s.zw - .075; tube([(xw(yr - .06, zh), yr - .06, zh + .01), (xw(yr - .05, 0) - .004, yr - .048, 0), (xw(yr - .05, za - .06) - .004, yr - .052, za - .06)], R_, FR, seg=8, res=2)
         cyl(.034, .34, (xw(yr - .05, .02) - .004, yr - .050, .06), RB, 'z', seg=12); lathe([(.045, 0), (.045, .008), (.024, .012)], (.835, fl + .010, zh), BK, seg=10)
-    rod((-.80, 2.10, zh), (.80, 2.10, zh), R_, FR, 8); rod((-.38, yr, zh), (.62, 2.10, zh), .017, FR, 7) if 0 else None
+    rod((-.80, 2.10, zh), (.80, 2.10, zh), R_, FR, 8)
     # quilted pads on the wall behind, a fire bottle between the seats, the box with fuses, a jumble of wires tied to the tube
-    zb = back + .0225
+    zb = back + .0185
     with half(): diamonds(lambda u, v: [lerp(.80, .12, u), lerp(fl + .10, 2.07, v), zb], 3, 2, (0, 0, 1), LE, .018)
     ex, ey, ez = .0, fl + .055, zh - .010; RD = M('plastic', '#a5281f'); lathe([(.001, 0), (.040, .002), (.047, .012), (.048, .28), (.040, .312), (.016, .328), (.014, .344)], (ex, ey, ez), RD, seg=14, smooth_=60); lathe([(.018, .340), (.018, .358), (.008, .364)], (ex, ey, ez), M('metal', '#a08a4a'), seg=10); box((.012, .010, .080), (ex, ey + .372, ez + .028), DK, (-14, 0, 0), r=.002); tube([(ex, ey + .352, ez), (ex + .030, ey + .356, ez + .004), (ex + .056, ey + .32, ez + .006), (ex + .058, ey + .14, ez + .004)], .0055, RB, seg=6, res=2); [ring(.0495, .0045, (ex, ey + q, ez), CR, seg=14, n=3) for q in (.07, .24)]; [box((.030, .024, .034), (ex, ey + q, ez - .062), CR, r=.003) for q in (.07, .24)]; skin(lambda u, v: [ex + .0487 * sin((u - .5) * 1.7), ey + .115 + v * .085, ez + .0487 * cos((u - .5) * 1.7)], 5, 1, (0, 0, 1), IV); box((.10, .012, .12), (ex, ey - .012, ez), BK, r=.003)
     tube([(-.30, 2.105, zh + .028), (-.10, 2.092, zh + .030), (.10, 2.100, zh + .030), (.30, 2.094, zh + .028)], .0065, RB, seg=6, res=2); [ring(.030, .0030, (x, 2.100, zh + .008), M('plastic', '#d9d3bd'), 'x', seg=10, n=3) for x in (-.24, 0, .24)]
@@ -314,4 +314,11 @@ def card_(s, inn):
     pull(s, 'doorL', inn(.470, 2.045, .074), 2.045, .470, CR); s.quiet = False; winder_plate(s, 'doorL', inn, .070, CR)
 
 
-if __name__ == '__main__': run()
+def light(id):
+    """nobody may pay for this truck with pictures a second: when the hidden faces are gone every part is thinned out to so many triangles"""
+    O_._shade0()
+    if not os.environ.get('ALL'): O_.unseen()
+    thin({'shell': 34000, 'seatL': 3600, 'doorL': 3400, 'hood': 2200, 'axle': 1900, 'lampL': 900, 'trunk': 900, 'bumperF': 480, 'bumperB': 480}); O_._write0(id)
+
+
+if __name__ == '__main__': C_.write = light; run()

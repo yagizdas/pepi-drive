@@ -99,6 +99,7 @@
 
 ## Army post and old battlefield (2026-12-31)
 - `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the turret, rifle bullets, crates), both at the end of art/services.js. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+- `YARDS.crushring` (the Gulper at the start of its run over five flat cars), one about every 27 to 34 km from 12.5 km on. The flat cars are scenery, one solid box each and no `b.car`: five real wrecks would cost a hundred thousand triangles each.
 - `b.car(x, z, ry, wreck, { body, whole: 1 })`: always there, nothing missing, nothing welded on.
 - Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()` (see `crater`).
 - To look at places past 20 km add `&edge=90` to QUERY.

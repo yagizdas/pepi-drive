@@ -40,7 +40,7 @@ export const ENGINES = {
   engineRadial: { name: 'Aircraft Radial', from: 15, price: 74, size: 3, weight: 225, box: [.76, .66, .56], torque: 540, idle: 520, max: 3800, inertia: .45, curve: [[0, .6], [.2, .82], [.45, 1], [.75, .98], [.92, .78], [1, .4]], fuel: { petrol: 1, shine: 1 }, oil: 'oilThick', oilCap: 10, heat: .7, sip: .55, eats: .5, smoke: .12, voice: { name: 'engine_eight', pitch: .58, rough: .8 }, look: 'seven finned pots in a star' },
   // the long black one's own (CARS.limo). from: never dealt, never sold
   engineRegal: { name: 'Quiet Twelve', from: 1e9, price: 180, size: 3, weight: 268, box: [.72, .56, .80], torque: 1180, idle: 560, max: 6400, inertia: .42, curve: [[0, .74], [.14, .94], [.34, 1], [.66, .98], [.86, .84], [1, .56]], fuel: { petrol: 1, shine: 1 }, oil: 'oilThin', oilCap: 9, heat: 1.5, sip: .34, eats: .01, smoke: .005, voice: { name: 'engine_eight', pitch: .62, rough: .04 }, look: 'twelve pots in a V under two long polished lids, all brass and black' },
-  engineBrute: { name: 'Methanol Brute', from: 1e9, price: 210, size: 3, weight: 296, box: [.76, .72, .76], torque: 1700, idle: 780, max: 6000, inertia: .55, curve: [[0, .66], [.14, .9], [.34, 1], [.66, .97], [.86, .8], [1, .5]], fuel: { petrol: 1, shine: 1 }, oil: 'oilThick', oilCap: 11, heat: 2.6, sip: 1.6, eats: .05, smoke: .03, flame: true, voice: { name: 'engine_eight', pitch: .56, rough: .6 }, look: 'a huge ribbed blower on eight pots, a scoop with three red flaps, eight short pipes and nothing behind them. Drinks petrol like water' },
+  engineBrute: { name: 'Methanol Brute', from: 1e9, price: 210, size: 3, weight: 296, box: [.76, .72, .76], torque: 1700, idle: 780, max: 6000, inertia: .55, curve: [[0, .66], [.14, .9], [.34, 1], [.66, .97], [.86, .8], [1, .5]], fuel: { petrol: 1, shine: 1 }, oil: 'oilThick', oilCap: 11, heat: 2.6, sip: .70, eats: .05, smoke: .03, flame: true, voice: { name: 'engine_eight', pitch: .56, rough: .6 }, look: 'a huge ribbed blower on eight pots, a scoop with three red flaps, eight short pipes and nothing behind them. Drinks petrol like water' },
   engineTurbine: { name: 'Gas Turbine', from: 28, price: 95, size: 3, weight: 130, box: [.56, .54, .80], torque: 640, idle: 1500, max: 7600, inertia: .3, lag: 1.1, curve: [[0, .55], [.3, .7], [.6, .92], [.85, 1], [1, .85]], fuel: { diesel: 1, petrol: 1, bio: .9, shine: 1 }, oil: 'oilThin', oilCap: 3, heat: .55, sip: 1.05, eats: 0, smoke: 0, flame: true, voice: { name: 'gas_jet', pitch: 1.1, rough: 0 }, look: 'a wide intake full of blades and a blue-burnt cone' },
 };
 
@@ -71,7 +71,7 @@ export const WHEELS = {
   wheelTrail: { name: 'Trail', from: 11, weight: 26, round: { r: .41, w: .27, grip: .98, bounce: .09, lumps: .015, hp: 1, loose: 1 }, look: 'tall blocks on a black star rim' },
   wheelHaul: { name: 'Hauler', from: 9, weight: 44, round: { r: .56, w: .33, grip: .96, bounce: .1, lumps: .02, hp: 1, loose: 1 }, look: 'hip-high lorry tyre, deep blocks, ten bolts' },
   wheelScout: { name: 'Scout', from: 1e9, weight: 40, round: { r: .45, w: .25, grip: .97, bounce: .05, lumps: .01, hp: 1, loose: 1 }, look: 'army tyre filled with rubber, a split steel rim. No bullet lets the air out: there is none' },
-  wheelTitan: { name: 'Titan', from: 1e9, weight: 58, round: { r: .84, w: .62, grip: .97, bounce: .2, lumps: .012, hp: 1, loose: 1 }, look: 'chest-high tractor tyre, lugs as thick as an arm, a deep dish of a rim' },
+  wheelGiant: { name: 'Big Pepi', from: 1e9, weight: 58, round: { r: .84, w: .62, grip: .97, bounce: .2, lumps: .012, hp: 1, loose: 1 }, look: 'chest-high tractor tyre, lugs as thick as an arm, a deep dish of a rim' },
 };
 
 /* ---------- radiators, alternators and exhausts that are not the ordinary ones. is: the slot they fit ----------
@@ -347,14 +347,14 @@ export const CARS = {
   //     over: how wide it is over its tyres. out: how far from its middle one lands who gets out. walk: steps only people feel, so that they never catch on what it drives over
   gulper: car('gulper', {
     name: 'Gulper', from: 1e9, era: 'old', look: 'the round cab and short bed of an old pick-up high up on orange tubes, four wheels as tall as a car, teeth painted round every wheel', paint: '#1f7f7a',
-    L: 4.7, W: 1.94, H: 2.98, clear: 1.46, belt: 2.30, cabin: [-.50, .80], hoodY: 2.27, tailY: 0, rake: [.06, .30], tuck: .18, track: 2.38, wheelR: .84, axles: [['F', 1.68], ['B', -1.68]], wheel: 'wheelTitan', over: 3.0, out: 1.86,
-    mass: 2900, com: [0, .92, .0], drive: 'FB', steer: .50, travel: .34, hz: 1.2, damp: .44, brake: 46000, drag: 2.1, side: 9, box: 'crawler',
-    dial: 160, engine: { at: [0, 1.97, 1.44], size: 3, stock: 'engineBrute' }, battery: [-.80, 1.22, -.42], stockBattery: 'batteryOxtwin', radiator: [0, 1.95, 2.10], alternator: [-.42, 2.05, 1.78],
+    L: 4.7, W: 1.94, H: 2.98, clear: 1.46, belt: 2.30, cabin: [-.50, .80], hoodY: 2.27, tailY: 0, rake: [.06, .30], tuck: .18, track: 2.38, wheelR: .84, axles: [['F', 1.68], ['B', -1.68]], wheel: 'wheelGiant', over: 3.0, out: 1.86,
+    mass: 2900, com: [0, .45, .0], drive: 'FB', steer: .50, travel: .34, hz: 1.2, damp: .5, brake: 60000, drag: 1.7, side: 9, box: 'crawler',
+    dial: 160, engine: { at: [0, 1.97, 1.44], size: 3, stock: 'engineBrute' }, battery: [-.80, 1.22, -.42], stockBattery: 'batteryOxtwin', radiator: [0, 1.98, 2.00], alternator: [-.42, 2.05, 1.78],
     hood: { at: [0, 2.295, 1.56], size: [1.46, .05, 1.44], hinge: { at: [0, 0, -.72], axis: 'x', angle: -1.0 } }, trunk: { at: [0, 1.97, -2.32], size: [1.22, .60, .06], hinge: { at: [0, -.30, 0], axis: 'x', angle: -1.5 } },
     doors: [[-.35, .70]], seats: [['seatL', .42, 2.02, -.05], ['seatR', -.42, 2.02, -.05]], seatSize: [.52, .92, .54], sit: [[.42, 2.66, .09], [-.42, 2.66, .09]], bed: { y: 1.68, z0: -2.31, z1: -.62, w: 1.22, wall: .60, gate: 'trunk' },
-    bumperY: 1.60, lamp: [.76, 2.00, 2.36], exhaust: [-.46, 2.62, -.86], stack: true, fillers: { fuel: { at: [1.02, 1.32, -.46], n: [1, .55, 0], out: .02 }, oil: { at: [.20, 2.20, 1.60], n: [0, 1, 0] }, cool: { at: [0, 2.20, 2.06], n: [0, 1, 0] } },
+    bumperY: 1.60, lamp: [.76, 2.00, 2.36], exhaust: [-.46, 2.62, -.86], stack: true, fillers: { fuel: { at: [1.02, 1.32, -.46], n: [1, .55, 0], out: .02 }, oil: { at: [.20, 2.20, 1.60], n: [0, 1, 0] }, cool: { at: [0, 2.21, 1.99], n: [0, 1, 0] } },
     extra: [{ size: [.92, .40, 3.4], at: [0, 1.28, 0] }, { size: [1.14, .06, .30], at: [0, 2.98, -.78] }, { size: [.84, .05, .46], at: [0, .79, 2.59], walk: 1 }, { size: [.54, .05, .22], at: [0, .40, 2.92], walk: 1 }, { size: [1.06, .05, .44], at: [0, .79, -2.615], walk: 1 }, { size: [.60, .05, .22], at: [0, .40, -2.92], walk: 1 }, { size: [.40, .05, .50], at: [1.16, .83, .22], walk: 1 }, { size: [.40, .05, .50], at: [-1.16, .83, .22], walk: 1 }, { size: [.26, .05, .46], at: [1.42, .41, .22], walk: 1 }, { size: [.26, .05, .46], at: [-1.42, .41, .22], walk: 1 }],
-    dash: { at: [.42, 2.32, .65], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.42, 2.25, .42], tilt: .65, r: .19, kind: 'thick' }, lever: [0, 1.99, .48], tank: 160, oil: 11, cool: 20,
+    dash: { at: [.42, 2.32, .65], tilt: .35, dials: ['speed', 'rpm', 'fuel', 'temp'], w: .56 }, helm: { at: [.42, 2.25, .42], tilt: .65, r: .19, kind: 'thick' }, lever: [0, 1.99, .48], tank: 300, oil: 11, cool: 20,
   }),
 };
 export const BODY_IDS = Object.keys(CARS);
