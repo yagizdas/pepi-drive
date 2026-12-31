@@ -189,3 +189,13 @@ One's own body is only drawn in mirrors. Its surfaces were made at that moment a
 - Wheels wider than .5 have a wide collider, and `inWay` also looks beside them.
 - `tools/forge/thin.py`: `thin({ part: most triangles })` lays corners onto their neighbours, what shows least first, and keeps normals and colours. The truck went from 110,000 triangles (body, seats, doors, axles) to 69,000, partly by simpler springs, without a change one sees. Call it after `unseen()` (see `light` in car_gulper.py); it works for every other car as well.
 - `test/vehicles/gulper.js`: start, 60, 100, top, brakes, litres. `globalThis.BODY = ['drover']` for others.
+
+## Cars side by side and the picture rate
+
+- A car is some two hundred separate pieces, each drawn twice (picture and shadow). Three cars were about 1400 calls and took half the picture rate; how many triangles they had made hardly any difference. `src/mods/joined.js` keeps a joined copy of every car: one mesh a surface, one for the shadow, one matrix a piece (as in `art/running.js`).
+- The pieces stay where they are and everything works on them; they are hidden by `layers.mask` only while a picture is drawn. Doors, wheels, needles and lids just move. A piece with another shape, material or parent is drawn by itself again (at once in a crash, otherwise within 8 pictures) and a new copy is made once the car has been left alone for a moment. An untouched car is never made again.
+- What stays by itself: painted sheets (each has its own mask from `work.js`; their shadow is joined), glass, lamps that glow, belts and hubs with bones, anything with `renderOrder`, `onBeforeRender` or several materials. **For a new part: use the materials in `MAT` or `things.js`, then it is joined without doing anything.** A material of its own is one more call a car.
+- Changing positions or colours in place needs `needsUpdate`, or the copy does not notice. A material that shines or changes colour is followed if it is the only one of its look, otherwise its pieces are drawn singly.
+- `specks()` shows every kind of surface once behind the loading screen, in the number formats of the copies. A new kind of surface belongs in that list, or the first car that has it stops the picture for 100 ms and more.
+- Building is cut into steps, `STEP` ms a picture. Memory on the graphics chip: about 11 MB a car, up to 28 MB when it is dented all over (`ready` in carwreck.js cuts its sheets up finer), freed when the car goes or is far away (`FAR`).
+- To compare: `PEPI.G.joined.on = false` draws every piece by itself; `G.joined.of(car)`, `.made`, `.worst` for tests.
