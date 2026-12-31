@@ -53,13 +53,13 @@ def cushion(prof, W, put, m, mm=None, pleats=0, bolster=.05, rise=0., across=(),
         if far > .0013 or bend < cos(math.radians(24)): rows.append(i)
         i += 1
     vb = [D[i] for i in rows] + [1.]; sm = sorted({q for s_ in across for q in (s_ - .012, s_, s_ + .012)} | {(a + b) / 2 for a, b in zip(sorted(across), sorted(across)[1:]) if b - a > .036}); vm = sorted([v for v in vb if all(abs(v - q) > .011 for q in sm)] + sm); lo, hi = min(across, default=2) - .03, max(across, default=-1) + .03
-    um = sorted({clamp(qb * (2 * (i + q) / pleats - 1), -qb, qb) for i in range(pleats) for q in (0, .11, .5, .89, 1)}) if pleats else [-qb, -qb * .55, 0, qb * .55, qb]; um = [q for i, q in enumerate(um) if not i or q - um[i - 1] > 1e-6]; ub = [lerp(qb, 1, t) for t in (0, .12, .32, .60, .82, .93, 1)]
+    um = sorted({clamp(qb * (2 * (i + q) / pleats - 1), -qb, qb) for i in range(pleats) for q in (0, .11, .5, .89, 1)}) if pleats else [-qb, -qb * .5, 0, qb * .5, qb]; um = [q for i, q in enumerate(um) if not i or q - um[i - 1] > 1e-6]; um[0] = -qb * .9998; um[-1] = qb * .9998; ub = [lerp(qb, 1, t) for t in (0, .12, .32, .60, .82, .93, 1)]
     for us, vs, mat in ((um, vm, mm or m), (ub, vb, m), ([-q for q in ub[::-1]], vb, m)): L = [(q - us[0]) / (us[-1] - us[0]) for q in us]; sheet(lambda u, v, us=us, L=L: f(float(np.interp(u, L, us)), v), L, vs, out, mat, hem=False)
     if math.dist(prof[0], prof[-1]) > .004: A_ = [(q + 1) / 2 for q in sorted({*um, *ub, *[-q for q in ub]})]; sheet(lambda u, v: v3(f(2 * u - 1, 1)) * (1 - v) + v3(f(2 * u - 1, 0)) * v, A_, 1, out, m, hem=False)
     return f, qb, vb, out
 def beside(f, q, v0, v1, vb, mat, out, **k):
     """a row of threads on a cushion(), flat on the leather at q"""
-    S_ = [v for v in vb if v0 <= v <= v1]; P = [v3(f(q, v)) for v in S_]; N = [np.cross(v3(f(q + .004, v)) - v3(f(q - .004, v)), v3(f(q, v + .004)) - v3(f(q, v - .004))) for v in S_]; N = [unit(m if m.dot(out(p)) > 0 else -m) for m, p in zip(N, P)]; sew(P, mat, out=lambda a: N[min(range(len(P)), key=lambda i: float(np.linalg.norm(P[i] - a)))], **k)
+    S_ = [v for v in vb if v0 <= v <= v1]; P = [v3(f(q, v)) for v in S_]; nrm = lambda q, v: unit(np.cross(v3(f(q + .004, v)) - v3(f(q - .004, v)), v3(f(q, v + .004)) - v3(f(q, v - .004)))); w = math.copysign(1, sum(float(nrm(0, v).dot(out(v3(f(0, v))))) for v in S_)); N = [nrm(q, v) * w for v in S_]; sew(P, mat, out=lambda a: N[min(range(len(P)), key=lambda i: float(np.linalg.norm(P[i] - a)))], **k)
 def piping(f, q, v0, v1, vb, out, mat, rad=.0042):
     """the cord in the seam of a cushion(): only the half that looks out, with the corners of the cushion"""
     sweep([v3(f(q, v)) for v in [v0, *[v for v in vb if v0 + .012 < v < v1 - .012], v1]], [(-rad * .6, -rad), (rad * .55, -rad * .75), (rad, 0), (rad * .55, rad * .75), (-rad * .6, rad)], mat, out=lambda i, p: out(p), sharp=100, caps=False)
@@ -164,7 +164,7 @@ def shiv_seat(s):
         f1, q1, r1, o1 = cushion([(-.27, -.050), (-.28, .0), (-.262, .034), (-.20, .036), (-.05, .030), (.08, .034), (.18, .048), (.235, .044), (.262, .018), (.266, -.015), (.250, -.052), (.22, -.066)], w * .98, on1, V, V2, 0, w * .19, .046, across=(.36, .43, .50, .57, .64, .71), q0=.24, q1=.90, groove=.010)
         f2, q2, r2, o2 = cushion([(.018, -.01), (.050, .03), (.064, .10), (.060, .20), (.050, .32), (.044, .41), (.040, .455), (.044, .49), (.046, .525), (.036, .560), (.010, .578), (-.016, .566), (-.026, .53), (-.030, .45), (-.034, .30), (-.036, .12), (-.030, .0), (-.01, -.018)], w * .96, lambda x, y, z: on2(x * (1 - .30 * smooth(.38, .50, y)), y, z - .006 * smooth(.40, .52, y)), V, V2, 0, w * .19, .050, across=(.085, .125, .165, .205, .245, .285, .325, .44), q0=.05, q1=.42, groove=.010)
         for f_, q_, a_, b_, r_, o_ in ((f1, q1, .22, .92, r1, o1), (f2, q2, .045, .455, r2, o2)):
-            for k in (1, -1): piping(f_, k * q_, a_, b_, r_, o_, PP); beside(f_, k * lerp(q_, 1, .12), a_, b_, r_, PP, o_, up=.0020)
+            for k in (1, -1): piping(f_, k * q_, a_, b_, r_, o_, PP); beside(f_, k * lerp(q_, 1, .12), a_, b_, r_, PP, o_, up=.0016, wide=.0009)
         # shell, rails, lever, and the hinge covers
         sheet(lambda u, v: on2((u - .5) * w * (.90 - .30 * smooth(.66, .92, v)), lerp(-.03, .545, v), -.050 - .010 * (1 - abs(2 * u - 1) ** 4) * sin(v * PI) + .012 * abs(2 * u - 1) ** 6), [0, .02, .1, .3, .5, .7, .9, .98, 1], [0, .03, .2, .5, .66, .74, .82, .92, .98, 1], (0, 0, -1), SH, r=.008, deep=.012); [sheet(lambda u, v, i=i: on2((u - .5) * w * .56, .16 + i * .10 + v * .055, -.0605 - .010 * sin(v * PI)), 4, 3, (0, 0, -1), M('plastic', '#312c38'), r=.003, deep=.008) for i in range(3)]
         sweep([on1(k * w * .475, -.034, z) for k, z in ((1, -.26), (1, .20), (.96, .245), (-.96, .245), (-1, .20), (-1, -.26))], round_rect(.018, .050, .006, 2), SH, out=lambda i, p: (p[0] - x0, 0, 0) if i in (0, 5) else (p[0] - x0, 0, p[2] - z0))
