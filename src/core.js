@@ -144,5 +144,5 @@ export function loop(now) {
   if (!G.paused) { acc += dt; let n = 0; const t0 = performance.now(); while (acc >= STEP && n++ < 5) { tick(); acc -= STEP; if (performance.now() - t0 > 22) { n = 5; break; } } if (n >= 5) acc = Math.min(acc, STEP); }      // a slow computer gets slow motion for a moment, never a queue of steps that makes the next picture later still
   if (G.host && G.me && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE);
   const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { e.mesh.position.lerpVectors(e.p0, e.p, a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
-  run('frame', dt, a); tickTextures(); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera);          // G.view = { scene, camera } shows another place to this player only
+  run('frame', dt, a); tickTextures(); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera, G);          // G.view = { scene, camera } shows another place to this player only
 }

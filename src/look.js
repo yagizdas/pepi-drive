@@ -1,7 +1,7 @@
 // How the game looks: photographs laid over every model from three sides (they have no uv), rust and dust in the paint, one last pass over the finished picture, riveted instruments.
 // The pictures in src/tex are cut from CC0 materials (docs/CREDITS.md). Turn GRIT off to see the plain colours underneath.
 import './texset.js'; import * as T from 'three';
-import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg'; import hide from './tex/hide.jpg'; import rug from './tex/rug.jpg'; import stone from './tex/stone.jpg'; import grain from './tex/grain.jpg';
+import { smooth, lean, upright, settle, between, forget } from './aa.js'; import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg'; import hide from './tex/hide.jpg'; import rug from './tex/rug.jpg'; import stone from './tex/stone.jpg'; import grain from './tex/grain.jpg';
 export const GRIT = true;
 // This file imports nothing of the game, ever: lib.js dresses its materials with it while loading, and with a ring of imports they all stay bare (clean hands, clean things)
 // The game keeps a dozen lamps (headlights, torches, muzzle flash) in every shader, because adding one later would mean building all shaders again. Unlit ones are skipped whole (a fifth of the graphics time), those out of reach nearly so.
@@ -157,31 +157,41 @@ const TOUCHF = HEAD + `
     gl_FragColor=vec4(k,z,0.,1.);}`;
 export const hush = { value: 0 };                                       // 1: no desert dust in the air and on the horizon. The unmade world is black
 export const plain = { value: 0 };                                      // 1: thick fog of the plain kind, nothing may shine through from behind
-const GRITF = 'uniform sampler2D tA,tF;uniform float uHush,uPlain;' + HEAD + `
+// In two halves for the picture that is mixed out of many (aa.js): what depends on how far things are belongs to each single one, the rest to the mixture. ONE and TWO say which halves are in.
+const GRITF = 'uniform sampler2D tA,tF,tS;uniform float uHush,uPlain;' + HEAD + `
   float veil(vec2 u){vec2 s=vec2(textureSize(tF,0)),c=floor(u*s+.5);return .25*(texture2D(tF,(c+vec2(-1.,-1.))/s).a+texture2D(tF,(c+vec2(1.,-1.))/s).a+texture2D(tF,(c+vec2(-1.,1.))/s).a+texture2D(tF,(c+vec2(1.,1.))/s).a);}      // the 16 neighbours together, or their grain shows
-  void main(){vec2 uv=vUv;vec3 c=texture2D(tC,uv).rgb;float z=zz(uv);bool sky=z>uFar*.9;float open=(1.-veil(uv))*(1.-uPlain);                  // open: how much of what stands there is not hidden by fog
+  void main(){vec2 uv=vUv;vec3 c=textureLod(tS,uv,0.).rgb,bl=textureLod(tC,uv,3.).rgb*.45+textureLod(tC,uv,4.).rgb*.35+textureLod(tC,uv,5.).rgb*.3;
+    #ifdef ONE
+    float z=zz(uv);bool sky=z>uFar*.9;float open=(1.-veil(uv))*(1.-uPlain);                  // open: how much of what stands there is not hidden by fog
     if(z<60.){vec2 s=vec2(textureSize(tA,0)),a=floor(uv*s-1.5)+.5;float o=0.,k=0.;for(int i=0;i<16;i++){vec2 t=texture2D(tA,(a+vec2(float(i%4),float(i/4)))/s).rg;float w=max(1.-abs(t.g-z)/(z*.06),0.)+1e-4;o+=t.r*w;k+=w;}c*=1.-o/k*open;}
-    vec3 bl=textureLod(tC,uv,3.).rgb*.45+textureLod(tC,uv,4.).rgb*.35+textureLod(tC,uv,5.).rgb*.3;float bk=smoothstep(.50,.95,lm(bl));
     float far=sky?0.:smoothstep(60.,900.,z);vec3 dust=vec3(.82,.73,.59);c=mix(c,dust*(.35+.75*lm(bl)),far*.24*(1.-uHush)*open);
     if(sky){float h=uv.y;c=mix(c,vec3(lm(c))*vec3(1.03,1.0,.94),.24*open);c=mix(c,mix(dust*1.05,vec3(.12,.17,.27),uHush),smoothstep(.85,.42,h)*.30*open);}
-    c+=bl*bk*.10;
+    #endif
+    #ifdef TWO
+    float bk=smoothstep(.50,.95,lm(bl));c+=bl*bk*.10;
     float l=lm(c);c=mix(vec3(l),c,.92);c.b=min(c.b,mix(c.b,max(c.r,c.g)*1.02,.8));c=mix(c,c*c*(3.-2.*c),.38);l=lm(c);
     c*=mix(vec3(1.0,.985,.93),vec3(1.03,1.0,.94),smoothstep(.10,.62,l));c+=vec3(.018,.020,.016)*(1.-l);
     vec2 v=(uv-.5)*vec2(1.,.9);c*=1.-dot(v,v)*.55;
-    c+=(hh(gl_FragCoord.xy+fract(uT)*91.)-.5)*.008;
-    vec2 g=mod(gl_FragCoord.xy,4.);float b=mod(g.x+mod(g.y,2.)*2.+floor(g.y/2.),4.)/4.+mod(floor(g.x/2.)+floor(g.y/2.)*2.,4.)/16.;c=floor(c*220.+b)/220.;gl_FragColor=vec4(c,1.);}`;
-let rt = null, at = null, quad, touch, grit, qs, qc, u;
+    #ifdef ONE
+    c+=(hh(gl_FragCoord.xy+fract(uT)*91.)-.5)*.008;      // a picture that has come to rest is not made to crawl again
+    #endif
+    vec2 g=mod(gl_FragCoord.xy,4.);float b=mod(g.x+mod(g.y,2.)*2.+floor(g.y/2.),4.)/4.+mod(floor(g.x/2.)+floor(g.y/2.)*2.,4.)/16.;c=floor(c*220.+b)/220.;
+    #endif
+    gl_FragColor=vec4(c,1.);}`;
+let rt = null, at = null, quad, touch, grit, grit1, grit2, qs, qc, u;
 export const air = { on: null };                                              // the fog with a body (mods/fog.js): { scene, before(renderer, target, camera), after() }
 let edge = 2;                                                                    // how often edges are sampled: 4 costs 5 ms a picture on an M4, 2 next to nothing
 export function sizeFor(renderer, h, lines = 1200, ease = 1) { edge = lines > 1200 && ease > .9 ? 4 : 2; renderer.setPixelRatio(Math.min(devicePixelRatio, lines / h) * ease); }                  // lines: how many the picture is drawn with (menu: Picture); the screen stretches it to fit
 const sz = new T.Vector2();
 // What f prepares is meant for the big picture: shaders depend on what they are drawn into.
 export function asPicture(r, f) { if (GRIT && !rt) return false; const w = r.getRenderTarget(); if (GRIT) r.setRenderTarget(rt); try { f(); } finally { r.setRenderTarget(w); } return true; }
-export function present(r, scene, camera) {
+// ctx: { aa: 0..3 (aa.js), origin: how far the world has slid, steady: what moves by itself }
+export function present(r, scene, camera, ctx) {
   if (!GRIT) return r.render(scene, camera); r.getDrawingBufferSize(sz);
-  if (!rt) { u = { tF: { value: null }, none: { value: new T.DataTexture(new Uint8Array(4), 1, 1) }, tA: { value: null }, tC: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 }, uHush: hush, uPlain: plain }; [touch, grit] = [TOUCHF, GRITF].map(f => new T.ShaderMaterial({ uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
+  if (!rt) { u = { tF: { value: null }, none: { value: new T.DataTexture(new Uint8Array(4), 1, 1) }, tA: { value: null }, tC: { value: null }, tS: { value: null }, tD: { value: null }, uPx: { value: new T.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uTan: { value: 1 }, uAsp: { value: 1 }, uT: { value: 0 }, uHush: hush, uPlain: plain }; [touch, grit, grit1, grit2] = [[TOUCHF, {}], [GRITF, { ONE: 1, TWO: 1 }], [GRITF, { ONE: 1 }], [GRITF, { TWO: 1 }]].map(([f, defines]) => new T.ShaderMaterial({ defines, uniforms: u, vertexShader: QUAD, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })); quad = new T.Mesh(new T.PlaneGeometry(2, 2), grit); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera(); }
   if (!rt || rt.width !== sz.x || rt.height !== sz.y || rt.samples !== edge) { rt?.dispose(); at?.dispose(); at = new T.WebGLRenderTarget(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2), { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }); rt = new T.WebGLRenderTarget(sz.x, sz.y, { samples: edge, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthTexture: new T.DepthTexture(sz.x, sz.y, T.UnsignedIntType) }); rt.isXRRenderTarget = true; rt.texture.colorSpace = T.SRGBColorSpace; rt.texture.internalFormat = 'RGBA8'; u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tA.value = at.texture; u.uPx.value.set(1 / sz.x, 1 / sz.y); }
-  const fog = air.on?.scene === scene ? air.on : null; fog?.before(r, rt, camera); r.setRenderTarget(rt); r.render(scene, camera); fog?.after(); u.none.value.needsUpdate = !u.tF.value; u.tF.value = fog?.small || u.none.value; u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTan.value = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uAsp.value = camera.aspect; u.uT.value = performance.now() / 1000; quad.material = touch; r.setRenderTarget(at); r.render(qs, qc); quad.material = grit; r.setRenderTarget(null); r.render(qs, qc);
+  const fog = air.on?.scene === scene ? air.on : null, aa = ctx?.aa | 0; fog?.before(r, rt, camera); if (aa === 3) lean(camera, sz.x, sz.y); else forget(); r.setRenderTarget(rt); r.render(scene, camera); if (aa === 3) upright(camera); fog?.after(); u.none.value.needsUpdate = !u.tF.value; u.tF.value = fog?.small || u.none.value; u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTan.value = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1); u.uAsp.value = camera.aspect; u.uT.value = performance.now() / 1000; const draw = (m, to) => { quad.material = m; r.setRenderTarget(to); r.render(qs, qc); }; draw(touch, at); u.tS.value = aa === 1 || aa === 2 ? smooth(r, rt, aa) : rt.texture; if (aa !== 3) return draw(grit, null);
+  const one = between(sz.x, sz.y); draw(grit1, one); u.tS.value = settle(r, one, rt.depthTexture, camera, { origin: ctx.origin, scene, ...ctx.steady?.() }); draw(grit2, null);
 }
 
 /* ---------- instruments ---------- */

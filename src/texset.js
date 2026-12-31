@@ -13,13 +13,14 @@ function put(t) {                                                      // it lie
   G.texParameteri(k, G.TEXTURE_MIN_FILTER, !now.mip ? (f ? G.LINEAR : G.NEAREST) : [G.NEAREST_MIPMAP_NEAREST, G.LINEAR_MIPMAP_NEAREST, G.LINEAR_MIPMAP_LINEAR][f]); if (ext) G.texParameterf(k, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(max, now.aniso)));
 }
 export const maxAniso = () => max;
+if (__TEST__) window.__tex = o => setTextures(o);
 export function setTextures(o) {
   const old = JSON.stringify(now); Object.assign(now, o); if (!R || JSON.stringify(now) === old) return;
   for (const r of all) { const t = r.deref(); if (!t) { all.delete(r); continue; } const p = R.properties.has(t) && R.properties.get(t).__webglTexture; if (!p || !ours(t)) continue; R.state.activeTexture(); R.state.bindTexture(t.isDataArrayTexture ? G.TEXTURE_2D_ARRAY : G.TEXTURE_2D, p); put(t); } biasAll();
 }
 // WebGL has no setting for the bias. So every shader that reads such pictures gets a number of its own for it; 0 is what it starts with, and as long as nobody moves it nothing has to be sent
 const READS = /uniform sampler2D(?:Array)? (?:map|t_\w+)\s*;/, HEAD = '#define texture2D texture\n', WITH = 'uniform highp float uBias;\n#define texture2D(s,u) texture(s,u,uBias)\n#define textureGrad(s,u,x,y) textureGrad(s,u,(x)*exp2(uBias),(y)*exp2(uBias))\n';
-function biasAll() { if (!now.bias && !shifted) return; shifted = true; let any = false; for (const p of R.info.programs) { if (told.get(p) === now.bias) continue; told.set(p, now.bias); const at = G.getUniformLocation(p.program, 'uBias'); if (!at) continue; any = true; G.useProgram(p.program); G.uniform1f(at, now.bias); } if (any) { R.state.useProgram(null); G.useProgram(null); } }
+function biasAll() { if (!now.bias && !shifted) return; shifted = true; let any = false; for (const p of R.info.programs) { if (told.get(p) === now.bias || !p.isReady()) continue; told.set(p, now.bias); const at = G.getUniformLocation(p.program, 'uBias'); if (!at) continue; any = true; G.useProgram(p.program); G.uniform1f(at, now.bias); } if (any) { R.state.useProgram(null); G.useProgram(null); } }
 export const tickTextures = () => { if (now.bias && R) biasAll(); };     // shaders that were built since
 export function useTextures(renderer) {
   R = renderer; G = R.getContext(); ext = G.getExtension('EXT_texture_filter_anisotropic'); max = R.capabilities.getMaxAnisotropy() || 1; const src = G.shaderSource.bind(G);

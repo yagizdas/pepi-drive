@@ -89,3 +89,9 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 ## Parachutes (1 January 2027)
 
 `parachute()` and `collapse()` in art/parachute.js, for the airdrop and the SOS crate: after landing the cloth loses its air, drifts down beside the crate with the wind and lies on the ground in folds.
+
+## Edge smoothing (src/aa.js, 1 January 2027)
+- Menu, `G.aa`: 0 off, 1 FXAA, 2 SMAA (both from three.js), 3 TAA. It works before the gritty pass. For TAA that pass is split (`ONE`, `TWO`): dust, haze and contact shadows need the distance and belong to each single picture, colours and grain come after the mixture. The moving film grain is off with TAA.
+- TAA has no motion vectors. It works out where a spot was from its distance, in three ways: the land stands still, the four nearest cars take what is in their box along (`src/mods/steady.js`), and on foot what is nearer than .95 m moves with the eye. Something new that carries the player (a bigger ride, a train) wants a box there, or it gets soft while it moves.
+- Measured by following 2500 fixed spots of the ground from picture to picture, 2560 x 1440 on Balanced: desert 3 to 7 m ahead 3.23 off, 2.69 FXAA, 3.15 SMAA, 0.93 TAA. TAA costs about 1 ms on an Arc A770.
+- What makes the ground flicker is the ground: its pictures are rough down to the pixel and the made-up relief on top doubles it. Resolution, shadows and contact shadows have next to nothing to do with it.
