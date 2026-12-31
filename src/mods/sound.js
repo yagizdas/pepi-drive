@@ -600,7 +600,7 @@ on('crash', (e, speed, p, other) => { if (!speed || speed < 1.2 || G.time < (e?.
 on('hurt', (p, n) => { if (p !== G.me || n > 2) play('hurt', p === G.me ? null : p.pos, clamp(.4 + n / 30)); }); on('death', p => play('death', p === G.me ? null : p.pos)); on('grab', (p, e) => play('grab', e.p, .8, clamp(1.2 - Math.log10(max(.1, e.def.mass)) * .15, .7, 1.4))); on('throw', (p, e) => play('throw', e?.p || p.pos)); on('lightning', (p, power) => { flash = G.time; rumble(p?.x !== undefined ? p : null, power ?? 1); });
 
 /* ================================ the radio ================================
-   Three real stations, as they are on the air right now, each with a third of the dial, so wherever the needle stands there is music. In the car it plays plain and in stereo; for everybody outside
+   Five real stations, as they are on the air right now, each with a fifth of the dial, so wherever the needle stands somebody is on. In the car it plays plain and in stereo; for everybody outside
    it comes out of the car, from where the car stands (`spot`), duller and softer with distance. Both go past the squeeze on `master` that holds engine and crashes together: that made it pump. Nothing is loaded until somebody switches on.
    A station has to allow other pages (CORS), else the sound stays silent. */
 const RD = G.radio = { on: false, tune: .24, volume: .6, at: null, pos: null, signal: 0, station: null, live: '' };
@@ -608,6 +608,8 @@ export const LIVE = [
   { name: 'Kral FM', url: 'https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8' },
   { name: 'Süper FM', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_ITUNES.mp3' },
   { name: 'JoyTürk', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_ITUNES.mp3' },
+  { name: 'Power FM', url: 'https://live.powerapp.com.tr/powerfmadver/mpeg/icecast.audio' },      // hits from all over the world
+  { name: 'Habertürk Radyo', url: 'https://haberturkradyo.radyotvonline.net/haberturkradyo' },      // news
 ]; if (!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl')) LIVE[0] = LIVE[1];                 // Firefox and old browsers cannot play Kral FM's kind of stream: the neighbour then
 let box = null, cur = null, want = null, wantFor = 0, calmFor = 0, radioLast = null;
 function setup() { const c = live, out = c.createGain(), dim = c.createBiquadFilter(); out.gain.value = 0; dim.type = 'lowpass'; dim.Q.value = -3; dim.frequency.value = 5000; const spot = c.createPanner(), far = c.createGain(); far.gain.value = 0; spot.panningModel = 'HRTF'; spot.distanceModel = 'linear'; spot.rolloffFactor = 0; spot.positionZ.value = -1; spot.channelCount = 1; spot.channelCountMode = 'explicit'; out.connect(c.destination); far.connect(dim).connect(spot).connect(c.destination); box = { out, far, dim, spot }; }
