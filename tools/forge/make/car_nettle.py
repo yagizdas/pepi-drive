@@ -301,9 +301,9 @@ def binnacle(s, col=None, chrome=False, lip=.034, kind='plastic', e=None, seam=N
 
 
 
-def arch(s, a, deep=.2, lip=0, mat=None, lining='#3a332d'):
+def arch(s, a, deep=None, lip=0, mat=None, lining='#3a332d'):
     """the wheel house, closed all the way down to the sill before and behind the wheel (the one of the library ends at the axle, and one looks past the wheel into the body)"""
-    az, ay, r = a; xi = s.c['track'] / 2 - deep; base = max(.02, s.clear + .02); e = math.asin(clamp((base - ay) / r, -.96, 0)); T = lambda u: lerp(e, PI - e, u); P = lambda u, o: (ay + sin(T(u)) * (r + o), az + cos(T(u)) * (r + o)); X = lambda y, z: s.hw(z, max(y, s.sill)) - .010; L_, B_ = M('matte', lining), M('matte', PRIMER)
+    deep = deep or deep_(s, a); az, ay, r = a; xi = s.c['track'] / 2 - deep; base = max(.02, s.clear + .02); e = math.asin(clamp((base - ay) / r, -.96, 0)); T = lambda u: lerp(e, PI - e, u); P = lambda u, o: (ay + sin(T(u)) * (r + o), az + cos(T(u)) * (r + o)); X = lambda y, z: s.hw(z, max(y, s.sill)) - .010; L_, B_ = M('matte', lining), M('matte', PRIMER)
     skin(lambda u, v: (lambda y, z: [lerp(xi, X(y, z), v), y, z])(*P(u, .003)), 20, 2, lambda p: (0, ay - p[1], az - p[2]), L_); skin(lambda u, v: (lambda y, z: [lerp(xi, X(y, z) - .004, v), y, z])(*P(u, .008)), 16, 1, lambda p: (0, p[1] - ay, p[2] - az), B_)
     for d, m in ((1, L_), (-1, B_)): skin(lambda u, v, d=d: (lambda y, z: [xi + .003 * d, lerp(base, y, v), z])(*P(u, .003)), 20, 1, (d, 0, 0), m)
 
@@ -456,16 +456,12 @@ def room(s, back, carpet, side=None, tunnel=True, mats_='#1b1b1c', tun=None, boa
 
 @plain
 def chassis(s, tank=True, pipe=True, plate_=None):
-    """underneath: two rails, cross beams, axles with springs, the shaft, a silencer, the tank. Unlike the one of the library it stays below the floor"""
+    """underneath: two rails, cross beams, the shaft, a silencer, the tank (axles and springs: src/art/running.js). Unlike the one of the library it stays below the floor"""
     c = s.c; hy = .052; y = s.floor - .018 - hy / 2; x = min(.36, c['W'] * .22); z0, z1 = s.zr + .06, s.zf - .035; I = M('part', '#55493f'); D = M('part', '#3b342f'); r0 = c['wheelR']; k_ = -math.copysign(1, s.S['exhaust']['at'][0]) if 'exhaust' in s.S else 1
     with half():
         sweep([(x, y, z) for z in (z0, z1)], round_rect(.065, hy, .008, 1), I)
-        for n, z, *one in c['axles']:
-            w = c['track'] / 2 - .08; lathe([(.001, -.028), (.085, -.026), (.085, .02), (.05, .034), (.03, .05)], (w, r0, z), D, 'x', seg=12); xs = w - .18; H_ = .20; tube([(xs + .042 * cos(t), r0 + .05 + H_ * .62 * t / (3.5 * TAU), z + .042 * sin(t)) for t in span(0, 3.5 * TAU, 15)], .0075, M('part', '#7a6d60'), seg=4, res=1, smooth_=False); cyl(.017, H_, (xs, r0 + .10, z), D, seg=8, r=0); [cyl(.054, .008, (xs, y_, z), D, seg=12, r=0) for y_ in (r0 + .046, r0 + .05 + H_ * .62)]; rod((.02, r0, z), (w, r0, z), .032, D, 8); rod((w - .06, r0 - .03, z + .02), (x, y, z + .42 * (1 if z < 0 else -1)), .016, I, 6)
     for z in (z0 + .05, lerp(z0, z1, .36), lerp(z0, z1, .64), z1 - .05): box((x * 2, hy * .9, .065), (0, y, z), I, r=.006)
     zs = [q[1] for q in c['axles']]
-    for n, z, *one in c['axles']:
-        if n in c['drive']: ball(.095, (0, r0, z), D, (1, .9, .95), 12)
     e = s.S['engine']; za, zb = min(zs) + .08, (e['at'][2] - e['size'][2] / 2 - .55); yy = s.floor - .075
     if e['at'][2] > 0 and 'B' in c['drive']: rod((0, r0 - .01, za), (0, yy, zb), .024, D, 8); [cyl(.034, .03, lerp(v3([0, r0 - .01, za]), v3([0, yy, zb]), t), I, 'z', seg=8) for t in (.02, .98)]
     if pipe and 'exhaust' in s.S and e['at'][2] > 0: q = v3(s.S['exhaust']['at']); q[2] += s.S['exhaust']['size'][2] / 2; X = -k_ * .19; Y = s.floor - .060; tube([(X, Y + .02, e['at'][2] - .5), (X, Y, .25), (X, Y, q[2] + .55), (q[0], q[1] + .01, q[2] + .10), (q[0], q[1], q[2] - .02)], .021, M('part', '#6a5a4c'), seg=8, res=2); pad((.15, .075, .42), (X, Y - .004, -.02), M('part', '#74675a'), r=.5, n=2)

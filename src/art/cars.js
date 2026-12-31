@@ -4,7 +4,7 @@ import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
 import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, TUNE } from '../cardata.js'; import * as Th from './things.js'; import * as Made from './bodies.js';
-import { springPair } from './under.js';
+import { springPair } from './under.js'; import { SEAT, seatOf } from './running.js';
 import { trailerArt, drawbar } from './trailers.js';
 import { gunseat } from './gunseat.js';
 import { makeExtras } from './extras.js';
@@ -832,4 +832,5 @@ for (const k in BATTERIES) if (BAT[k]) partArt[k] = () => battery(k);
 const OWN = { exhaust: { grub: 'exhaust_stack', foreman: 'exhaust_stack', drover: 'exhaust_stack', gulper: 'exhaust_stack', shiv: 'exhaust_pair' } };                    // cars whose own part looks different
 const forged = (id, zone) => o => { const own = OWN[id]?.[o?.body], k = own && Th.has(own) ? own : id, g = new T.Group(), at = Th.moves(k); if (zone === 'radiator' && o?.size) g.scale.x = o.size[0] / .62; g.name = k; for (const p of Th.parts(k)) { const m = new T.Mesh(Th.geo(k, p.part, p.only), p.only === 'glass' ? Th.pane(p) : p.only === 'glow' ? Th.lamp(p) : Th.skin(k)), how = at[p.part]?.how; m.castShadow = m.receiveShadow = !p.only; m.userData.zone = how === 'spin' && zone !== 'radiator' ? 'belt' : zone; if (p.part) { m.name = p.part; m.position.set(...at[p.part].at); } if (how === 'spin') m.userData.spin = 'z'; if (p.only === 'glass') m.renderOrder = 2; if (p.only === 'glow') { m.name = zone === 'wheel' ? 'glow' : 'glow:hot'; m.visible = zone === 'wheel'; } g.add(m); } return g; };      // modelled in Blender (things.js): the same names and zones as the ones drawn here
 for (const k in WHEELS) if (k !== 'wheelSpoke') partArt[k] = () => { const g = wheel({ r: WHEELS[k].round.r, w: WHEELS[k].round.w, ...WHEEL_ART[k] }); for (const m of g.children) m.userData.zone = 'wheel'; return g; };
+for (const k in WHEELS) if (!Th.has(k)) SEAT[k] ||= seatOf({ ...WHEELS[k].round, ...WHEEL_ART[k] });      // where the hub of a car goes in the wheels drawn by wheel()
 for (const [zone, l] of [['engine', ENGINES], ['battery', BATTERIES], ['gearbox', GEARBOXES], ['wheel', WHEELS], ['', { radiator: 1, alternator: 1, exhaust: 1, fuelCan: 1, oilTin: 1, waterJug: 1, ...PARTS, ...TUNE, solarPanel: 1, windCharger: 1 }]]) for (const k in l) if (Th.has(k)) partArt[k] = forged(k, zone || PARTS[k]?.is || k);

@@ -64,6 +64,7 @@ export function hulk(name) {
     if (H && !H.slide && open) { h.position.set(...H.at); h.rotation[H.axis || 'y'] = H.angle * open; g.position.sub(m.set(...H.at)); h.add(g); r.add(h); } else { if (H?.slide && open) r.position.add(m.set(...H.slide).multiplyScalar(open)); r.add(g); } soup(r, list, .6);
   }
   if (Math.abs(S.pose[2]) > 1) soup(belly(X), list, .35);
+  { const k = kit(), a = Object.keys(X.slots).filter(s => s.startsWith('wheel')); for (const s of a) { const [x, y, z] = X.slots[s].at; k.cyl(.11, .12, .06, '#4a3a30', x - Math.sign(x) * .09, y, z, 0, 0, PI / 2, 12); if (x > 0) k.cyl(.032, .032, x * 2 - .2, '#3a302a', 0, y, z, 0, 0, PI / 2, 7); } if (a.length) soup(k.mesh(MAT.metal), list, .35); }      // drums and axles, also where a wheel is gone
   for (const slot in S.lies) { const g = part(0, S.body, slot, S), [x, z, ry] = S.lies[slot]; if (!g) continue; const r = new T.Group(), f = new T.Group(); if (slot.startsWith('door')) f.rotation.z = PI / 2 * (slot.endsWith('L') ? 1 : -1); f.add(g); r.add(f); r.rotation.set(.05, ry, -.07); r.position.set(x, .05, z); soup(r, beside, .5); }
   let body = finer(list, .36); bend(body, S, X);
   /* how it lies: turned about the middle of the car, then down until its lowest corner is `down` under the ground */

@@ -165,3 +165,9 @@ User: "totally amazing ideas please do them".
 - **On its roof or side** the engine dies (`rt.tip`, reason `upside`) and the wheels run down.
 - **Big and small wheels on one axle** (user: the car should "bend over"): each side has its own height in `roomFor`, the small one stays at its hub and the car leans, up to `LEAN`; above that the big one stands beside the arch.
 - Tests: `QUERY='?seed=7' node test/vehicles/run.mjs press|swap|roof|gas|odd <outdir>`, and `posts` with seed 666505365.
+
+## What a wheel is fixed to
+
+- `src/art/running.js`: brakes, hubs, arms, stiff axles, springs, dampers, steering rods. Pieces from `tools/forge/make/running.py`, cut to the measure of each car and joined to one skinned mesh a car (one draw call, 3000 to 6500 triangles). Named `hubs`, hidden beyond 50 m, no raycasts, no shadow.
+- `RUN` says what is under which car, a new car may bring `run` in cardata.js, otherwise era and axles decide. `SEAT` is where the hub goes into a wheel; wheels drawn by `wheel()` get theirs alone.
+- The bodies no longer have axles, drums or springs baked in: do not add them again, they would not move. `ALL=1` bakes (without `unseen()`) are for shaping only, they leave hidden triangles in.
