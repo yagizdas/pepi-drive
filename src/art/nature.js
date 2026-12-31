@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex } from './lands.js';
+import * as T from 'three'; import { groundDecl, groundU, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { PRESS, landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex } from './lands.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -80,10 +80,16 @@ const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', em
 
 // The ground: src/art/ground.js says what it is made of. aRoad: metres from the centre line, sand on top, wear, glitter. aDet: two lands, how much of the second, burnt. aLine: paint, trodden, new asphalt, hole.
 const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#ffffff', shininess: 55 }), { key: 'ground', inst: false, tex: landU,
-  vs: `attribute vec4 aRoad,aDet,aLine;attribute vec2 aGen;varying vec4 vRoad,vDet,vLine;varying float vCol;flat out vec3 vFlat;flat out vec2 vBio;
+  vs: `attribute vec4 aRoad,aDet,aLine;attribute vec2 aGen;varying vec4 vRoad,vDet,vLine;varying float vCol;flat out vec3 vFlat;flat out vec2 vBio;uniform sampler2D uN,t_press;uniform highp sampler2D t_soil;uniform vec4 uPress,uSoilAt;
+    // the hard ground below the quilt (mods/ruts.js): four points of the half metre net, mixed. height, metres from the road, land, depth
+    vec4 soil(vec2 p){vec2 q=(p+uSoilAt.xy)*2.,i=floor(q),f=q-i;ivec2 a=ivec2(i);
+      #define SO(x,y) texelFetch(t_soil,((a+ivec2(x,y))%48+48)%48,0)
+      return mix(mix(SO(0,0),SO(1,0),f.x),mix(SO(0,1),SO(1,1),f.x),f.y);}
     float level(float i,float dy,float a,vec2 id){if(i<.5)return 0.;if(i>5.5)return dy;float q=48.*exp2(-i);return floor(dy/q+.5)*q+(h21(id+i*7.31)*2.-1.)*a*pow(.62,i-1.);}`,
   vbegin: `vRoad=aRoad;vDet=aDet;vLine=aLine;vCol=aGen.y;vBio=aDet.xy;vFlat=color.rgb;
-    if(uOn>.5){vec3 wg=(modelMatrix*vec4(position,1.)).xyz;float s=uBeat-wg.z;if(s<-35.){vec2 id=vec2(aGen.y*3.1+40.,floor(mod(wg.z,1024.)/8.+.5));float L=clamp((s-h21(id)*8.+112.)/9.5,0.,6.),i=floor(L),f=1.-L+i;f=1.-f*f*f;float dy=position.y-aGen.x,a=min(max(abs(aRoad.x)-9.,0.)*.3,44.);transformed.y=mix(aGen.x+mix(level(i,dy,a,id),level(i+1.,dy,a,id),f),position.y,nearWho(wg));}}
+    if(aGen.x>9e4){vec2 w=(modelMatrix*vec4(position,1.)).xz;vec4 h=soil(w);vec2 pr=textureLod(t_press,w/${PRESS.toFixed(6)},0.).rg;float e=smoothstep(9.,7.2,length(position.xz));vec2 sl=vec2(soil(w+vec2(.4,0.)).x-soil(w-vec2(.4,0.)).x,soil(w+vec2(0.,.4)).x-soil(w-vec2(0.,.4)).x)/.8;float lo=(texture2D(uN,w/8.).r-.5)*.25+1.;
+      transformed.y=h.x+mix(-.05,h.w*lo*(1.-.88*pr.r)+h.w*.30*pr.g*(1.-pr.r),e*smoothstep(.0,.012,h.w));objectNormal=normalize(vec3(-sl.x,1.,-sl.y));vNormal=normalize(normalMatrix*objectNormal);vRoad=vec4(h.y,1.,0.,0.);vDet=vec4(uSoilAt.zw,h.z,0.);vBio=uSoilAt.zw;vLine=vec4(0.);}
+    else if(uOn>.5){vec3 wg=(modelMatrix*vec4(position,1.)).xyz;float s=uBeat-wg.z;if(s<-35.){vec2 id=vec2(aGen.y*3.1+40.,floor(mod(wg.z,1024.)/8.+.5));float L=clamp((s-h21(id)*8.+112.)/9.5,0.,6.),i=floor(L),f=1.-L+i;f=1.-f*f*f;float dy=position.y-aGen.x,a=min(max(abs(aRoad.x)-9.,0.)*.3,44.);transformed.y=mix(aGen.x+mix(level(i,dy,a,id),level(i+1.,dy,a,id),f),position.y,nearWho(wg));}}
     {vec3 w0=(modelMatrix*vec4(position,1.)).xyz;float hd=distance(w0.xz,cameraPosition.xz);transformed.y+=uHeat*smoothstep(150.,600.,hd)*(sin(uTime*6.+w0.z*.13+w0.x*.05)+sin(uTime*9.7-w0.z*.21))*.22;}`,
   decl: groundHead,
   color: groundColor(pudGLSL),

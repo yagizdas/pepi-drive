@@ -10,28 +10,31 @@ const LAYERS = {
   grass: [grass, 420, .04, 1.2, [1.43, .87, .51], [1.24, .94, .66]], moss: [moss, 400, .04, 1.2, [1, 1.14, .27], [1.55, .82, .45]], leaves: [leaves, 440, .045, 1.35, [1.4, .92, .35], [1.86, .73, .12]], mud: [mud, 460, .06, 1.05, [1.25, .95, .58], [1.25, .95, .58]],
   cracked: [cracked, 400, .07, 1.2, [1.35, .91, .55], [1.49, .86, .4]], rock: [rock, 230, .16, 1.35, [1.31, .92, .58], [1.55, .83, .41]], clinker: [clinker, 330, .14, 1.4, [1.6, .8, .46], [1.6, .8, .46]], burnt: [burnt, 640, .035, 1.3, [1.2, .95, .69], [1.36, .89, .58]], asphalt: [asphalt, 480, .012, 1, [1, 1, 1], [1, 1, 1]],
 }, LN = Object.keys(LAYERS);
-/* a, b, d: [picture, colour, second colour]; a lies everywhere, b in patches (bw: how much of the land, 0..1), d in others (dw). c: where it is steep (from, to: how upright), n: how much of the photograph's own play of colours stays */
+/* soft: how deep the loose layer is that feet and wheels sink into (metres), how dark it is where it is pressed, how wet it shines there (mods/ruts.js)
+   a, b, d: [picture, colour, second colour]; a lies everywhere, b in patches (bw: how much of the land, 0..1), d in others (dw). c: where it is steep (from, to: how upright), n: how much of the photograph's own play of colours stays */
 export const LANDS = {
-  scrub: { a: ['dirt', '#ab7a4a', '#94683f'], b: ['dune', '#c69658', '#b8884e'], bw: .45, d: ['cracked', '#c09a68'], dw: .26, c: ['rock', '#97704c'], s: [.93, .80], n: .5 },
+  scrub: { soft: [0.022, 0.8, 0], a: ['dirt', '#ab7a4a', '#94683f'], b: ['dune', '#c69658', '#b8884e'], bw: .45, d: ['cracked', '#c09a68'], dw: .26, c: ['rock', '#97704c'], s: [.93, .80], n: .5 },
   salt: { a: ['snow', '#dcd5cd', '#cfc5be'], b: ['cracked', '#d6cac1', '#cabbb1'], bw: .30, d: ['dune', '#dad2ca'], dw: .18, c: ['rock', '#a08c80'], s: [.95, .85], n: .25 },
   scrap: { a: ['rust', '#74503b', '#5c4133'], b: ['mud', '#3b3129', '#2b2522'], bw: .42, d: ['clinker', '#6b3f29'], dw: .24, c: ['rust', '#6b4431'], s: [.90, .76], n: .7 },
   orchard: { a: ['dirt', '#86694a', '#70553a'], b: ['grass', '#97834f', '#7f6d42'], bw: .50, d: ['leaves', '#7a5630'], dw: .30, c: ['dirt', '#7d6a4e'], s: [.90, .78], n: .7 },
   canyon: { a: ['dirt', '#c26c43', '#b05d39'], b: ['dune', '#dc9561', '#d0834f'], bw: .46, d: ['cracked', '#cd7d50'], dw: .22, c: ['rock', '#b9603a'], s: [.93, .80], n: .3 },
-  marsh: { a: ['mud', '#4d4632', '#3a3626'], b: ['moss', '#59612c', '#47521f'], bw: .50, d: ['leaves', '#3f3a22'], dw: .26, c: ['mud', '#3b3828'], s: [.92, .80], n: .7 },
+  marsh: { soft: [0.06, 0.55, 0.5], a: ['mud', '#4d4632', '#3a3626'], b: ['moss', '#59612c', '#47521f'], bw: .50, d: ['leaves', '#3f3a22'], dw: .26, c: ['mud', '#3b3828'], s: [.92, .80], n: .7 },
   solar: { a: ['grass', '#8d7f52', '#786c46'], b: ['dirt', '#96886a', '#877a5e'], bw: .34, d: ['grass', '#71713f'], dw: .24, c: ['dirt', '#7c745e'], s: [.90, .78], n: .6 },
-  snow: { a: ['snow', '#cfd6dd', '#c0ccd8'], b: ['snow', '#c8d2dc', '#b9c8d7'], bw: .4, d: ['snow', '#d2dae1'], dw: .0, c: ['rock', '#5a5f69'], s: [.80, .66], n: .1 },
-  glass: { a: ['dune', '#cfa25e', '#c0914e'], b: ['dune', '#c4965a', '#b58648'], bw: .4, d: ['dirt', '#b89458'], dw: .10, c: ['dune', '#d9b06a'], s: [.7, .5], n: .4 },
-  lava: { a: ['clinker', '#4a423d', '#352f2c'], b: ['burnt', '#6e6761', '#5a534e'], bw: .46, d: ['mud', '#453d39'], dw: .22, c: ['rock', '#443c38'], s: [.90, .74], n: .16 },
-  seabed: { a: ['cracked', '#a2967f', '#8c806a'], b: ['dune', '#b1a48d', '#a0937c'], bw: .40, d: ['mud', '#85775c'], dw: .20, c: ['rock', '#988a6f'], s: [.92, .78], n: .4 },
-  burnt: { a: ['burnt', '#55504b', '#433e3a'], b: ['mud', '#726d69', '#625d59'], bw: .40, d: ['leaves', '#2d2825'], dw: .26, c: ['rock', '#4b4541'], s: [.90, .76], n: .35 },
+  snow: { soft: [0.105, 0.60, 0.05], a: ['snow', '#cfd6dd', '#c0ccd8'], b: ['snow', '#c8d2dc', '#b9c8d7'], bw: .4, d: ['snow', '#d2dae1'], dw: .0, c: ['rock', '#5a5f69'], s: [.80, .66], n: .1 },
+  glass: { soft: [0.05, 0.8, 0], a: ['dune', '#cfa25e', '#c0914e'], b: ['dune', '#c4965a', '#b58648'], bw: .4, d: ['dirt', '#b89458'], dw: .10, c: ['dune', '#d9b06a'], s: [.7, .5], n: .4 },
+  lava: { soft: [0.04, 0.66, 0], a: ['clinker', '#4a423d', '#352f2c'], b: ['burnt', '#6e6761', '#5a534e'], bw: .46, d: ['mud', '#453d39'], dw: .22, c: ['rock', '#443c38'], s: [.90, .74], n: .16 },
+  seabed: { soft: [0.028, 0.8, 0], a: ['cracked', '#a2967f', '#8c806a'], b: ['dune', '#b1a48d', '#a0937c'], bw: .40, d: ['mud', '#85775c'], dw: .20, c: ['rock', '#988a6f'], s: [.92, .78], n: .4 },
+  burnt: { soft: [0.045, 0.62, 0], a: ['burnt', '#55504b', '#433e3a'], b: ['mud', '#726d69', '#625d59'], bw: .40, d: ['leaves', '#2d2825'], dw: .26, c: ['rock', '#4b4541'], s: [.90, .76], n: .35 },
   forest: { a: ['leaves', '#54432b', '#423521'], b: ['moss', '#414c22', '#343f1b'], bw: .50, d: ['dirt', '#57442e'], dw: .22, c: ['rock', '#565a48'], s: [.88, .74], n: .85 },
 };
+export const PRESS = 1024 / 12;                                        // metres the map of footprints spans before it begins again: 12 of them are 1024 m, the step in which the world slides back
 const MAXB = 16, V4 = () => Array.from({ length: MAXB }, () => new T.Vector4()), lin = h => new T.Color(h), put = (v, c, w) => v.set(c.r, c.g, c.b, w);
 const stack = new T.DataArrayTexture(new Uint8Array(SIZE * SIZE * 4 * LN.length).fill(128), SIZE, SIZE, LN.length); stack.format = T.RGBAFormat; stack.wrapS = stack.wrapT = T.RepeatWrapping; stack.minFilter = T.LinearMipmapLinearFilter; stack.magFilter = T.LinearFilter; stack.generateMipmaps = true; stack.anisotropy = 8; stack.needsUpdate = true;
-export const landU = { t_land: val(stack), uLA: val(V4()), uLA2: val(V4()), uLB: val(V4()), uLB2: val(V4()), uLC: val(V4()), uLD: val(V4()), uLP: val(V4()), uLay: val(V4()), uLo: val(V4()), uHi: val(V4()) };
+export const landU = { t_land: val(stack), uLA: val(V4()), uLA2: val(V4()), uLB: val(V4()), uLB2: val(V4()), uLC: val(V4()), uLD: val(V4()), uLP: val(V4()), uLay: val(V4()), uLo: val(V4()), uHi: val(V4()),
+  t_press: val(null), t_soil: val(null), uPress: val(new T.Vector4()), uSoilAt: val(new T.Vector4()), uSoft: val(V4()) };      // uPress: middle of the map, how far it reaches (0: nothing is soft here), depth here
 // ids: the lands in the order the ground names them by number
 export function dressLands(ids) {
-  ids.forEach((id, i) => { const L = LANDS[id], n = k => LN.indexOf(L[k][0]); put(landU.uLA.value[i], lin(L.a[1]), n('a')); put(landU.uLA2.value[i], lin(L.a[2]), L.n); put(landU.uLB.value[i], lin(L.b[1]), n('b')); put(landU.uLB2.value[i], lin(L.b[2]), L.s[0]); put(landU.uLC.value[i], lin(L.c[1]), n('c')); put(landU.uLD.value[i], lin(L.d[1]), n('d')); landU.uLP.value[i].set(1 - L.bw, 1 - L.dw, L.s[1], 0); });
+  ids.forEach((id, i) => { const L = LANDS[id], n = k => LN.indexOf(L[k][0]); put(landU.uLA.value[i], lin(L.a[1]), n('a')); put(landU.uLA2.value[i], lin(L.a[2]), L.n); put(landU.uLB.value[i], lin(L.b[1]), n('b')); put(landU.uLB2.value[i], lin(L.b[2]), L.s[0]); put(landU.uLC.value[i], lin(L.c[1]), n('c')); put(landU.uLD.value[i], lin(L.d[1]), n('d')); landU.uLP.value[i].set(1 - L.bw, 1 - L.dw, L.s[1], 0); landU.uSoft.value[i].set(...(L.soft || [0, 1, 0]), 0); });
   LN.forEach((n, i) => { const [, k, deep, con, lo, hi, turn] = LAYERS[n], t = turn || [Math.round(k * .62), Math.round(k * .70)]; landU.uLay.value[i].set(k, deep, t[0], t[1]); const mid = lo.map((v, q) => (v + hi[q]) / 2); landU.uLo.value[i].set(...lo.map((v, q) => v / mid[q]), con); landU.uHi.value[i].set(...hi.map((v, q) => v / mid[q]), 0); });
 }
 // the pictures go up to the graphics chip one by one, each in a moment of its own
@@ -46,7 +49,7 @@ export const zoneOf = (tile, n, x, z) => { let s = 0; for (const [a, b, w] of ZO
 const zoneGLSL = n => `float ${n}N(vec2 P){return ${ZONES[n].map(([a, b, w]) => `textureLod(uN,vec2(dot(P,vec2(${a}.,${b}.)),dot(P,vec2(${-b}.,${a}.)))/1024.,0.).r*${w}`).join('+')};}`;
 export const LAVA = { mid: .5, w: .044, near: 13, full: 30 }, BRINE = [.55, .61], FUSED = [.60, .62];      // lava lies along the line where the noise is .5, never closer to the road than `near`
 
-export const landDecl = `precision highp sampler2DArray;uniform sampler2DArray t_land;uniform vec4 uLA[${MAXB}],uLA2[${MAXB}],uLB[${MAXB}],uLB2[${MAXB}],uLC[${MAXB}],uLD[${MAXB}],uLP[${MAXB}],uLay[${MAXB}],uLo[${MAXB}],uHi[${MAXB}];flat in vec2 vBio;
+export const landDecl = `precision highp sampler2DArray;uniform sampler2DArray t_land;uniform vec4 uLA[${MAXB}],uLA2[${MAXB}],uLB[${MAXB}],uLB2[${MAXB}],uLC[${MAXB}],uLD[${MAXB}],uLP[${MAXB}],uLay[${MAXB}],uLo[${MAXB}],uHi[${MAXB}],uSoft[${MAXB}],uPress;uniform sampler2D t_press;flat in vec2 vBio;
   ${zoneGLSL('lava')}${zoneGLSL('pool')}
   vec2 rt(vec2 p,vec2 k){return vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.;}
   vec4 cell4(vec2 P,vec2 k){return textureGrad(uN,rt(P,k),rt(pX.xz,k),rt(pY.xz,k));}
@@ -89,6 +92,9 @@ export const groundColor = pud => `
     float cr=1.-smoothstep(.0,.035,cell4(P,vec2(17.,-29.)).a);c*=1.-.45*cr*w*nr;}}
   {float w=ON(BURNT);if(w>.001){float e=smoothstep(.72,.90,cell4(P,vec2(512.,0.)).b)*smoothstep(.62,.80,n1.r)*wild*w;c=mix(c,vec3(.02),e*.7);gGlow+=e*vec3(1.4,.26,.03)*(.35+.65*uNight)*(.55+.45*sin(uTime*2.1+n1.r*40.))*.8;}}
   {float w=ON(SNOW);if(w>.001)c*=mix(vec3(1.),mix(vec3(.90,.95,1.03),vec3(1.03),smoothstep(.3,.62,m.a)),.7*w);}
+  // trodden: only where the ground is soft at all
+  float pr=0.;if(uPress.z>0.){vec2 pd=abs(P-uPress.xy);float pf=smoothstep(uPress.z,uPress.z-3.,max(pd.x,pd.y))*(1.-vLine.y);if(pf>0.){vec2 pq=P/${PRESS};const float pe=.045;vec2 p0=textureLod(t_press,pq,0.).rg*pf;vec4 so=mix(uSoft[ia],uSoft[ib],ks);pr=p0.r*smoothstep(4.1,5.2,au);if(so.x>.001){vec2 px=textureLod(t_press,pq+vec2(pe/${PRESS},0.),0.).rg*pf,pz=textureLod(t_press,pq+vec2(0.,pe/${PRESS}),0.).rg*pf;vec2 gp=(vec2(px.g,pz.g)-p0.g)*.45-(vec2(px.r,pz.r)-p0.r);
+    gE=mix(gE,gE*.35,pr)+gp*so.x/pe*.75*smoothstep(4.1,5.2,au);c*=mix(1.,so.y,pr);gMir+=so.z*pr*.5;c*=1.+.10*p0.g*(1.-pr);}pr=p0.r;}}
   if(vDet.w>.001){vec3 k=vColor.rgb*(.55+.9*m.a)*(.75+.5*n2.g);c=mix(c,k,vDet.w);gMir*=1.-vDet.w;gGlow*=1.-vDet.w;}
   c*=1.-.18*vLine.y;vec3 base=c;
   float old=uEnd-vWp.z-uSkew*u,neu=1.-smoothstep(120.,650.,old),wear=vRoad.z*(1.-neu),fresh=max(vLine.z,neu),wetp=.45*smoothstep(900.,700.,old)+.55*smoothstep(330.,250.,old);
@@ -104,7 +110,7 @@ export const groundColor = pud => `
     float wz=(textureLod(uN,vec2(u/19.,mz/128.),0.).r-.5)*2.6,sl=abs(u-wz*.45-.12)*smoothstep(.25,.5,n0.r+.2),zq=mz/16.+.5+(textureLod(uN,vec2(mz/512.,u/13.),0.).r-.5)*.22,cq=abs(fract(zq)-.5)*16.,rq=fract(sin(floor(zq)*37.7)*917.3);float seam=max(smoothstep(.050,.028,sl)*step(.001,sl),smoothstep(.055,.03,cq)*step(.45,rq));float open1=smoothstep(.022,.008,cq)*step(rq,.45)*smoothstep(.2,.5,wear+.2);ck=max(ck,open1);tar=max(tar,seam*.92);tar*=1.-fresh;
     as=mix(as,vec3(.016,.016,.018)*(1.+.6*n3.g),tar*.86);as=mix(as,as*.16,ck*(1.-fresh)*.92);as=mix(as,vec3(.036,.036,.04)*(.7+.6*ap.r),fresh);
     // what the land throws over it: a film of dust first, then the stuff itself, last of all where wheels run
-    float ut=vRoad.y+(n1.r-.5)*.42+(n2.g-.5)*.16+(m.a-ap.a)*.30-tk*.07,cov=smoothstep(.44,.56,ut)*smoothstep(15.,420.,old);cov=max(cov,smoothstep(1.35,1.65,vRoad.y+(n1.r-.5)*.3));float film=clamp(smoothstep(.0,.62,ut)*.42+smoothstep(1.7,3.5,au)*.30*n1.r,0.,.7)*smoothstep(15.,420.,old),hole=clamp(vLine.w,0.,1.),gone=smoothstep(1.3,1.5,vRoad.y);
+    float ut=vRoad.y-pr*.55+(n1.r-.5)*.42+(n2.g-.5)*.16+(m.a-ap.a)*.30-tk*.07,cov=smoothstep(.44,.56,ut)*smoothstep(15.,420.,old);cov=max(cov,smoothstep(1.35,1.65,vRoad.y+(n1.r-.5)*.3));float film=clamp(smoothstep(.0,.62,ut)*.42+smoothstep(1.7,3.5,au)*.30*n1.r,0.,.7)*smoothstep(15.,420.,old),hole=clamp(vLine.w,0.,1.),gone=smoothstep(1.3,1.5,vRoad.y);
     as=mix(as,base*mix(.55,.95,ap.r*.5),film*(1.-.75*fresh)*mix(1.,.45,uWet));as=mix(as,base*.42*(.7+.6*n2.g),smoothstep(.10,.45,hole));
     // the edge: broken off in crumbs, a dark lip, gravel and dirt behind it
     float lip=smoothstep(.16,.0,abs(au-edge-.05))*(1.-cov);vec2 gv=vec2(0.);float gr=smoothstep(5.1,3.7,au+(n1.g-.5)*.9)*(1.-.8*max(ON(SNOW),ON(SALT)));if(gr>.01){vec4 v=lay(vec4(mix(vec3(.150,.134,.114),mix(vec3(dot(base,vec3(.3,.59,.11))),base,.6)*.62,.60),2.),.35,1.-cp,0.,near,gv);float crumb=step(.62,cell4(P,vec2(320.,0.)).b)*smoothstep(4.3,3.5,au);v.rgb=mix(v.rgb,vec3(.11,.105,.10),crumb*.8);gr*=smoothstep(.15,.45,m.a*.0+v.a+gr*.4);c=mix(c,v.rgb,gr*.9);gE=mix(gE,gv,gr*.8);}c*=1.-.45*lip*(1.-rd)*step(0.,old);

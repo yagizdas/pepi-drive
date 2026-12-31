@@ -4,7 +4,7 @@ import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
 import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, SHAPES, shape, face, digits, names, popDepth, leafDepth, tile } from '../art/nature.js';
-import { dressLands, loadLands, zoneOf, LAVA, FUSED } from '../art/ground.js'; import { bakeFar, NEARBY, TREES } from '../art/lands.js'; import { FRESH, AGAIN, heights } from '../terrain.js'; import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
+import { dressLands, loadLands, zoneOf, LAVA, FUSED, LANDS } from '../art/ground.js'; import { bakeFar, NEARBY, TREES } from '../art/lands.js'; import { FRESH, AGAIN, heights } from '../terrain.js'; import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
 
 const { abs, floor, ceil, sin, cos, min, max, hypot, sqrt, sign, atan, round } = Math, R = G.R, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const CH = 128, HALF = 3.5, NEAR = 14, FAR = 740, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
@@ -216,6 +216,9 @@ function bare(x, z) {
   if (x > xd) { const xr = X(lo + 1), hr = lerp(vh(f, t, r, lo + 1), vh(f, t, r + 1, lo + 1), k); return lerp(hd, hr, xr - xd < 1e-6 ? 0 : (x - xd) / (xr - xd)); } const xl = X(lo), hl = lerp(vh(f, t, r, lo), vh(f, t, r + 1, lo), k); return lerp(hl, hd, xd - xl < 1e-6 ? 1 : (x - xl) / (xd - xl));
 }
 G.height = (x, z) => { flatsOk(); return lookup(x, z); };
+// The loose layer on top of the ground (mods/ruts.js): the height of the hard ground, metres from the road, the two lands here (as in the picture's twoOf) and how far the second has got, and how deep it is. near: whatever the road does, only what kind of land this is
+const DEEP = IDS.map(id => LANDS[id].soft?.[0] || 0);
+G.softAt = (x, z, o, near) => { const m = mixAt(z), u = edgeOf(x, z), d = abs(u), [a, b] = twoOf(floor(z / CH) * CH); o.a = a; o.b = b; o.u = u; o.k = m.a !== a ? 1 : m.k; o.soft = lerp(DEEP[m.a], DEEP[m.b], m.k > 0 ? sm(0, 1, m.k) : 0); if (near) { o.h = G.camera.position.y; return o; } o.h = G.height(x, z); if (o.soft > 0) { const wet = B[a].id === 'marsh' || B[b].id === 'marsh'; o.soft *= sm(4.5, 6.6, d) * (wet ? sm(WATER - .05, WATER + .25, o.h) : 1); if (o.soft > 0 && taken(x, z, .4)) o.soft = 0; } return o; };
 const natural = (x, z) => { const c = ctxOf(z), u = (x - c.rx) / c.s; return abs(u) < 3.95 ? c.yr : land(x, z, u, c, 4, false); };
 const edgeOf = (x, z) => { const s = slopeX(z); return (x - G.roadX(z)) / sqrt(1 + s * s); };
 
