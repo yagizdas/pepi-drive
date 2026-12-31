@@ -180,3 +180,12 @@ One's own body is only drawn in mirrors. Its surfaces were made at that moment a
 - Body `tools/forge/make/car_sixteen.py`, engine, wheel and pipe `sixteen_parts.py`. Never sold (`from: 1e9`); it stands only in the yard `lockup` (last in `PACE.yards`, about one in 70 km) and keeps its own parts there (`c.fast` in places.js).
 - Fields only it has so far: `fast` (m/s where the air gets thick, others 47.5), `down` (down force), `lead` (x and height of the battery lead, this car is too low for one under the floor), `swift` on a wheel (rolls easily at speed), `wet` in LOOK (clear coat; its shader is made ready at the start by a speck in ready.js, or the car stands there without panels at first).
 - Measured on seed 7 from km 40.96: 0 to 100 in 2.7 s, 0 to 200 in 7.8 s, holds about 370 km/h with all wheels down, 356 to 0 in 353 m. Things on the road are the danger, not the ground.
+
+## The Gulper, a show truck (2026-12-31)
+- `gulper` in cardata.js, engine `engineBrute`, wheel `wheelGiant`. All three `from: 1e9`: not in the shops, not in LEFT, never a first car. It stands in the yard `crushring` (stops.md) and in the developer menu.
+- New fields of a car: `over` (it stands high above its wheels: spring kits of mods/under.js are drawn longer), `out` (how far from the middle one gets out), and boxes in `extra` with `walk: 1` (steps: only people feel them, `walkers` in carwreck.js).
+- Its axles, springs and rods are its own (`art/legs.js`, parts `axle coil ram rod link shaft` in the body file). `running()` hands over to it when the body has a part `axle`: never both.
+- `com` is lower than it looks. With the real height (.92) it fell over at 75 km/h with full lock; now it stays up at 110.
+- Wheels wider than .5 have a wide collider, and `inWay` also looks beside them.
+- `tools/forge/thin.py`: `thin({ part: most triangles })` lays corners onto their neighbours, what shows least first, and keeps normals and colours. The truck went from 110,000 triangles (body, seats, doors, axles) to 69,000, partly by simpler springs, without a change one sees. Call it after `unseen()` (see `light` in car_gulper.py); it works for every other car as well.
+- `test/vehicles/gulper.js`: start, 60, 100, top, brakes, litres. `globalThis.BODY = ['drover']` for others.

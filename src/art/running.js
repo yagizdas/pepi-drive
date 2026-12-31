@@ -4,7 +4,7 @@
 //   RUN: what is under which car, for each axle [how it is hung, brake]. A car may bring its own as `run` in cardata.js; without either: see plan()
 //        arms  two wishbones and a spring round its damper (with a shaft if that axle drives)    leaf  stiff axle on leaf springs    coil  stiff axle on coils, held by rods    fork  one wheel in front    hub  only the brake
 //   SEAT: where a wheel is bolted on: [x of that face from its middle, how much room there is round the brake]. For wheels drawn by wheel() in cars.js: seatOf()
-import * as T from 'three'; import { WHEELS } from '../cardata.js'; import * as Th from './things.js';
+import * as T from 'three'; import { WHEELS } from '../cardata.js'; import * as Th from './things.js'; import * as Legs from './legs.js';
 
 const PIECES = 'running', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
 export const RUN = {
@@ -12,7 +12,7 @@ export const RUN = {
   shiv: { F: ['arms', 'disc'], B: ['arms', 'disc'], col: '#d3a32c' }, tippet: { F: ['fork', 'drum'], B: ['leaf', 'drum'], col: '#6c6a62' }, choir: { F: ['leaf', 'drum'], B: ['leaf', 'drum'] }, grub: { F: ['coil', 'drum'], M: ['coil', 'drum'], B: ['coil', 'drum'], col: '#a8842c' }, nettle: { F: ['arms', 'disc'], B: ['coil', 'disc'], col: '#c23a26' },
   tusker: { F: ['coil', 'disc'], B: ['coil', 'disc'], col: '#c8742a' }, drover: { F: ['leaf', 'drum'], M: ['leaf', 'drum'], B: ['leaf', 'drum'] }, limo: { F: ['arms', 'drum'], B: ['leaf', 'drum'], col: '#4c4a46' }, weevil: { F: ['leaf', 'drum'], B: ['leaf', 'drum'] }, foreman: { F: ['hub', 'drum'], M: ['hub', 'drum'], B: ['hub', 'drum'] },
 };
-export const SEAT = { wheelCrumb: [.030, .094], wheelPlain: [.026, .160], wheelPillow: [.040, .160], wheelMudlark: [.022, .175], wheelLick: [.018, .182], wheelCarter: [-.044, .250], wheelGrubber: [.002, .212], wheelHalo: [.036, .208], wheelSpoke: [-.062, .180], wheelGravel: [.010, .176], wheelTrail: [.006, .182], wheelHaul: [.024, .254], wheelVelvet: [.026, .228] };
+export const SEAT = { wheelCrumb: [.030, .094], wheelPlain: [.026, .160], wheelPillow: [.040, .160], wheelMudlark: [.022, .175], wheelLick: [.018, .182], wheelCarter: [-.044, .250], wheelGrubber: [.002, .212], wheelHalo: [.036, .208], wheelSpoke: [-.062, .180], wheelGravel: [.010, .176], wheelTrail: [.006, .182], wheelHaul: [.024, .254], wheelVelvet: [.026, .228], wheelGiant: [.032, .330] };
 export const seatOf = ({ r = .32, w = .19, rim = .62, style = 'steel' } = {}) => [w / 2 * (style === 'wood' || style === 'wire' ? -.1 : .1), Math.max(.03, r * rim * .84 - .006)];
 const plan = c => c.run || RUN[c.id] || Object.fromEntries(c.axles.map(([n, , one]) => [n, c.trailer || c.axles.length > 2 ? ['leaf', 'drum'] : one === 0 ? ['fork', 'drum'] : c.era === 'old' ? [n === 'F' ? 'arms' : 'leaf', 'drum'] : ['arms', 'disc']]));
 // the plain part of a long piece [from, to] and its whole length: only that is drawn out
@@ -104,8 +104,9 @@ const PI2 = Math.PI;
 function open(feel, shell, x, y, z, reach, from) { let a = null, b = null; for (let i = -6; i <= 6; i++) { const h = y + reach * i / 6, d = feel(shell, P.set(from, h, z), v.set(-1, 0, 0), from - x); if (d && a === null) a = h; if (d) b = h; } return a === null || b - a < .06 ? null : [(a + b) / 2, (b - a) / 2 - .006]; }
 
 let skin = null; const nil = () => {};
-class Rig extends T.Skeleton { constructor(n) { const b = new T.Bone(); super(Array.from({ length: n }, () => b)); this.computeBoneTexture(); } update() {} }      // its matrices are written straight into the picture, in the metres of the car
+export class Rig extends T.Skeleton { constructor(n) { const b = new T.Bone(); super(Array.from({ length: n }, () => b)); this.computeBoneTexture(); } update() {} }      // its matrices are written straight into the picture, in the metres of the car
 export function running(c, shell) {
+  if (Legs.has(c.id)) return Legs.legs(c);                             // a car on stilts brings its own
   const { g, bare, bones, moves, names } = build(c, shell); if (!skin) { skin = Th.skin(PIECES).clone(); skin.vertexColors = true; skin.userData = {}; }
   const m = new T.SkinnedMesh(g, skin), rig = new Rig(bones.length); m.bindMode = T.DetachedBindMode; m.bind(rig, new T.Matrix4()); m.name = 'hubs'; m.receiveShadow = true; m.castShadow = false; m.raycast = nil; m.boundingSphere = g.boundingSphere; m.boundingBox = g.boundingBox; const by = Object.fromEntries(moves.map(s => [s.slot, s])), last = new Float64Array(moves.length * 9); let fresh = true;
   const out = { mesh: m, rig, tris: g.index.count / 3, clear(axle, off) { if (names[axle] && names[axle].v !== +off) { names[axle].v = +off; fresh = true; } },
