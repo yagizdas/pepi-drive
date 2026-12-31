@@ -1,7 +1,7 @@
 import sys, os; H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(H_), H_]
 from car import *
 import car as CAR
-import car_shiv as SV
+import oldies, car_shiv as SV                                         # oldies leaves out what no eye can reach
 from car_shiv import instead, box, loft, letters, stitch, screw, lining
 CAR.CARS.pop('shiv', None)                                              # car_shiv lends its tools, the Shiv itself is not made
 

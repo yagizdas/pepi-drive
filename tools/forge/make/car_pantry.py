@@ -54,7 +54,7 @@ def pantry():
     D_ = curve([(0, -.02), (.10, .034), (.32, .066), (.62, .074), (.82, .060), (.94, .030), (1, 0)])
     def nose(q, v): x0 = q * s.xt(s.zf); y = lerp(s.k['low'], s.top(x0, s.zf), v); x = q * s.hw(s.zf, min(y, s.ys(s.zf))); return [x, y, s.zf + D_(v) * (1 - abs(q) ** 3.4) ** (1 / 1.9)]
     s.nose = nose; nx = lambda x, y, o=0.: v3(s.on('nose', x, y)) + v3([0, 0, o])
-    ends(s, tail=False, nose=False); gear_(s); wipers_(s, M('metal', '#34373a')); lo, hi, d = edges(s, 'windscreen'); screen(s, 'windscreen', lo, lambda q: hi(q) - v3([0, .004, 0]), d, chrome=True, seal=.017)
+    ends(s, tail=False, nose=False); wipers_(s, M('metal', '#34373a')); lo, hi, d = edges(s, 'windscreen'); screen(s, 'windscreen', lo, lambda q: hi(q) - v3([0, .004, 0]), d, chrome=True, seal=.017)
     cabin_(s); load_(s, W_)
     # ---- the frame below
     with half(): sweep([(.36, .30, z) for z in (-2.36, 2.28)], [(.045, -.03), (.045, .03), (-.045, .03), (-.045, -.03)], M('part', '#4b4038'), out=(0, 1, 0), sharp=30); [sweep([(.66, .30 - .012 * k + .08 * (t * L / .5) ** 2, -1.56 + t * L) for t in span(-1, 1, 5)], [(-.006, -.03), (.006, -.03), (.006, .03), (-.006, .03)], KP, out=(0, 1, 0)) for k, L in enumerate((.50, .36, .22))]

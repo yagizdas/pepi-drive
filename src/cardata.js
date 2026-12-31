@@ -337,7 +337,7 @@ export const CARS = {
   // 15. The fast one, about 2005: sixteen pots behind two seats, all four wheels pull. Stands in one very rare place (yard 'lockup') and nowhere else. fast: from this speed (m/s) on the air is a wall (the others: 47.5); down: how hard the air presses it on the road
   sixteen: car('sixteen', {
     name: 'Pepi Sixteen', L: 4.46, W: 2.0, H: 1.20, clear: .11, belt: .80, cabin: [-.62, .98], hoodY: .74, tailY: .90, rake: [.12, .84], tuck: .56, track: 1.62, wheelR: .35, axles: [['F', 1.36], ['B', -1.35]], wheel: 'wheelVelvet',
-    mass: 1080, com: [0, .36, -.02], drive: 'FB', steer: .56, travel: .08, hz: 2.6, damp: .5, brake: 34000, drag: .20, side: 3.2, box: 'sevenSlip', paint: '#a3161b', dial: 420, fast: 112, down: .85, era: 'modern', from: 1e9,
+    mass: 1080, com: [0, .36, -.02], drive: 'FB', steer: .56, travel: .08, hz: 2.6, damp: .5, brake: 34000, drag: .20, side: 3.2, box: 'sevenSlip', paint: '#a3161b', dial: 420, fast: 112, down: .85, era: 'modern', from: 1e9, run: { F: ['arms', 'disc'], B: ['arms', 'disc'], col: '#8a8d90' },
     engine: { at: [0, .50, -1.16], size: 3, stock: 'engineSixteen' }, battery: [.30, .37, 1.66], stockBattery: 'batterySliver', radiator: [0, .38, 1.93], alternator: [-.40, .50, -.86],
     hood: { at: [0, .895, -1.24], size: [1.12, .04, .96], hinge: { at: [0, 0, .48], axis: 'x', angle: 1.0 } }, trunk: { at: [0, .785, 1.40], size: [1.10, .04, .76], hinge: { at: [0, 0, -.38], axis: 'x', angle: -1.0 }, rot: [.15, 0, 0] },
     doors: [[-.52, .82, { top: 1.07 }]], seats: [['seatL', .39, .36, -.14], ['seatR', -.39, .36, -.14]], seatSize: [.50, .74, .66], sit: [[.39, .95, .02], [-.39, .95, .02]],
