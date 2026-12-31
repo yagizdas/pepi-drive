@@ -7,34 +7,35 @@ import { hang, unhang } from '../bonds.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, weighted } from '../lib.js';
 import { Herd, Fluff, KINDS, RIG, SCRAP, TIERS, scrapMesh, pose, P, BONES, ROWS, HIPS, CHEST, HEAD, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR } from '../art/mobs.js';
 
-/* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch;
-   bold: what night does to their number, eyesight and speed. The rest is the mix of types. Between rows everything is blended. ---------- */
+/* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch, before SHARE; cap: how many are awake at once for one player;
+   bold: what night does to their number, eyesight and speed. The rest is the mix of types. Between rows everything is blended.
+   One player meets about 2 per km on the first five kilometres (an introduction), then 6, 12 from km 10, 18 from km 20, 24 from km 30 (user, 31 December). ---------- */
 const CURVE = [
-  // km  crowd  speed tough  bold   dawdler skitter heaver limpet pilfer napper trundle
-  [   0,    2,   .85,  .8,   .5,      1,     0,     0,     0,     0,     0,     0 ],
-  [ 4.5,    9,   .9,   .85,   .65,     1,     0,     0,     0,     0,     0,     0 ],   // from here on somebody new every five to ten kilometres: napper
-  [   9,   17,   .93,  .93,   .8,      1,     0,     0,     0,     0,    .25,    0 ],   // pilfer
-  [  14,   26,   .96, 1,   .9,      1,     0,     0,     0,    .25,   .3,     0 ],   // skitter
-  [  21,   38,  1,    1.1, 1,       1,    .4,     0,     0,    .3,    .35,    0 ],   // limpet
-  [  29,   50,  1.06, 1.25, 1.12,    1,    .6,     0,    .3,    .35,   .35,    0 ],   // trundle
-  [  38,   64,  1.11, 1.45, 1.25,   .85,   .75,    0,    .45,   .35,   .35,   .35 ],  // heaver
-  [  48,   78,  1.17, 1.7,   1.38,   .7,    .9,    .2,    .55,   .35,   .35,   .6 ],
-  [  70,   92,  1.23, 2,   1.5,    .6,   1,      .38,   .65,   .35,   .35,   .75 ],
-  [  97,  100,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [  98,    0,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],   // nobody comes near the end of the road
-  [ 102,    0,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [ 103,  100,  1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
-  [ 250,  130,  1.45, 3.5,   1.8,    .5,   1,      .6,    .8,    .4,    .4,   1 ],
+  // km  crowd cap speed tough  bold   dawdler skitter heaver limpet pilfer napper trundle
+  [   0,   10,   3,  .85,  .8,   .5,      1,     0,     0,     0,     0,     0,     0 ],
+  [ 4.5,   15,   3,  .9,   .85,   .65,     1,     0,     0,     0,     0,     0,     0 ],   // from here on somebody new every five kilometres or so: napper
+  [ 6.5,   42,   8,  .92,  .9,   .7,      1,     0,     0,     0,     0,    .25,    0 ],
+  [   9,   48,   9,  .93,  .93,   .8,      1,     0,     0,     0,     0,    .25,    0 ],   // pilfer
+  [  14,   76,  12,  .96, 1,   .9,      1,     0,     0,     0,    .25,   .3,     0 ],   // skitter
+  [  20,   92,  13, 1,    1.1, 1,       1,    .4,     0,     0,    .3,    .35,    0 ],   // limpet
+  [  24,  106,  16, 1.03, 1.17, 1.06,    1,    .5,     0,    .2,    .3,    .35,    0 ],   // trundle
+  [  32,  132,  20, 1.08, 1.32, 1.16,   .95,   .65,    0,    .35,   .35,   .35,   .25 ],  // heaver
+  [  38,  142,  20, 1.11, 1.45, 1.25,   .85,   .75,   .1,    .45,   .35,   .35,   .4 ],
+  [  48,  148,  20, 1.17, 1.7,   1.38,   .7,    .9,    .2,    .55,   .35,   .35,   .6 ],
+  [  70,  152,  20, 1.23, 2,   1.5,    .6,   1,      .38,   .65,   .35,   .35,   .75 ],
+  [  97,  156,  20, 1.3,  2.3,   1.6,    .6,   1,      .45,   .7,    .35,   .35,   .8 ],
+  [ 250,  170,  20, 1.45, 3.5,   1.8,    .5,   1,      .6,    .8,    .4,    .4,   1 ],
 ];
-// How many of them there really are (user, 29 December: "far fewer, and as many as there are players"): SHARE of the crowd above for one player, MORE for each friend; never more than CAP + EACH a head are awake at once, whatever happens.
+// How many of them there really are: SHARE of the crowd above for one player, MORE for each friend; never more than cap + EACH for every friend are awake at once, and never more than MOST, whatever happens.
+// STOP: that much denser round a house by the road (HOLD metres to both sides), the open road gets a little less.
 // Where one was put down nobody new turns up for CALM seconds, NEAR metres around: a house that was cleared stays empty.
-const SHARE = .24, MORE = .08, CAP = 5, EACH = 3, MOST = 22, CALM = 3000, NEAR = 120;
-const folk = () => Math.max(1, G.players.size), share = () => Math.min(.7, SHARE + MORE * (folk() - 1)), most = () => Math.min(MOST, CAP + EACH * folk());
+const SHARE = .24, MORE = .08, EACH = 4, MOST = 32, CALM = 3000, NEAR = 120, STOP = 2.6, OPEN = .85, HOLD = 90;
+const folk = () => Math.max(1, G.players.size), share = () => Math.min(.7, SHARE + MORE * (folk() - 1)), ahead = () => { let z = 0; for (const p of G.players.values()) z = Math.max(z, p.pos.z + G.origin.z); return z / 1000; }, most = () => Math.min(MOST, Math.round(curve(ahead()).cap) + EACH * (folk() - 1));
 const calm = p => { const x = p.x + G.origin.x, z = p.z + G.origin.z; return (G.save?.calm || []).some(c => G.time - c[2] < CALM && Math.hypot(c[0] - x, c[1] - z) < NEAR); };
 on('sagdown', e => { if (!G.host || !G.save) return; const x = Math.round(e.p.x + G.origin.x), z = Math.round(e.p.z + G.origin.z), l = (G.save.calm ||= []).filter(c => G.time - c[2] < CALM && c[1] > z - 6000), o = l.find(c => Math.hypot(c[0] - x, c[1] - z) < 30); if (o) o[2] = Math.round(G.time); else l.push([x, z, Math.round(G.time)]); G.save.calm = l.slice(-60); });
 const QUIET = [1.3, .4, .6], CELL = 64, AHEAD = 230, BEHIND = 150;     // calm and busy stretches alternate about every 1.3 km
-const COLS = ['crowd', 'speed', 'tough', 'bold'];
-export function curve(km) { let i = 0; while (i < CURVE.length - 2 && km > CURVE[i + 1][0]) i++; const a = CURVE[i], b = CURVE[i + 1], k = clamp((km - a[0]) / (b[0] - a[0])), o = { mix: {} }; COLS.forEach((c, j) => { o[c] = lerp(a[j + 1], b[j + 1], k); }); KINDS.forEach((c, j) => { o.mix[c] = lerp(a[j + 5], b[j + 5], k); }); return o; }
+const COLS = ['crowd', 'cap', 'speed', 'tough', 'bold'];
+export function curve(km) { let i = 0; while (i < CURVE.length - 2 && km > CURVE[i + 1][0]) i++; const a = CURVE[i], b = CURVE[i + 1], k = clamp((km - a[0]) / (b[0] - a[0])), o = { mix: {} }; COLS.forEach((c, j) => { o[c] = lerp(a[j + 1], b[j + 1], k); }); KINDS.forEach((c, j) => { o.mix[c] = lerp(a[j + 6], b[j + 6], k); }); return o; }
 const swell = km => lerp(.1, .3, clamp(km / 30)) + .86 * smooth(QUIET[1], QUIET[2], vnoise(km / QUIET[0], 3.7, G.seed + 5));
 
 //              hit points, kilograms, radius, strolling, hurrying, push, eyesight, arm, damage, windup, steps per metre
@@ -311,12 +312,15 @@ function director() {
   if (!api.auto) return; const awake = sags.filter(m => m.mode !== 'dead').length, w = curve(hi / 1000), cap = Math.min(most(), 2 + w.crowd * share() * .8 * (1 + night() * .4)); let room = cap - awake;
   for (let i = Math.floor((lo - 60) / CELL); i <= Math.floor((hi + AHEAD) / CELL) && room > 0; i++) { if (i < 0 || G.time - (cells.get(i) ?? -1e9) < CALM) continue; const mid = (i + .5) * CELL; if (edgeOf((i + 1) * CELL) > UNMADE || burnt(mid)) continue; let close = 1e9; for (const p of G.players.values()) close = Math.min(close, Math.abs(mid - p.pos.z - G.origin.z)); if (close < (G.time < 3 ? 40 : 85)) { if (G.time >= 3) cells.set(i, G.time); continue; } cells.set(i, G.time); room -= populate(i); }
   if (cells.size > 400) for (const k of cells.keys()) { if (k * CELL < lo - 3000) cells.delete(k); }
-  stir = Math.max(0, stir - .02); if (stir > 1 && [...G.players.values()].some(p => calm(p.pos))) stir = 0; if (stir > 1 && !burnt(hi) && night() > .5 && room > 0 && w.crowd > 4 && edgeOf(hi + 110) < UNMADE) { stir = 0; const p = [...G.players.values()][0], an = Math.atan2(p.dir.x, p.dir.z) + PI + (R3() - .5) * 2.4, l = 75 + R3() * 30, n = Math.min(room, 1 + Math.floor(R3() * (1 + w.crowd * share() / 12))); for (let i = 0; i < n; i++) { const e = birth(weighted(R3, { ...w.mix, napper: 0 }), a.set(p.pos.x + Math.sin(an) * l + R3() * 6, -1e9, p.pos.z + Math.cos(an) * l + R3() * 6)); e.sag.hear = V().copy(p.pos); e.sag.hearT = 25; } }
+  stir = Math.max(0, stir - .02); if (stir > 1 && [...G.players.values()].some(p => calm(p.pos) || G.haven?.at(p.pos.x + G.origin.x, p.pos.z + G.origin.z))) stir = 0; if (stir > 1 && !burnt(hi) && night() > .5 && room > 0 && w.crowd > 4 && edgeOf(hi + 110) < UNMADE) { stir = 0; const p = [...G.players.values()][0], an = Math.atan2(p.dir.x, p.dir.z) + PI + (R3() - .5) * 2.4, l = 75 + R3() * 30, n = Math.min(room, 1 + Math.floor(R3() * (1 + w.crowd * share() / 12))); for (let i = 0; i < n; i++) { const e = birth(weighted(R3, { ...w.mix, napper: 0 }), a.set(p.pos.x + Math.sin(an) * l + R3() * 6, -1e9, p.pos.z + Math.cos(an) * l + R3() * 6)); e.sag.hear = V().copy(p.pos); e.sag.hearT = 25; } }
 }
 function populate(i) {
-  const r = rng(hash(i, 77, G.seed) * 4294967296), k = (i + .5) * CELL / 1000, w = curve(k); let n = 0; const put = (kind, off, dz, extra) => { const z = i * CELL + dz, x = G.roadX(z) + off; if (n && n >= api.room() || calm({ x: x - G.origin.x, z: z - G.origin.z })) return; birth(kind, a.set(x - G.origin.x, -1e9, z - G.origin.z), { ...extra }); n++; };
+  const r = rng(hash(i, 77, G.seed) * 4294967296), k = (i + .5) * CELL / 1000, w = curve(k); let n = 0; const put = (kind, off, dz, extra) => { const z = i * CELL + dz, x = G.roadX(z) + off; if (n && n >= api.room() || calm({ x: x - G.origin.x, z: z - G.origin.z }) || G.haven?.at(x, z)) return; birth(kind, a.set(x - G.origin.x, -1e9, z - G.origin.z), { ...extra }); n++; };
   if (i === Math.floor(1300 / CELL)) { put('dawdler', (G.roadW || 7) / 2 + 2.5, 20); return n; }                  // the first one just stands there. That is the whole scene.
-  let left = w.crowd * share() * CELL / 1000 * swell(k) * (1 + night() * .5 * w.bold); while (left > 0) { const g = 1 + Math.floor(r() * (1 + k / 30)); if (r() < left / g) { const kind = weighted(r, w.mix), side = r() < .5 ? -1 : 1, off = kind === 'napper' ? side * ((G.roadW || 7) / 2 + .8 + r() * 9) : r() < .12 ? (r() - .5) * 5 : side * (6 + r() * r() * 48), z = r() * CELL; for (let j = 0; j < g; j++) put(j && r() < .35 ? weighted(r, w.mix) : kind === 'heaver' && j ? 'dawdler' : kind, off + (r() - .5) * 3 * Math.sqrt(g), z + (r() - .5) * 3 * Math.sqrt(g)); } left -= g; } return n;
+  const stop = (G.places?.plan(i * CELL - HOLD, (i + 1) * CELL + HOLD) || []).find(p => p.kind !== 'event' && p.kind !== 'depot' && Number.isFinite(p.x)); let left = w.crowd * share() * CELL / 1000 * swell(k) * (1 + night() * .5 * w.bold) * (stop ? STOP : OPEN);
+  while (left > 0) { const g = 1 + Math.floor(r() * (1 + k / (stop ? 12 : 18))); if (r() < left / g) { const kind = weighted(r, w.mix), side = r() < .5 ? -1 : 1; let off = kind === 'napper' ? side * ((G.roadW || 7) / 2 + .8 + r() * 9) : r() < .12 ? (r() - .5) * 5 : side * (6 + r() * r() * 48), z = r() * CELL;
+    if (stop && r() < .75) { const an = r() * TAU, l = (stop.def?.r || 7) + 2 + r() * 14; z = stop.z + Math.cos(an) * l - i * CELL; off = stop.x + Math.sin(an) * l - G.roadX(i * CELL + z); }      // round the house, not in it
+    for (let j = 0; j < g; j++) put(j && r() < .35 ? weighted(r, w.mix) : kind === 'heaver' && j ? 'dawdler' : kind, off + (r() - .5) * 3 * Math.sqrt(g), z + (r() - .5) * 3 * Math.sqrt(g)); } left -= g; } return n;
 }
 function scan() {
   for (const [id, r] of cars) if (r.e.gone || r.e.mount) cars.delete(id); torches.length = fires.length = 0;

@@ -3,7 +3,7 @@
 import { G, STEP, system, on, get } from '../core.js';
 
 const T = () => G.save && (G.save.tally ||= {}), add = (k, n = 1) => { const t = G.host && T(); if (t && Number.isFinite(n)) t[k] = Math.round(((t[k] || 0) + n) * 1000) / 1000; };
-on('step', () => add('steps')); on('sagdown', () => add('zombies')); on('apedown', () => add('foes')); on('rivaldown', () => add('foes')); on('jab', () => add('punches')); on('swing', () => add('swings')); on('shot', () => add('shots')); on('limp', () => add('falls')); on('death', () => add('deaths'));
+on('step', () => add('steps')); on('sagdown', e => { if (!e?.sag?.byDepot) add('zombies'); }); on('apedown', () => add('foes')); on('rivaldown', () => add('foes')); on('jab', () => add('punches')); on('swing', () => add('swings')); on('shot', () => add('shots')); on('limp', () => add('falls')); on('death', () => add('deaths'));
 on('hurt', (p, n) => { if (!p?.dead && !G.dev?.god) add('pain', Math.min(100, n || 0)); }); on('ate', (p, e) => { const s = e?.def?.tags || []; const k = s.includes('drink') || e?.def?.cap ? 'drinks' : 'bites'; if (!e || G.time - (e.told || -99) > 20) { if (e) e.told = G.time; add(k); } });
 on('spawn', e => { if (e.kind === 'relief') { if (e.state.m === 'pee') add('pees'); if (e.state.m === 'sleep') add('naps'); } }); on('splash', (p, f, l) => { if (f === 'pee') add('litres', l); }); on('pooped', () => add('poops'));
 on('money', n => add(n > 0 ? 'earned' : 'spent', Math.abs(n))); on('delivered', () => add('parcels')); on('repair', () => add('repairs')); on('crash', (e, dv, p) => { if (dv > 2.5 && G.time - (e?.bumped || -9) > 1.5) { if (e) e.bumped = G.time; add('crashes'); } });

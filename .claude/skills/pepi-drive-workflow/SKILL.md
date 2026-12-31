@@ -11,6 +11,7 @@ Every push to main goes live to players within minutes.
 ## Before starting
 
 - Run git pull --rebase.
+- Look in the bugs folder and follow the pepi-drive-bugs skill, even if nobody mentioned bugs.
 - Ask which area I'm working on (cargo, sound, cars...) and remind me to tell the other person. Stay in that area.
 
 ## Small or medium change
