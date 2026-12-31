@@ -5,7 +5,7 @@ from car_shiv import letters
 from car_weevil import loft, sweep, rivet, rivets, lathe_n, lay, face, way, rc, blk, seam, grab, st3
 import car_foreman as FO, car_weevil as WV, car as C_
 C_.clash = lambda id: None                                                      # no wheel, no dials, no seats: nothing to run into
-# The two trailers. Both stand on the same welded frame: channels, cross members with gussets, single planks, leaf springs in shackles, rods to the brakes, a drawbar with a coupling that pushes into a bellows, a wheel on a crank.
+# The two trailers. Both stand on the same welded frame: channels, cross members with gussets, single planks, a drawbar with a coupling that pushes into a bellows, a wheel on a crank.
 # Numbers: cardata.js (TRAILERS): bed.y is the top of the planks, tow the middle of the ball it grips. The part 'leg' folds round LEG (src/art/trailers.js has the same numbers); everything painted is the mesh 'frame', the lights are 'glow:tail' and 'glow:stop'
 
 IRN = STL = RUB = FRM = WHT = REDP = RIM = None
@@ -45,29 +45,6 @@ def chassis(c, W, zb, zf, y):
             for d in (1, -1): a = W / 2 - .020; loft([[(a, h, z + d * .004), (a, h, z + d * .075), (a - .075, h, z + d * .004)][::d] for h in (t - .008, t - .002)], FRM)
             seam((W / 2 - .020, t - .050, z + .005), (W / 2 - .020, t - .004, z + .005), .0045)
     return t, cy, bot
-
-
-def spring(x, z, half_, yc, ye, n=5, eyes=(1, 1), top=None):
-    """a pack of leaves on the axle: the longest rolls round a pin at both ends, clips and U-bolts hold it. Drawn for the left side"""
-    for i in range(n): l = half_ * (1 - i * .19); h = lambda q: lerp(yc, ye, (q / half_) ** 2) + i * -.0085; sweep([(x, h(q), z + q) for q in span(-l, l, 9 if i < 2 else 5)], [(-.0035, -.024), (.0035, -.024), (.0035, .024), (-.0035, .024)], IRN, out=(0, 1, 0), sharp=62)
-    for d, e in ((1, eyes[0]), (-1, eyes[1])):
-        p = (x, ye + .006, z + d * half_); cyl(.0135, .052, p, IRN, 'x', seg=10); rod((x - .046, p[1], p[2]), (x + .046, p[1], p[2]), .008, STL, 7); [cyl(.013, .010, (x + s * .046, p[1], p[2]), STL, 'x', seg=6) for s in (1, -1)]
-        if e == 1:                                                              # a hanger, welded on
-            for s in (1, -1): loft([[(x + s * .034 + o, p[1] - .022, p[2] - .018), (x + s * .034 + o, p[1] - .022, p[2] + .018), (x + s * .034 + o, top, p[2] + .042), (x + s * .034 + o, top, p[2] - .042)] for o in (-.0035, .0035)], FRM)
-        if e == 2:                                                              # a shackle that swings: two links to a pin higher up
-            for s in (1, -1): loft([[(x + s * .033 + o, p[1] + a, p[2] + b) for a, b in ((-.018, -.012), (-.018, .012), (.050, .034), (.058, .016))] for o in (-.003, .003)], IRN)
-            q = (x, p[1] + .045, p[2] + .021); rod((x - .046, q[1], q[2]), (x + .046, q[1], q[2]), .008, STL, 7); box((.060, max(.02, top - q[1] + .012), .034), (x, (top + q[1] - .012) / 2 + .004, q[2]), FRM, r=0)
-    for d in (1, -1): b = z + d * .042; lo = yc - n * .0085 - .055; tube([(x - .030, lo, b), (x - .030, yc + .010, b), (x + .030, yc + .010, b), (x + .030, lo, b)], .006, STL, seg=6, res=1); [cyl(.0105, .010, (x + s * .030, lo + .001, b), STL, 'y', seg=6) for s in (1, -1)]
-    box((.088, .008, .11), (x, yc - n * .0085 - .050, z), IRN, r=0); box((.058, .006, .10), (x, yc + .007, z), IRN, r=0)
-
-
-def axle(c, z, W, xs, r):
-    """a square beam, a drum with its lever on each end, the rod that pulls it"""
-    t = c['track'] / 2; box((2 * t - .30, .046, .046), (0, r, z), FRM, r=.004)
-    with half():
-        cyl(.022, .10, (t - .13, r, z), STL, 'x', seg=12); lathe_n((t - .125, r, z), (1, 0, 0), [(.0004, -.004), (.050, -.004), (.108, .0), (.112, .006), (.112, .012), (.104, .014), (.104, .040), (.095, .050), (.060, .052)], IRN, 18); [rivet((t - .129, r + .040 * cos(a), z + .040 * sin(a)), (-1, 0, 0), .008, STL) for a in span(0, TAU, 5)[:-1]]
-        box((.010, .075, .020), (t - .138, r + .085, z + .03), STL, (12, 0, 0), r=0); rod((t - .138, r + .118, z + .036), (.05, r + .098, z + .24), .0045, STL, 6)
-    return
 
 
 def guard(x0, x1, path, w0, stays, bot, flapz):
@@ -164,9 +141,9 @@ def latch(p, k, y):
 
 @car
 def tagalong():
-    c, W, zb, zf, y, h = common('tagalong'); t, cy, bot = chassis(c, W, zb, zf, y); planks(c, W - .02, zb + .006, zf - .006, y); drawbar(c, W, zf, y, bot); r = c['wheelR']; z = c['axles'][0][1]; axle(c, z, W, 0, r); xs = W / 2 - .040; hx = W / 2 + .020; ty = c['tow'][1]
+    c, W, zb, zf, y, h = common('tagalong'); t, cy, bot = chassis(c, W, zb, zf, y); planks(c, W - .02, zb + .006, zf - .006, y); drawbar(c, W, zf, y, bot); r = c['wheelR']; z = c['axles'][0][1]; xs = W / 2 - .040; hx = W / 2 + .020; ty = c['tow'][1]
     with half():
-        spring(xs, z, .34, r + .062, bot - .040, 5, (1, 2), bot + .004); tin((W / 2, zb), (W / 2, zf), y - .004, h, (1, 0), (.22, .50, .78)); guard(.632, .832, [(z + .395 * cos(a), r + .395 * sin(a)) for a in span(-.02, PI + .02, 15)], W / 2 - .01, (z + .26, z - .26), bot, 0)
+        tin((W / 2, zb), (W / 2, zf), y - .004, h, (1, 0), (.22, .50, .78)); guard(.632, .832, [(z + .395 * cos(a), r + .395 * sin(a)) for a in span(-.02, PI + .02, 15)], W / 2 - .01, (z + .26, z - .26), bot, 0)
         for q in (zb + .05, -.60, .40, zf - .05):                                # stakes in their pockets
             sweep([(hx, t - .105, q), (hx, y + h - .014, q)], [(-.006, -.015), (.013, -.015), (.013, .015), (-.006, .015)], IRN, out=(1, 0, 0)); sweep([(hx, t - .095, q), (hx, t - .012, q)], [(-.034, -.030), (-.034, -.019), (-.017, -.019), (.016, -.019), (.016, .019), (-.017, .019), (-.034, .019), (-.034, .030), (.021, .030), (.021, -.030)][::-1], FRM, out=(1, 0, 0)); rivet((hx + .021, t - .054, q), (1, 0, 0), .010, STL); [rivet((hx + .013, y + h * e, q), (1, 0, 0), .009, STL) for e in (.17, .47, .80)]; lathe_n((hx, y + h - .014, q), (0, 1, 0), [(.012, 0), (.008, .004), (.0004, .005)], IRN, 6)
         for q in (-.88, .02, .82): tube([(W / 2 + .010, y + .075, q - .020), (W / 2 + .032, y + .070, q - .020), (W / 2 + .036, y + .045, q - .015), (W / 2 + .036, y + .045, q + .015), (W / 2 + .032, y + .070, q + .020), (W / 2 + .010, y + .075, q + .020)], .0055, STL, seg=6, res=2); box((.006, .045, .070), (W / 2 + .0165, y + .075, q), IRN, r=0)      # eyes for a rope
@@ -191,11 +168,8 @@ def tagalong():
 
 @car
 def longhaul():
-    c, W, zb, zf, y, h = common('longhaul'); t, cy, bot = chassis(c, W, zb, zf, y); planks(c, W - .02, zb + .006, zf - .006, y); drawbar(c, W, zf, y, bot); r = c['wheelR']; z1, z2 = c['axles'][0][1], c['axles'][1][1]; zm = (z1 + z2) / 2; xs = W / 2 - .040; hx = W / 2 + .020; ty = c['tow'][1]; axle(c, z1, W, 0, r); axle(c, z2, W, 0, r); q = r + .058; e = bot - .050
+    c, W, zb, zf, y, h = common('longhaul'); t, cy, bot = chassis(c, W, zb, zf, y); planks(c, W - .02, zb + .006, zf - .006, y); drawbar(c, W, zf, y, bot); r = c['wheelR']; z1, z2 = c['axles'][0][1], c['axles'][1][1]; zm = (z1 + z2) / 2; xs = W / 2 - .040; hx = W / 2 + .020; ty = c['tow'][1];
     with half():
-        spring(xs, z1, .31, q, e, 5, (1, 0), bot + .004); spring(xs, z2, .31, q, e, 5, (0, 2), bot + .004)
-        for s in (1, -1): loft([[(xs + s * .036 + o, a, zm + b) for a, b in ((e + .030, -.05), (e - .012, -.088), (e + .022, -.088), (e + .062, 0), (e + .022, .088), (e - .012, .088), (e + .030, .05))] for o in (-.004, .004)], IRN); loft([[(xs + s * .046 + o, a, zm + b) for a, b in ((e + .020, -.022), (e + .020, .022), (bot + .004, .07), (bot + .004, -.07))] for o in (-.004, .004)], FRM)      # between the two axles: a rocker that shares the load
-        lathe_n((xs - .060, e + .042, zm), (1, 0, 0), [(.0004, 0), (.016, .0), (.016, .010), (.011, .012), (.011, .108), (.016, .110), (.016, .120), (.0004, .121)], STL, 8)
         tin((W / 2, zb), (W / 2, zf), y - .004, h, (1, 0), (.42,), 5)
         R = r + .068; guard(.812, 1.022, [(z1 + R * cos(a), r + R * sin(a)) for a in span(.0, PI / 2 - .12, 8)] + [(z2 + R * cos(a), r + R * sin(a)) for a in span(PI / 2 + .12, PI, 8)], W / 2 - .01, (z1 + .24, zm, z2 - .24), bot, 0)
         for i in range(7):

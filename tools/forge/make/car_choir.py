@@ -109,7 +109,7 @@ def choir():
     line = lambda z: 1.130; w1 = wave(line, .018, .36, .016)
     s = Body('choir', lines=[lambda z: .60, line, lambda z: 1.146], press=w1, trim=DARKW, trim2=IVORY, dashC=WALNUT, dashTop='#5a1c26', corner=.12, round=.5, flare=.022, flareW=.13, more=keep, tail=[[0, 1], [0, 0]], gutter=.10, roofP=3.4, roofE=.80, roofR=.03, bowR=.045, bowG=.07, bowF=.075, roll=2.4)
     c = s.c; H = s.H; yg = s.yg; bt = s.belt; dR = s.doors['R'][0]; W_ = lambda z, y: s.up(z, y) + .004; s.quiet = False; lo, hi, d_ = edges(s, 'windscreen')
-    ends(s, nose=False, tail=False); gear_(s); wipers_(s, M('metal', '#34373a')); screen(s, 'windscreen')
+    ends(s, nose=False, tail=False); wipers_(s, M('metal', '#34373a')); screen(s, 'windscreen')
     with half(): sweep([(.36, .33, z) for z in (-3.12, 3.10)], [(.045, -.03), (.045, .03), (-.045, .03), (-.045, -.03)], M('part', '#4b4038'), out=(0, 1, 0), sharp=30); [sweep([(.66, .36 - .012 * k + .08 * (t * L / .5) ** 2, z + t * L) for t in span(-1, 1, 4)], [(-.006, -.03), (.006, -.03), (.006, .03), (-.006, .03)], KP, out=(0, 1, 0)) for z in (-1.85, 1.95) for k, L in enumerate((.50, .34, .20))]
     for z in (-2.95, -1.2, 0, 1.3, 2.9): box((.80, .055, .07), (0, .33, z), M('part', '#4b4038'), r=0)
     sheet(lambda u, v: (lambda x, z: [x, s.top(x, z), z])((u * 2 - 1) * s.hx(lerp(3.05, 3.199, v)) * .999, lerp(3.05, 3.199, v)), [0, .02, .1, .3, .5, .7, .9, .98, 1], 2, (0, 1, 0), PAINT(), deep=.02)      # the ledge under the windscreen

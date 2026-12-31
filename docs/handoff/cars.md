@@ -168,3 +168,9 @@ User: "totally amazing ideas please do them".
 
 ## The first look into a mirror (31 December 2026)
 One's own body is only drawn in mirrors. Its surfaces were made at that moment and stopped the game for seconds. `prepare` in mods/mirrors.js now builds the figure early and has its shaders made on the side; until they are ready it is missing in the mirror (`dressed`).
+
+## What a wheel is fixed to
+
+- `src/art/running.js`: brakes, hubs, arms, stiff axles, springs, dampers, steering rods. Pieces from `tools/forge/make/running.py`, cut to the measure of each car and joined to one skinned mesh a car (one draw call, 3000 to 6500 triangles). Named `hubs`, hidden beyond 50 m, no raycasts, no shadow.
+- `RUN` says what is under which car, a new car may bring `run` in cardata.js, otherwise era and axles decide. `SEAT` is where the hub goes into a wheel; wheels drawn by `wheel()` get theirs alone.
+- The bodies no longer have axles, drums or springs baked in: do not add them again, they would not move. `ALL=1` bakes (without `unseen()`) are for shaping only, they leave hidden triangles in.
