@@ -25,3 +25,6 @@ Each engine has a slow and a fast recording that were straightened to one consta
 
 ## Weather indoors
 `indoors()` in world.js measures five times a second how closed in you are (a ray up, eight around), `shut` follows over about two seconds, `HUSH` says how much each weather sound loses. `G.indoors` is the value, 0 to 1. In a car it is .5.
+
+## Amplifier for outside (31 December 2026)
+`ampbox` (items.js, model tools/forge/make/amp.py): welded to a car or tied down with a rope it plays that car's radio outside. `amplify` in mods/passengers.js finds it, `G.radio.amp` is where it stands, `radio()` in mods/sound.js makes it louder and clearer; `loud: 5` = heard five times as far (225 m). Who sits in the car hears the plain radio. It follows the volume knob and makes twice the noise for creatures.

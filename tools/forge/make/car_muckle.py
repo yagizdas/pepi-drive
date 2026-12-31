@@ -1,6 +1,7 @@
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sys, os; sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
 from car import *
 import car as C_
+import oldies                                                            # leaves out what no eye can reach
 
 
 # ---- helpers of this file
@@ -9,10 +10,32 @@ def _soft(o, least, a, k):
     """thin wires and small turned things have few sides: they are shaded round all the same, which also needs far fewer corners"""
     q = o(*a, **k); q["sharp"] = max(42, least); return q
 C_.F.tube = lambda *a, **k: _soft(_ftube, 66, a, k)
+_fcyl = C_.F.cyl; C_.F.cyl = lambda *a, **k: _soft(_fcyl, min(62, 360 / k.get("seg", 28) + 2) if k.get("seg", 28) > 6 else 0, a, k)
 C_.F.lathe = lambda *a, **k: _soft(_flathe, min(62, 360 / k.get("seg", 28) + 2) if k.get("seg", 28) > 5 else 0, a, k)
-_tube = C_.tube
+def sides(R, asked, off=.0013, least=8): return min(asked, (max(least, math.ceil(PI / math.acos(1 - min(off / max(R, 1e-4), .9)))) + 1) // 2 * 2)      # as many sides as a round thing needs to stray little more than a millimetre from its circle
+_sheet, _sweep, _box, _lathe, _ring, _ball, _pad = C_.sheet, C_.sweep, C_.box, C_.lathe, C_.ring, C_.ball, C_.pad
+def sheet(f, us, vs, out, mat, r=.0045, deep=.02, back=None, hem=True, eps=1e-3, hole=None):
+    """the one of the library, but a thin edge is one slanted strip that is shaded round instead of two"""
+    if not hem or r > .0062: return _sheet(f, us, vs, out, mat, r, deep, back, hem, eps, hole)
+    m, kind, color, name = C_.BYK[mat['k']]; L = C_._bin(kind, name); i = len(L); _sheet(f, us, vs, out, mat, r, deep, back, hem, eps, hole); nu, nv = [n + 1 if isinstance(n, int) else len(n) for n in (us, vs)]; m = 2 * (nu + nv) - 4; o = nu * nv
+    P, N, C, U, I = L[i]; k = len(I) - 6 * m; a = I[k:k + 2 * m].copy(); a[a >= o] += m; L[i] = (P, N, C, U, np.concatenate([I[:k], a, I[k + 4 * m:]])); return f
+def sweep(path, sec, mat, out=(1, 0, 0), closed=False, sharp=40, caps=True):
+    """the one of the library, but the round edges of a bar (round_rect) are one slanted strip that is shaded round"""
+    n = len(sec) // 4 - 1
+    if n > 1 and len(sec) % 4 == 0:
+        w, h = max(p[0] for p in sec) * 2, max(p[1] for p in sec) * 2; r = h / 2 - sec[0][1]
+        if 0 < r < .017 and np.allclose(np.array(sec, float), np.array(round_rect(w, h, r, n)), atol=1e-6): sec = [sec[k * (n + 1) + e] for k in range(4) for e in (0, n)]; sharp = max(sharp, 52)
+    return _sweep(path, sec, mat, out, closed, sharp, caps)
+def lathe(pts, at_, mat, axis='y', rot=None, seg=20, smooth_=35): return _lathe(pts, at_, mat, axis, rot, sides(max(p[0] for p in pts), seg), smooth_)
+def ring(R, r, at_, mat, axis='y', rot=None, seg=24, n=6): return _ring(R, r, at_, mat, axis, rot, sides(R, seg), min(n, 4) if r < .008 else n)
+def ball(rad, at_, mat, scale=(1, 1, 1), seg=14): seg = sides(rad, seg, least=6); return take(turn(C_.few(C_.F.ball, rad, mat=mat, scale=(scale[0], scale[2], scale[1]), seg=seg, rings=max(4, seg // 2)), at_))
+def pad(size, at_, mat, rot=(0, 0, 0), r=.35, n=2, puff=0., bend=None): return _pad(size, at_, mat, rot, r, min(n, 1 if max(size) < .09 else 2), puff, bend)
+C_.sheet, C_.sweep, C_.lathe, C_.ring, C_.ball, C_.pad = sheet, sweep, lathe, ring, ball, pad
+_tube0 = C_.tube
+def _tube(pts, rad, mat, seg=8, **k): return _tube0(pts, rad, mat, seg=min(seg, 4) if rad < .0048 else seg, **k)
 def tube(pts, rad, mat, seg=8, res=5, closed=False, smooth_=True, radii=None):
-    """like the one of the library, but a bend gets three pieces instead of five (two in thin wire)"""
+    """like the one of the library, but a bend gets three pieces instead of five (two in thin wire), and thin wire has four or five sides"""
+    seg = min(seg, 4 if rad < .0045 else 5 if rad < .0075 else 6 if rad < .012 else 8)
     if smooth_ and res > 1 and 2 < len(pts) < 9 and not closed:
         P = [v3(p) for p in pts]; n = len(P); R = radii or [1] * n; T_ = [unit(P[min(i + 1, n - 1)] - P[max(i - 1, 0)]) for i in range(n)]; k = 2 if rad < .0125 else 3; Q, W = [P[0]], [R[0]]
         for i in range(n - 1):
@@ -22,9 +45,10 @@ def tube(pts, rad, mat, seg=8, res=5, closed=False, smooth_=True, radii=None):
     return _tube(pts, rad, mat, seg=seg, res=res, closed=closed, smooth_=smooth_, radii=radii)
 C_.tube = tube
 _cyl = C_.cyl
-def cyl(rad, h, at_, mat, axis='y', rot=None, top=None, r=None, seg=16): return _cyl(rad, h, at_, mat, axis, rot, top, r if r is not None else .002 if min(rad, h) > .016 else 0, seg)      # small pins need no round edges
+def cyl(rad, h, at_, mat, axis='y', rot=None, top=None, r=None, seg=16): return _cyl(rad, h, at_, mat, axis, rot, top, r if r is not None else .002 if min(rad, h) > .016 else 0, sides(max(rad, top or 0), seg))      # small pins need no round edges
 C_.cyl = cyl
-def box(size, at_, mat, rot=(0, 0, 0), r=.004, seg=1, taper=1.): return C_.box(size, at_, mat, rot, 0 if min(size) < .0125 and seg == 1 else r, seg, taper)      # thin plates need no round edges
+def box(size, at_, mat, rot=(0, 0, 0), r=.004, seg=1, taper=1.): return _box(size, at_, mat, rot, 0 if min(size) < .020 and seg == 1 else r, 1, taper)      # thin plates need no round edges
+C_.box = box
 
 
 def corner_in(x, y, w, h, r):
@@ -201,7 +225,7 @@ def nut(p, n, r, mat, h=.7):
     k = len(V); V += [p + t + q * r for q in R]; N += [n] * 6; w = np.cross(R[1], R[2]).dot(n) > 0; [I.extend((k, k + i, k + i + 1) if w else (k, k + i + 1, k + i)) for i in range(1, 5)]; C_._raw(V, N, I, mat)
 
 
-def lens(p, w, h, r, col, name=None, d=-1, ribs=8, puff=.010, dead=None, ry=0., nv=6):
+def lens(p, w, h, r, col, name=None, d=-1, ribs=8, puff=.010, dead=None, ry=0., nv=4):
     """a coloured glass of a lamp with upright flutes in it, looking to z = d. name: 'tail', 'stop' or 'front', the light the game puts into it (None: it stays dark). ry: turned round the upright, degrees"""
     p = v3(p); c_, s_ = cos(math.radians(ry)), sin(math.radians(ry)); X, Z = v3([c_, 0, -s_]), v3([s_, 0, c_]); wd = lambda b: w / 2 - r + math.sqrt(max(0, r * r - max(0, abs(b) - (h / 2 - r)) ** 2))
     def f(o, a_): return lambda u, v: (lambda q, b: p + X * q * wd(b) * a_ + v3([0, b * a_, 0]) + Z * d * (o + puff * (1 - (2 * u - 1) ** 4) * (1 - (2 * v - 1) ** 4) - .0011 * cos(u * ribs * TAU)))(2 * u - 1, (v - .5) * h)
@@ -224,7 +248,7 @@ def handle(s, slot, z, y, H, kind='lever', dish_=True):
 class Board:
     """a dashboard of its own. top, low: its section [(z - zc, y - yd), ...] from the windscreen down to the knees; the dials get their hollow. holes: [(x, y, w, h), ...] in `low` (y in the car), side by side, never one over the other.
     on(x, y, o): a place on the face, o in front of it.  hole(...): an edge round an opening.  tray(...): a box behind it"""
-    def __init__(b, s, top, low, mt, ml, yd=None, holes=(), parts=None, bow=.022, H0=None, steps=24):
+    def __init__(b, s, top, low, mt, ml, yd=None, holes=(), parts=None, bow=.022, H0=None, steps=14):
         b.s = s; zc = s.zc; b.yd = yd = s.belt if yd is None else yd; b.H0 = H0 = H0 or min(s.up(zc, s.belt), s.up(zc, yd + .02)) - .038; x0, a, bb, W, (Y0, Z0, st, ct) = C_.cluster(s.c); b.dial = (x0, a, Y0 - (bb + .075) * ct)
         def hollow(p): x, y, z = p; d = (y - Y0) * st - (z - Z0) * ct + .022; k = 1 - smooth(a + .028, a + .062, abs(x - x0)); l = smooth(Y0 - (bb + .075) * ct - .05, Y0 - (bb + .02) * ct, y); return v3([x, y - st * max(0, d) * k * l, z + ct * max(0, d) * k * l])
         T, L = [(zc + z, yd + y) for z, y in top], [(zc + z, yd + y) for z, y in low]; fr = lambda P, i: 1 if P is L else smooth(1, len(P) - 1.5, i)
@@ -275,7 +299,7 @@ def chain(a, b, sag, mat, n=14, r=.0022, l=None):
     """links between two points, hanging down by sag"""
     a, b = v3(a), v3(b); P = [lerp(a, b, t) - v3([0, sag * 4 * t * (1 - t), 0]) for t in span(0, 1, n)]
     for i in range(n):
-        p, q = P[i], P[i + 1]; d = unit(q - p); side = unit(np.cross(d, [0, 0, 1] if abs(d[2]) < .7 else [1, 0, 0])); side = side if i % 2 else np.cross(d, side); L_ = float(np.linalg.norm(q - p)); m = (p + q) / 2; h_ = L_ * .62; w_ = L_ * .30; tube([m + d * h_ * cos(k / 6 * TAU) + side * w_ * sin(k / 6 * TAU) for k in range(6)], r, mat, seg=3, res=1, closed=True)
+        p, q = P[i], P[i + 1]; d = unit(q - p); side = unit(np.cross(d, [0, 0, 1] if abs(d[2]) < .7 else [1, 0, 0])); side = side if i % 2 else np.cross(d, side); L_ = float(np.linalg.norm(q - p)); m = (p + q) / 2; h_ = L_ * .62; w_ = L_ * .30; sweep([m + d * h_ * cos(k / 6 * TAU) + side * w_ * sin(k / 6 * TAU) for k in range(6)], [(r, 0), (-r * .6, r), (-r * .6, -r)], mat, out=np.cross(d, side), closed=True, sharp=130)
 
 
 def painted(P, w, n, mat, o):
@@ -299,7 +323,7 @@ def wipers_(s, m, dz=.010, qs=((-.45, .02), (.42, .89)), v=.08):
     """two wipers, their spindles on the strip before the glass. qs: where each blade begins and ends, -1..1"""
     lo, hi, d = edges(s, 'windscreen'); f = lambda q, v: lerp(lo(q), hi(q), v) + v3([0, .006, .016 + .02 * 4 * v * (1 - v)])
     for q0, q1 in qs:
-        a = v3(lo(q0)); a = v3([a[0], s.top(a[0], a[2] + dz), a[2] + dz]); lathe([(.020, -.004), (.019, .004), (.011, .008), (.010, .020), (.001, .022)], a, m, seg=12); b, c = f(q0 + .05, v), f(q1, v + .01); tube([a + v3([0, .014, .002]), a + v3([.012, .020, .004]), lerp(a + v3([0, .02, 0]), c, .45) + v3([0, .010, .010]), lerp(b, c, .5) + v3([0, .004, .006])], .0042, m, seg=6, res=2); rod(b + v3([0, 0, .001]), c + v3([0, 0, .001]), .0042, M('rubber', RUBBER), 5); rod(lerp(b, c, .22) + v3([0, .002, .005]), lerp(b, c, .78) + v3([0, .002, .005]), .0026, m, 5)
+        a = v3(lo(q0)); a = v3([a[0], s.top(a[0], a[2] + dz), a[2] + dz]); lathe([(.020, -.004), (.019, .004), (.011, .008), (.010, .020), (.001, .022)], a, m, seg=12); b, c = f(q0 + .05, v), f(q1, v + .01); tube([a + v3([0, .014, .002]), a + v3([.012, .020, .004]), lerp(a + v3([0, .02, 0]), c, .45) + v3([0, .010, .010]), lerp(b, c, .5) + v3([0, .004, .006])], .0042, m, seg=6, res=2); rod(b + v3([0, 0, .001]), c + v3([0, 0, .001]), .0042, M('rubber', RUBBER), 5); rod(lerp(b, c, .22) + v3([0, .003, .0062]), lerp(b, c, .78) + v3([0, .003, .0062]), .0026, m, 5)
 
 
 def ends_(s, slot, sec, mat, wrap, w=None):
@@ -325,20 +349,20 @@ class Pillow:
             for tx, th in tufts: o -= .013 * math.exp(-((x - tx) ** 2 + (h - th) ** 2) / .028 ** 2)
             return o
         p.d, p.half = d, half; P = lambda q, h: put(q * half(h), h, d(q * half(h), h)); p.P = P
-        hs = sorted({0, H, *[H - r * (1 - cos(a)) for a in span(0, PI / 2, 4)], *[r0 * (1 - cos(a)) for a in span(0, PI / 2, 2)], *[roll * k for k in (.12, .45, 1)], *[H - (front or roll) * k for k in (.12, .45, 1)], *span(0, H, rows)}); keep = [hs[0]]
+        hs = sorted({0, H, *[H - r * (1 - cos(a)) for a in span(0, PI / 2, 3)], *[r0 * (1 - cos(a)) for a in span(0, PI / 2, 2)], *[roll * k for k in (.12, .45, 1)], *[H - (front or roll) * k for k in (.12, .45, 1)], *span(0, H, rows)}); keep = [hs[0]]
         for h in hs[1:]:
-            if h - keep[-1] > .004 or h == H: keep.append(h)
+            if h - keep[-1] > (.004 if min(h, H - h) < roll else .018) or h == H: keep.append(h)
         zones = zones or [(-1, 1, m)]; rq = roll / (W / 2); edge = [k * (1 - rq * t) for k in (1, -1) for t in (0, .12, .45, 1)]; out = lambda q: v3(put(0, H * .5, 1.)) - v3(put(0, H * .5, 0)); n = pleats[0] if pleats else 0; qa = pleats[1] if pleats else 0
-        qs = sorted({*edge, -.5, 0, .5, *[qa * (2 * (i + k) / n - 1) for i in range(n) for k in (0, .16, .5, .84)], *([qa] if n else []), *[z[0] for z in zones], *[(tx + o) / half(H * .5) for tx, _ in tufts for o in (-.03, 0, .03)]})
+        qs = sorted({*edge, -.5, 0, .5, *[qa * (2 * (i + k) / n - 1) for i in range(n) for k in (0, .22, .78)], *([qa] if n else []), *[z[0] for z in zones], *[(tx + o) / half(H * .5) for tx, _ in tufts for o in (-.03, 0, .03)]})
         for a, b, mt in zones:                                          # rows bend with the seams, so that a seam is a line and not a row of steps
             q_ = [a, *[q for q in qs if a + .006 < q < b - .006], b]; F_ = [f for f, *_ in sorted(seams, key=lambda t: t[0](0))]; K0 = [0, *[f(0) for f in F_], H]
             def warp(q, h):
                 for i in range(len(K0) - 1):
                     if h <= K0[i + 1]: L = [0, *[f(q) for f in F_], H]; return lerp(L[i], L[i + 1], (h - K0[i]) / max(1e-9, K0[i + 1] - K0[i]))
                 return H
-            vs = sorted({*keep, *[clamp(f(0) + o, 0, H) for f in F_ for o in (-.012, -.005, 0, .005, .012)], *[clamp(th + o, 0, H) for _, th in tufts for o in (-.03, 0, .03)]}); v2 = [vs[0]]
+            vs = sorted({*keep, *[clamp(f(0) + o, 0, H) for f in F_ for o in (-.010, 0, .010)], *[clamp(th + o, 0, H) for _, th in tufts for o in (-.03, 0, .03)]}); v2 = [vs[0]]
             for v in vs[1:]:
-                if v - v2[-1] > .003 or v == H: v2.append(v)
+                if v - v2[-1] > .005 or v == H: v2.append(v)
             sheet(lambda u, v: P(lerp(a, b, u), warp(lerp(a, b, u), v * H)), [(q - a) / (b - a) for q in q_], [v / H for v in v2], out(0), mt, hem=False)
         L = [(-half(h), h) for h in keep[::-1]] + [(q * half(0), 0) for q in (-.5, 0, .5)] + [(half(h), h) for h in keep] + [(q * half(H), H) for q in (.5, 0, -.5)]; Lq = [L[0]]
         for a in L[1:]:
@@ -347,11 +371,11 @@ class Pillow:
         p.edge = Lq; n_ = len(Lq); F1 = [v3(put(x, h, d(x, h))) for x, h in Lq]; B1 = [v3(put(x, h, B(h))) for x, h in Lq]; mid = v3(put(0, H / 2, (D(H / 2) + B(H / 2)) / 2)); at_ = lambda A, u: A[int(round(u * n_)) % n_]
         ax = unit(out(0)); N = []
         for i in range(n_): t = unit(F1[(i + 1) % n_] - F1[i - 1]); q = unit(np.cross(t, ax)); N.append(q if q.dot(F1[i] - mid) > 0 else -q)
-        V = [lerp(a_, b_, t) + q * o for t, o in ((0, 0), (.2, .003), (.8, .003), (1, 0)) for a_, b_, q in zip(F1, B1, N)]; I = []
+        V = [lerp(a_, b_, t) + q * o for t, o in ((0, 0), (.5, .003), (1, 0)) for a_, b_, q in zip(F1, B1, N)]; I = []
         for i in range(n_):
-            j = (i + 1) % n_; t = [i, j, j + n_, i, j + n_, i + n_]; t = t if np.cross(V[j] - V[i], V[j + n_] - V[i]).dot(N[i]) > 0 else t[::-1]; I += [k + n_ * r_ for r_ in range(3) for k in t]
-        C_._raw(V, N * 4, I, m); C_._raw(B1 + [sum(B1) / n_], [-ax] * (n_ + 1), [k for i in range(n_) for k in ((i, n_, (i + 1) % n_) if np.cross(B1[(i + 1) % n_] - B1[i], sum(B1) / n_ - B1[i]).dot(ax) > 0 else (i, (i + 1) % n_, n_))], backm or m)
-        if welt: _tube([q + ax * .0005 for q in F1], wr, welt, seg=5, res=1, closed=True, smooth_=False); welt2 and _tube(B1, wr, welt, seg=4, res=1, closed=True, smooth_=False)
+            j = (i + 1) % n_; t = [i, j, j + n_, i, j + n_, i + n_]; t = t if np.cross(V[j] - V[i], V[j + n_] - V[i]).dot(N[i]) > 0 else t[::-1]; I += [k + n_ * r_ for r_ in range(2) for k in t]
+        C_._raw(V, N * 3, I, m); C_._raw(B1 + [sum(B1) / n_], [-ax] * (n_ + 1), [k for i in range(n_) for k in ((i, n_, (i + 1) % n_) if np.cross(B1[(i + 1) % n_] - B1[i], sum(B1) / n_ - B1[i]).dot(ax) > 0 else (i, (i + 1) % n_, n_))], backm or m)
+        if welt: _tube([q + ax * .0005 for q in F1], wr, welt, seg=4, res=1, closed=True, smooth_=False); welt2 and _tube(B1, wr, welt, seg=3, res=1, closed=True, smooth_=False)
         for tx, th in tufts: dot(put(tx, th, d(tx, th) + .001), ax, .010, zones[len(zones) // 2][2], .5, 8)
 
 
@@ -417,7 +441,7 @@ def diamonds(f, a, b, out, mat, puff=.010, n=2, buttons=None, rim=.008, **k):
     """hide sewn in diamonds: every one a small cushion of its own, so the seams stay sharp with few corners. a, b: how many across and up (halves are allowed). buttons: stuff for the knobs where the seams meet"""
     out = v3(out); P, N, I = [], [], []; e = 1e-3; base = lambda u, v: v3(f(clamp(u), clamp(v)))
     def nrm(u, v): u, v = clamp(u, e, 1 - e), clamp(v, e, 1 - e); q = unit(np.cross(base(u + e, v) - base(u - e, v), base(u, v + e) - base(u, v - e))); return q if q.dot(out) > 0 else -q
-    H = lambda s, t: puff * (max(0., 4 * s * (1 - s)) * max(0., 4 * t * (1 - t))) ** .5; fade = lambda u, v: min(1, 10 * u, 10 * (1 - u), 7 * v, 7 * (1 - v)); g_ = [0, .16, .5, .84, 1] if n > 2 else [0, .22, .78, 1]
+    H = lambda s, t: puff * (max(0., 4 * s * (1 - s)) * max(0., 4 * t * (1 - t))) ** .5; fade = lambda u, v: min(1, 10 * u, 10 * (1 - u), 7 * v, 7 * (1 - v)); g_ = [0, .16, .5, .84, 1] if n > 2 else [0, .22, .78, 1] if n > 1 else [0, .5, 1]
     for j in range(int(2 * b) + 1):
         for i in range(int(2 * a) + 1):
             if (i + j) % 2 == 0: continue
@@ -456,7 +480,7 @@ def hood_back(s, col):
     for i in range(k): j = (i + 1) % k; I += [i, j, k] if np.cross(P[j] - P[i], m - P[i]).dot(n) > 0 else [j, i, k]
     C_._raw(P + [m], [n] * (k + 1), I, M('plastic', col))
 _arch, _ends, _lid = C_.arch, C_.ends, C_.lid
-def arch(s, a, deep=.2, lip=.012, mat=None, lining='#3a332d'):
+def arch(s, a, deep=None, lip=.012, mat=None, lining='#3a332d'):
     """the wheel house of the library, its drum a little wider than the cut in the side, so that the two edges do not lie in each other"""
     az, ay, r = a; _arch(s, (az, ay, r + .004), deep, 0, None, lining)
     if lip:
@@ -478,12 +502,7 @@ def spots_(L, body):
     """extra lights that come on with the lamps, with few corners: [(x, y, z, radius)]"""
     for x, y, z, r in L: lathe([(.001, -.050), (r * .60, -.044), (r * .95, -.018), (r * 1.05, .026), (r * .90, .036)], (x, y, z), M('metal', body), 'z', seg=16, smooth_=50); lathe([(r * .90, .030), (r * .5, .036), (.001, .038)], (x, y, z), M('metal', '#d9d5c6'), 'z', seg=14); lathe([(r * .88, .0325), (.001, .0405)], (x, y, z), M('glow', '#fff1c9', 'glow:front'), 'z', seg=14)
 def gear_(s, wide=.10):
-    """what turns under a car: a drum behind every wheel, the axles, the ball of the driven ones"""
-    c = s.c; D = M('part', '#3b342f')
-    for n, z, *one in c['axles']:
-        w, y = c['track'] / 2 - .08, c['wheelR']
-        with half(): lathe([(.001, -.028), (.085, -.026), (.085, .02), (.05, .034), (.03, .05)], (w, y, z), D, 'x', seg=12); rod((.02, y, z), (w, y, z), .036, D, 8)
-        if n in c['drive']: ball(wide, (0, y, z), D, (1, .9, .95), 10)
+    """was: axles and brakes. They move now, src/art/running.js puts them there"""
 def grooved(p, L, r, k, mat, ax='x', seg=14, d=.10):
     """a drum wound with rope, or a rubber bellows: k rings on one body"""
     lathe([(r * (1 if i % 2 else 1 - d), -L / 2 + L * i / 2 / k) for i in range(2 * k + 1)], p, mat, ax, seg=seg, smooth_=70)
@@ -547,10 +566,6 @@ def muckle():
         sweep([(.36, .37, -.10), (.36, .37, -.30), (.36, .60, -.62), (.36, .60, z0 + .03)], [(-.062, -.03), (-.062, .03), (-.050, .03), (-.050, -.018), (.050, -.018), (.050, .03), (.062, .03), (.062, -.03)], RUST, out=(0, 1, 0), sharp=30)
         sweep([(.36, .698, z1 - .02), (.36, .698, z0 + .02)], round_rect(.074, .055, .008, 1), M('matte', '#5b4833'), out=(0, 1, 0))      # bearers of hardwood
         for z in (z1 - .16, -1.0, -1.85, z0 + .12): tube([(.396, .53, z), (.396, .742, z), (.324, .742, z), (.324, .53, z)], .008, IR, seg=6, res=1, smooth_=False)
-        for k, R in enumerate((.42, .36, .29, .21)): sweep([(.52, .415 + .0088 * k + .10 * (t * R / .42) ** 2, -1.42 + t * R) for t in span(-1, 1, 6)], [(-.0044, -.031 + .0013 * k), (-.0044, .031 - .0013 * k), (.0044, .031 - .0013 * k), (.0044, -.031 + .0013 * k)], RUST, out=(0, 1, 0))      # leaf springs
-        for e in (-1, 1): rod((.34, .58, -1.42 + e * .42), (.555, .518, -1.42 + e * .42), .015, IR); box((.05, .09, .034), (.36, .57, -1.42 + e * .42), IR, r=.006)
-        for q in (-.05, .05): tube([(.550, .46, -1.42 + q), (.550, .385, -1.42 + q), (.490, .385, -1.42 + q), (.490, .46, -1.42 + q)], .008, IR, seg=6, res=1, smooth_=False)
-        box((.075, .012, .13), (.52, .452, -1.42), IR, r=.003); lathe([(.001, -.06), (.022, -.06), (.022, .03), (.030, .03), (.030, .20), (.018, .21), (.018, .27)], (.60, .40, -1.30), M('part', '#6a5648'), rot=(14, 0, 12), seg=10); rod((.52, .43, -1.30), (.62, .41, -1.30), .012, IR, 6); rod((.36, .665, -1.235), (.58, .662, -1.235), .012, IR, 6)
         # the rear wings: round and painted like the front ones, hung on the side of the bed
         ay, az = .39, -1.42; Rw = lambda a: .492 + .075 * smooth(PI * .60, PI, a) + .018 * smooth(PI * .35, 0, a); sec = [(.874, .000), (.894, .012), (.916, .016), (.937, .009), (.953, -.008), (.961, -.034), (.960, -.066), (.950, -.080)]; A0, A1 = .10, PI - .02; m = len(sec) - 1
         def rw(u, v): a = lerp(A0, A1, u); k = v * m; i = min(m - 1, int(k)); x, o = lerp(sec[i][0], sec[i + 1][0], k - i), lerp(sec[i][1], sec[i + 1][1], k - i); R = Rw(a) + o; return [x, ay + sin(a) * R * (.965 if a < 0 else 1), az + cos(a) * R]
@@ -603,7 +618,7 @@ def muckle():
     yg = 1.635; zg_ = z1 + .022; tube([(-.72, yh, zg_), (-.72, yg - .06, zg_), (-.69, yg - .015, zg_), (-.64, yg, zg_), (.64, yg, zg_), (.69, yg - .015, zg_), (.72, yg - .06, zg_), (.72, yh, zg_)], .014, POST, seg=8, res=1); [rod((x, yh, zg_), (x, yg, zg_), .0075, POST, 5) for x in span(-.56, .56, 7)]; rod((-.72, 1.47, zg_), (.72, 1.47, zg_), .0095, POST, 6)
     for x in (-.72, .72): box((.05, .012, .045), (x, yh + .012, zg_), POST, r=.003)
     # a rope over the bars, wound up; a lamp that shines on the load
-    ROPE = M('cloth', '#c4a873'); Rr = lambda k, t: (.50 + (.066 + .009 * k) * cos(t * TAU), 1.505 + (.094 + .008 * k) * sin(t * TAU) - .035, zg_ - .020 - .006 * (k % 2)); [_tube([Rr(k, i / 12) for i in range(12)], .0085, ROPE, seg=5, res=1, closed=True, smooth_=False) for k in range(4)]; tube([(.50, 1.600, zg_ - .036), (.500, 1.585, zg_ - .038), (.505, 1.54, zg_ - .038), (.49, 1.45, zg_ - .036), (.505, 1.35, zg_ - .034)], .0095, ROPE, seg=6, res=2); tube([(.53, 1.60, zg_ - .010), (.50, 1.602, zg_ - .036), (.465, 1.592, zg_ - .010)], .0095, ROPE, seg=6, res=2)
+    ROPE = M('cloth', '#c4a873'); Rr = lambda k, t: (.50 + (.066 + .009 * k) * cos(t * TAU), 1.505 + (.094 + .008 * k) * sin(t * TAU) - .035, zg_ - .020 - .006 * (k % 2)); [_tube([Rr(k, i / 12) for i in range(12)], .0085, ROPE, seg=4, res=1, closed=True, smooth_=False) for k in range(4)]; tube([(.50, 1.600, zg_ - .036), (.500, 1.585, zg_ - .038), (.505, 1.54, zg_ - .038), (.49, 1.45, zg_ - .036), (.505, 1.35, zg_ - .034)], .0095, ROPE, seg=6, res=2); tube([(.53, 1.60, zg_ - .010), (.50, 1.602, zg_ - .036), (.465, 1.592, zg_ - .010)], .0095, ROPE, seg=6, res=2)
     xl, yl, zl = -.50, yg + .045, zg_; rod((xl, yg, zl), (xl, yl, zl), .009, POST, 7); lathe([(.001, .044), (.026, .040), (.043, .018), (.047, -.010), (.050, -.014), (.046, -.022), (.040, -.020)], (xl, yl + .028, zl), CREAM, 'z', rot=(78, 0, 0), seg=16, smooth_=50); lathe([(.041, -.018), (.020, -.026), (.001, -.028)], (xl, yl + .028, zl), M('plastic', '#d9d3bd'), 'z', rot=(78, 0, 0), seg=14)
     # ---- the tail: an iron beam, lamps in tin cups, the plate
     sweep([(-w - .02, .762, z0 + .006), (w + .02, .762, z0 + .006)], [(-.050, .024), (-.050, -.024), (-.043, -.024), (-.043, .015), (.043, .015), (.043, -.024), (.050, -.024), (.050, .024)], IR, out=(0, 1, 0), sharp=30)
@@ -679,8 +694,8 @@ def cabin_(s, back):
     for k in (1, -1): tube([(hx + k * .045, hy_ + .055, hz + .06), (hx + k * .05, hy_ + .080, hz + .10), (hx + k * .055, hy_ + .085, zc + .034)], .013, M('rubber', '#2a2624'), seg=8, res=3)
     box((.05, .13, .012), (hx, hy_ + .11, hz + .03), BK, r=.003)
     # behind the seats: a stuffed panel, a rolled blanket in two straps, a hook with a cap's worth of room
-    n = 13; sheet(lambda u, v: [(1 - 2 * u) * .775, lerp(.62, 1.075, v), back + .016 + .012 * abs(sin(u * n * PI)) ** .6 * (1 - abs(2 * v - 1) ** 8)], sorted({0, 1, *[clamp((i + q) / n) for i in range(n + 1) for q in (0, .12, .5, .88)]}), [0, .06, .5, .94, 1], (0, 0, 1), M('leather', '#7a4a34'), r=.004, deep=.010); [sweep([(x, y, back + .024) for x in (-.785, 0, .785)], round_rect(.010, .016, .003, 1), M('plastic', '#d2bd8e'), out=(0, 0, 1)) for y in (.615, 1.080)]
-    rx_, ry_, rz_ = 0, 1.139, back + .070; lathe([(.001, -.335), (.026, -.340), (.049, -.334), (.057, -.318), (.058, -.16), (.0545, -.150), (.058, -.14), (.058, .14), (.0545, .150), (.058, .16), (.057, .318), (.049, .334), (.026, .340), (.001, .335)], (rx_, ry_, rz_), M('plaid', '#a8503a'), 'x', seg=18, smooth_=60)
+    n = 13; sheet(lambda u, v: [(1 - 2 * u) * .775, lerp(.62, 1.075, v), back + .016 + .012 * abs(sin(u * n * PI)) ** .6 * (1 - abs(2 * v - 1) ** 8)], sorted({0, 1, *[clamp((i + q) / n) for i in range(n + 1) for q in (0, .22, .78)]}), [0, .06, .94, 1], (0, 0, 1), M('leather', '#7a4a34'), r=.004, deep=.010); [sweep([(x, y, back + .024) for x in (-.785, 0, .785)], round_rect(.010, .016, .003, 1), M('plastic', '#d2bd8e'), out=(0, 0, 1)) for y in (.617, 1.080)]
+    rx_, ry_, rz_ = 0, 1.1365, back + .070; lathe([(.001, -.335), (.026, -.340), (.049, -.334), (.057, -.318), (.058, -.16), (.0545, -.150), (.058, -.14), (.058, .14), (.0545, .150), (.058, .16), (.057, .318), (.049, .334), (.026, .340), (.001, .335)], (rx_, ry_, rz_), M('plaid', '#a8503a'), 'x', seg=18, smooth_=60)
     for x in (-.15, .15): ring(.0580, .0055, (x, ry_, rz_), M('leather', '#4a2f20'), 'x', seg=18, n=5); box((.020, .026, .007), (x, ry_ + .012, rz_ + .0610), CR, r=.002)
     sheet(lambda u, v: [(1 - 2 * u) * .78, 1.066 + .016 * smooth(.86, 1, v), lerp(back + .010, back + .140, v)], [0, .02, .5, .98, 1], [0, .5, .86, .93, 1], (0, 1, 0), M('part', '#5a4a3c'), r=.003, deep=.010, back=M('part', '#4b3d32'))      # the shelf it lies on
     with half():
@@ -695,7 +710,7 @@ def seats_(s):
     with at('seatL'):
         a = Pillow(tilt((x0, B + .262, z0 - .108), 12), W, .53, [(0, .040), (.12, .066), (.27, .052), (.42, .046), (.53, .036)], OX, r=.105, r0=.03, roll=.034, bulge=.014, base=-.045, zones=[(-1, -.76, OX), (-.76, .76, TAN), (.76, 1, OX)], seams=[(lambda q: .375 + .045 * (1 - q * q), .010, .0065)], pleats=(8, .76, lambda q: .05, lambda q: .375 + .045 * (1 - q * q), .011), welt=WE, backm=M('leather', '#4c2219'), rows=9)
         c = Pillow(lie((x0, B + .222, z0 - .150), 4.5), W, .425, [(0, .038), (.10, .046), (.28, .060), (.36, .058), (.425, .034)], OX, r=.055, r0=.03, roll=.030, front=.052, bulge=.016, base=-.068, zones=[(-1, -.76, OX), (-.76, .76, TAN), (.76, 1, OX)], seams=[(lambda q: .325 + .012 * (1 - q * q), .010, .0065)], pleats=(8, .76, lambda q: .02, lambda q: .325 + .012 * (1 - q * q), .011), welt=WE, rows=8, welt2=False)
-        for p, h0 in ((a, lambda q: .375 + .045 * (1 - q * q)), (c, lambda q: .325 + .012 * (1 - q * q))): _tube([v3(p.P(q, h0(q))) + v3(p.put(0, 0, .0035)) - v3(p.put(0, 0, 0)) for q in span(-.95, .95, 14)], .0042, WE, seg=5, res=1, smooth_=False)      # the arched line is piped as well
+        for p, h0 in ((a, lambda q: .375 + .045 * (1 - q * q)), (c, lambda q: .325 + .012 * (1 - q * q))): _tube([v3(p.P(q, h0(q))) + v3(p.put(0, 0, .0035)) - v3(p.put(0, 0, 0)) for q in span(-.95, .95, 10)], .0042, WE, seg=4, res=1, smooth_=False)      # the arched line is piped as well
         # the back of the back: a sewn pocket for maps with two buttoned flaps
         P = lambda x, h, o: a.put(x, h, -.045 - o); sheet(lambda u, v: P((u - .5) * .50, lerp(.10, .33, v), .003 + .012 * sin(clamp(v * 1.1) * PI / 2) * (1 - abs(2 * u - 1) ** 6)), 6, 4, (0, 0, -1), M('leather', '#5a291d'), r=.004, deep=.008); [strap([P(x, .36, .001), P(x, .345, .012), P(x, .30, .0165), P(x, .26, .0160)], .030, .004, M('leather', '#3d2015'), (0, 0, -1)) for x in (-.15, .15)]; [dot(P(x, .275, .0185), (0, 0, -1), .007, CR, .5, 8) for x in (-.15, .15)]
         # hinges at both sides, pan, box with a door, runners, the lever with a red knob
@@ -714,10 +729,10 @@ def card_(s, inn):
     d = s.doors['L'][0]; a, e = d['z0'] + .040, d['z1'] - .040; OX, TAN = M('leather', '#6a2b1f'), M('leather', '#a87646'); CR = M('metal', CHROME); RB = M('rubber', '#282421'); s.quiet = True; zA = lambda u: lerp(a, e, u)
     with at('doorL'):
         yt = s.belt - .066; sheet(lambda u, v: [inn(zA(u), y := lerp(.632, yt, v), .056 + .004 * (1 - (2 * u - 1) ** 8)), y, zA(u)], [0, .03, .25, .5, .75, .97, 1], [0, .06, .3, .5, .8, .94, 1], (-1, 0, 0), OX, r=.005, deep=.010)
-        n = 13; ya, yb = .660, .858; sheet(lambda u, v: [inn(z := lerp(a + .035, e - .035, u), y := lerp(ya, yb + .018 * sin(u * PI), v), .0635 + .010 * abs(sin(u * n * PI)) ** .6 * (1 - (2 * v - 1) ** 10)), y, z], sorted({0, 1, *[clamp((i + q) / n) for i in range(n) for q in (0, .14, .5, .86)]}), [0, .08, .5, .92, 1], (-1, 0, 0), TAN, r=.003, deep=.006)
+        n = 13; ya, yb = .660, .858; sheet(lambda u, v: [inn(z := lerp(a + .035, e - .035, u), y := lerp(ya, yb + .018 * sin(u * PI), v), .0635 + .010 * abs(sin(u * n * PI)) ** .6 * (1 - (2 * v - 1) ** 10)), y, z], sorted({0, 1, *[clamp((i + q) / n) for i in range(n) for q in (0, .22, .78)]}), [0, .08, .92, 1], (-1, 0, 0), TAN, r=.003, deep=.006)
         z_ = lambda u: lerp(a + .030, e - .030, u); top = [(z_(u), yb + .006 + .018 * sin(u * PI)) for u in span(0, 1, 9)]; loop = top + [(e - .030, ya - .006), (a + .030, ya - .006)]; sweep([(inn(z, y, .0688), y, z) for z, y in loop], HALF(.0035, .003), CR, out=(-1, 0, 0), closed=True)
         # the black foot of the door, ribbed, with a bright bead over it
-        yl = s.sill + .030; ry = sorted({0, 1, *[(i + q) / 6 for i in range(6) for q in (.08, .45, .55, .92)]}); sheet(lambda u, v: [inn(zA(u), y := lerp(yl, .612, v), .0545 + .005 * (abs((v * 6) % 1 - .5) < .3)), y, zA(u)], [0, .02, .5, .98, 1], ry, (-1, 0, 0), RB, r=.003, deep=.006); sweep([(inn(z, .621, .058), .621, z) for z in span(a, e, 4)], HALF(.0045, .0035), CR, out=(-1, 0, 0))
+        yl = s.sill + .030; ry = sorted({0, 1, *[(i + q) / 6 for i in range(6) for q in (.08, .5, .92)]}); sheet(lambda u, v: [inn(zA(u), y := lerp(yl, .612, v), .0545 + .005 * (abs((v * 6) % 1 - .5) < .3)), y, zA(u)], [0, .02, .5, .98, 1], ry, (-1, 0, 0), RB, r=.003, deep=.006); sweep([(inn(z, .621, .058), .621, z) for z in span(a, e, 4)], HALF(.0045, .0035), CR, out=(-1, 0, 0))
         g = lambda u: 1 - (2 * u - 1) ** 6; sheet(lambda u, v: [inn(z := lerp(.40, .79, u), y := lerp(.425, .600 - .012 * sin(u * PI), v), .058 + (.012 + .026 * v ** .7 + .0025 * sin(u * 30) * smooth(.75, 1, v)) * g(u)), y, z], 12, [0, .2, .5, .8, .93, 1], (-1, 0, 0), M('leather', '#542419'), r=.004, deep=.010); skin(lambda u, v: [inn(z := lerp(.41, .78, u), .582, .058 + .030 * v * g(u)), .580, z], 6, 1, (0, 1, 0), M('matte', '#130f0d')); box((.010, .115, .16), (inn(.60, .575, .070), .575, .60), M('matte', '#cdbf97'), (0, 0, -4), r=.002)      # a map looks out of it
         # the armrest on two bright feet
         zc_, y = .285, .895; xi = inn(zc_, y, .062); pad((.062, .046, .300), (xi - .030, y, zc_), OX, r=.42, n=3, puff=.004); [cyl(.010, .050, (xi - .010, y - .030, zc_ + q), CR, rot=(0, 0, 60), seg=10) for q in (-.10, .10)]; sweep([(xi - .0650, y - .002, zc_ + q) for q in span(-.115, .115, 4)], HALF(.0035, .003), CR, out=(-1, 0, 0))
@@ -734,7 +749,7 @@ def under_(s, back):
         a, b = k * .245, k * .725; z0, z1 = .425, zf - .215; sheet(lambda u, v: [lerp(a, b, u), fl + .021 + .003 * (1 - (2 * u - 1) ** 10) * (1 - (2 * v - 1) ** 10), lerp(z0, z1, v)], [0, .02, .5, .98, 1], [0, .03, .5, .97, 1], (0, 1, 0), M('carpet', '#8a6238'), r=.004, deep=.008); sweep([((a + b) / 2 + p, fl + .0205, (z0 + z1) / 2 + q) for p, q in round_rect(abs(b - a) + .006, z1 - z0 + .006, .030, 3)], [(-.010, -.010), (.002, -.010), (.005, -.004), (.005, .004), (.002, .010), (-.010, .010)], M('leather', '#5a2a1c'), out=(0, 1, 0), closed=True)
     sheet(lambda u, v: [.42 + (u - .5) * .24, fl + .0275 + .003 * (abs((v * 6) % 1 - .5) < .25), lerp(.55, .69, v)], [0, .05, .95, 1], sorted({0, 1, *[(i + q) / 6 for i in range(6) for q in (.2, .3, .7, .8)]}), (0, 1, 0), M('rubber', '#191715'), r=.003, deep=.007)      # where the heels stand
     # the front wall, quilted; its lower end is held by a strip
-    quilt(lambda u, v: [(1 - 2 * u) * (w(zf, .8) - .030), lerp(.640, 1.02, v), zf - .020], 26, 8, (0, 0, -1), M('leather', '#5b4636'), (6, 2, 'x'), .012, r=.003, deep=.008); box((1.62, .016, .006), (0, .634, zf - .024), ST, r=.002); [dot((x, .634, zf - .027), (0, 0, -1), .005, CR) for x in span(-.75, .75, 8)]
+    quilt(lambda u, v: [(1 - 2 * u) * (w(zf, .8) - .030), lerp(.640, 1.02, v), zf - .020], 26, 8, (0, 0, -1), M('leather', '#5b4636'), (6, 2, 'x'), .012, n=1); box((1.62, .016, .006), (0, .634, zf - .024), ST, r=.002); [dot((x, .634, zf - .027), (0, 0, -1), .005, CR) for x in span(-.75, .75, 8)]
     skin(lambda u, v: [(1 - 2 * u) * .84, s.belt - .232, lerp(zc - .09, zf - .012, v)], 1, 1, (0, -1, 0), M('matte', '#1c1815'))
     with half():
         x = lambda y: s.hw(zc - .02, y) - .046; sheet(lambda u, v: [x(lerp(fl + .02, .985, v)) - .006 * sin(v * PI), lerp(fl + .02, .985, v), lerp(zc - .095, zf - .012, u)], 2, [0, .03, .5, .97, 1], (-1, 0, 0), M('leather', '#6a2b1f'), r=.004, deep=.010); [dot((x(y) - .006 * sin((y - fl - .02) / (.965 - fl) * PI) + .0002, y, zc - .078), (-1, 0, 0), .006, CR, .5, 8) for y in (.45, .70, .95)]

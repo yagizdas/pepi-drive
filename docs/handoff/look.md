@@ -70,3 +70,12 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 - **Mouths** (31 December 2026): `figure().say(0..1)`, driven by `o.talk` in people.js, which is the level of the voice chat (net.js). A 16th bone, the jaw, hangs on the head; `jawed` in cast.js decides what goes down with it (chin, lower lip, whole tufts of beard, no moustache), `talks` in flesh.js draws the opening where the skin is now. New people need a line in `LIPS` (height of the line between the lips, corners, half width).
 - **Flat things on the ground in fog**: anything long that lies on the ground and is see-through (tracks, tyre marks, footprints, puddles) needs `userData.land`, or it is painted on top of the fog.
 - Scarves lie on the chest (`lay` in tools/forge/make/people.py). The two finished files were changed by hand in the same way.
+
+## What stands in the landscape (31 December 2026)
+- `SHAPES` in `src/art/nature.js` draws it, `src/art/cladding.js` says what it is made of: `k.as('wood', .3).box(...)`, everything after `as()` is that until the next one. Kinds and the meaning of the number (moss, tar, rust, whitewash, snow) are at the top of cladding.js. It travels in the attribute `aS`, so one thing of five materials is still one draw call.
+- A new kind: name at the END of `AS`, a branch in `CODE`. Read pictures in there with `CT` (from three sides) or `textureGrad`: a plain `texture2D` in a branch is read for every pixel of everything. A material that shows only some kinds lists them (`made(...)`), a kind missing there shows its bare colour.
+- `SHAPES[n]` is `[group, build, material]`. The group (`solid`, `small`, `leaf`...) also decides where a thing may stand and how early it fades; the third is only for a thing with a skin of its own (the pine).
+- Knocked over by a car: `felled()` keeps where every corner stood, `downOf(name)` is the same skin for a single mesh. Signs and kilometre stones use that too.
+- Budget: a thing may cost about 1.3 times what it did before the new skins; `made` in the output of the picture test lists triangles and how many stand there. `strap`, `tube`, `sheet`, `twig` are the cheap parts.
+- The wires hang on fixed points of `pole` and `pylon` (world.js), panels turn everything above 1.9 m. `rock()` is a ball cut by planes: `cuts`, `flat`, `step` (layers).
+- Pictures of all of it, before and after: `node test/places/nature.mjs <folder> <name> "where=scrub&sky=day,eve,snow,rain" [older name]`, frame time with `&bench=1`.

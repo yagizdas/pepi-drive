@@ -261,9 +261,14 @@ def _mud(s, amt=.30):
     return c
 
 
-def arch(s, a, deep=.2, lip=.012, mat=None, lining='#3a332d'):
+def deep_(s, a, deep=.2):
+    """how far a wheel house reaches in. In front, where no feet are, far enough for the tyre at full lock"""
+    c = s.c; front = [q for q in c['axles'] if q[0] == 'F']; r = c['wheelR']; w = .32 * r
+    if not front or abs(front[0][1] - a[0]) > .01 or a[0] - a[2] < c['cabin'][1] - .01: return deep
+    return max(deep, min(w * cos(c['steer']) + r * sin(c['steer']) + .015, c['track'] / 2 - .43))
+def arch(s, a, deep=None, lip=.012, mat=None, lining='#3a332d'):
     """wheel house: a drum from the skin inwards, its inner wall, and the rolled lip outside. lip 0: none"""
-    az, ay, r = a; xi = s.c['track'] / 2 - deep; base = min(ay, max(0, s.clear + .02)); A = [(1 + i) / 18 for i in range(17)]; U = [0, *A, 1] if ay - base > .002 else A
+    deep = deep or deep_(s, a); az, ay, r = a; xi = s.c['track'] / 2 - deep; base = min(ay, max(0, s.clear + .02)); A = [(1 + i) / 18 for i in range(17)]; U = [0, *A, 1] if ay - base > .002 else A
     def P(u, o=.003): k = clamp(u * 18 - 1, 0, 16) / 16 * PI; y = ay + sin(k) * (r + o); return (lerp(base, y, u * 18) if u < 1 / 18 else lerp(y, base, u * 18 - 17) if u > 17 / 18 else y), az + cos(k) * (r + o)      # below the axle its walls stand upright, in line with the edge of the side
     def drum(u, v): y, z = P(u); return [lerp(xi, s.hw(z, y) - .008, v), y, z]
     skin(drum, U, 2, lambda p: (0, min(0, ay - p[1]), az - p[2]), M('matte', lining)); skin(lambda u, v: [xi, lerp(base, P(u)[0], v), P(u)[1]], A, 1, (1, 0, 0), M('matte', lining)); skin(lambda u, v: [xi - .004, lerp(base, P(u)[0], v), P(u)[1]], A, 1, (-1, 0, 0), M('matte', PRIMER))
@@ -341,17 +346,11 @@ def wipers(s, n=2, len_=.40, col=None):
 
 
 def underside(s, tank=True):
-    """rails, cross members, axles, springs, exhaust hangers: what you see lying on your back"""
-    c = s.c; y = min(s.clear + .05, s.floor - .0600); x = min(.36, c['W'] * .22); z0, z1 = s.zr + .1, s.zf - .08; I = M('part', '#55493f'); D = M('part', '#3b342f')
+    """rails and cross members: what you see lying on your back. Axles, brakes, springs and arms move, the game puts them there (src/art/running.js)"""
+    c = s.c; y = min(s.clear + .05, s.floor - .0600); x = min(.36, c['W'] * .22); z0, z1 = s.zr + .1, s.zf - .08; I = M('part', '#55493f')
     with half():
         sweep([(x, y, z) for z in (z0, z1)], round_rect(.07, .08, .008, 1), I, caps=True)
-        for n, z, *one in c['axles']:
-            w, yy = c['track'] / 2 - .08, c['wheelR']
-            if one and one[0] == 0: rod((.1, yy, z), (.1, yy + .36, z - .1), .022, I); continue
-            lathe([(.001, -.028), (.085, -.026), (.085, .02), (.05, .034), (.03, .05)], (w, yy, z), D, 'x', seg=14); up_ = s.floor - .016 if s.zd - .03 < z < s.zc + .045 else 9; [ring(.045, .0085, (w - .18, yy + e, z), M('part', '#6a5f56'), seg=14, n=5) for e in (.06, .10, .14) if yy + e + .009 < up_]; h = min(yy + .23, up_) - yy - .01; h > .04 and cyl(.018, h, (w - .18, yy + .01 + h / 2, z), D, seg=8); tube([(.02, yy, z), (w, yy, z)], .034, D, seg=8, res=1, smooth_=False)
     for z in (z0 + .05, lerp(z0, z1, .36), lerp(z0, z1, .64), z1 - .05): box((x * 2, .055, .07), (0, y, z), I, r=.008, seg=1)
-    for n, z, *one in c['axles']:
-        if n in c['drive'] and not (one and one[0] == 0): ball(.10, (0, c['wheelR'], z), D, (1, .9, .95), 14)
 
 
 def jamb(s, z, y0=None, y1=None, w=.07):

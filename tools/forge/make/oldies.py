@@ -47,7 +47,7 @@ def unseen(eye=.055, h=.04, far=1.3):
     print(f'  unseen: {a - b} of {a} triangles left out')
 def _write(id):
     _shade0()
-    if not os.environ.get('ALL'): unseen()                              # takes some minutes; ALL=1 leaves it out while a car is being shaped
+    if not os.environ.get('ALL') and id not in NUM['cars']: unseen()       # the rocket's pieces. Cars lose them afterwards, in lighter.mjs, and much faster; ALL=1 leaves it out
     _write0(id)
 K.write = _write
 def _lean():

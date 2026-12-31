@@ -23,6 +23,7 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 11 (2026-12-28): the houses were redrawn, so an old page would see other walls and furniture than a new one. Raise it whenever houses move their furniture.
 - PROTO 12 (2026-12-28): the same for depots, casino, car parts, hospital, caravan, bus shelter and toll booth.
 - PROTO 32 (2026-12-31): road 4, the calm road. An old page does not know it and would lay other stops.
+- PROTO 34 (2026-12-31): road 5, the calm road with thirteen lands (lands.md) and two more yards. Road 4 keeps nine.
 - PROTO 15 (2026-12-27): the ending has another shape (the damper in the cold exhaust, a chamber behind it, motorbikes one rides instead of the bomb one carries).
 - PROTO 19 (2026-12-28): two endings side by side, the host's choice for everybody ("Two endings" in colossus.md).
 - PROTO 22 (2026-12-28): one ending again; two fans, the reactor round the corner, the Foreman instead of the motorbikes in there (colossus.md).

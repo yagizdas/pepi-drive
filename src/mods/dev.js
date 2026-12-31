@@ -113,6 +113,7 @@ const ATTACH = [
     [['gunseat'], 'Put any gun on it with E, sit down with F. The gun follows your eyes and hardly kicks.'],
     [d => d.gun, 'Points forwards. G at the wheel fires all of them, with the driver\u2019s bullets.'],
     [d => d.seats && !d.parts && !d.ride && !d.fixed && d.mass <= 60 && d.kind !== 'gunseat' && d.kind !== 'paintDrum' && !d.tags.includes('nograb'), 'One more place to sit. F sits down.'],
+    [['ampbox'], 'Plays the radio of the car to everybody around, up to about 200 m. Tied down with a rope it works too.'],
     [['wing'], 'Presses the car down, more the faster you go. A little drag.'],
     [d => d.burn, 'Stop the car next to it and hold R at the wheel. Shift burns it. Small cars stand on top of it. It cannot be filled up again.'],
     [d => d.jet, 'Shift at the wheel opens it and it pushes. Points backwards by itself. Runs empty.'],

@@ -165,3 +165,37 @@ User: "totally amazing ideas please do them".
 - **On its roof or side** the engine dies (`rt.tip`, reason `upside`) and the wheels run down.
 - **Big and small wheels on one axle** (user: the car should "bend over"): each side has its own height in `roomFor`, the small one stays at its hub and the car leans, up to `LEAN`; above that the big one stands beside the arch.
 - Tests: `QUERY='?seed=7' node test/vehicles/run.mjs press|swap|roof|gas|odd <outdir>`, and `posts` with seed 666505365.
+
+## The first look into a mirror (31 December 2026)
+One's own body is only drawn in mirrors. Its surfaces were made at that moment and stopped the game for seconds. `prepare` in mods/mirrors.js now builds the figure early and has its shaders made on the side; until they are ready it is missing in the mirror (`dressed`).
+
+## What a wheel is fixed to
+
+- `src/art/running.js`: brakes, hubs, arms, stiff axles, springs, dampers, steering rods. Pieces from `tools/forge/make/running.py`, cut to the measure of each car and joined to one skinned mesh a car (one draw call, 3000 to 6500 triangles). Named `hubs`, hidden beyond 50 m, no raycasts, no shadow.
+- `RUN` says what is under which car, a new car may bring `run` in cardata.js, otherwise era and axles decide. `SEAT` is where the hub goes into a wheel; wheels drawn by `wheel()` get theirs alone.
+- The bodies no longer have axles, drums or springs baked in: do not add them again, they would not move. `ALL=1` bakes (without `unseen()`) are for shaping only, they leave hidden triangles in.
+
+## The Sixteen (2026-12-31)
+
+- Body `tools/forge/make/car_sixteen.py`, engine, wheel and pipe `sixteen_parts.py`. Never sold (`from: 1e9`); it stands only in the yard `lockup` (last in `PACE.yards`, about one in 70 km) and keeps its own parts there (`c.fast` in places.js).
+- Fields only it has so far: `fast` (m/s where the air gets thick, others 47.5), `down` (down force), `lead` (x and height of the battery lead, this car is too low for one under the floor), `swift` on a wheel (rolls easily at speed), `wet` in LOOK (clear coat; its shader is made ready at the start by a speck in ready.js, or the car stands there without panels at first).
+- Measured on seed 7 from km 40.96: 0 to 100 in 2.7 s, 0 to 200 in 7.8 s, holds about 370 km/h with all wheels down, 356 to 0 in 353 m. Things on the road are the danger, not the ground.
+
+## The Gulper, a show truck (2026-12-31)
+- `gulper` in cardata.js, engine `engineBrute`, wheel `wheelGiant`. All three `from: 1e9`: not in the shops, not in LEFT, never a first car. It stands in the yard `crushring` (stops.md) and in the developer menu.
+- New fields of a car: `over` (it stands high above its wheels: spring kits of mods/under.js are drawn longer), `out` (how far from the middle one gets out), and boxes in `extra` with `walk: 1` (steps: only people feel them, `walkers` in carwreck.js).
+- Its axles, springs and rods are its own (`art/legs.js`, parts `axle coil ram rod link shaft` in the body file). `running()` hands over to it when the body has a part `axle`: never both.
+- `com` is lower than it looks. With the real height (.92) it fell over at 75 km/h with full lock; now it stays up at 110.
+- Wheels wider than .5 have a wide collider, and `inWay` also looks beside them.
+- `tools/forge/thin.py`: `thin({ part: most triangles })` lays corners onto their neighbours, what shows least first, and keeps normals and colours. The truck went from 110,000 triangles (body, seats, doors, axles) to 69,000, partly by simpler springs, without a change one sees. Call it after `unseen()` (see `light` in car_gulper.py); it works for every other car as well.
+- `test/vehicles/gulper.js`: start, 60, 100, top, brakes, litres. `globalThis.BODY = ['drover']` for others.
+
+## Cars side by side and the picture rate
+
+- A car is some two hundred separate pieces, each drawn twice (picture and shadow). Three cars were about 1400 calls and took half the picture rate; how many triangles they had made hardly any difference. `src/mods/joined.js` keeps a joined copy of every car: one mesh a surface, one for the shadow, one matrix a piece (as in `art/running.js`).
+- The pieces stay where they are and everything works on them; they are hidden by `layers.mask` only while a picture is drawn. Doors, wheels, needles and lids just move. A piece with another shape, material or parent is drawn by itself again (at once in a crash, otherwise within 8 pictures) and a new copy is made once the car has been left alone for a moment. An untouched car is never made again.
+- What stays by itself: painted sheets (each has its own mask from `work.js`; their shadow is joined), glass, lamps that glow, belts and hubs with bones, anything with `renderOrder`, `onBeforeRender` or several materials. **For a new part: use the materials in `MAT` or `things.js`, then it is joined without doing anything.** A material of its own is one more call a car.
+- Changing positions or colours in place needs `needsUpdate`, or the copy does not notice. A material that shines or changes colour is followed if it is the only one of its look, otherwise its pieces are drawn singly.
+- `specks()` shows every kind of surface once behind the loading screen, in the number formats of the copies. A new kind of surface belongs in that list, or the first car that has it stops the picture for 100 ms and more.
+- Building is cut into steps, `STEP` ms a picture. Memory on the graphics chip: about 11 MB a car, up to 28 MB when it is dented all over (`ready` in carwreck.js cuts its sheets up finer), freed when the car goes or is far away (`FAR`).
+- To compare: `PEPI.G.joined.on = false` draws every piece by itself; `G.joined.of(car)`, `.made`, `.worst` for tests.

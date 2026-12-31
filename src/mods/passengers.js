@@ -273,10 +273,14 @@ export function reception(r) {                                         // 0.35 b
   const e = r.mount && get(r.mount.to); let best = .35; if (e && mounted(e, 'wire')?.kind === 'bentWire') best = .6;
   for (const p of G.players.values()) { const w = get(p.held); if (w?.kind !== 'bentWire') continue; const in0 = p.seat && p.seat.to === e?.id; if (!in0 && (!p.pos || p.pos.distanceTo(e ? e.p : r.p) > 4)) continue; if (in0) { const s = seatOf(p, e); if (!s.roof && outward(p, s) < .3) { best = Math.max(best, .45); continue; } } const at = Math.atan2(p.dir.x, p.dir.z); best = Math.max(best, .35 + .65 * Math.max(0, Math.cos(angle(at, sweet(r))))); } return best;
 }
-let ears = null;                                                       // the one radio I hear; sound.js sings it through G.radio
+// amplifiers (def.loud) on cars: welded to it, to a part of it, or tied down. Whoever is outside hears the radio from there
+const under = e => { let c = e; for (let i = 0; i < 6; i++) { const id = c.mount?.to ?? c.hang?.to?.id ?? c.state.hang?.to; if (id == null) break; const up = get(id); if (!up) break; c = up; } return c !== e && isCar(c) ? c : null; }, amps = new Map(), ampAt = V();
+function amplify() { amps.clear(); for (const e of G.ents.values()) if (e.def.loud && !e.holder) { const c = under(e), r = c && mounted(c, 'radio'), on = r?.state.on && r.state.vol > .02 ? 1 : 0; if (c && !amps.has(c.id)) amps.set(c.id, e); if (G.host && (e.state.on || 0) !== on) { e.state.on = on; touch(e); } } else if (e.def.loud && G.host && e.state.on) { e.state.on = 0; touch(e); } }
+let ears = null, ampT = 0;                                             // the one radio I hear; sound.js sings it through G.radio
 function listen(p, dt) {
-  let r = null, bd = 45 * 45; for (const e of G.ents.values()) if (e.kind === 'tinRadio' && e.state.on) { const at = e.mount ? get(e.mount.to)?.p : e.p, l = at ? at.distanceToSquared(p.pos) : 1e9; if (l < bd) { bd = l; r = e; } }
-  ears = r; const S = G.signal ||= { on: false, reception: .35, q: 0, music: false, pos: V() }, R = G.radio; S.on = !!r; if (R) { R.on = S.on; R.at = r; R.pos = r ? S.pos : null; } if (!r) { S.q = 0; S.music = false; return; }
+  if ((ampT -= dt) < 0) { ampT = .3; amplify(); }
+  let r = null, bd = 45 * 45, amp = null; for (const e of G.ents.values()) if (e.kind === 'tinRadio' && e.state.on) { const at = e.mount ? get(e.mount.to)?.p : e.p, A = e.mount && amps.get(e.mount.to), l = at ? at.distanceToSquared(p.pos) / (A && !A.gone ? A.def.loud ** 2 : 1) : 1e9; if (l < bd) { bd = l; r = e; amp = A && !A.gone ? A : null; } }
+  ears = r; const S = G.signal ||= { on: false, reception: .35, q: 0, music: false, pos: V() }, R = G.radio; S.on = !!r; if (R) { R.on = S.on; R.at = r; R.pos = r ? S.pos : null; R.amp = r && amp ? amp.mesh.getWorldPosition(ampAt) : null; } if (!r) { S.q = 0; S.music = false; return; }
   S.reception = damp(S.reception, reception(r), 5, dt); r.mesh.getWorldPosition(S.pos); if (R) { R.tune = r.state.dial / 100; R.volume = r.state.vol; S.q = R.signal ?? 0; } else S.q = S.reception * Math.exp(-(((r.state.dial - 24) / 1.7) ** 2));
   S.music = S.q > .6;
 }

@@ -18,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quate
 const MAX = 16, LIDS = /^(hood|trunk|door|bumper)/, FLAT = { door: X, hood: Y, trunk: Y, bumper: null, solarPanel: Y }, snd = (n, p, v = 1, k = 1) => G.sfx.play(n, p, v, k);
 const welded = e => !!e?.mount?.slot?.startsWith('weld:'), tuned = e => !!e?.mount?.slot?.startsWith('tune:'), carOf = e => { while (e?.mount) e = get(e.mount.to); return e?.def.parts && e.rt?.slots ? e : null; };
 const chair = e => !!e.def.seats && !e.def.parts && !e.def.ride;
-const takes = e => e && !is(e, 'nograb') && !e.def.engine && !e.def.gearbox && !e.def.battery && !is(e, 'can') && !is(e, 'tune') && !is(e, 'springs') && !is(e, 'drawbar') && e.def.mass <= 60 && (is(e, 'part') || chair(e) || !!e.def.jet || !!e.def.gun);
+const takes = e => e && !is(e, 'nograb') && !e.def.engine && !e.def.gearbox && !e.def.battery && !is(e, 'can') && !is(e, 'tune') && !is(e, 'springs') && !is(e, 'drawbar') && e.def.mass <= 60 && (is(e, 'part') || chair(e) || !!e.def.jet || !!e.def.gun || !!e.def.loud);
 
 /* ---------- where it would go ---------- */
 let turned = 0;                                                         // the held thing was turned with R: then it stays the way it is held, in steps of 15 degrees

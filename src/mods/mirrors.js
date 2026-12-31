@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { G, system, get, on, act } from '../core.js';
 import { input } from '../input.js';
-import { clamp } from '../lib.js';
+import { clamp } from '../lib.js'; import { asPicture } from '../look.js'; import { makePerson } from '../art/people.js';
 
 const V = () => new T.Vector3(), a = V(), b = V(), d = V(), n = V(), q = new T.Quaternion(), q2 = new T.Quaternion(), m4 = new T.Matrix4(), eul = new T.Euler(), known = new Map(), box = new T.Frustum(), view = new T.Matrix4(), cam = new T.PerspectiveCamera(20, 1, .06, 1000);
 const KIND = { in: { h: 128, fov: 15, side: 0, down: -.02 }, out: { h: 176, fov: 25, side: .13, down: -.06 } };      // picture lines; how much of the world is in it, in degrees up and down; how far it looks away from the car and to the ground
@@ -23,11 +23,16 @@ function setUp(g, kind, c, part) {                                       // whic
   const at = c.mesh.worldToLocal(g.getWorldPosition(b)), k = Math.sign(at.x) || 1; s.n.copy(eyeOf(c)).sub(at).normalize().add(d.set(K.side * k, K.down, -1).normalize()).normalize(); g.getWorldQuaternion(q).premultiply(c.mesh.getWorldQuaternion(q2).invert()); s.n.applyQuaternion(q.invert()); bent.quaternion.copy(was); bent.updateWorldMatrix(true, true); return s;
 }
 function forget(g) { const s = g.userData.seen; if (!s) return; s.t.dispose(); g.material.dispose(); g.material = s.old; g.userData.seen = null; live.delete(g); }
+// One's own body is seen in mirrors only. Its surfaces are made ready on the side long before that; until then it is missing in them: made at the first look they stopped the game for seconds
+const warm = new WeakSet(); let warming = false, bodyT = 0;
+function prepare(p) { if (warming || !G.renderer || performance.now() < bodyT) return; bodyT = performance.now() + 700; if (!p.crew && G.whoOf) p.crew = makePerson(G.whoOf(p)); const own = p.crew?.root, l = []; if (!own) return; own.traverse(o => { if (o.material && [].concat(o.material).some(m => m && !warm.has(m))) l.push(o); }); if (!l.length) return; let r = null; warming = true; const end = () => { warming = false; for (const o of l) for (const m of [].concat(o.material)) if (m) warm.add(m); };
+  asPicture(G.renderer, () => { r = G.renderer.compileAsync({ traverse: f => l.forEach(f), traverseVisible() {} }, G.camera, G.scene); }); if (r) Promise.race([r, new Promise(f => setTimeout(f, 30000))]).then(end, end); else warming = false; }      // (a surface thrown away while it is made is never ready: without an end to the waiting one stayed missing in mirrors)
+const dressed = own => { let ok = true; own.traverse(o => { if (ok && o.visible && o.material) for (const m of [].concat(o.material)) if (m && !warm.has(m)) ok = false; }); return ok; };
 const live = new Set(); let turn = 0, frame = 0;
 function draw(g, kind, c) {
   const s = g.userData.seen, K = KIND[kind], R = G.renderer, was = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, me = G.me, hands = G.ownHands || [], on1 = hands.map(h => h.visible), own = me.crew?.root;
   g.getWorldPosition(b); d.copy(b).sub(G.camera.position).normalize(); n.copy(s.n).applyQuaternion(g.getWorldQuaternion(q)); d.addScaledVector(n, -2 * d.dot(n)); if (d.dot(n) < 0) d.negate(); cam.position.copy(b).addScaledVector(n, .02); cam.up.set(0, 1, 0).applyQuaternion(c.mesh.quaternion); cam.lookAt(a.copy(cam.position).add(d)); cam.fov = K.fov; cam.aspect = g.userData.ratio; cam.near = kind === 'in' ? .05 : .09; cam.far = G.camera.far; cam.updateProjectionMatrix();
-  for (const h of hands) h.visible = false; g.visible = false; if (own && kind === 'in') own.visible = true; R.shadowMap.autoUpdate = false; R.setRenderTarget(s.t); R.render(G.scene, cam); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; g.visible = true; hands.forEach((h, i) => { h.visible = on1[i]; }); if (own && !G.chase) own.visible = false; s.done = true;
+  for (const h of hands) h.visible = false; g.visible = false; if (own && kind === 'in') own.visible = dressed(own); R.shadowMap.autoUpdate = false; R.setRenderTarget(s.t); R.render(G.scene, cam); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; g.visible = true; hands.forEach((h, i) => { h.visible = on1[i]; }); if (own && !G.chase) own.visible = false; s.done = true;
 }
 /* ---------- turning one by hand ---------- */
 let hand = null; const caster = new T.Raycaster(); caster.far = 1.9;
@@ -59,12 +64,12 @@ function washing(p) {                                                  // is the
 function drawWall() {
   const R = G.renderer, was = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, me = G.me, hands = G.ownHands || [], on1 = hands.map(h => h.visible), own = me.crew?.root, C = G.camera, dist = a.copy(C.position).sub(O).dot(N), w2 = GW * wall.k[0] / 2, h2 = GH * wall.k[1] / 2;
   cam.position.copy(C.position).addScaledVector(N, -2 * dist); m4.makeBasis(d.copy(X).negate(), Y, n.copy(N).negate()); cam.quaternion.setFromRotationMatrix(m4); cam.updateMatrixWorld(true); a.copy(O).sub(cam.position); const x = a.dot(d), y = a.dot(Y), near = dist + .02, k = near / dist; cam.near = near; cam.far = 90; cam.projectionMatrix.makePerspective((x - w2) * k, (x + w2) * k, (y + h2) * k, (y - h2) * k, near, 90); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  for (const h of hands) h.visible = false; wall.m.visible = false; if (own) own.visible = true; R.shadowMap.autoUpdate = false; R.setRenderTarget(wall.t); R.render(G.scene, cam); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; wall.m.visible = true; hands.forEach((h, i) => { h.visible = on1[i]; }); if (own && !G.chase) own.visible = false; wall.done = true;
+  for (const h of hands) h.visible = false; wall.m.visible = false; if (own) own.visible = dressed(own); R.shadowMap.autoUpdate = false; R.setRenderTarget(wall.t); R.render(G.scene, cam); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; wall.m.visible = true; hands.forEach((h, i) => { h.visible = on1[i]; }); if (own && !G.chase) own.visible = false; wall.done = true;
 }
 G.mirrors = { live, glasses, KIND, wall };
 on('remove', e => { known.delete(e.id); for (const g of [...live]) if (g.userData.seen?.car === e.id) forget(g); });
 system({ name: 'mirrors', order: 99, frame() {                           // last of all: the head is where it will be in the picture
-  const p = G.me; if (p?.crew && !G.chase) p.crew.root.visible = false; if (!p || G.view) { G.mirror = false; return; } frame++; let c = p.seat && get(p.seat.to); if (!c?.def.parts) { c = null; if (!p.dead && !p.seat) { let best = 9; for (const e of G.ents.values()) if (e.def.parts && e.rt) { const r = e.p.distanceToSquared(p.eye); if (r < best) { best = r; c = e; } } } }
+  const p = G.me; if (p?.crew && !G.chase) p.crew.root.visible = false; if (!p || G.view) { G.mirror = false; return; } if (++frame > 20) prepare(p); let c = p.seat && get(p.seat.to); if (!c?.def.parts) { c = null; if (!p.dead && !p.seat) { let best = 9; for (const e of G.ents.values()) if (e.def.parts && e.rt) { const r = e.p.distanceToSquared(p.eye); if (r < best) { best = r; c = e; } } } }
   if (c && p.seat?.i === 0 && !known.has(c.id) && !p.lean && !G.chase && Math.abs(p.yaw) < .5) known.set(c.id, { eye: c.mesh.worldToLocal(G.camera.position.clone()) });
   const C = G.camera; C.updateMatrixWorld(); box.setFromProjectionMatrix(view.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)); if (washing(p)) { G.mirror = true; for (const g of [...live]) forget(g); if (!wall.done || frame % 2 === 0) drawWall(); return; } wall.done = false;
   let inside = false; const see = []; if (c && C.position.distanceToSquared(c.p) < 64) { for (const [g, kind, part] of glasses(c)) { if (!g.userData.seen) { setUp(g, kind, c, part); live.add(g); } g.updateWorldMatrix(true, false); g.getWorldPosition(b); if (kind === 'in' && p.seat) inside = true; d.set(0, 0, 1).applyQuaternion(g.getWorldQuaternion(q)); if (b.distanceToSquared(C.position) > 16 || d.dot(a.copy(C.position).sub(b)) <= 0) continue; g.geometry.boundingSphere || g.geometry.computeBoundingSphere(); if (!box.intersectsObject(g)) continue; g.material.uniforms.uCrack.value = part && (part.state.hp ?? 1) < .55 ? 1 : 0; see.push([g, kind]); } }

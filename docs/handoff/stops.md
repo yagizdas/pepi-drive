@@ -42,7 +42,7 @@
 - Checks: `sh test/places/run.sh test/cargo/addresses.js|errands.js|sidecargo.js <out>`, `test/world/sideroads.js`, `node test/vehicles/run.mjs sideroad <out>`, `node test/net/errands.mjs <out>`, `node test/shot.mjs test/cargo/wares.js <out>`.
 
 ## Live radio (2026-12-25)
-- The radio plays only real stations: `LIVE` in src/mods/sound.js, Kral FM, Süper FM, JoyTürk, each a third of the dial (names drawn in `dialFace`, art/passengers.js). The invented bands and the robots' stock exchange are gone at the user's wish, and with them static and the use of the aerial. Loaded only when switched on; a lost stream is called again after 5 s. A new one needs https and CORS. Add its host to `RADIO` in app/main.js too, or the Windows program stays silent and needs a new installer. Kral FM is HLS: browsers without it (Firefox) get Süper FM there.
+- The radio plays only real stations: `LIVE` in src/mods/sound.js, Kral FM, Süper FM, JoyTürk, Power FM (hits from all over the world), Habertürk Radyo (news), each a fifth of the dial (names drawn in `dialFace`, art/passengers.js). The invented bands and the robots' stock exchange are gone at the user's wish, and with them static and the use of the aerial. Loaded only when switched on; a lost stream is called again after 5 s. A new one needs https and CORS. Add its host to `RADIO` in app/main.js too, or the Windows program stays silent and needs a new installer. Kral FM is HLS: browsers without it (Firefox) get Süper FM there.
 - In the car music plays plain and in stereo (`box.out`); on foot and on the roof it comes from where the car stands (`box.spot`, a panner), duller and softer with distance. Both go straight to the speakers past `master`, so `vol` and the pause are applied by hand in `radio()`. A stream that stalls or is paused by the browser starts again after 8 s. The small copper knob (zone `volume`) is the volume: hold the click and move the mouse, or use the wheel.
 
 ## Ambulance and shop (user, 2026-12-26)
@@ -101,6 +101,7 @@
 
 ## Army post and old battlefield (2026-12-31)
 - `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the turret, rifle bullets, crates), both at the end of art/services.js. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+- `YARDS.crushring` (the Gulper at the start of its run over five flat cars), one about every 27 to 34 km from 12.5 km on. The flat cars are scenery, one solid box each and no `b.car`: five real wrecks would cost a hundred thousand triangles each.
 - `b.car(x, z, ry, wreck, { body, whole: 1 })`: always there, nothing missing, nothing welded on.
 - Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()` (see `crater`).
 - To look at places past 20 km add `&edge=90` to QUERY.
