@@ -256,3 +256,24 @@ place('warfield', { yard: 1, r: 30, off: 36 }, b => {
   for (let i = 0; i < 46; i++) { const x = b.jit(24), z = b.jit(20); if (b.r() < .5) b.cyl(.035, .035, .26, '#a5813e', x, Gd(x, z) + .04, z, { rx: PI / 2 - .04, ry: b.r() * 6, m: 'metal', seg: 8 }); else b.box(.1 + b.r() * .3, .015, .08 + b.r() * .2, dim(RUST, .7 + b.r() * .5), x, Gd(x, z) + .01, z, { ry: b.r() * 6, rx: b.jit(.3), m: 'metal' }); }
   b.group(4.5, Gd(4.5, 18.5), 18.5, .1, () => { b.block(.09, 1.6, .09, POLE, 0, 0, 0, { k: 'wood', rz: .06 }); b.sign('THE WAR IS OVER\nPLEASE TAKE YOUR\nTHINGS HOME', 1.7, .8, 0, 1.05, .07, { bg: '#c9bd98', fg: '#5a2f22', board: POLE, rz: .06 }); });
 });
+
+/* ---------- a garage that stands all by itself. Somebody shut it well and never came back: the Sixteen (cardata.js), and the only place where it stands ---------- */
+place('lockup', { yard: 1, r: 13, off: 19 }, b => {
+  const W = 5.8, D = 7.4, zf = -1.2, zc = zf - D / 2, zb = zf - D, H = 2.85, wall = '#a08e6e', tin = '#6d7772', dk = '#3b3f3c', trim = '#b9ab88'; b.skin = 'tin'; apron(b, 8.4, zf, '#54504d'); b.base = .08;
+  const holes = { f: [{ x: 0, w: 3.7, h: 2.42, open: true, trim }], r: [{ x: -1.9, w: 1.5, h: .62, y: 1.75, glass: true, nx: 2, trim, boards: 2 }], l: [{ x: 2.1, door: 'metal', c: '#5f6a66', trim }] };
+  b.room({ z: zc, w: W, d: D, h: H, c: wall, ci: '#a39b86', fl: '#716b63', fl2: '#69645c', cl: '#83775f', top: dk, base: '#77726a', lip: .3, lipC: dk, holes }); skin(b, 0, zc, W, D, holes, { low: '#4a4b48', lowH: .5, tin, H: H + .03 });
+  // the shutter, rolled up most of the way; it has hung there crooked ever since
+  b.cyl(.17, .17, 3.9, dim(tin, .8), -1.95, F + 2.52, zf + .24, { rz: -PI / 2, m: 'metal', seg: 14 }); for (let i = 0; i < 4; i++) b.box(3.62, .072, .03, dim(tin, .82 + (i % 2) * .16), 0, F + 2.42 - i * .078, zf + .13, { m: 'metal', rz: -.012, big: false }); b.box(3.66, .05, .06, dk, 0, F + 2.13, zf + .13, { m: 'metal', rz: -.012 }); b.pipe([[1.5, F + 2.14, zf + .16], [1.51, F + 1.6, zf + .17], [1.5, F + 1.25, zf + .16]], .008, '#8c7a52', {});
+  b.sign('16', .62, .62, 2.36, F + 1.62, zf + .15, { bg: '#2c3130', fg: '#d9cda8', board: dk }); b.sign('PRIVATE', 1.2, .3, -2.36, F + 1.7, zf + .15, { bg: '#7a2c26', fg: '#e6dcc0', board: dk, rz: .05 }); wallLamp(b, 0, F + 2.62, zf + .06); gutter(b, -W / 2 - .08, zf - .3, F + H, -1);
+  // outside: a row of stones to the road, weeds, drums, tyres
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (2.5 + i * .22), z = zf + 1.8 + i * 1.6; b.ball(.17 + b.r() * .08, dim('#9a8f7a', .85 + b.r() * .3), x, b.ctx.ground(x, z) + .05, z, { s: [1.1, .7, 1], seg: 8, rows: 6 }); } for (const [x, z] of [[-3.4, zf - 1.5], [3.5, zf - 4.5], [-3.6, zb + .5], [2.9, zf + .4]]) b.furnish.plant(x, 0, z, .8 + b.r() * .5, '#7d7a48', null);
+  real(b, 'Barrel_01', 3.5, zf - .7, .4, { y: .03 }); real(b, 'Barrel_01', 3.55, zf - 1.4, 2, { y: .03 }); b.furnish.tyres(-3.55, zf - 5.1, 4, 0); real(b, 'plastic_crate_01', 3.5, zf - 2.4, .3, { y: .03, loot: 'drink', k: .5 });
+  // the car, nose to the road, and the sheet that lay over it
+  b.car(0, zc + .15, 0, .06, { body: 'sixteen', whole: 1 }); stains(b, 0, zc, 1.6, 4);
+  b.in(() => {
+    for (const s of [-1, 1]) b.box(.05, .008, D - 1, '#c9b36a', s * 1.35, F + .012, zc, { big: false }); for (let i = 0; i < 3; i++) b.box(W - .4, .14, .1, dk, 0, F + H - .16, zf - 1.2 - i * 2.4, { m: 'metal' });
+    b.group(-2.05, F, zb + 1.0, .5, () => { for (let i = 0; i < 7; i++) b.ball(.34, dim('#b9b09a', .86 + i * .03), b.jit(.22), .06 + i * .035, b.jit(.30), { s: [1.25 - i * .1, .26, 1.05 - i * .06], seg: 14, rows: 8, ry: i }); });
+    real(b, 'steel_frame_shelves_01', 1.1, zb + .48, 0, { loot: ['tools', 'electric', 'tools', 'junk', 'electric', 'tools'], k: .7 }); real(b, 'metal_tool_chest', 2.42, zf - 5.3, -PI / 2, { loot: ['tools', 'tools', 'electric'], k: .8, ajar: aj(b) }); b.put('fuelCan', 2.4, F + .02, zf - 3.4); b.put('fuelCan', 2.42, F + .02, zf - 3.9); b.put('wrench', -2.4, F + .02, zf - 2.9); b.loot('tools', -2.4, F + .05, zf - 4.4, .8); b.loot('rare', 1.1, F + 1.0, zb + .5, .6);
+    light(b, 0, zc, 'hall', { h: H, tube: 1, flip: true }); lightswitch(b, W / 2 - .21, zf - .55, -PI / 2, 'hall', true); b.sign('1001', .5, .2, -W / 2 + .215, F + 1.75, zc, { ry: PI / 2, bg: null, fg: '#7a2c26' });
+  });
+});
