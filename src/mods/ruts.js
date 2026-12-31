@@ -48,7 +48,7 @@ const here2 = { h: 0, u: 0, k: 0, a: 0, b: 0, soft: 0 };
 function makeQuilt() {
   const n = NET + 1, P = new Float32Array(n * n * 3), I = new Uint16Array(NET * NET * 6), C = new Float32Array(n * n * 3).fill(.5), R4 = new Float32Array(n * n * 4), G2 = new Float32Array(n * n * 2), Nn = new Float32Array(n * n * 3); let o = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; P[k * 3] = (i - NET / 2) * STEP; P[k * 3 + 2] = (j - NET / 2) * STEP; Nn[k * 3 + 1] = 1; G2[k * 2] = 1e5; if (i < NET && j < NET) { const q = (i + j) & 1; I.set(q ? [k, k + n, k + 1, k + 1, k + n, k + n + 1] : [k, k + n, k + n + 1, k, k + n + 1, k + 1], o); o += 6; } }      // aGen.x 1e5: that is how the shader knows it
-  const g = new T.BufferGeometry(), at = (m, a, s) => g.setAttribute(m, new T.BufferAttribute(a, s)); at('position', P, 3); at('normal', Nn, 3); at('color', C, 3); at('aRoad', R4, 4); at('aDet', R4, 4); at('aLine', R4, 4); at('aGen', G2, 2); g.setIndex(new T.BufferAttribute(I, 1)); const m = new T.Mesh(g, M.ground); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; m.userData.ghost = true; m.name = 'quilt'; return m;
+  const g = new T.BufferGeometry(), at = (m, a, s) => g.setAttribute(m, new T.BufferAttribute(a, s)); at('position', P, 3); at('normal', Nn, 3); at('color', C, 3); at('aRoad', R4, 4); at('aDet', R4, 4); at('aLine', R4, 4); at('aGen', G2, 2); g.setIndex(new T.BufferAttribute(I, 1)); const m = new T.Mesh(g, M.ground); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; m.userData.ghost = true; m.name = 'quilt'; m.renderOrder = -1; return m;
 }
 system({ name: 'ruts', order: 97,                                       // after everything has moved, before the picture
   init() {
