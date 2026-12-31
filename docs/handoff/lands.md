@@ -12,7 +12,7 @@ Thirteen lands. Where to change what:
 | footprints and ruts | `src/mods/ruts.js`, depth in `soft` of `LANDS` |
 
 ## Old and new trips
-`G.save.road` is the version of the ground. 4 = thirteen lands and the new heights, only for trips begun with it. Trips saved before keep 3 or less: the same order, heights and plants as before, only prettier surfaces. **Never change a height, a `grow` list or the order of an existing version: people's camps stand on it. Make version 5.** To check: hash the heights and the matrices of the plants for one seed before and after (seed 7, 30 stretches of 3 km, 12 places).
+`G.save.road` is the version of the ground. 5 = thirteen lands and the new heights, only for trips begun with it. Trips saved before keep 4 or less: the same order, heights and plants as before, only prettier surfaces. **Never change a height, a `grow` list or the order of an existing version: people's camps stand on it. Make version 5.** To check: hash the heights and the matrices of the plants for one seed before and after (seed 7, 30 stretches of 3 km, 12 places).
 A guest gets the save in `hi`, before its ground is built. PROTO went up to 32 because an older game would build other ground.
 
 ## Ground picture
