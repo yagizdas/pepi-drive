@@ -106,11 +106,12 @@ export function rebase(dx, dz) {
 
 /* ---------- systems and the loop ----------
    system({ name, order, init(), fixed(dt), frame(dt, alpha) }); fixed runs at 60 Hz before physics, after() right behind it */
+import { useTextures, tickTextures } from './texset.js';
 export const system = s => { G.systems.push({ order: 50, ...s }); };
 const run = (k, ...a) => { for (const s of G.systems) if (s[k]) try { s[k](...a); } catch (e) { if (!s.sick) { s.sick = true; console.error(`[${s.name}.${k}]`, e); } } };
 export async function boot({ canvas, seed = 1, host = true }) {
   await R.init(); G.seed = seed; G.host = host; G.phys = new R.World({ x: 0, y: -9.81, z: 0 }); G.phys.timestep = STEP; queue = new R.EventQueue(true);
-  G.renderer = new T.WebGLRenderer({ canvas, antialias: !GRIT, powerPreference: 'high-performance' }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
+  G.renderer = new T.WebGLRenderer({ canvas, antialias: !GRIT, powerPreference: 'high-performance' }); useTextures(G.renderer); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = T.PCFShadowMap; G.renderer.toneMapping = T.ACESFilmicToneMapping;
   const size = () => { const w = innerWidth, h = innerHeight; sizeFor(G.renderer, h, G.lines, G.ease); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
   G.systems.sort((a, b) => a.order - b.order); for (const s of G.systems) await s.init?.(); emit('ready');
 }
@@ -138,5 +139,5 @@ export function loop(now) {
   if (!G.paused) { acc += dt; let n = 0; const t0 = performance.now(); while (acc >= STEP && n++ < 5) { tick(); acc -= STEP; if (performance.now() - t0 > 22) { n = 5; break; } } if (n >= 5) acc = Math.min(acc, STEP); }      // a slow computer gets slow motion for a moment, never a queue of steps that makes the next picture later still
   if (G.host && G.me && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE);
   const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { e.mesh.position.lerpVectors(e.p0, e.p, a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
-  run('frame', dt, a); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera);          // G.view = { scene, camera } shows another place to this player only
+  run('frame', dt, a); tickTextures(); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera);          // G.view = { scene, camera } shows another place to this player only
 }

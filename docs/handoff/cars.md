@@ -178,8 +178,11 @@ One's own body is only drawn in mirrors. Its surfaces were made at that moment a
 ## The Sixteen (2026-12-31)
 
 - Body `tools/forge/make/car_sixteen.py`, engine, wheel and pipe `sixteen_parts.py`. Never sold (`from: 1e9`); it stands only in the yard `lockup` (last in `PACE.yards`, about one in 70 km) and keeps its own parts there (`c.fast` in places.js).
-- Fields only it has so far: `fast` (m/s where the air gets thick, others 47.5), `down` (down force), `lead` (x and height of the battery lead, this car is too low for one under the floor), `swift` on a wheel (rolls easily at speed), `wet` in LOOK (clear coat; its shader is made ready at the start by a speck in ready.js, or the car stands there without panels at first).
+- Fields only it has so far: `fast` (m/s where the air gets thick, others 47.5), `down` (down force), `swift` on a wheel (rolls easily at speed), `wet` in LOOK (clear coat; its shader is made ready at the start by a speck in ready.js, or the car stands there without panels at first).
 - Measured on seed 7 from km 40.96: 0 to 100 in 2.7 s, 0 to 200 in 7.8 s, holds about 370 km/h with all wheels down, 356 to 0 in 353 m. Things on the road are the danger, not the ground.
+- Radiator, battery and the cap for the water are at the back beside the engine (PROTO 35); the nose is a boot (`nose_boot`), it holds things like any boot does. `lead` (x and height of a battery lead that cannot run under the floor) is still understood by cars.js, no car needs it now.
+- Wheels at speed (vehicles.js, "a kerb or a deep hole"): at 100 m/s one step is 1.7 m of road, so an ordinary slope came up as fast as a kerb and tore the rims off. From 45 m/s on part of the rise is forgiven, and a landing counts with the speed the car came down with. Gaps in the road and things on it still cost wheels.
+- The start screen sets the car down by its lowest points at the four corners (`settle` in lobby.js), not by boxes: the box of a wheel that has turned is bigger than the wheel.
 
 ## The Gulper, a show truck (2026-12-31)
 - `gulper` in cardata.js, engine `engineBrute`, wheel `wheelGiant`. All three `from: 1e9`: not in the shops, not in LEFT, never a first car. It stands in the yard `crushring` (stops.md) and in the developer menu.
