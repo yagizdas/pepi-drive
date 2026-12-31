@@ -300,6 +300,7 @@ const SOLID = 156;
 const BREAKS = { fruit: ['steel', 1.1e5, 130, 'snap'], fruit2: ['steel', 1.1e5, 130, 'snap'], pine: ['steel', 3e5, 210, 'snap'], drowned: ['steel', 2.2e5, 150, 'snap'], flask: ['steel', 7e4, 170, 'snap'], strike: ['steel', 1.8e5, 110, 'snap'], panel: ['steel', 1.4e5, 70, 'crash_big'], crate: ['box', 1.1e5, 45, 'crate_break'],
   spruce: ['steel', 3.2e5, 230, 'snap'], snowfir: ['steel', 2.6e5, 190, 'snap'], oak: ['steel', 4.6e5, 320, 'snap'], birch: ['steel', 1.7e5, 120, 'snap'], chartree: ['steel', 1.5e5, 110, 'snap'], charpine: ['steel', 1.3e5, 100, 'snap'], mosstree: ['steel', 2.6e5, 190, 'snap'] };
 const BARE = new Set(['pebbles', 'panelfar', 'puddleglass', 'lily', 'smoke', 'grass', 'drygrass', 'fern', 'kelp', 'deadtwigs', 'mushrooms', 'shell', 'redchips', 'clinkers', 'ashheap', 'cattails']);      // too small or too many to throw a shadow
+const LITTER = new Set(['puddleglass', 'shell', 'redchips', 'clinkers', 'ashheap', 'mushrooms']);      // nobody sees these beyond some 150 m
 function* dress(c, grp, body) {
   c.lamps = null; const z0 = c.i * CH, r = rng(seedOf(c.i, 51)), sets = {}; let work = 0, solids = 0;
   const put = (name, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, tint = 1) => { const b = sets[name] ||= { m: [], c: [] }; m4.compose(p4.set(x, y, z - z0), q4.setFromEuler(e4.set(rx, ry, rz)), typeof s === 'number' ? s4.setScalar(s) : s4.set(...s)); b.m.push(...m4.elements); b.c.push(tint); };
@@ -324,7 +325,7 @@ function* dress(c, grp, body) {
   for (const name in sets) {
     const { geo, mat } = shape(name), b = sets[name], n = b.c.length, im = new T.InstancedMesh(geo, mat, n); im.instanceMatrix.array.set(b.m); const cc = new Float32Array(n * 3); for (let q = 0; q < n; q++) cc.fill(b.c[q], q * 3, q * 3 + 3); im.instanceColor = new T.InstancedBufferAttribute(cc, 3);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let q = 0; q < n; q++) { const x = b.m[q * 16 + 12], y = b.m[q * 16 + 13]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } im.boundingSphere = new T.Sphere(V((x0 + x1) / 2, (y0 + y1) / 2, 64), hypot((x1 - x0) / 2, (y1 - y0) / 2, 64) + geo.boundingSphere.radius * 2.6);
-    im.castShadow = !BARE.has(name); im.receiveShadow = true; im.customDepthMaterial = mat === M.card ? leafDepth : popDepth; im.userData.ghost = true; if (mat === M.card) im.userData.close = true;
+    im.castShadow = !BARE.has(name); im.receiveShadow = true; im.customDepthMaterial = mat === M.card ? leafDepth : popDepth; im.userData.ghost = true; if (mat === M.card || LITTER.has(name)) im.userData.close = true;
     if (TREES.includes(name)) { const far = new T.InstancedMesh(shape(name + 'Far').geo, M.far, n); far.instanceMatrix = im.instanceMatrix; far.instanceColor = im.instanceColor; far.boundingSphere = im.boundingSphere; far.userData.ghost = true; grp.add(far); c.tris += n * 2; }      // the same places: what is felled is gone from both
     im.userData.near = SHAPES[name][0] === 'small' || SHAPES[name][0] === 'leaf'; grp.add(im); shown[name] = [im, geo, b]; c.tris += n * (geo.index || geo.attributes.position).count / 3; yield;
   }
