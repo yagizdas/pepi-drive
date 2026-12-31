@@ -1,0 +1,14 @@
+// One player of test/fast/lab.mjs: a whole game in a thread of its own. It moves on by one picture when it is told to, and hands over what it said to the others.
+import { parentPort, workerData as D } from 'worker_threads'; import { pathToFileURL } from 'url'; import { enableCompileCache } from 'module'; import { page, frame, breathe, stores, document } from './page.mjs'; enableCompileCache?.(D.cache);
+let out = [], kept = []; const say = m => parentPort.postMessage(m), take = () => { const o = { out, kept }; out = []; kept = []; return o; }, text = a => a.map(x => String(x?.stack || x).split('\n').slice(0, 5).map(l => l.trim().replace(/\(?file:\S*\/([\w-]+)\.mjs/, '$1')).join(' < ')).join(' ');
+console.error = (...a) => say({ t: 'error', s: text(a) }); console.warn = () => {}; console.log = (...a) => say({ t: 'log', s: text(a) }); process.on('unhandledRejection', e => console.error('[promise]', e)); process.on('uncaughtException', e => console.error('[pageerror]', e));
+const lines = new Set(); let nth = 0; globalThis.BroadcastChannel = class { constructor(name) { this.name = name; this.n = nth++; lines.add(this); } postMessage(d) { out.push({ name: this.name, n: this.n, d: structuredClone(d) }); } close() { lines.delete(this); } addEventListener(_, f) { this.onmessage = f; } };
+page({ query: D.query, hash: D.hash, seed: D.seed, born: D.born, kept: D.local, session: D.session }); stores.onset = (w, k, v) => kept.push([w, k, v]); for (const s of D.pre) (0, eval)(s);
+parentPort.on('message', async m => {
+  if (m.t === 'frame') { for (const [k, v] of m.kept) localStorage._put(k, v); for (const x of m.inbox) for (const c of [...lines]) if (c.name === x.name && !(x.own && c.n === x.n)) try { c.onmessage?.({ data: x.d }); } catch (e) { console.error('[bus]', e); } if (!document.reloaded) frame(); await breathe(); say({ t: 'frame', ...take(), again: document.reloaded ? { query: location.search, hash: location.hash } : undefined }); return; }
+  if (m.t === 'bye') { for (const k of ['beforeunload', 'pagehide', 'unload']) dispatchEvent(new Event(k)); await breathe(); say({ t: 'bye', ...take() }); return; }
+  let v; try { const f = (0, eval)('(' + m.code + ')'); v = typeof f === 'function' ? f(...m.args) : f; } catch (e) { return say({ t: 'done', id: m.id, err: text([e]), ...take() }); }
+  const give = x => { let s; try { s = JSON.stringify(x); } catch { s = undefined; } return s; }; if (typeof v?.then !== 'function') return say({ t: 'done', id: m.id, v: give(v), ...take() });
+  let over = false; v.then(x => { over = true; say({ t: 'done', id: m.id, v: give(x), ...take() }); }, e => { over = true; say({ t: 'done', id: m.id, err: text([e]), ...take() }); }); await breathe(); if (!over) say({ t: 'later', id: m.id });
+});
+await import(pathToFileURL(D.bundle).href); say({ t: 'up' });

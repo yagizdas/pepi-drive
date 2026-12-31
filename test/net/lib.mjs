@@ -3,6 +3,7 @@ import { execFileSync } from 'child_process'; import { mkdtempSync, readFileSync
 const root = here('../..', import.meta.url), toy = readFileSync(new URL('toy.js', import.meta.url), 'utf8');
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function lab({ mods = 'net,save', toys = true, out, args = [] } = {}) {
+  if (process.env.FAST) return (await import('../fast/lab.mjs')).lab({ mods, toys });      // without a browser
   const dir = mkdtempSync(join(tmpdir(), 'pepi-net-')), file = join(dir, 'index.html'), env = { ...process.env, TEST: '1' }; if (mods !== 'all') env.MODS = mods; else if (process.env.USE) env.MODS = process.env.USE; else delete env.MODS; execFileSync('node', [join(root, 'build.mjs'), file], { env, stdio: 'inherit' }); out = resolve(out || dir); mkdirSync(out, { recursive: true }); if (out === dir) tidy(file, join(dir, 'profile')); else tidy(dir);
   const html = readFileSync(file), server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(html); }); await new Promise(r => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/`;
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 240000, args: [ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required', '--window-size=960,600', `--user-data-dir=${join(dir, 'profile')}`, ...args] });
