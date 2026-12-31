@@ -1,0 +1,10 @@
+// The show truck (gulper) on the road: how it stands, 0 to 60, top speed, brakes, litres for ten kilometres beside others.   QUERY='?seed=7' node test/vehicles/run.mjs gulper out
+const T0 = performance.now(), say = (...l) => console.log(J((performance.now() - T0) / 1000, 1), ...l.map(x => typeof x === 'string' ? x : JSON.stringify(x))); G.setDay(.45); const Z = straight(1200, 1500), litres = e => Object.values(e.state.tank.mix).reduce((a, b) => a + b, 0), kill = c => { for (const k of [...G.ents.values()]) if (k.mount?.to === c.id || k.hang?.to === c) P.remove(k); P.remove(c); };
+for (const b of globalThis.BODY || ['gulper', 'drover', 'mallow']) {
+  const e = carAt(b, Z); await goTo(Z, e); e.state.oil.mix = { oilThick: e.state.oil.cap }; await run(1.5); const o = out[b] = { stands: J(G.height(ax(e), az(e)) - e.p.y, 3), up: J(upY(e), 4), sag: Object.values(e.rt.wheels).map(w => J(w.x)).join(), kg: J(e.rt.M, 0) }; o.start = await start(e); e.state.auto = true; await run(1); say(b, o);
+  const z0 = az(e), l0 = litres(e); each = lane(e); press('KeyW'); let t60 = 0, t100 = 0, top = 0, wild = 1, zz = 0; await run(38, t => { const v = kmh(e); if (!t60 && v > 60) t60 = t; if (!t100 && v > 100) t100 = t; top = Math.max(top, v); wild = Math.min(wild, upY(e)); if (az(e) > Z + 1400) return false; }); say(kmh(e), az(e) - Z); const km = (az(e) - z0) / 1000; o.t60 = J(t60, 1); o.t100 = J(t100, 1); o.top = J(top, 0); o.up1 = J(wild, 3); o.full = J((l0 - litres(e)) / km * 10, 1); o.temp = J(e.state.temp, 0); o.rpm = J(e.rt.rpm, 0); o.gear = e.state.gear;
+  press('KeyW', false); const v0 = kmh(e), z1 = az(e); press('KeyS'); const tb = await run(12, () => kmh(e) > .8); o.brake = [J(v0, 0), J(az(e) - z1, 1), J(tb, 1)].join(); loose(); say(b, o);
+  // at sixty, light foot
+  await goTo(Z, e); await run(.5); await start(e); each = lane(e); const l1 = litres(e), z2 = az(e); await run(40, () => { press('KeyW', kmh(e) < 60); return az(e) < Z + 600; }); o.sixty = J((l1 - litres(e)) / (az(e) - z2) * 10000, 1); o.range = J(G.cars[b].tank / o.sixty * 10, 0); o.rangeFull = J(G.cars[b].tank / o.full * 10, 0); loose(); P.stand(me); kill(e);
+}
+return out;
