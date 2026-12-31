@@ -7,7 +7,7 @@ const b = await puppeteer.launch({ executablePath: CHROME, headless: true, proto
 try {
   const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720, deviceScaleFactor: +(process.env.DPR || 1) }); p.on('console', m => { const t = m.type(); if (t === 'error') bad++; console.log(`[${t}]`, m.text()); }); p.on('pageerror', e => { bad++; console.log('[pageerror]', e.stack || e.message); });
   await p.exposeFunction('__shot', async n => { const f = join(out, n + '.png'); await p.screenshot({ path: f }); console.log('shot', f); });
-  await p.goto(pathToFileURL(page0).href + (process.env.QUERY || '?seed=7')); await p.waitForFunction('window.PEPI?.ready', { timeout: 60000 });
+  await p.goto(pathToFileURL(page0).href + (process.env.QUERY || '?seed=7')); await p.waitForFunction('window.PEPI?.ready', { timeout: +(process.env.READY || 60000) });
   if (process.env.SLOW) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW });   // SLOW=4: as if the computer were four times slower
   const cdp = process.env.PROFILE && await p.createCDPSession(); if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }   // PROFILE=1: which functions took the time
   const r = await p.evaluate(async s => { const wait = ms => new Promise(r => setTimeout(r, ms)), f = new (Object.getPrototypeOf(async function () {}).constructor)('P', 'shot', 'wait', 'steps', s); document.body.classList.add('playing'); return JSON.stringify(await f(window.PEPI, async n => { await wait(120); await window.__shot(n); }, wait, n => { for (let i = 0; i < n; i++) window.PEPI.tick(); }), null, 1); }, script); if (r) console.log('result', r);
