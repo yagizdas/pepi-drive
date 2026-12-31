@@ -79,3 +79,9 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 - Budget: a thing may cost about 1.3 times what it did before the new skins; `made` in the output of the picture test lists triangles and how many stand there. `strap`, `tube`, `sheet`, `twig` are the cheap parts.
 - The wires hang on fixed points of `pole` and `pylon` (world.js), panels turn everything above 1.9 m. `rock()` is a ball cut by planes: `cuts`, `flat`, `step` (layers).
 - Pictures of all of it, before and after: `node test/places/nature.mjs <folder> <name> "where=scrub&sky=day,eve,snow,rain" [older name]`, frame time with `&bench=1`.
+
+## Texture settings (2026-12-31)
+- `src/texset.js`: mipmaps, filter, anisotropy and LOD bias for every picture on things, changed live from the menu. It hears of each picture through `needsUpdate` and sets the filters on the graphics chip itself, so `anisotropy` on a texture is only what three.js starts with: the setting (8 at first, never more than the chip can do) wins.
+- Left alone: DataTextures (the noise `uN` is read at chosen mip levels), render targets, pictures without mipmaps.
+- WebGL has no bias setting: the shader text gets `uBias` through two macros (`texture2D`, `textureGrad`), only in shaders that read `map` or `t_…`. So `texture2D` with a bias of its own as third argument does not work there; use `textureGrad` or `textureLod`.
+- Developer menu: "Go to a land".

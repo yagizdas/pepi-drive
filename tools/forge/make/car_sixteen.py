@@ -162,6 +162,23 @@ def inside(s, d, full):
     SV.door2(s, 'doorL', inner, card, handle, frame_mat=M('plastic', '#1d1b1c')); sixteen_seat(s)
 
 
+def nose_boot(s):
+    """the boot in the nose: a tub lined with hide and carpet, a sewn edge, two straps, a plate round it up to the edge of the lid"""
+    HD, CP, TH, DK, AL, BK = M('leather', HIDE), M('carpet', '#4a2c1c'), M('plastic', THREAD), M('plastic', '#1d1b1c'), M('metal', '#b4b7b9'), M('matte', PRIMER); x1, z0, z1, y0 = .47, 1.075, 1.705, .400; top = lambda x, z: s.top(x, z) - .040
+    X = [0, .03, .5, .97, 1]; sheet(lambda u, v: [lerp(x1, -x1, u), y0 + .014, lerp(z0, z1, v)], X, X, (0, 1, 0), CP, r=.004, deep=.010)
+    for k in (1, -1): skin(lambda u, v: (lambda z: [k * (x1 + .012 * v), lerp(y0, top(k * x1, z), v), z])(lerp(z0, z1, u)), 6, [0, .06, .5, .94, 1], (-k, 0, 0), HD); skin(lambda u, v: (lambda z: [k * (x1 + .014 + .006 * v), lerp(y0 - .012, top(k * x1, z) - .004, v), z])(lerp(z0, z1, u)), 3, 2, (k, 0, 0), BK)
+    for z, d_ in ((z0, 1), (z1, -1)): skin(lambda u, v: [lerp(-x1, x1, u), lerp(y0, top(lerp(-x1, x1, u), z), v), z - d_ * .012 * v], 6, [0, .06, .5, .94, 1], (0, 0, d_), HD); skin(lambda u, v: [lerp(-x1, x1, u), lerp(y0 - .012, top(0, z) - .004, v), z - d_ * .018], 2, 2, (0, 0, -d_), BK)
+    skin(lambda u, v: [lerp(-x1 - .014, x1 + .014, u), y0 - .012, lerp(z0 - .014, z1 + .014, v)], 2, 2, (0, -1, 0), BK)
+    xo, za, zb = s.hx(1.4) + .015, z0 - .075, z1 + .085; R_ = lambda a, b: (lambda u, v: (lambda x, z: [x, top(x, z), z])(*[lerp(p, q, v) for p, q in zip(a(u), b(u))]))       # the plate between the tub and the edge of the lid
+    for a, b in ((lambda u: (x1 + .012, lerp(z0, z1, u)), lambda u: (xo, lerp(za, zb, u))), (lambda u: (-x1 - .012, lerp(z0, z1, u)), lambda u: (-xo, lerp(za, zb, u))), (lambda u: (lerp(-x1, x1, u), z0 - .012), lambda u: (lerp(-xo, xo, u), za)), (lambda u: (lerp(-x1, x1, u), z1 + .012), lambda u: (lerp(-xo, xo, u), zb))): skin(R_(a, b), 6, 2, (0, 1, 0), DK)
+    rim = [(k * x1, z) for k, zs in ((1, span(z0, z1, 6)), (-1, span(z1, z0, 6))) for z in zs]; tube([(x, top(x, z) + .003, z) for x, z in rim], .0085, HD, seg=7, res=1, closed=True)
+    for k in (1, -1): stitch([(k * (x1 - .003), top(k * x1, z) - .040, z) for z in (z0 + .03, z1 - .03)], TH, out=(-k, 0, 0))
+    for z, d_ in ((z0, 1), (z1, -1)): stitch([(x, top(x, z) - .040, z + d_ * .003) for x in (-x1 + .03, x1 - .03)], TH, out=(0, 0, d_))
+    for x in (-.24, .24): sweep([(x, y0 + .020, z) for z in (z0 + .035, z1 - .035)], round_rect(.030, .003, .001, 1), M('cloth', '#2a1c14'), out=(1, 0, 0)); [box((.040, .004, .016), (x, y0 + .022, z), AL, r=.001) for z in (z0 + .04, z1 - .04)]
+    box((.26, .10, .23), (0, y0 + .055, 1.40), CP, r=.045, seg=3)                 # the hump over what drives the front wheels
+    box((.070, .012, .026), (0, y0 + .20, z0 + .008), M('plastic', '#d9d2c4'), r=.003, seg=2); letters('PEPI', (0, y0 + .10, z0 + .004), .030, M('metal', '#4a2a18'), (0, 0, 0), .0010, space=1.3)
+
+
 @car
 def sixteen():
     """the fast one, about 2005: soft and wide as a pebble, bright wings and doors that end in one big curve behind the seats, everything else nearly black, two bright scoops behind the roof, the engine in the open between them"""
@@ -275,7 +292,7 @@ def sixteen():
         loft([[(Wg(q)[0], Wg(q)[1] + b * (1 - .5 * abs(q) ** 6), Wg(q)[2] + a * (1 - .30 * abs(q) ** 4)) for a, b in AF] for q in (-1, -.95, -.8, -.45, 0, .45, .8, .95, 1)], M('paint', shade('#ffffff', DARKER), 'wing'), sharp=60)
     with half(): loft([[(.42 + a * k, y, z + b * w) for a, b in ((-.010, -.6), (.010, -.6), (.013, 0), (.008, .6), (-.008, .6), (-.013, 0))] for y, z, k, w in ((.80, -1.90, 1.2, .17), (.88, -1.93, 1, .13), (.96, -1.965, .9, .11), (1.004, -1.975, .9, .13))], AL, sharp=50)
 
-    inside(s, d, full)
+    inside(s, d, full); nose_boot(s)
 
     # ---- lids
     with dark(): lid(s, 'trunk')

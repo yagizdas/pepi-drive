@@ -16,7 +16,9 @@ Thirteen lands. Where to change what:
 A guest gets the save in `hi`, before its ground is built. PROTO went up to 32 because an older game would build other ground.
 
 ## Ground picture
-- One texture array (13 layers, 768 px), one sampler. A pixel reads at most two kinds of ground of one land (`pick`), and a second land only where two meet. Do not add a third.
+- One texture array (14 layers, 768 px), one sampler. A pixel reads at most two kinds of ground of one land (`pick`), and a second land only where two meet. Do not add a third.
+- Against pictures that come back every two metres (`lay`, `lay1` in ground.js): a slow noise over the land counts in steps, each step has the picture in another place and every second one turned; between two steps they melt together. All of it is fixed to the land. **Nothing about a picture may depend on how far the camera is** (larger ones far away, say): that draws rings that slide over the ground with the car.
+- What stands out in a picture stands out again two metres on. `photo()` in lands.py levels light and dark patches (`flat`) before a picture is packed; look at it tiled two by two. No `step()` on fine noise in the shader either, it flickers in the distance.
 - All scales are whole tiles per 1024 m: the world slides back in such steps.
 - Lava, glass pools and brine come from `zoneOf`, the same sum in the shader and in the game (who stands in lava is hurt). Lava never comes closer to the road than `LAVA.near`.
 - Terrain grid as before (`U0`, `U2` in world.js). Relief smaller than that is only in the normals.

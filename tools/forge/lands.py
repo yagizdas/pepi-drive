@@ -14,7 +14,7 @@ Q, SOFT = {'leaves': 58, 'grass': 58, 'moss': 58, 'dirt': 60, 'rust': 60, 'dune'
 total = 0
 def photo(n, src, flat=60, keep=.25, k=.17, ao=.5, hk=.2, mend=0, lean=1, hf=25):
     global total
-    a, h, o = load(src), load(src + '_disp')[..., 0], load(src + '_ao')[..., 0]
+    a = load(src); has = os.path.exists(f'{D}/{src}_disp.jpg'); g_ = np.sqrt(np.clip((a ** 2.2) @ np.array([.3, .59, .11]), 0, 1)); h = load(src + '_disp')[..., 0] if has else blur(g_, .8) + .5 * blur(g_, 3); o = load(src + '_ao')[..., 0] if has else 0 * h + 1      # without a map of its heights: what is light lies high
     if mend:                                                         # cracks of its own would come back every two metres: patched with another piece of the same photograph
         l = a.mean(2); m = np.clip(blur((l < l.mean() - mend).astype(float), 5) * 14, 0, 1)[..., None]; q = np.roll(a, (311, 233), (0, 1)); m2 = np.clip(blur((q.mean(2) < l.mean() - mend).astype(float), 5) * 14, 0, 1)[..., None]; a = a * (1 - m) + (q * (1 - m2) + a.mean((0, 1)) * m2) * m; h = h * (1 - m[..., 0]) + np.median(h) * m[..., 0]
     lin = a ** 2.2; L = lin @ np.array([.3, .59, .11]); mean = lin.mean((0, 1)); c = lin / (L[..., None] + .02); c = c - c.mean((0, 1)); _, _, v = np.linalg.svd(c.reshape(-1, 3)[::37], full_matrices=False); t = c @ v[0]; w = np.quantile(np.abs(t), .97); t = np.clip(t / w, -1, 1)
@@ -24,16 +24,17 @@ def photo(n, src, flat=60, keep=.25, k=.17, ao=.5, hk=.2, mend=0, lean=1, hf=25)
 def fbm(seed, s, beta, sx=1, sy=1):                                  # clouds that tile
     r = np.random.default_rng(seed); f = np.sqrt((fq[:, None] * sy) ** 2 + (fq[None] * sx) ** 2); f[0, 0] = 1; g = np.fft.fft2(r.standard_normal((N, N))) * f ** -beta * np.exp(-(f * s) ** 2); g[0, 0] = 0; a = np.fft.ifft2(g).real; return a / a.std()
 def at(a, dx, dy): i, j = np.meshgrid(np.arange(N), np.arange(N)); x, y = (i + dx) % N, (j + dy) % N; x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); u, v = x - x0, y - y0; x1, y1 = (x0 + 1) % N, (y0 + 1) % N; x0 %= N; y0 %= N; return (a[y0, x0] * (1 - u) + a[y0, x1] * u) * (1 - v) + (a[y1, x0] * (1 - u) + a[y1, x1] * u) * v
-def dune():                                                          # ripples: noise that was blurred along its crests and fed back on itself until lines grow out of it, steep on one side
+def dune():                                                          # sand from a photograph, and over it low ripples the wind has made: they run together, fork and fade away. Neither straight nor all alike, or the desert looks like planks
     global total
-    f = np.hypot(fq[:, None], fq[None]); th = np.abs(fq[:, None]) / (f + 1e-9); band = np.exp(-((f * N - 17) / 3.4) ** 2) * th ** 10; a = fbm(5, 0, 0)
-    for _ in range(30): a = np.fft.ifft2(np.fft.fft2(a) * band).real; a = np.tanh(a / a.std() * 1.6)
-    a = np.fft.ifft2(np.fft.fft2(a) * np.exp(-(f * N / 60) ** 2)).real; a /= a.std(); a = at(a, fbm(8, 6, 2.2) * 5, a * 7 + fbm(9, 6, 2.2) * 5); fade = np.clip(.75 + fbm(3, 30, 2.2) * .35, .2, 1.2); g = fbm(4, .5, .1)
-    h = a * fade; l = -(np.roll(h, -3, 0) - np.roll(h, 3, 0)); size = save('dune', np.clip(.5 + .07 * l / l.std() + .045 * g + .05 * fbm(6, 4, 1.4), 0, 1), np.clip(.5 + .15 * h + .012 * g, 0, 1), 0 * h + .5); total += size; print('dune', size // 1024, 'KB')
+    f = np.hypot(fq[:, None], fq[None]); th = np.abs(fq[:, None]) / (f + 1e-9); band = np.exp(-((f * N - 15) / 5.5) ** 2) * th ** 3.2; a = fbm(5, 0, 0)
+    for _ in range(9): a = np.fft.ifft2(np.fft.fft2(a) * band).real; a = np.tanh(a / a.std() * 1.1)
+    a = np.fft.ifft2(np.fft.fft2(a) * np.exp(-(f * N / 42) ** 2)).real; a /= a.std(); a = at(a, fbm(8, 9, 2.4) * 11, a * 3.5 + fbm(9, 9, 2.4) * 11); fade = np.clip(.42 + fbm(3, 24, 2.) * .42, .0, 1.); p = load('dense_sand') ** 2.2 @ np.array([.3, .59, .11]); p = even(np.sqrt(np.clip(p, 0, 1)), 14, 1.) - .5; p = np.clip(p / p.std(), -2.5, 2.5)
+    h = a * fade; l = -(np.roll(h, -3, 0) - np.roll(h, 3, 0)); size = save('dune', np.clip(.5 + .028 * l / l.std() + .050 * p + .022 * fbm(6, 5, 1.2), 0, 1), np.clip(.5 + .085 * h + .030 * blur(p, .8), 0, 1), 0 * h + .5); total += size; print('dune', size // 1024, 'KB')
 def snow():                                                          # crust: long low scales the wind has cut, soft between them, fine grains on top
     global total
-    a = fbm(21, 3, 1.7, 1, 2.6); a = at(a, fbm(22, 10, 2) * 16, fbm(23, 10, 2) * 16); s = np.maximum(a, .25 * a); e = np.roll(s, 5, 1) - np.roll(s, -5, 1); lump = fbm(24, 5, 1.6); g = fbm(25, .4, .15); h = .7 * s / s.std() + .45 * lump; size = save('snow', np.clip(.52 + .05 * np.clip(e / e.std(), -2.5, 2.5) + .05 * h / h.std() + .035 * g, 0, 1), np.clip(.45 + .15 * h / h.std() + .02 * g, 0, 1), 0 * h + .5); total += size; print('snow', size // 1024, 'KB')
+    a = fbm(21, 3, 1.7, 1, 2.6); a = at(a, fbm(22, 10, 2) * 16, fbm(23, 10, 2) * 16); s = np.maximum(a, .25 * a); e = np.roll(s, 5, 1) - np.roll(s, -5, 1); lump = fbm(24, 5, 1.6); g = fbm(25, .4, .15); s = s - blur(s, 70); lump = lump - blur(lump, 60); h = .55 * s / s.std() + .45 * lump; size = save('snow', np.clip(.52 + .034 * np.clip(e / e.std(), -2.5, 2.5) + .030 * h / h.std() + .035 * g, 0, 1), np.clip(.45 + .11 * h / h.std() + .02 * g, 0, 1), 0 * h + .5); total += size; print('snow', size // 1024, 'KB')
 dune(); snow()
-photo('dirt', 'brown_mud_dry'); photo('rust', 'red_dirt_mud_01', hf=12); photo('grass', 'withered_grass', keep=.4, hf=16); photo('moss', 'leafy_grass', keep=.45, hf=16); photo('leaves', 'forest_leaves_03', k=.2); photo('mud', 'brown_mud_02', 45, .2, lean=0, hf=30)
-photo('cracked', 'mud_cracked_dry_03', 40, .15); photo('rock', 'rock_face_03', 90, .35, hf=60); photo('clinker', 'tiger_rock', 60, .3, lean=0, hf=35); photo('burnt', 'burned_ground_01', 60, .25, .19); photo('asphalt', 'asphalt_02', 40, .25, mend=.09, lean=0, hf=4)
+# flat: how wide a patch may be before it is made level. Whatever stands out in a picture stands out again every two metres
+photo('dirt', 'brown_mud_dry', 22, .08, .145, hk=.17); photo('rust', 'red_laterite_soil_stones', 24, .05, .15, hf=14, hk=.17); photo('grass', 'forrest_ground_01', 22, .05, .16, hf=14); photo('moss', 'leafy_grass', 20, .06, .16, hf=14); photo('leaves', 'forest_leaves_03', 26, .08, .19, hf=18); photo('mud', 'brown_mud_02', 18, .05, .15, lean=0, hf=16, hk=.17)
+photo('cracked', 'mud_cracked_dry_03', 30, .08, .16); photo('rock', 'rock_face_03', 60, .15, hf=40); photo('clinker', 'tiger_rock', 26, .08, .15, lean=0, hf=26, hk=.18); photo('burnt', 'burned_ground_01', 16, .04, .16, hf=12, hk=.17); photo('asphalt', 'worn_asphalt', 18, .04, .16, lean=0, hf=4); photo('grit', 'gravelly_sand', 20, .05, .15, hf=10, hk=.17)
 print(total // 1024, 'KB together')
