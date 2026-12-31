@@ -127,9 +127,13 @@ function back(e) {
   for (let i = 0; i < 25; i++) { const k = i * 2.4, f = i * .22; at.set(DOWN.x + Math.sin(k) * f, 0, DOWN.z + Math.cos(k) * f); const y = G.height(at.x + G.origin.x, at.z + G.origin.z) + .6; dy = y - DOWN.y; at.y = y; if (!G.phys.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, ball, undefined, layers(0xffff, LAYER.CAR | LAYER.ITEM | LAYER.PART))) break; }      // beside the car it came from, not inside it
   const dx = at.x - DOWN.x, dz = at.z - DOWN.z; for (const o of all) { o.p.x += dx; o.p.y += dy; o.p.z += dz; place(o, o.p); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
 }
+// A single thing on a slope that is to lie still until it is touched (a drum, a cone). It lives through one step first: put to sleep before that, the engine does not know what it stands on.
+// Never force anything to sleep that touches other loose things: while one neighbour is awake the engine moves the sleeper on, but no longer looks what it touches. Mattresses fell through their beds.
+const naps = new Map(); export const nap = e => { if (e?.body) naps.set(e, 0); };
+const settle = () => { for (const [e, n] of naps) { if (e.gone || !e.body || e.holder || e.mount) naps.delete(e); else if (e.body.isEnabled()) { if (!n) { naps.set(e, 1); continue; } naps.delete(e); const o = { x: 0, y: 0, z: 0 }; e.body.setLinvel(o, false); e.body.setAngvel(o, false); e.body.sleep(); } } };
 export function tick() {                                              // one fixed step, also used by headless tests
   for (const e of G.ents.values()) { e.p0.copy(e.p); e.q0.copy(e.q); }
-  run('fixed', STEP); G.phys.maxCcdSubsteps = swift() ? 4 : 0; G.phys.step(queue, G.hooks); G.time += STEP;
+  if (naps.size) settle(); run('fixed', STEP); G.phys.maxCcdSubsteps = swift() ? 4 : 0; G.phys.step(queue, G.hooks); G.time += STEP;
   for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { const t = e.body.translation(), r = e.body.rotation(); e.p.set(t.x, t.y, t.z); e.q.set(r.x, r.y, r.z, r.w); if (G.host && (t.y < -80 || through(e))) back(e); }
   if (G.host) feel(); run('after', STEP);
 }

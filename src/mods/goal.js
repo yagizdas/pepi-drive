@@ -1,7 +1,7 @@
 // Wet Paint: a machine far ahead is still making the world, and we are chasing it. The gap, the machine, the seam where creation happens, milestones, records and what happens when it notices you.
 // Others read G.edge, G.line, G.goal, G.rescue and G.rules; nothing here is ever said in words.
 import * as T from 'three';
-import { G, STEP, LAYER, system, define, on, emit, spawn, remove, get, touch, place, mount, is } from '../core.js';
+import { G, STEP, LAYER, system, define, on, emit, spawn, remove, get, touch, place, mount, is, nap } from '../core.js';
 import { stand } from '../player.js';
 import { clamp, lerp, smooth, damp, hash, rng, kit, vnoise, PI, TAU } from '../lib.js';
 import * as A from '../art/goal.js';
@@ -91,7 +91,7 @@ define('liner', { fixed: true, layer: LAYER.CAR, tags: ['nograb', 'robot'], stat
 
 /* ---------- cells of a hundred metres: posts, drums, cones, string and stakes come and go with the road ---------- */
 const cells = new Map(), made = new Set();
-const once = (key, near, f) => { if (made.has(key)) return; for (const e of G.ents.values()) if (e.state.key === key) { made.add(key); return; } if (near && !near()) return; made.add(key); f(key); };
+const once = (key, near, f) => { if (made.has(key)) return; for (const e of G.ents.values()) { const k = e.state.key; if (k === key || typeof k === 'string' && k.startsWith(key + '.')) { made.add(key); return; } } if (near && !near()) return; made.add(key); f(key); };
 const tilt = (a, b, c) => { q.setFromEuler(eul.set(a, b, c)); return [q.x, q.y, q.z, q.w]; };
 const flatDecal = (tex, ww, hh, z, off, o = .8) => { const a = turn(z), m = new T.Mesh(new T.PlaneGeometry(ww, hh), new T.MeshStandardMaterial({ map: tex, transparent: true, opacity: o, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); beside(z, off, v); m.rotation.set(-PI / 2, 0, a + PI); m.position.copy(v).setY(v.y + .02); m.raycast = () => {}; m.receiveShadow = true; m.renderOrder = 2; return m; };
 function buildCell(i) {
@@ -108,8 +108,8 @@ function stock(i) {                                                    // the so
     if (last && S().palm) palms.push({ by: 'me', color: S().palm, x: 0, y: -.05, r: -.12 }); const old = b.old; if (old && Math.round(old.km) === n && !last) palms.push({ color: mine, x: .25, y: .2, r: .3 }); for (const f of b.friends) if (Math.round(f.km) === n) palms.push({ color: f.color, x: (hash(palms.length, n) - .5) * .8, y: (hash(palms.length, n, 2) - .5) * .7, r: hash(n, palms.length) - .5 });
     beside(z0, -(H + .85), v); spawn('lidPost', { pos: [v.x, v.y - l * .1, v.z], rot: tilt(l * (hash(n, 6) - .3), turn(z0) + (hash(n, 7) - .5) * l, l * s), state: { key, text: String(n), wear, seed: n, palms, wet: last } }); }); }
   const bucket = Math.floor(i / 25), pickZ = bucket * 25 + 1 + Math.floor(hash(bucket, 11, G.seed) * 23); if (i === pickZ && k0 >= 1) { const n = 1 + Math.floor(hash(i, 12) * 3.4), z = z0 + hash(i, 13) * 80; once('drums' + i, here(z), key => { const s = hash(i, 14) > .5 ? 1 : -1, neat = k0 >= 3; for (let j = 0; j < n; j++) { const look = k0 < 3 ? 0 : k0 < 10 ? (hash(i, j, 15) > .5 ? 1 : 0) : 2, off = neat ? s * (H + .7 + (j === 2 ? .64 : 0)) : s * (H * .55 + hash(i, j, 16) * 4), zz = z + (neat ? (j % 2) * .66 : j * 2.3 + hash(i, j, 17)); beside(zz, off, v);
-      const lying = !neat && hash(i, j, 18) > .3, e = spawn('paintDrum', { pos: [v.x, v.y + (lying ? .31 : .45), v.z], rot: lying ? tilt(0, hash(i, j, 19) * 6, PI / 2) : tilt(0, hash(i, j, 19) * 6, 0), state: { key: key + '.' + j, look, paint: look === 2 && hash(i, j, 20) > .45 ? 6 : 0 } }); e.body.sleep(); } }); }
-  if (k0 >= 10 && i % 43 === 5) { const z = z0 + 10, s = hash(i, 21) > .5 ? 1 : -1; once('cones' + i, here(z + 14), key => { for (let j = 0; j < 9; j++) { beside(z + j * 3.5, s * (H - .35), v); spawn('cone', { pos: [v.x, v.y + .285, v.z], rot: tilt(0, turn(z), 0), state: { key: key + '.' + j } }).body.sleep(); } }); }
+      const lying = !neat && hash(i, j, 18) > .3, e = spawn('paintDrum', { pos: [v.x, v.y + (lying ? .31 : .45), v.z], rot: lying ? tilt(0, hash(i, j, 19) * 6, PI / 2) : tilt(0, hash(i, j, 19) * 6, 0), state: { key: key + '.' + j, look, paint: look === 2 && hash(i, j, 20) > .45 ? 6 : 0 } }); nap(e); } }); }
+  if (k0 >= 10 && i % 43 === 5) { const z = z0 + 10, s = hash(i, 21) > .5 ? 1 : -1; once('cones' + i, here(z + 14), key => { for (let j = 0; j < 9; j++) { beside(z + j * 3.5, s * (H - .35), v); nap(spawn('cone', { pos: [v.x, v.y + .285, v.z], rot: tilt(0, turn(z), 0), state: { key: key + '.' + j } })); } }); }
   if (i === 60) once('liner', here(6000), key => { spawn('liner', { state: { key, z: 6000 } }); });
   if (i === 0 && S().beacon) once('beacon0', here(20), key => { beside(20, H + .9, v); spawn('amberLamp', { pos: [v.x, v.y + .3, v.z], state: { key } }); });
   const old = b.old; if (old && Math.floor(old.km * 10) === i && old.km > .4) once('wreck', null, key => { if ([...G.ents.values()].some(e => e.state.trip && e.state.trip === old.token)) return; const z = old.km * 1000; beside(z, H + 2.4, v); spawn('recordWreck', { pos: [v.x, v.y, v.z], rot: tilt(.02, turn(z) + .34, .05), state: { key, car: { kind: old.kind, state: old.state, parts: old.parts }, taken: b.salvaged } }); });

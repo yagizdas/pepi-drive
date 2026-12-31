@@ -82,6 +82,9 @@ places/look1.js
 places/lookdepot.js
 places/newcars.js
 places/open.js
+places/saveload.mjs
+places/standing.js
+places/tidyup.js
 places/vault.js
 sos/bomb.js
 sos/glass.js
@@ -125,4 +128,3 @@ world/lit.js
 world/sidedepot.js
 world/sideroads.js
 world/train.js
-places/tidyup.js
