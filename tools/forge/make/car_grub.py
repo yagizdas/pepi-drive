@@ -64,7 +64,7 @@ def treadplate(f, nu, nv, mat, l=.026, w=.0075, h=.0022):
 def slot_(ca, cb, w, h, n=6):
     """an opening with round ends, for holed()"""
     r = min(w, h) / 2; return (ca - w / 2 - .004, ca + w / 2 + .004, cb - h / 2 - .004, cb + h / 2 + .004), [(ca + a, cb + b) for a, b in round_rect(w, h, r * .999, n)]
-def coil(p, r, h, n, mat, wire=.006): return tube([(p[0] + r * cos(t * TAU * n), p[1] + t * h, p[2] + r * sin(t * TAU * n)) for t in span(0, 1, n * 9)], wire, mat, seg=6, res=1)
+def coil(p, r, h, n, mat, wire=.006): return tube([(p[0] + r * cos(t * TAU * n), p[1] + t * h, p[2] + r * sin(t * TAU * n)) for t in span(0, 1, n * 8)], wire, mat, seg=5, res=1)
 def label(txt, T, size=.010, col='#17150f', ground='#d9d0b4', pad_=1.0):
     """a small enamelled plate with words on it"""
     w, h = len(txt) * size * .66 * pad_ + size, size * 1.9; cup(T, round_rect(w, h, h * .2, 2), [(1, -.001), (1, .0012), (.98, .0016), (.02, .0016)], M('matte', ground)); letters(txt, size, frame(T(0, 0, .0017), axes_(T)[2], axes_(T)[1]), M('matte', col), deep=.0003, fat=.0001)
@@ -356,8 +356,8 @@ def driver(s):
         for i in range(3):
             yc = yb0 + .085 + i * .125; hh, tt = .064, .040; am2 = 1.20
             def roll(u, v): a = (2 * u - 1) * am2; e = max(0, 1 - abs(2 * u - 1) ** 14) ** .45; t = v * TAU; n_ = unit(no(a)); k = 1 - .15 * math.exp(-(((u * 6 + .5) % 1 - .5) / .055) ** 2) * (0 < round(u * 6) < 6); return ce(a, yc + hh * sin(t) * e * (.90 + .10 * k)) + v3([0, 0, lean_(yc)]) + n_ * (.030 + (tt * cos(t) * k if cos(t) > 0 else .024 * cos(t)) * e)
-            us = sorted({0, .004, .015, .04, .96, .985, .996, 1, *[j / 6 + e_ for j in range(1, 6) for e_ in (-.022, -.009, 0, .009, .022)], *[(j + .5) / 6 for j in range(6)]}); sheet(roll, us, [t / TAU for t in span(-PI, PI, 14)], (lambda p, yc=yc: (lambda a: v3(p) - (ce(a, yc) + v3([0, 0, lean_(yc)]) + unit(no(a)) * .030))(math.atan2((p[0] - x0) / RX, -(p[2] - zc - lean_(yc)) / RZ))), V if i != 1 else V2, hem=False)
-            piping([v3(roll(u, .25)) + v3([0, .001, 0]) for u in span(.02, .98, 26)], PP, .0032, 5) if i == 2 else None
+            us = sorted({0, .004, .015, .04, .96, .985, .996, 1, *[j / 6 + e_ for j in range(1, 6) for e_ in (-.022, -.009, 0, .009, .022)], *[(j + .5) / 6 for j in range(6)]}); sheet(roll, us, [t / TAU for t in span(-PI, PI, 12)], (lambda p, yc=yc: (lambda a: v3(p) - (ce(a, yc) + v3([0, 0, lean_(yc)]) + unit(no(a)) * .030))(math.atan2((p[0] - x0) / RX, -(p[2] - zc - lean_(yc)) / RZ))), V if i != 1 else V2, hem=False)
+            piping([v3(roll(u, .25)) + v3([0, .001, 0]) for u in span(.02, .98, 18)], PP, .0032, 5) if i == 2 else None
         for k in (1, -1):
             sweep([on1(k * .11, -.050, -.10), on1(k * .11, -.052, -D / 2 - .010), v3(bf(k * .5, yb0 + .05)) - unit(no(k * .5)) * .007, v3(bf(k * .5, yb0 + .30)) - unit(no(k * .5)) * .007], round_rect(.007, .036, .002, 1), DK, out=lambda i, p: (0, -1, 0) if i == 0 else (0, 0, -1)); [bolt(v3(bf(k * .5, yb0 + b)) - unit(no(k * .5)) * .013, ST, .008, 'z') for b in (.06, .15, .26)]
             p = v3(bf(k * 1.22, yb0 + .165)) + v3([k * .006, 0, 0]); cup(frame(p, (k, 0, 0)), circle(.024, 16), [(1, -.004), (.95, .008), (.6, .011), (.02, .011)], ST); tube([p + v3([k * .006, 0, 0]), p + v3([k * .010, .010, .05]), p + v3([k * .008, .018, .20])], .0085, DK, seg=8, res=3); pad((.046, .034, .235), p + v3([k * .008, .036, .095]), V, (-4, 0, 0), r=.42, n=4, puff=.004); stitches([p + v3([k * .008, .0545 + (z_ - .095) * .07, z_]) for z_ in span(.0, .19, 6)], (0, 1, 0), CREAM, .015)
