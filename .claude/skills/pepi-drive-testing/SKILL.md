@@ -11,7 +11,7 @@ The game runs without a browser, faster than real time, with friends too (docs/h
 
 1. On this computer one minute at most: `PLAN=1 npm test` says how many tests the change can reach. Up to about 20: `JOBS=2 npm test`. More: only the few that matter most, by name: `node test/fast.mjs test/<script>`.
 2. Say that it is done, what to try and what is still being tested. Then go on. Do not wait for step 3.
-3. More than 20 tests: `node tools/cloud.mjs` in the background. All tests on GitHub's computers in about three minutes, nothing goes live. It prints only what failed.
+3. More than 20 tests: `node tools/cloud.mjs` in the background. All tests on GitHub's computers in about four minutes, nothing goes live. It prints only what failed. Once per finished piece of work, not after every small change: a new run stops the older one. Push first, repair afterwards like a hotfix. Only what cannot be repaired later (old saves, what multiplayer sends) waits for the result before the push.
 4. Something failed: repair it, run only that test again, say in one line what it was. The whole list once more only at the very end.
 
 A hotfix goes live after step 1. The tests never block a push.

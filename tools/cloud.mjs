@@ -1,5 +1,6 @@
-// node tools/cloud.mjs            All fast tests on GitHub's computers, about two minutes: sends what is in this folder right now (also what is not committed yet) to a side branch, waits, says what failed and takes the branch away again. Nothing goes live.
+// node tools/cloud.mjs            All fast tests on GitHub's computers, about four minutes: sends what is in this folder right now (also what is not committed yet) to a side branch, waits, says what failed and takes the branch away again. Nothing goes live.
 // node tools/cloud.mjs night      The long bug hunt of test/fast/night.txt instead.     KEEP=1 leaves the branch there.
+// A new run takes the place of your older one that is still going: that one says so and ends with 2.
 // Needs gh, logged in. The repo is public: so is what is sent. Run it in the background and go on working.
 import { execFileSync } from 'child_process'; import { mkdtempSync, rmSync, existsSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
 const night = process.argv[2] === 'night', dir = mkdtempSync(join(tmpdir(), 'pepi-cloud-')), top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(), env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }, git = (...a) => execFileSync('git', a, { cwd: top, env, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] }).trim(), gh = (...a) => execFileSync('gh', a, { cwd: top, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] }), nap = s => new Promise(r => setTimeout(r, s * 1000)), t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
@@ -10,8 +11,9 @@ await again(() => git('push', '-q', '--force', 'origin', `${commit}:refs/heads/$
 const clean = () => { if (!process.env.KEEP) try { git('push', '-q', 'origin', '--delete', branch); } catch { console.log('could not take away', branch); } }; for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { clean(); process.exit(1); });
 try {
   let id = null; for (let i = 0; i < 40 && !id; i++) { await nap(3); id = JSON.parse(await again(() => gh('run', 'list', '-b', branch, '-w', 'Fast tests', '--json', 'databaseId')))[0]?.databaseId; } if (!id) throw new Error('GitHub did not start the tests'); const run = `repos/{owner}/{repo}/actions/runs/${id}`; console.log(`started on GitHub as run ${id}`);
-  while (JSON.parse(await again(() => gh('api', run))).status !== 'completed') await nap(6);
+  let now; while ((now = JSON.parse(await again(() => gh('api', run)))).status !== 'completed') await nap(6);
+  if (now.conclusion === 'cancelled') { bad = 2; console.log('stopped: a newer run took its place'); } else {
   const jobs = JSON.parse(await again(() => gh('api', run + '/jobs?per_page=100'))).jobs; let ran = 0, passed = 0; for (const j of jobs) { const log = (await again(() => gh('api', `repos/{owner}/{repo}/actions/jobs/${j.id}/logs`))).split('\n').map(l => l.replace(/^\uFEFF?\S+Z /, '').trimEnd()), sum = log.map(l => l.match(/^(\d+)\/(\d+) without errors/)).find(Boolean); if (sum) { passed += +sum[1]; ran += +sum[2]; } else console.log(`${j.name}: no result (${j.conclusion})`, log.slice(-6).join('\n'));
     let on = false; for (const l of log) { if (/^== .*FAILED$/.test(l)) on = true; else if (/^ *[\d.]+ s \S+|^\d+\/\d+ without errors|^== /.test(l)) on = false; if (on && l && !/^ok /.test(l)) console.log(l.slice(0, 600)); } }
-  bad = jobs.some(j => j.conclusion !== 'success') || passed !== ran || !ran; console.log(`\n${passed}/${ran} passed on GitHub, ${secs()} s from start to result`);
-} finally { clean(); } process.exit(bad ? 1 : 0);
+  bad = jobs.some(j => j.conclusion !== 'success') || passed !== ran || !ran; console.log(`\n${passed}/${ran} passed on GitHub, ${secs()} s from start to result`); }
+} finally { clean(); } process.exit(+bad);

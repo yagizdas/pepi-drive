@@ -147,3 +147,4 @@ places/every.js ONLY=casino
 places/every.js ONLY=clinic
 places/newcar.js
 vehicles/anycar.mjs SEED=1517 CARS=1
+places/oldwreck.mjs

@@ -1,6 +1,8 @@
-# The fast tests (test/fast.mjs) on 19 computers at once, about two minutes. Never blocks anything and never publishes.
+# The fast tests (test/fast.mjs) on 12 computers at once, about four minutes. Never blocks anything and never publishes.
 #   A side branch tests/<anything> runs test/fast/good.txt, tests/night-<anything> the long bug hunt (night.txt). tools/cloud.mjs makes such a branch, waits and cleans up.
 #   Every night the long one runs on main, if something changed that day.
+#   The free plan has 20 computers at once, publishing the game needs one of them too: 12 here and 6 for the night leave room for it.
+#   A new run of the same person takes the place of the one before. The long one and the normal one leave each other alone.
 name: Fast tests
 on:
   push:
@@ -9,7 +11,7 @@ on:
     - cron: '17 2 * * *'
   workflow_dispatch:
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ (github.event_name != 'push' || startsWith(github.ref_name, 'tests/night')) && 'night' || 'good' }}-${{ github.event_name == 'push' && github.actor || 'main' }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -19,10 +21,11 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: ${{ (github.event_name != 'push' || startsWith(github.ref_name, 'tests/night')) && 6 || 12 }}
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
-      PART: ${{ matrix.part }}/19
+      PART: ${{ matrix.part }}/12
       JOBS: 4
       LIMIT: 240
       LIST: ${{ (github.event_name != 'push' || startsWith(github.ref_name, 'tests/night')) && 'night' || 'good' }}
