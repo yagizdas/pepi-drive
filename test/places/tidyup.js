@@ -1,0 +1,7 @@
+// Houses that are left behind take their furniture with them, also when the world slid back under the player in between. Only what somebody really moved stays.
+const { G } = P, wait2 = async n => { for (let i = 0; i < n; i++) { steps(6); await new Promise(r => requestAnimationFrame(r)); } }; G.paused = true; G.mobs.auto = false; G.me.hp = 100;
+const go = async z => { const o = Math.round(z / 1024) * 1024 - G.origin.z; if (o) P.rebase(0, o); G.me.pos.set(G.roadX(z) + 3 - G.origin.x, G.height(G.roadX(z) + 3, z) + 1, z - G.origin.z); G.me.body.setTranslation(G.me.pos, true); await wait2(12); G.places.now(); await wait2(10); }, furn = () => [...G.ents.values()].filter(e => e.kind === 'furn');
+let most = 0, seen = 0, one = null; for (let z = 1500; z < 9500; z += 400) { await go(z); const l = furn(); most = Math.max(most, l.length); seen += l.length; if (!one && (one = l.find(e => e.body && !e.mount && e.state.at && !e.flaps?.length))) { P.place(one, one.p.clone().add({ x: 1, y: .4, z: 0 })); await wait2(8); } }
+const near = furn().filter(e => Math.abs(e.p.z - G.me.pos.z) < 900).length, far = furn().length - near; if (!seen) console.error('no furniture seen at all'); if (far > 3) console.error(`${far} pieces of furniture left behind on 8 km`);
+if (!one) console.error('nothing to move'); else if (one.gone) console.error('what somebody moved is gone');
+return { most, near, far, kept: !!one && !one.gone };

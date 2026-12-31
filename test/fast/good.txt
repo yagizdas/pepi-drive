@@ -125,3 +125,4 @@ world/lit.js
 world/sidedepot.js
 world/sideroads.js
 world/train.js
+places/tidyup.js
