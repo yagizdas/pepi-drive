@@ -1,13 +1,13 @@
 // How the game looks: photographs laid over every model from three sides (they have no uv), rust and dust in the paint, one last pass over the finished picture, riveted instruments.
 // The pictures in src/tex are cut from CC0 materials (docs/CREDITS.md). Turn GRIT off to see the plain colours underneath.
 import * as T from 'three';
-import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg'; import hide from './tex/hide.jpg'; import rug from './tex/rug.jpg';
+import earth from './tex/earth.jpg'; import pebble from './tex/pebble.jpg'; import ripple from './tex/ripple.jpg'; import road from './tex/road.jpg'; import stain from './tex/stain.jpg'; import weave from './tex/weave.jpg'; import skin from './tex/skin.jpg'; import steel from './tex/steel.jpg'; import chips from './tex/chips.jpg'; import rusty from './tex/rusty.jpg'; import rust from './tex/rust.jpg'; import hide from './tex/hide.jpg'; import rug from './tex/rug.jpg'; import stone from './tex/stone.jpg'; import grain from './tex/grain.jpg';
 export const GRIT = true;
 // This file imports nothing of the game, ever: lib.js dresses its materials with it while loading, and with a ring of imports they all stay bare (clean hands, clean things)
 // The game keeps a dozen lamps (headlights, torches, muzzle flash) in every shader, because adding one later would mean building all shaders again. Unlit ones are skipped whole (a fifth of the graphics time), those out of reach nearly so.
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/(get(?:Point|Spot)LightInfo\( (\w+),[\s\S]*?)(RE_Direct\( directLight[^;]*;)/g, 'if ( $2.color != vec3( 0.0 ) ) { $1if ( directLight.visible ) $3 }')
   .replace(/(getDirectionalLightInfo\([^;]*;)([\s\S]*?RE_Direct\( directLight[^;]*;)/, '$1 if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {$2 }');            // turned away from the sun: neither its light nor its shadow is worked out, both would come to nothing
-const src = { earth, pebble, ripple, road, stain, weave, skin, steel, chips, rusty, rust, hide, rug }, tx = {};
+const src = { earth, pebble, ripple, road, stain, weave, skin, steel, chips, rusty, rust, hide, rug, stone, grain }, tx = {};
 export const tex = n => { if (!tx[n]) { const t = tx[n] = new T.TextureLoader().load(src[n]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; } return tx[n]; };       // raw numbers: the shaders below decide what they mean
 export const texU = (...l) => Object.fromEntries(l.map(n => ['t_' + n, { value: tex(n) }]));
 const decl = l => l.map(n => `uniform sampler2D t_${n};`).join('');
