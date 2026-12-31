@@ -34,3 +34,23 @@ Every push to main goes live to players within minutes.
 - Don't reformat or clean up code you weren't asked to touch.
 - src/art/cast.json (characters) and src/tapes.json (sounds): only one person changes these at a time. Ask me first.
 - If you change what multiplayer syncs, raise PROTO in src/mods/net.js.
+
+## Versions
+
+MAJOR.MINOR.PATCH, set in src/version.js.
+
+| Part | Goes up for |
+| --- | --- |
+| PATCH | bug fixes, balance, speed, texts, better models or sounds, more of something that already exists (another car, house or part). By itself, with every commit. |
+| MINOR | a new system or mechanic, a new kind of enemy, landscape or goal, a core system rebuilt (road, damage, cargo, ending), or old saves that no longer load. |
+| MAJOR | 1.0 is the release. After that: a new chapter or a game rebuilt from the ground up. |
+
+Stages:
+
+- Alpha, 0.x: systems are still being added and may change. We are here.
+- Beta, the last 0.x before release, shown as "beta" beside the number: everything planned is in. Only fixes, balance, speed and polish, no new systems.
+- Release, 1.0: the whole trip works from start to end, alone and with friends, with no known bug that stops a trip or loses a save.
+
+The parts are counters, not decimals: 0.9 is followed by 0.10, and 0.23 is fine. Never jump to 1.0 because the numbers run out.
+
+Several MINOR changes pushed together count as one step. In doubt it is a PATCH. Name the new version when you ask to push a MINOR; moving to beta or 1.0 is decided by both people. A new MINOR starts a new What's new list.
