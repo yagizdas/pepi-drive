@@ -177,7 +177,11 @@ const GRITF = 'uniform sampler2D tA,tF,tS;uniform float uHush,uPlain;' + HEAD + 
     #endif
     vec2 g=mod(gl_FragCoord.xy,4.);float b=mod(g.x+mod(g.y,2.)*2.+floor(g.y/2.),4.)/4.+mod(floor(g.x/2.)+floor(g.y/2.)*2.,4.)/16.;c=floor(c*220.+b)/220.;
     #endif
-    gl_FragColor=vec4(c,1.);}`;
+    gl_FragColor=vec4(c,1.);
+    #ifndef TWO
+    gl_FragColor.a=textureLod(tS,uv,0.).a;      // under 1 where rain or snow falls, see aa.js
+    #endif
+    }`;
 let rt = null, at = null, quad, touch, grit, grit1, grit2, qs, qc, u;
 export const air = { on: null };                                              // the fog with a body (mods/fog.js): { scene, before(renderer, target, camera), after() }
 let edge = 2;                                                                    // how often edges are sampled: 4 costs 5 ms a picture on an M4, 2 next to nothing
