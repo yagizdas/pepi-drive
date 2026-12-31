@@ -629,8 +629,9 @@ function radio(dt) {
   const t = live.currentTime, st = LIVE[min(LIVE.length - 1, floor(clamp(RD.tune) * LIVE.length))], loud = clamp(RD.volume); if (st !== want) { want = st; wantFor = 0; } wantFor += dt;
   if (cur?.st !== st && (!cur || wantFor > .4)) { leave(); cur = onAir(st); cur.go(); } if (cur.on && !cur.el.paused) cur.quiet = 0; else if ((cur.quiet = (cur.quiet || 0) + dt) > 8) { cur.quiet = 0; cur.go(); } if (cur.retry && performance.now() > cur.retry) cur.go();                  // turning past a station does not call it
   RD.station = RD.live = st.name; RD.signal = cur.st === st && cur.on ? 1 : 0; if (fuzz.stop && t > fuzz.till) fuzz.stop(); if ((fuzz.next -= dt) < 0) { fuzz.next = lerp(...FUZZ.gap, Math.random()); RD.fuzz(); } fuzz.k = damp(fuzz.k, fuzz.stop ? 1 : 0, 9, dt); setP(cur.g.gain, cur.on ? 1 - .8 * fuzz.k : 0, t, .1);
-  const h = hear(at, 2.2), mine = !cab.top && own(at) > 0, all = loud * .975 * (G.paused ? 0 : vol * mix.music) * hold; setP(box.out.gain, mine ? all : 0, t, .08); setP(box.far.gain, mine ? 0 : all * h.a * 1.3, t, .08); setP(box.dim.frequency, clamp(h.f, 300, 5000), t, .06); box.spot.positionX.value = v.x; box.spot.positionY.value = v.y; box.spot.positionZ.value = v.z;
-  if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, .1 + loud * .5, e || 'radio'); }
+  const mine = !cab.top && own(at) > 0, out = RD.amp, h = hear(!mine && out || at, out ? 9 : 2.2), all = loud * .975 * (G.paused ? 0 : vol * mix.music) * hold; setP(box.out.gain, mine ? all : 0, t, .08); setP(box.far.gain, mine ? 0 : all * (out ? min(1.3, h.a * 2.4) : h.a * 1.3), t, .08); setP(box.dim.frequency, clamp(h.f, 300, out ? 14000 : 5000), t, .06);      // an amplifier on the car (RD.amp: where): louder, clearer, five times as far
+  box.spot.positionX.value = v.x; box.spot.positionY.value = v.y; box.spot.positionZ.value = v.z;
+  if (G.host && (calmFor -= dt) < 0) { calmFor = 2; if (loud > .25) emit('noise', at, (.1 + loud * .5) * (out ? 2 : 1), e || 'radio'); }
 }
 
 /* ================================ what the others call ================================ */
