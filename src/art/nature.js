@@ -12,7 +12,7 @@ const val = v => ({ value: v });
 export const U = {
   uTime: val(0), uTop: val(C('#4a82a8')), uMid: val(C('#9fbccb')), uHor: val(C('#e6c79a')), uGlow: val(C('#000')), uSun: val(V(0, 1, 0)), uMoon: val(V(0, -1, 0)), uDisc: val(1), uNight: val(0),
   uCloud: val(.3), uCloudLit: val(C('#fff')), uCloudDark: val(C('#99a')), uFlash: val(0), uFar: val(new T.Vector4(.05, 0, 1, 0)), uFarCol: val(C('#776655')), uGround: val(C('#b98a55')), uLin: val(0),
-  uWet: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uSkew: val(0), uLag: val(82), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
+  uWet: val(0), uOz: val(0), uRain: val(0), uSnow: val(0), uFreeze: val(0), uHeat: val(0), uGust: val(new T.Vector3(1, 0, .3)), uBack: val(-1e5), uEnd: val(1e9), uSkew: val(0), uLag: val(82), uLine: val(C('#efe6d0')), uFair: val(0), uShade: val(0), uDrift: val(new T.Vector2()), uN: val(null), uTilt: val(0),
   // the made world ends somewhere ahead: uOn 1 while that is in sight, uBeat local z the work has reached (moves in thumps), uHit 1 at a thump, uSkyOn how much of it the sky shows, uWho the players, uDab where the line changes colour
   uOn: val(0), uShip: val(new T.Matrix4()), uInn: val(0), uBeat: val(1e6), uHit: val(0), uSkyOn: val(0), uWho: val(Array.from({ length: 6 }, () => V(0, -1e4, 0))), uDab: val(1e9), uLine2: val(C('#efe6d0')), uVoid: val(C('#000')), uLattice: val(C('#fff')), uChalk: val(C('#fff')), uHaze: val(C('#e6c79a')), uFogD: val(new T.Vector2(90, 870)), uMurk: val(0), uLit: val(1),
 };
@@ -35,11 +35,11 @@ function makeTile() {
 export function tile(u, v, ch) {                                       // same bilinear lookup the graphics card does
   if (!tileData) makeTile(); u = u * TN - .5; v = v * TN - .5; const i = floor(u), j = floor(v), a = u - i, b = v - j, g = (x, y) => tileData[(((y & 511) << 9) + (x & 511)) * 4 + ch]; return lerp(lerp(g(i, j), g(i + 1, j), a), lerp(g(i, j + 1), g(i + 1, j + 1), a), b) / 255;
 }
-// Where the puddles lie. Each layer is the noise tile, turned and at its own size: [a, b, weight], a tile is 1024 / hypot(a, b) metres wide. Whole numbers, so that all of it fits again after 1024 m, the step in which the world moves its middle; nothing comes back sooner.
+// Where the puddles lie. Each layer is the noise tile, turned and at its own size: [a, b, weight], a tile is 1024 / hypot(a, b) metres wide. Whole numbers, so that all of it fits again after 1024 m and never sooner; uOz is what the middle of the world is away from a multiple of that.
 // The last two numbers stretch the sum so that a wet world has as much water as with one tile. Shader and wheels use the same: compare with 1 - wet * .45
 const PUD = [[23, 11, .32], [15, -29, .32], [89, -67, .18], [7, 3, .18]], PUDK = 1.479, PUD0 = -.192;
 export const puddle = (x, z) => { let s = PUD0; for (const [a, b, w] of PUD) s += tile((a * x + b * z) / 1024, (a * z - b * x) / 1024, 0) * w * PUDK; return s; };
-const pudGLSL = PUD.map(([a, b, w]) => `texture2D(uN,vec2(dot(P,vec2(${a}.,${b}.)),dot(P,vec2(${-b}.,${a}.)))/1024.).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
+const pudGLSL = PUD.map(([a, b, w]) => `texture2D(uN,vec2(dot(Q,vec2(${a}.,${b}.)),dot(Q,vec2(${-b}.,${a}.)))/1024.).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
@@ -60,7 +60,7 @@ const POPV = 'varying float vPs;varying vec3 vLp;uniform mat4 uShip;uniform floa
 const FOGV = '\nvarying vec3 vWp;varying vec3 vWn;uniform float uTime,uHeat;\n', WP = m => `\nvWp=(modelMatrix*${m}vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*${m ? 'mat3(instanceMatrix)*' : ''}objectNormal);\n`;
 // Fair weather clouds: one map of them, 900 m up, that drifts with the wind. The sky draws it from below and the ground gets its shade from the same place.
 const PUFF = 'float puff(vec2 q,float up,float l){float b=textureLod(uN,q/6.,l).r*.70-(.90-uFair*.52+up);return b<-.30?0.:smoothstep(0.,.20,b+textureLod(uN,q/1.5,l+2.).r*.30);}\n', SHADE = 'if(uShade>.01){float cs=1.-uShade*smoothstep(-.04,.24,textureLod(uN,((vWp.xz+uSun.xz/max(uSun.y,.25)*900.)/900.+uDrift)/6.,3.).r*.70+.15-(.90-uFair*.52));reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}\n';
-const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uSkew,uFlash,uNight,uFair,uShade;uniform vec2 uDrift;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n' + PUFF;
+const FOGF = '\nvarying vec3 vWp;varying vec3 vWn;uniform sampler2D uN;uniform float uTime,uWet,uOz,uRain,uSnow,uFreeze,uHeat,uBack,uEnd,uSkew,uFlash,uNight,uFair,uShade;uniform vec2 uDrift;uniform vec3 uSun,uGlow,uHor,uMid,uLine;\n' + PUFF;
 const FOG = (mirage = '', stage = '') => `
   #ifdef USE_FOG
   vec3 fd=vWp-cameraPosition;float fl=length(fd);fd/=fl;float ff=smoothstep(uFogD.x,uFogD.y,fl);
@@ -111,7 +111,7 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
       float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn)*step(5.1*uEx,old);amt*=1.-cov*.55*(1.-op);
       c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op))*(1.-gone));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
     }else{gRd=0.;gSpec=0.;}
-    gPud=0.;if(uWet>=.12){float pn2=${pudGLSL};gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;else gPud*=max(uFreeze,smoothstep(.965,.992,nW.y));}
+    gPud=0.;if(uWet>=.12){vec2 Q=P+vec2(0.,uOz);float pn2=${pudGLSL};gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;else gPud*=max(uFreeze,smoothstep(.965,.992,nW.y));}
     float soak=uWet*(1.-uFreeze);c*=mix(1.,mix(.62,.42,gRd),soak);c=mix(c,mix(vec3(.03,.032,.03)+c*.25,vec3(.42,.55,.62),uFreeze),gPud*mix(.85,.7,uFreeze));gH*=1.-gPud*.95;
     float sn=uSnow*smoothstep(.55,.9,nW.y)*smoothstep(1.-uSnow*1.1,1.25-uSnow*1.1,n0.r*.5+n1.r*.5+.42);sn*=1.-gRd*.55*smoothstep(.55,.0,abs(abs(au-1.75)-.78));c=mix(c,vec3(.80,.85,.92)*(.9+.15*n2.g),sn);
     diffuseColor.rgb=c;`),

@@ -12,7 +12,7 @@ import { moan } from './lastmachine.js';                                // what 
 import { U } from '../art/nature.js';
 
 const { abs, min, max, floor, round, sin, cos, sqrt } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), B = A.B, v = V(), w = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion();
-/* q = metres into the coil's own road. 0 begins 3.6 km past the edge as it was when somebody first crossed it */
+/* q = metres into the coil's own road. 0 begins 3.6 km past the place where the machine was blown up. As long as it lives there is no coil: out there is nothing but road, and the machine can go on as far as it likes */
 export const PLAN = { start: 3600, core: 4000, curl: [-600, 1350], big: 420, small: 175, tighten: [2300, 3850], odd: [[1500, 2600], [3600, 4900], [6000, 7400]], agePerSec: 8, ageMax: 1600 };
 const CELL = 100, CAP = 1000, INK = { scrub: '#d99a52', salt: '#efe6d6', scrap: '#a9603c', orchard: '#93ad4c', canyon: '#cf5a3b', marsh: '#4c8a70', solar: '#e0b040', snow: '#bcd8f2', glass: '#3fb8a6' };
 
@@ -50,7 +50,7 @@ let texKey = ''; const tripKey = () => { const s = st(); return s.z0 + '/' + (s.
    ===================================================================================================================== */
 let laid = null; const lids = [];
 function lay(z0 = st()?.z0) {                                                       // the same on every machine, worked out from z0 alone
-  if (z0 == null || laid === z0) return; laid = z0; const zOf = q => z0 + PLAN.start + q; for (const b of lids.splice(0)) G.phys.removeRigidBody(b); if (G.flat) for (let i = G.flat.length - 1; i >= 0; i--) if (G.flat[i].roll) G.flat.splice(i, 1);
+  if (laid === (z0 ?? null)) return; laid = z0 ?? null; const zOf = q => z0 + PLAN.start + q; for (const b of lids.splice(0)) G.phys.removeRigidBody(b); if (G.flat) for (let i = G.flat.length - 1; i >= 0; i--) if (G.flat[i].roll) G.flat.splice(i, 1); if (z0 == null) return;
   for (let q = -60; q <= PLAN.core + 140; q += 22) { const z = zOf(q); G.flat?.push({ x: G.roadX(z), z, r: q > PLAN.core - 80 ? 46 : 25, y: roadY(z) - .04, sink: .04, soft: 16, roll: true }); }
   const seen = new Set(); for (let q = 0; q <= PLAN.core + 100; q += 128) { const f = G.road?.feature?.(zOf(q)); if (f?.t !== 'bridge' || seen.has(f)) continue; seen.add(f); for (let z = f.z - f.hw - 1; z < f.z + f.hw + 1; z += 4) { const y = roadY(z + 2), dy = roadY(z + 4) - roadY(z), dx = G.roadX(z + 4) - G.roadX(z), b = G.phys.createRigidBody(G.R.RigidBodyDesc.fixed().setTranslation(G.roadX(z + 2) - G.origin.x, y - .27, z + 2 - G.origin.z)); q0.setFromEuler(new T.Euler(-Math.atan2(dy, 4), Math.atan2(dx, 4), 0, 'YXZ')); b.setRotation(q0, false); G.phys.createCollider(G.R.ColliderDesc.cuboid(13, .25, 2.05).setFriction(.8).setCollisionGroups(((LAYER.GROUND << 16) | 0xffff) >>> 0), b); lids.push(b); } }
 }
@@ -100,7 +100,7 @@ function spine(t) {
 }
 const v2 = [V(), V(), V()];
 function furnish() {                                                   // host: only while somebody is near
-  const s = st(); if (s?.z0 == null) return; let best = 1e9; for (const p of G.players.values()) best = min(best, abs(absZ(p.pos) - zOf(PLAN.core)));
+  const s = st(); if (s?.z0 == null) { if (machine && !s?.wake) remove(machine); patches.forEach((e, j) => { if (e) { remove(e); patches[j] = null; } }); return; } let best = 1e9; for (const p of G.players.values()) best = min(best, abs(absZ(p.pos) - zOf(PLAN.core)));
   if (best < 1500 && !machine) { const [x, y, z] = onRoad(PLAN.core), a = onRoad(PLAN.core - 25), b = onRoad(PLAN.core + 45), h = Math.atan2(b[0] - a[0], b[2] - a[2]) / 2; spawn('lastmachine', { pos: [x, max(y, onRoad(PLAN.core - 21)[1]), z], rot: [0, sin(h), 0, Math.cos(h)] }).keep = true; } else if (best > 1900 && machine && !s.wake) remove(machine);
   if (best < 900) for (const e of around(v.set(...onRoad(PLAN.core)), 58)) if (!e.def.beyond && !e.def.parts && !e.holder && !is(e, 'car') && !is(e, 'body') && e.def.fixed) remove(e);
   for (let j = 0; j < 3; j++) { const q = A.FIRST + oddAt(j) / A.SCALE, z = zOf(q); let d = 1e9; for (const p of G.players.values()) d = min(d, abs(absZ(p.pos) - z)); if (d < 600 && !patches[j]) patches[j] = spawn('oddpatch', { pos: onRoad(q, [0, -5.6, 5.6][j], .06), state: { j } }), patches[j].keep = true; else if (d > 800 && patches[j]) { remove(patches[j]); patches[j] = null; } }
@@ -143,9 +143,10 @@ on('noise', (p, loud) => { const h = patches[0]; if (G.host && h && loud > .7 &&
 const LATE = 900, level = z => { const c = z + PLAN.start + PLAN.core; let a = 1e9, b = -1e9, side = 0; for (let d = -20; d <= 60; d += 10) { const y = roadY(c + d); a = min(a, y); b = max(b, y); side = max(side, abs(G.roadX(c + d) - G.roadX(c))); } return b - a + side * .2; };      // how much the road climbs and bends under the last machine if the coil is counted from z. It may begin a bit later, so that the machine stands level and straight
 const spot = e => { let z0 = e, best = 1e9; for (let k = 0; k <= LATE; k += 10) { const c = level(e + k) + k / 3000; if (c < best) { best = c; z0 = e + k; } } return z0; };
 const begin = () => { const s = st(); s.z0 = S().z0 = spot(round(G.edge.z)); S().done = [0, 0, 0]; s.done = [0, 0, 0]; touch(book); lay(); };
+on('machineGone', () => { if (G.host && st()) begin(); });
 on('edgeCross', (p, out) => {
   if (!G.host) return; const s = st(), z = absZ(p.pos); if (!s) return;
-  if (out) { if (s.z0 == null || G.edge.z > s.z0 + 3000) begin(); S().inside = 0; s.trip = S().cells.slice(0, CAP); s.ev = S().ev.slice(); touch(book); return; }
+  if (out) { if (s.z0 == null && G.edge.dead) begin(); S().inside = 0; s.trip = S().cells.slice(0, CAP); s.ev = S().ev.slice(); touch(book); return; }
   const t = S().inside; if (t < 20 || alive().some(o => o !== p && G.edge.past(absZ(o.pos)) > 5)) return; S().inside = 0; const k = clamp(t / 900);
   for (const e of G.ents.values()) if (e.def.parts && !e.mount) { e.state.rust = clamp((e.state.rust || 0) + .12 + .45 * k); e.state.dirt = clamp((e.state.dirt || 0) + .35 + .5 * k); touch(e); } G.skipTime?.(min(PLAN.ageMax, t * PLAN.agePerSec)); G.setWeather?.('dust', 0, 70 + 90 * k); emit('aged', t);
 });
@@ -221,7 +222,7 @@ system({ name: 'beyond-seat', order: 9, frame(dt) {                      // the 
   if (u > IN.cuff[1] && G.time > pulled && KEYS.some(k => input.pressed(k))) { pulled = G.time + .32; const W = G.hands?.pairs.get(p.id); if (W) for (const [H, s] of [[W.r, -1], [W.l, 1]]) H.kv.set(s * .10 * (Math.random() - .3), .16 + Math.random() * .08, -.14 - Math.random() * .1); (G.sfx.clear || say)(['clank', 'chain', 'tin'][pulls++ % 3], null, .35, 1.1 + Math.random() * .3); }
 } });
 
-system({ name: 'beyond-road', order: .5, init() { if (G.host) lay(S().z0); } });        // a trip saved inside: level the road before the first ground is built
+system({ name: 'beyond-road', order: .5, init() { if (G.host && G.save?.goal?.trip?.dead) lay(S().z0); } });        // a trip saved inside: level the road before the first ground is built
 system({ name: 'beyond', order: 60,
   init() {
     hushers(); const t = B.uCurve.value = new T.DataTexture(curve, A.CURVE.n, 1, T.RGBAFormat, T.FloatType); t.magFilter = t.minFilter = T.LinearFilter; show.sky = A.makeSky(); show.roll = A.makeRoll(); show.marks = A.makeMarks(); show.veil = new T.Mesh(new T.SphereGeometry(.4, 12, 8), new T.MeshBasicMaterial({ color: '#ffe9c4', side: T.BackSide, transparent: true, opacity: 0, depthTest: false, fog: false, toneMapped: false })); show.veil.renderOrder = 999; show.veil.raycast = () => {};
@@ -229,8 +230,8 @@ system({ name: 'beyond', order: 60,
   },
   fixed() {
     if (!G.host) { lay(); return; } if (!book) { const b = S(); spawn('beyondbook', { pos: G.me.pos.toArray(), state: { z0: b.z0 ?? null, odd: [...b.odd], done: [...b.done] } }); }
-    if (back) { const [p, e] = back; back = null; if (!e.gone) sit(p, e, 0); } record(); lay(); const n = floor(G.time * 60 + .5); if (n % 15 === 0) { odd(); cause(); } if (n % 60 === 0) { furnish(); book.p.copy(G.me.pos); if (alive().some(p => qOf(absZ(p.pos)) > 0)) S().inside++; if (st().wake || G.time > bookAt) { bookAt = G.time + 10; touch(book); } }
+    if (back) { const [p, e] = back; back = null; if (!e.gone) sit(p, e, 0); } { const s = st(); if (s.z0 != null && !G.edge.dead && !s.wake) { s.z0 = S().z0 = null; touch(book); } } record(); lay(); const n = floor(G.time * 60 + .5); if (n % 15 === 0) { odd(); cause(); } if (n % 60 === 0) { furnish(); book.p.copy(G.me.pos); if (alive().some(p => qOf(absZ(p.pos)) > 0)) S().inside++; if (st().wake || G.time > bookAt) { bookAt = G.time + 10; touch(book); } }
   },
   frame(dt) { react(dt); picture(dt); } });
 on('rebase', (dx, dz) => { for (const m of [sky]) if (m.at) { m.at.x -= dx; m.at.z -= dz; } if (dx) curveAt = null; });
-if (__TEST__) { G.beyondTest = { anchor(z) { st().z0 = S().z0 = spot(z); st().trip = S().cells.slice(); st().ev = S().ev.slice(); texKey = ''; touch(book); }, S, show, scroll, mute, tone: () => tone }; }
+if (__TEST__) { G.beyondTest = { anchor(z) { if (!G.edge.dead) { G.edge.push(z); G.edge.destroy(); } st().z0 = S().z0 = spot(z); st().trip = S().cells.slice(); st().ev = S().ev.slice(); texKey = ''; touch(book); }, S, show, scroll, mute, tone: () => tone }; }

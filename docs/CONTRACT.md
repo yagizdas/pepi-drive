@@ -61,7 +61,7 @@ Decisions by the owner:
 | lead | core.js, player.js, input.js, hud.js, lib.js, main.js, style.css, template.html, build.mjs, test/shot.mjs |
 
 ### New interfaces
-- `G.edge = { z, speed, stopped, past(absZ) }` from goal.js. `z`: absolute z where the made world ends (number, always present, 20000 in a fresh trip). `past(absZ)`: metres beyond the edge, negative before it. Guests read the same numbers. Events: `edgeNear` (first time within 700 m), `edgeCross(p, out)` (out true: left the made world, false: back in it).
+- `G.edge = { z, speed, stopped, past(absZ) }` from goal.js. `z`: absolute z where the made world ends (number, always present, 30000 in a fresh trip). `past(absZ)`: metres beyond the edge, negative before it. Guests read the same numbers. Events: `edgeNear` (first time within 700 m), `edgeCross(p, out)` (out true: left the made world, false: back in it).
   Physics beyond the edge is unchanged: `G.height` and the ground colliders are the same as if the world were made. Only what you see differs.
 - `G.beyond = { k, depth }` from beyond.js: `k` 0..1 how strange it is for the local player, `depth` metres past the edge.
 - `p.dead`, `die(p, why)`, `revive(p, pos, hp)` in player.js (host only; net.js mirrors them). Events `death(p, why)`, `revive(p)`, `gameover()`. Living-only code must skip `p.dead`.
