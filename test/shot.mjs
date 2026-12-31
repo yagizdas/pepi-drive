@@ -1,7 +1,7 @@
 // MODS=vehicles,world node test/shot.mjs script.js [outdir]   Builds a test page, runs script.js in it, saves screenshots. PROFILE=1 lists the slowest functions.
 // The script is the body of an async function (P, shot, wait, steps): P is window.PEPI, await shot('name'), await wait(ms), steps(n) runs n fixed steps at once.
-import { execFileSync } from 'child_process'; import { mkdtempSync, readFileSync, mkdirSync } from 'fs'; import { tmpdir } from 'os'; import { join, resolve } from 'path'; import { pathToFileURL } from 'url'; import puppeteer from 'puppeteer-core'; import { CHROME, ANGLE, here } from './chrome.mjs';
-const root = here('..', import.meta.url), script = readFileSync(process.argv[2], 'utf8'), dir = mkdtempSync(join(tmpdir(), 'pepi-')), page0 = join(dir, 'index.html'), out = resolve(process.argv[3] || dir); mkdirSync(out, { recursive: true });
+import { execFileSync } from 'child_process'; import { mkdtempSync, readFileSync, mkdirSync } from 'fs'; import { tmpdir } from 'os'; import { join, resolve } from 'path'; import { pathToFileURL } from 'url'; import puppeteer from 'puppeteer-core'; import { CHROME, ANGLE, here, tidy } from './chrome.mjs';
+const root = here('..', import.meta.url), script = readFileSync(process.argv[2], 'utf8'), dir = mkdtempSync(join(tmpdir(), 'pepi-')), page0 = join(dir, 'index.html'), out = resolve(process.argv[3] || dir); mkdirSync(out, { recursive: true }); if (out === dir) tidy(page0, join(dir, 'profile')); else tidy(dir);
 execFileSync('node', [join(root, 'build.mjs'), page0], { env: { ...process.env, TEST: '1' }, stdio: 'inherit' });
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 240000, args: [ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720', `--user-data-dir=${join(dir, 'profile')}`] }); let bad = 0;
 try {

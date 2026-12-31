@@ -4,9 +4,11 @@
 //   build(car, slot, { paint, clean, slots, zone })   => a group; with slots (those of the car) the part lies round its own middle, without them it is where it was modelled
 import * as T from 'three'; import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js'; import { MAT } from '../lib.js'; import DATA from './bodies/index.js';
 const bytes = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i); return a; };
+const MIRROR = new T.MeshStandardMaterial({ vertexColors: true, roughness: .09, metalness: 1 });      // chrome somebody polishes
 const own = (id, p) => !!DATA[id]?.m.some(m => m.p === p), cache = new Map();
 // the slots of the right side wear the parts of the left one, all seats that of the driver
 const find = (id, slot) => own(id, slot) ? [slot, false] : /R$/.test(slot) && own(id, slot.replace(/R$/, 'L')) ? [slot.replace(/R$/, 'L'), !slot.startsWith('seat')] : slot.startsWith('seat') && own(id, 'seatL') ? ['seatL', false] : slot.startsWith('bumper') && own(id, 'bumperF') ? ['bumperF', false] : null;
+export const anchor = (id, what) => DATA[id]?.a?.[what] || null;      // places the model has ready for something: 'radio' = the middle of its face, in the car
 export const has = (id, slot = 'shell') => !!find(id, slot);
 
 function read(m, q) {                                                   // columns of differences, low bytes and high bytes apart
@@ -31,7 +33,7 @@ function pieces(id, part, flip, at, rot, scale) {                       // [{ na
 export function build(id, slot, { paint, clean = null, slots = null, zone = null } = {}) {
   const [part, flip] = find(id, slot), g = new T.Group(), a = slots?.[part].at, at = a && (flip ? [-a[0], a[1], a[2]] : a), s0 = slots?.[part].size, s1 = slots?.[slot]?.size, scale = s0 && s1 && s0.some((v, i) => Math.abs(v - s1[i]) > .002) ? s1.map((v, i) => v / s0[i]) : null;
   for (const { name, kind, geo } of pieces(id, part, flip, at, slots?.[part].rot, scale)) {
-    const m = new T.Mesh(geo, kind === 'paint' ? paint : kind === 'metal' && clean ? clean : MAT[kind]); m.castShadow = m.receiveShadow = kind !== 'glass' && kind !== 'glow'; m.name = name;
+    const m = new T.Mesh(geo, kind === 'paint' ? paint : kind === 'metal' && clean ? clean : kind === 'chrome' && clean ? MIRROR : MAT[kind]); m.castShadow = m.receiveShadow = kind !== 'glass' && kind !== 'glow'; m.name = name;
     if (kind === 'paint') { const z = name === 'frame' && zone ? zone : name; m.name = 'panel:' + z; Object.assign(m.userData, { zone: z, paint: true, paintable: !clean }); } else if (zone) m.userData.zone = zone;
     if (kind === 'glass') { m.renderOrder = 2; m.userData.glass = true; m.userData.zone = zone || name; } if (kind === 'glow') m.visible = false; g.add(m);
   }

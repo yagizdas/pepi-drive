@@ -8,6 +8,7 @@ import { seated, sit, stand, grab, drop } from '../player.js';
 import { PI, TAU, clamp, damp, lerp, smooth, hash, vnoise, fbm } from '../lib.js';
 import * as A from '../art/passengers.js';
 import { shut } from '../words.js';
+import { anchor } from '../art/bodies.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), UP = V(0, 1, 0), GR = 9.81, KMH = 3.6;
 const a = V(), b = V(), c = V(), d = V(), q = Q(), q2 = Q(), iq = Q(), eu = new T.Euler(), caster = new T.Raycaster();
@@ -49,7 +50,7 @@ export function fit(e) {
   if (!D.W) { const box = new T.Box3(), inv = e.mesh.matrixWorld.clone().invert(); for (const o of P.list) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } W = Math.min(1.4, Math.max(box.max.x, -box.min.x)); l0 = box.min.z; l1 = box.max.z; }
   const f = { s, w: W, l0, l1, solo: S.length < 2, sill: D.belt ?? s[1] - .3, H: D.H }, so = find(e, o => o.name === 'steer' || o.userData.zone === 'steer'); f.steer = D.helm ? V(...D.helm.at) : so ? inCar(e, so) : V(s[0], s[1] - .28, s[2] + .5);
   const face = x => { let best = null; for (let y = f.steer.y + .06; y > f.steer.y - .34; y -= .05) { const h = P.cast(x, y, s[2] + .1, 0, 0, 1, 1.4, solid); if (h && h.n.z < -.3 && h.d > .15 && (!best || h.p.z < best.p.z - .06)) best = h; } return best?.p; };
-  const nb = S.slice(1).find(x => Math.abs(x.at[2] - s[2]) < 1.2), px = nb ? nb.at[0] : s[0] ? -s[0] : -.4, cx = Math.abs(s[0]) < .2 ? -.32 : Math.sign(px) * .235, felt = face(cx) || face(px * .6), dash = felt || V(cx, f.steer.y - .1, f.steer.z + .16); f.px = px; f.pz = nb ? nb.at[2] : s[2]; f.radio = D.radio ? V(...D.radio) : stood(P, s, dash.clone().setX(cx)); f.dash = dash;
+  const nb = S.slice(1).find(x => Math.abs(x.at[2] - s[2]) < 1.2), px = nb ? nb.at[0] : s[0] ? -s[0] : -.4, cx = Math.abs(s[0]) < .2 ? -.32 : Math.sign(px) * .235, felt = face(cx) || face(px * .6), dash = felt || V(cx, f.steer.y - .1, f.steer.z + .16); f.px = px; f.pz = nb ? nb.at[2] : s[2]; const slot = anchor(e.state.body, 'radio') || D.radio; f.radio = slot ? V(...slot) : stood(P, s, dash.clone().setX(cx)); f.dash = dash;
   f.fix = V(lerp(cx, px, .8), dash.y - .2, dash.z - .072); f.side = Math.sign(px) || -1; f.wedge = V(f.side * f.w, f.sill + .03, Math.min(f.pz + .62, D.cabin ? D.cabin[1] - .02 : 9));
   for (const [z, y] of D.cabin ? [[D.cabin[1] + .07, -.05], [D.cabin[1] + .07, -.12], [f.wedge.z, -.05], [f.wedge.z, -.14]] : []) { const h = P.cast(f.side * (f.w + .5), f.sill + y, z, -f.side, 0, 0, .9, solid); if (h && Math.abs(h.p.x) > .25) { f.wedge = h.p.setX(h.p.x - f.side * .012); break; } }      // the aerial is stuck into the metal ahead of the door, wherever that is on this body
   if (D.trailer) { f.filler = V(0, -40, 0); f.fn = V(1); f.native = true; } else if (D.fillers) { f.filler = V(...D.fillers.fuel.at); f.fn = V(...D.fillers.fuel.n).normalize(); f.native = true; } else { const z = Math.max(l0 + .35, Math.min(...S.map(x => x.at[2])) - .55), h = P.cast(f.side * 3, f.sill - .12, z, -f.side, 0, 0, 3); f.filler = h ? h.p : V(f.side * f.w, f.sill - .12, z); f.fn = V(f.side); } f.fside = Math.sign(f.filler.x) || f.side;
@@ -91,12 +92,13 @@ G.perchAt = (p, L) => {
 G.perched = (e, slot) => !!e.state.riders?.some(o => o && (slot === 'hood' ? o.z === 'hood' : slot === 'trunk' && o.z === 'lid'));      // somebody sits on this lid
 
 /* ---------- furniture: every car gets a tin radio and a bent wire in the door ---------- */
-define('tinRadio', { model: A.radio, shape: [{ t: 'box', w: .25, h: .1, d: .1, at: [0, 0, -.05] }], mass: 2.4, tags: ['radio'], hold: .8, state: { on: 1, dial: 22, vol: .45 }, act(e, id, p, o) { if (id === 'tune') { e.state.dial = clamp(o.d, 0, 100); touch(e); } if (id === 'vol') { e.state.vol = clamp(o.v); touch(e); } if (id === 'power') { e.state.on = e.state.on ? 0 : 1; touch(e); } } });
+define('tinRadio', { model: A.radio, shape: [{ t: 'box', w: .19, h: .064, d: .11, at: [0, 0, -.055] }], mass: 2.4, tags: ['radio'], hold: .8, state: { on: 1, dial: 22, vol: .45 }, act(e, id, p, o) { if (id === 'tune') { e.state.dial = clamp(o.d, 0, 100); touch(e); } if (id === 'vol') { e.state.vol = clamp(o.v); touch(e); } if (id === 'power') { e.state.on = e.state.on ? 0 : 1; touch(e); } } });
 define('bentWire', { model: A.wire, shape: [{ t: 'cap', h: .7, r: .02, at: [0, .01, .42], rot: [PI / 2, 0, 0] }], mass: .5, tags: ['tool', 'aerial'], hold: .55, pose: [-.35, PI, 0], reach: .9 });
 define('handParcel', { model: e => A.parcel(e.id), shape: [{ t: 'box', w: .32, h: .24, d: .26, friction: .9 }], mass: 8, tags: ['cargo', 'junk'], hold: .85, state: { from: 'arm' } });
 const flipY = [0, 1, 0, 0];
 function furnish(e) {
-  if (e.state.pax || e.gone) return; const f = fit(e); e.state.pax = 1; if (mounted(e, 'radio')) return touch(e);
+  if (e.gone) return; if (e.state.pax) { const w = mounted(e, 'radio'), a = anchor(e.state.body, 'radio'); if (w?.mount?.pos && a && Math.hypot(w.mount.pos[0] - a[0], w.mount.pos[1] - a[1], w.mount.pos[2] - a[2]) > .004) { unmount(w); mount(w, e, 'radio', a.slice(), flipY); } return; }      // a game saved when it still stood on the dashboard
+  const f = fit(e); e.state.pax = 1; if (mounted(e, 'radio')) return touch(e);
   mount(spawn('tinRadio', { state: { dial: 5 + hash(e.id, 3) * 90, on: 0 } }), e, 'radio', f.radio.toArray(), flipY); wedge(e, spawn('bentWire')); touch(e);
 }
 function wedge(e, w) { const f = fit(e); q.setFromUnitVectors(V(0, 0, 1), V(f.side * .8, .36, .34).normalize()); mount(w, e, 'wire', f.wedge.toArray(), q.toArray()); }

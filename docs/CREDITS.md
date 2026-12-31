@@ -591,6 +591,8 @@ Modelled in Blender by the scripts in `tools/forge/make`. Some are, or contain, 
 | [wooden_stool_01](https://polyhaven.com/a/wooden_stool_01) | Wooden Stool 01 | Kuutti Siitonen |
 | [yellow_onion](https://polyhaven.com/a/yellow_onion) | Yellow Onion | Kuutti Siitonen |
 
+The insides of the cars (`src/tex/hide.jpg`, `src/tex/rug.jpg`, packed by `tools/forge/fabrics.py`) are made of these CC0 1.0 pictures by Poly Haven: [Brown Leather](https://polyhaven.com/a/brown_leather), [Leather Red 03](https://polyhaven.com/a/leather_red_03), [Dirty Carpet](https://polyhaven.com/a/dirty_carpet), [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone), [Ribbed Corduroy](https://polyhaven.com/a/ribbed_corduroy), [Natural Walnut Veneer](https://polyhaven.com/a/natural_walnut_veneer).
+
 Surfaces of the others were baked with these CC0 1.0 pictures by Poly Haven:
 
 | Picture | Title | Made by |

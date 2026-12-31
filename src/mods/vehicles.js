@@ -132,9 +132,10 @@ function plainBits(g, c, find) { if (c.trailer) return;                         
   if (!find('drain')) { const k = kit(); k.cyl(.02, .02, .07, '#8a6a3a', 0, .03, 0); k.box(.09, .018, .02, '#c0453a', 0, .06, 0); g.add(aim(zoned(k.mesh('metal'), 'drain'), c.drain.at, c.drain.n)); }
 }
 // a round lamp under the roof: the dead glass is always there, the lit one is shown when it is on
-const domeAt = G.domeAt = c => [0, c.H - .1, c.id === 'shiv' ? -.14 : (c.cabin[0] + c.cabin[1]) / 2 + .05];
+const domeAt = G.domeAt = c => [0, c.H - .078, c.id === 'shiv' ? -.14 : (c.cabin[0] + c.cabin[1]) / 2 + .05];
 function domeLamp(g, c) {
-  if (c.roof === false || c.id === 'grub') return null; const k = kit(), l = kit(), at = domeAt(c); k.cyl(.062, .07, .02, '#4b4542', 0, 0, 0, 0, 0, 0, 16); k.cyl(.05, .046, .016, '#cfc7ae', 0, -.014, 0, 0, 0, 0, 16); l.cyl(.052, .048, .018, '#fff0c2', 0, -.0155, 0, 0, 0, 0, 16); const m = k.mesh('matte', false), o = l.mesh('glow', false); m.position.set(...at); o.visible = false; m.add(o); g.add(m); return o;
+  if (c.roof === false || c.id === 'grub') return null; const k = kit(), l = kit(), n = kit(), at = domeAt(c); k.cyl(.060, .060, .062, '#3a3633', 0, .030, 0, 0, 0, 0, 28); n.lathe([[.066, .012], [.069, .004], [.067, -.004], [.060, -.008], [.055, -.005], [.054, .002]].reverse(), '#dcd6c8', 0, 0, 0, 0, 0, 0, 32); for (const a of [0, PI]) n.cyl(.0035, .0035, .003, '#a9a49b', Math.cos(a) * .0615, -.0075, Math.sin(a) * .0615, 0, 0, 0, 8);
+  const lens = [[.0545, -.003], [.052, -.012], [.044, -.018], [.030, -.0215], [.001, -.023]]; k.lathe(lens.slice().reverse(), '#d9d0b4', 0, 0, 0, 0, 0, 0, 28); for (const r of [.018, .030, .041]) k.torus(r, .0012, '#c4b995', 0, -.0205 + (r - .03) * .12 * (r > .03 ? 3 : -1), 0, PI / 2, 0, 0, 28); k.box(.016, .006, .007, '#26221f', .0615, -.009, 0); l.lathe(lens.map(([a, b]) => [a + .0006, b - .0012]).reverse(), '#fff0c2', 0, 0, 0, 0, 0, 0, 28); const m = k.mesh('plastic', false), o = l.mesh('glow', false); m.add(n.mesh('chrome', false)); m.position.set(...at); if (c.id === 'shiv') { m.scale.set(.62, .5, .62); m.position.y += .028; } o.visible = false; m.add(o); g.add(m); return o;
 }
 // A filler: its cap turns off and hangs beside the neck on a strap (state.caps[f]: it is off). Around it is a bit more to aim at than one sees
 const CAPS = { fuel: 'capFuel', oil: 'capOil', cool: 'capCool' }, NOTHING = new T.MeshBasicMaterial({ visible: false }), spot3 = new T.CylinderGeometry(1, 1, .05, 10);

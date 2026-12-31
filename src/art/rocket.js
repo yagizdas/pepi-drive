@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { kit, group, clamp, PI, TAU } from '../lib.js';
 import { CARS } from '../cardata.js';
-import { C, worn, hazard, text, quad, sheetMesh, zone } from './robots.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { C, worn, hazard, text, quad, sheetMesh, zone } from './robots.js'; import { build } from './bodies.js';
 
 /* the hole: d deep, s half its width inside, step: how wide the stairs along its walls are, lift: width of the platform, top: how far above the ground the platform stops */
 export const SILO = { d: 16, s: 5.2, step: 1.35, lift: 6.2, top: .25, deck: 24 };
@@ -17,52 +18,33 @@ const fits = {}; export function fit(c) {
 // the box around it, in its own axes: +y is where the fire comes out, +z is up on the car
 export const hull = c => { const F = fit(c || 'pantry'); return F.under ? { size: [F.r * 2, F.len + F.bell * .8, F.r * 2], mid: [0, (F.bell * .8 - F.len) / 2, 0] } : { size: [1.8 * F.s, 2.15 * F.s, 1.8 * F.s], mid: [0, 1.08 * F.s, 0] }; };
 
-/* ---------- the bell with everything around it. r: radius of its mouth, l: how long, y: where the throat's top begins ---------- */
-const COPPER = '#a8643a', STEEL = '#8f8d86', DARK = '#3b3936';
-function bell(k, m, r, l, y) {
-  const n = 9, P = [], q = i => { const u = i / n; return [r * (.27 + .73 * Math.pow(u, .62)), y + l * u]; }; for (let i = 0; i <= n; i++) P.push(q(i)); for (let i = n; i >= 0; i--) { const [a, b] = q(i); P.push([a - .025 * r, b]); } k.lathe(P, worn('#7b746b', .8, 3), 0, 0, 0, 0, 0, 0, 30);
-  for (let i = 1; i <= 7; i++) { const [a, b] = q(i * 9 / 7.3); k.torus(a + .006, .016 * r + .004, i % 2 ? COPPER : STEEL, 0, b, 0, PI / 2, 0, 0, 30); } k.torus(q(9)[0], .035 * r, STEEL, 0, y + l, 0, PI / 2, 0, 0, 30).torus(r * .42, .07 * r, COPPER, 0, y + l * .06, 0, PI / 2, 0, 0, 24);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, pt = u => { const [R, Y] = q(u); return [Math.cos(a) * (R + .012), Y, Math.sin(a) * (R + .012)]; }; k.tube([pt(.6), pt(3), pt(6), pt(8.8)], .009 * r + .004, '#8a5b3c', 8, 4); }
-  m.lathe([[.001, y + .02], [r * .24, y + .02], ...[1, 3, 5, 7, 9].map(i => { const [a, b] = q(i); return [a - .03 * r, b - .01]; })].reverse(), '#1d1916', 0, 0, 0, 0, 0, 0, 24);
+/* ---------- the pieces come out of Blender (tools/forge/make/car_rocket.py): core, frame, plate, nose, seg, joint, tail, saddle, strut, eye, shoe. Here they are only put in their places ---------- */
+const STEEL = '#8f8d86', DARK = '#3b3936', _m = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _a = new T.Vector3(), _b = new T.Vector3(), _e = new T.Euler(), UP = new T.Vector3(0, 1, 0);
+// list: [part, place, size (number or [x, y, z]), turn (quaternion)]. One mesh for every surface, whatever it is made of
+function pack(list) {
+  const by = new Map(); for (const [part, at, size = 1, turn] of list) { _m.compose(_a.set(...at), turn || _q.identity(), Array.isArray(size) ? _s.set(...size) : _s.setScalar(size)); for (const o of build('rocket', part).children) { const g = o.geometry.clone().applyMatrix4(_m); if (g.index.array instanceof Uint16Array) g.setIndex(new T.BufferAttribute(new Uint32Array(g.index.array), 1)); (by.get(o.material) || by.set(o.material, []).get(o.material)).push(g); } }
+  return [...by].map(([m, l]) => { const o = new T.Mesh(l.length > 1 ? mergeGeometries(l) : l[0], m); if (l.length > 1) l.forEach(g => g.dispose()); o.castShadow = o.receiveShadow = true; return o; });
 }
-// chamber, pumps and pipes between the tanks and the bell; s: size
-function heart(k, r, y0, l) {
-  k.cyl(r * .3, r * .34, l * .5, worn(STEEL, .8, 3), 0, y0 + l * .72, 0, 0, 0, 0, 20).ball(r * .34, worn(STEEL, .7, 3), 0, y0 + l * .46, 0, [1, .6, 1]).cyl(r * .13, r * .13, l * .5, DARK, 0, y0 + l * .2, 0); for (let i = 0; i < 5; i++) k.torus(r * .335, r * .022, COPPER, 0, y0 + l * (.52 + i * .1), 0, PI / 2, 0, 0, 20);
-  for (const s of [-1, 1]) {      // a turbopump on each side with its fat pipes
-    k.cyl(r * .17, r * .17, l * .55, worn('#6f7f86', .8, 2), s * r * .62, y0 + l * .42, s * r * .12, 0, 0, 0, 16).cyl(r * .23, r * .23, l * .1, DARK, s * r * .62, y0 + l * .42, s * r * .12, 0, 0, 0, 16).ball(r * .17, STEEL, s * r * .62, y0 + l * .7, s * r * .12, [1, .8, 1]);
-    k.tube([[s * r * .62, y0 + l * .7, s * r * .12], [s * r * .74, y0 + l * .98, s * r * .1], [s * r * .6, y0 + l * 1.16, 0], [s * r * .4, y0 + l * 1.12, 0]], r * .062, COPPER, 16, 8); k.tube([[s * r * .3, y0, -s * r * .3], [s * r * .66, y0 + l * .06, -s * r * .2], [s * r * .62, y0 + l * .18, s * r * .1]], r * .08, '#9a9184', 14, 8);
-    k.tube([[s * r * .2, y0, s * r * .5], [s * r * .3, y0 + l * .4, s * r * .62], [s * r * .1, y0 + l * .8, s * r * .5], [0, y0 + l, s * r * .3]], r * .04, '#b0803a', 16, 6); for (let i = 0; i < 6; i++) k.box(r * .05, r * .05, r * .03, '#c9c2b2', s * r * .62 + Math.cos(i / 6 * TAU) * r * .2, y0 + l * .48, s * r * .12 + Math.sin(i / 6 * TAU) * r * .2);
-    k.cyl(r * .03, r * .03, l * 1.1, '#c2bdb0', s * r * .42, y0 + l * .75, -s * r * .45, .3 * s, 0, .22 * s, 8);
-  }
-  k.tube([[-r * .5, y0 + l * .3, r * .3], [0, y0 + l * .25, r * .62], [r * .5, y0 + l * .3, r * .3]], r * .035, C.black, 14, 6).box(r * .34, r * .3, r * .14, worn('#c08a2a', .8, 2), 0, y0 + l * .36, r * .66).box(r * .24, r * .1, r * .02, '#26231f', 0, y0 + l * .39, r * .74);
-}
-// the fire: three cones in each other, scaled by mods/rocket.js. They do not light the desert, that is the job of the picture
+// from a to b: a strut with a fork at both ends
+function strut(l, a, b, w = 1, eyes = 1) { const d = new T.Vector3(...b).sub(_b.set(...a)), n = d.length(), q = new T.Quaternion().setFromUnitVectors(UP, d.normalize()), e = eyes ? .09 * w : 0; l.push(['strut', _b.set(...a).addScaledVector(d, e).toArray(), [w, n - 2 * e, w], q]); if (eyes) l.push(['eye', a, w, q], ['eye', b, w, new T.Quaternion().setFromUnitVectors(UP, d.negate())]); }
+// the fire: three cones in each other, scaled by mods/rocket.js. They do not light the desert, that is the job of the picture. Drawn after the tyre marks (3), which would lie over them
 const FIRE = [['#ff6a1a', .35, 1, 1], ['#ffb040', .5, .72, .72], ['#fff3d0', .85, .42, .5]].map(([c, o, w, l]) => [new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), w, l]);
-export function fire(r, y) { const g = new T.Group(); for (const [m, w, l] of FIRE) { const o = new T.Mesh(new T.LatheGeometry([[r * .9 * w, 0], [r * 1.05 * w, .12 * l], [r * .8 * w, .45 * l], [r * .35 * w, .8 * l], [.001, l]].map(p => new T.Vector2(...p)), 18), m); o.renderOrder = 3; o.userData.ghost = true; g.add(o); } g.position.y = y; g.visible = false; return g; }
+export function fire(r, y) { const g = new T.Group(); for (const [m, w, l] of FIRE) { const o = new T.Mesh(new T.LatheGeometry([[r * .9 * w, 0], [r * 1.05 * w, .12 * l], [r * .8 * w, .45 * l], [r * .35 * w, .8 * l], [.001, l]].map(p => new T.Vector2(...p)), 18), m); o.renderOrder = 4; o.userData.ghost = true; g.add(o); } g.position.y = y; g.visible = false; return g; }
 
 /* ---------- the engine as it stands in the silo and as it hangs behind a van. Plate at y 0, mouth of the bell at y 2.1 ---------- */
-function engine(s, van) {
-  const k = kit(), m = kit(), p = kit(), c = worn('#c9c4b6', .9, 3), y = worn('#c79a2c', .9, 3); 
-  k.box(1.76 * s, .1 * s, .16 * s, DARK, 0, .05 * s, .8 * s).box(1.76 * s, .1 * s, .16 * s, DARK, 0, .05 * s, -.8 * s).box(.16 * s, .1 * s, 1.5 * s, DARK, .8 * s, .05 * s, 0).box(.16 * s, .1 * s, 1.5 * s, DARK, -.8 * s, .05 * s, 0).box(2.1 * s, .09 * s, .12 * s, DARK, 0, .05 * s, 0, 0, .78, 0).box(2.1 * s, .09 * s, .12 * s, DARK, 0, .05 * s, 0, 0, -.78, 0);
-  if (van) p.box(1.72 * s, .05 * s, 1.7 * s, worn('#5a5a54', .9, 3), 0, .01, 0);
-  for (const a of [-1, 1]) for (const b of [-1, 1]) {      // four round tanks in the corners: its own fuel
-    p.cyl(.25 * s, .25 * s, .62 * s, a * b > 0 ? c : y, a * .6 * s, .46 * s, b * .6 * s, 0, 0, 0, 18).ball(.25 * s, a * b > 0 ? c : y, a * .6 * s, .77 * s, b * .6 * s, [1, .55, 1], 18).ball(.25 * s, a * b > 0 ? c : y, a * .6 * s, .15 * s, b * .6 * s, [1, .5, 1], 18); for (const h of [.24, .68]) k.torus(.255 * s, .014 * s, STEEL, a * .6 * s, h * s, b * .6 * s, PI / 2, 0, 0, 20);
-    k.tube([[a * .6 * s, .9 * s, b * .6 * s], [a * .56 * s, 1.04 * s, b * .52 * s], [a * .34 * s, .98 * s, b * .34 * s], [a * .24 * s, .8 * s, b * .22 * s]], .034 * s, a * b > 0 ? '#b5b0a4' : COPPER, 14, 7).cyl(.03 * s, .03 * s, .98 * s, STEEL, a * .46 * s, .58 * s, b * .46 * s, b * .28, 0, -a * .28, 8);
-  }
-  k.torus(.62 * s, .035 * s, STEEL, 0, 1.06 * s, 0, PI / 2, 0, 0, 28); heart(k, .82 * s, .1 * s, .88 * s); bell(k, m, .82 * s, 1.16 * s, .96 * s);
-  const g = group(k.mesh('metal'), m.mesh('matte'), p.mesh('enamel'), sheetMesh([quad(text('DANGER', C.cream, '#a5301f', 256, 64), .4 * s, .1 * s, 0, .3 * s, .885 * s)])), f = fire(.8 * s, 2.06 * s); g.add(f); g.userData.fire = f; return g;
-}
+function engine(s, van) { const g = group(...pack([['core', [0, 0, 0], s], ['frame', [0, 0, 0], s], ...(van ? [['plate', [0, 0, 0], s]] : [])])), f = fire(.8 * s, 2.06 * s); g.add(f); g.userData.fire = f; return g; }
 // the long one: a small car stands on it
 function cigar(c) {
-  const F = fit(c), K = CARS[c], { r, len } = F, k = kit(), m = kit(), p = kit(), w = worn('#cfc9ba', .9, 3), y = worn('#c79a2c', .9, 3), [, py, pz] = F.at, at = (X, Y, Z) => [X, pz - Z, Y - py];
-  const a = -len, b = -F.bell * .75; p.cyl(r, r, b - a - r * .9, w, 0, (a + b + r * .9) / 2, 0, 0, 0, 0, 26).lathe([[.001, a], [r * .35, a + r * .06], [r * .7, a + r * .3], [r * .93, a + r * .65], [r, a + r * .95]], y, 0, 0, 0, 0, 0, 0, 26).cyl(r * 1.004, r * 1.004, .16, y, 0, (a + b) / 2 + len * .12, 0, 0, 0, 0, 26); for (const u of [.12, .38, .64, .9]) k.torus(r + .004, .014, STEEL, 0, a + r + (b - a - r) * u, 0, PI / 2, 0, 0, 26);
-  k.lathe([[r, b], [r * .82, b + .12], [r * .5, b + .16]], DARK, 0, 0, 0, 0, 0, 0, 22); heart(k, F.bell * .72, b, F.bell * .72); bell(k, m, r * 1.12, F.bell * .8, 0);
-  // two rails the car rests on, and a leg to every wheel
-  const half = K.track * .3; for (const s of [-1, 1]) { k.box(.08, K.L * .72, .07, DARK, s * half, pz, r + .04); for (const q of [-.28, 0, .28]) k.box(.05, .08, r * .7, DARK, s * half * .98, pz - K.L * q, r * .8, 0, -s * .25, 0); }
-  for (const n in K.slots) if (n.startsWith('wheel')) { const [x, h, z] = K.slots[n].at, s = Math.sign(x), hub = at(x ? x + s * (F.wide - .14) : .0, h - F.lift, z); for (const d of [-.26, .26]) { const f = [s * half, hub[1] + d, r + .04]; beam(k, f, hub, .032, y); } beam(k, [s * half, hub[1], r + .06], hub, .045, STEEL); k.cyl(.07, .07, .2, DARK, hub[0], hub[1], hub[2], 0, 0, PI / 2, 12); }
-  const g = group(k.mesh('metal'), m.mesh('matte'), p.mesh('enamel')), f = fire(r * 1.1, F.bell * .76); g.add(f); g.userData.fire = f; return g;
+  const F = fit(c), K = CARS[c], { r, len } = F, k = kit(), l = [], [, py, pz] = F.at, at = (X, Y, Z) => [X, pz - Z, Y - py], a = -len + r * .95, b = -r * 1.3125, n = Math.max(2, Math.round((b - a) / r)), h = (b - a) / n;
+  l.push(['nose', [0, -len, 0], r], ['tail', [0, 0, 0], r], ['core', [0, r * -1.4686, 0], r * 1.366]); for (let i = 0; i < n; i++) l.push(['seg', [0, a + i * h, 0], [r, h, r]]); for (let i = 0; i <= n; i++) l.push(['joint', [0, a + i * h, 0], r]);
+  // two rails the car rests on, feet from them to the rings of the tank, and a leg to every wheel
+  const half = K.track * .3, y0 = pz - K.L * .36, y1 = pz + K.L * .36, z = r + .04, side = Math.sqrt(Math.max(.02, r * r - half * half)); for (const s of [-1, 1]) {
+    for (const [w, d, e] of [[.085, .012, .032], [.085, .012, -.032], [.014, .06, 0]]) k.box(w, y1 - y0, d, worn(DARK, .5, 3), s * half, (y0 + y1) / 2, z + e); for (const y of [y0, y1]) k.box(.09, .014, .082, STEEL, s * half, y, z); for (let y = y0 + .12; y < y1; y += .22) for (const e of [-1, 1]) k.cyl(.008, .008, .006, '#b5afa2', s * half + e * .027, y, z + .041, PI / 2, 0, 0, 6);
+    for (let i = 0; i < n; i++) { const y = a + (i + .5) * h; if (y < y0 + .06 || y > y1 - .06) continue; if (s > 0) l.push(['saddle', [0, y, 0], r]); k.cyl(.020, .030, z - .036 - side, worn('#6d675d', .6, 3), s * half, y, (z - .036 + side) / 2, PI / 2, 0, 0, 14).box(.10, .12, .012, STEEL, s * half, y, z - .042).cyl(.034, .042, .022, STEEL, s * half, y, side + .012, PI / 2, 0, 0, 16); for (const p of [-1, 1]) k.cyl(.008, .008, .012, '#c3bdae', s * half + p * .036, y + .045, z - .032, PI / 2, 0, 0, 6).cyl(.008, .008, .012, '#c3bdae', s * half + p * .036, y - .045, z - .032, PI / 2, 0, 0, 6); }
+  }
+  for (const w in K.slots) if (w.startsWith('wheel')) { const [x, hh, zz] = K.slots[w].at, s = Math.sign(x) || 1, hub = at(x ? x + s * (F.wide - .14) : 0, hh - F.lift, zz); l.push(['shoe', hub, 1, x < 0 ? new T.Quaternion().setFromAxisAngle(UP, PI) : null]); const inn = [hub[0] - s * .075, hub[1], hub[2]]; for (const d of [-.26, .26]) strut(l, [s * half, hub[1] + d, z], [inn[0], hub[1] + d * .12, hub[2]], 1.05); strut(l, [s * r * .96, hub[1], hub[2] * .25], [inn[0], hub[1], hub[2] - .01], .9, 1); }
+  const g = group(k.mesh('metal'), ...pack(l)), f = fire(r * 1.1, F.bell * .76); g.add(f); g.userData.fire = f; return g;
 }
-const _a = new T.Vector3(), _b = new T.Vector3(), _e = new T.Euler(), _q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0);
 function beam(k, a, b, r, c) { _a.set(...a); _b.set(...b).sub(_a); const l = _b.length(); _e.setFromQuaternion(_q.setFromUnitVectors(UP, _b.normalize())); _a.addScaledVector(_b, l / 2); k.cyl(r, r, l, c, _a.x, _a.y, _a.z, _e.x, _e.y, _e.z, 8); }
 export const rocket = c => c && small(c) ? cigar(c) : engine(fit(c || 'pantry').s, true);
 

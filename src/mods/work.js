@@ -43,7 +43,7 @@ const maskTex = (w, h, a, f = T.RGBAFormat) => { const t = new T.DataTexture(a, 
 
 const FRAG_HEAD = `
 uniform sampler2D kA,kB,kC,kL,kN;uniform vec4 kT[6];uniform vec3 kLo,kSz,kSky,kGround,kDust;uniform vec4 kG;varying vec3 kP,kNo;varying float kH;varying vec2 kUv;
-float kRo,kRoA,kMe,kGl;`;
+float kRo,kRoA,kMe,kGl,kCo,kHt=0.;`;
 const FRAG_COLOR = `#include <color_fragment>
 { vec3 ka=abs(kNo);vec2 q,k1;int f;
   if(ka.x>ka.y&&ka.x>ka.z){q=kP.zy;k1=(q-kLo.zy)/kSz.zy;f=kNo.x>0.?0:1;}else if(ka.y>ka.z){q=kP.zx;k1=(q-kLo.zx)/kSz.zx;f=kNo.y>0.?2:3;}else{q=kP.xy;k1=(q-kLo.xy)/kSz.xy;f=kNo.z>0.?4:5;}
@@ -60,14 +60,15 @@ const FRAG_COLOR = `#include <color_fragment>
   float d=a.r*kG.z;d=max(d,kG.x*.6*clamp(1.35-.62*kH,.25,1.3));float mu=smoothstep(.42,.62,kG.y*(1.3-1.05*kH)+(n0.g-.5)*.75*step(.01,kG.y));d=max(d,mu*.95);d*=1.-ln*.94;
   float du=smoothstep(.03,.62,d+fi*.34*smoothstep(0.,.1,d));float mk=smoothstep(.62,.8,d+fi*.3);col=mix(col,kDust*(.72+.42*n1.b+.2*n2.r),du*.86);col=mix(col,vec3(.075,.045,.026)*(.8+.7*n1.r),mk);
   float fo=smoothstep(.3,.55,c.r+(n2.b*.6+n1.a*.4-.5)*1.1*step(.02,c.r));float we=c.g*(1.-fo);col*=1.-we*mix(.16,.42,max(du,ru));col=mix(col,vec3(.86,.87,.84)*(.86+.2*n2.a),fo*.94);
-  float gl=a.b*(1.-ru)*(1.-du*.95)*(1.-fo);kRo=mix(.56,.06,gl);kRo=mix(kRo,.34,bare);kRo=mix(kRo,.96,max(ru,du));kRo=mix(kRo,.07,we*.85);kRo=mix(kRo,.55,fo);kMe=bare*.85;kGl=max(max(gl*gl,bare*.35),we*.5)*(1.-fo);diffuseColor.rgb=col; }`;
+  float gl=a.b*(1.-ru)*(1.-du*.95)*(1.-fo);kCo=(.40+.60*gl)*(1.-ru)*(1.-bare)*(1.-stain)*(1.-du*.90)*(1.-fo);kRo=mix(.42,.06,gl);kRo=mix(kRo,.34,bare);kRo=mix(kRo,.96,max(ru,du));kRo=mix(kRo,.07,we*.85);kRo=mix(kRo,.55,fo);kMe=bare*.85;kGl=max(max(gl*gl,bare*.35),we*.5)*(1.-fo);diffuseColor.rgb=col; }`;
 const FRAG_ENV = `#include <emissivemap_fragment>
-{ vec3 v=normalize(vViewPosition),r=(vec4(reflect(-v,normal),0.)*viewMatrix).xyz;float fr=.05+.95*pow(1.-clamp(dot(normal,v),0.,1.),4.);vec3 en=mix(kGround*.55,mix(kSky*1.15,kSky*.55,clamp(r.y*1.3,0.,1.)),smoothstep(-.05,.07,r.y));en+=kSky*.9*exp(-pow((r.y-.1)*13.,2.));totalEmissiveRadiance+=en*kGl*(.13+.8*fr)*mix(vec3(1.),diffuseColor.rgb*1.6,kMe); }`;
+{ vec3 v=normalize(vViewPosition),r=(vec4(reflect(-v,normal),0.)*viewMatrix).xyz;float fr=.05+.95*pow(1.-clamp(dot(normal,v),0.,1.),4.);float az=atan(r.x,r.z),hl=.035+.018*sin(az*3.)+.010*sin(az*7.+1.);vec3 en=mix(mix(kGround*.62,kGround*.22,clamp(-r.y*2.2,0.,1.)),mix(kSky*1.2,kSky*vec3(.40,.52,.68),clamp(r.y*1.5,0.,1.)),smoothstep(hl-.025,hl+.025,r.y));en+=kSky*.8*exp(-pow((r.y-hl-.09)*12.,2.));
+  totalEmissiveRadiance+=en*(max(kGl,0.)*(.13+.8*fr)*mix(vec3(1.),diffuseColor.rgb*1.6,kMe)+kCo*(1.-kGl)*(.04+.58*fr)); }`;      // the lacquer: sky above, a hazy line of dunes, the ground below
 
 function dress(P) {                                                    // give the mesh its own copy of the shared material, all copies share one program
   const base = P.mesh.material; if (base.userData?.skin === P || Array.isArray(base)) return; const m = base.clone(); m.userData = { skin: P }; if (P.uv) m.defines = { ...m.defines, SKIN_UV: '' };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, P.u, u0, panelU); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 kUp;varying vec3 kP,kNo;varying float kH;varying vec2 kUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkP=position;kNo=normal;kH=dot(kUp,vec4(position,1.));\n#ifdef SKIN_UV\nkUv=uv;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FRAG_HEAD + panelDecl).replace('#include <color_fragment>', panelGLSL(FRAG_COLOR)).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=kRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(kMe,metalness*kGl*.4);').replace('#include <emissivemap_fragment>', FRAG_ENV); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FRAG_HEAD + panelDecl).replace('#include <color_fragment>', panelGLSL(FRAG_COLOR)).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=kRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(kMe,metalness*kGl*.4);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt0=dot(sx,r1);vec3 gd=sign(dt0)*(dFdx(kHt)*r1+dFdy(kHt)*r2);normal=normalize(max(abs(dt0),1e-9)*normal-gd*smoothstep(9.,2.,length(vViewPosition)));}').replace('#include <emissivemap_fragment>', FRAG_ENV); };      // flakes of paint have an edge
   m.customProgramCacheKey = () => 'pepi-skin'; P.base = base; P.mesh.material = m;
 }
 
