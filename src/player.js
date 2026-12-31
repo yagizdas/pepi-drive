@@ -119,10 +119,13 @@ function walk(p, i) {
   if (p.grounded && !was && fall < -9 && !p.deck && !ray(p.pos, { x: 0, y: -1, z: 0 }, HALF + RAD + .5, LAYER.CAR)?.e?.def.deck) emit('hurt', p, (-fall - 9) * 7, 'fall'); if (p.grounded && Math.hypot(tx, tz) > .5) { p.stride = (p.stride || 0) + Math.hypot(p.vel.x - gx, p.vel.z - gz) * STEP; if (p.stride > (run ? 2.1 : 1.5)) { p.stride = 0; emit('step', p, run); } }
   p.body.setNextKinematicTranslation(p.pos);
 }
-function eyes(p, crouch) {
+/* Between two steps everything is drawn on its way from the last one to this one (loop in core.js), so the eyes have to be on that way too: else, on a screen with more than 60 pictures a second, the world and above all
+   what is in the hand glides forward and snaps back sixty times a second. Only for the picture: every step starts from the true place again. a: how far between the steps; no a: the true place. */
+const from = V(); system({ name: 'player.from', order: -900, fixed() { const p = G.me; if (!p) return; from.copy(p.pos); if (!p.seat) { p.eye.copy(p.pos); p.eye.y += EYE - (p.duck || 0); } } }); on('rebase', (dx, dz) => { from.x -= dx; from.z -= dz; });
+function eyes(p, crouch, a = 1) {
   const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i]; p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
   if (s) { v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); if (s.flip) q.multiply(OVER); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
-  else { p.duck = damp(p.duck || 0, crouch ? .55 : 0, 12, STEP); p.eye.copy(p.pos); p.eye.y += EYE - p.duck; }
+  else { p.duck = damp(p.duck || 0, crouch ? .55 : 0, 12, STEP); p.eye.copy(p.pos); if (a < 1 && from.distanceToSquared(p.pos) < 4) p.eye.lerpVectors(from, p.pos, a); p.eye.y += EYE - p.duck; }
   p.dir.set(0, 0, -1).applyQuaternion(p.camq);
 }
 
@@ -146,11 +149,11 @@ system({ name: 'player', order: 10,
     else { for (const o of G.players.values()) { const e = get(o.held); if (e?.body && !e.mount && !o.swing) airyNow(e, false); } for (const e of [...airy.keys()]) { const p = !e.gone && G.players.get(e.holder); if (!p || p.held !== e.id || e.mount || p.swing) solidAgain(e); } }      // a guest: the same rule, or one stumbles over the chair in one's own hands
   },
   after() { if (G.me) eyes(G.me, input.held('ControlLeft') || input.held('KeyC')); },
-  frame(dt) {
+  frame(dt, a) {
     const p = G.me; if (!p) return; const look = !input.owner && !G.adjust?.(p, input.dx, input.dy);      // adjust: the mouse is turning a mirror (mirrors.js)
     if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { const k = .0022 / (G.camera.zoom || 1) ** .85; p.yaw -= input.dx * k; p.pitch = clamp(p.pitch + input.dy * k, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
     if (p.held && input.wheel) p.grip.dist = clamp(p.grip.dist - input.wheel * .12, .6, 2.1); const in0 = p.seat && get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i]; p.lean = damp(p.lean, in0 && !in0.shut && !in0.turret ? G.guns?.out(p) || input.axis('KeyQ', 'KeyZ') * -Math.sign(get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i].at[0] || 1) : 0, 9, dt);
-    eyes(p, input.held('ControlLeft') || input.held('KeyC')); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase && p.seat ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
+    eyes(p, input.held('ControlLeft') || input.held('KeyC'), a); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase && p.seat ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
   } });
 
 /* Which seat F means: the one you look at, also when you look at the seat itself or at the door in front of it. On the bodywork, where no seat is in line, the nearest free one. */

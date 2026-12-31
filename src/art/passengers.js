@@ -51,8 +51,8 @@ export function toy(kind) {
   const head = H.mesh('matte', false); head.position.set(0, .01, .026); const g = group(K.mesh('matte', false), head); return Object.assign(g, { r: .03, fixed: true, head });
 }
 
-/* ---------- a wiper: the rubber, one metre long and stretched to fit the glass, or the arm that carries it ---------- */
-export function wiper(arm) { const K = kit(); if (arm) K.cyl(.0055, .0045, 1, C.ink, 0, 0, 0, 0, 0, 0, 6); else { K.box(.009, 1, .008, C.ink, 0, .5, .004); K.box(.018, .8, .005, '#1b1817', 0, .5, .01); } return ghost(K.mesh('matte', false)); }
+/* ---------- the arm that carries a wiper blade (screenfilm.js), one metre long and stretched, or the cap it turns on ---------- */
+export function wiper(cap) { const K = kit(); if (cap) K.cyl(.011, .013, .016, '#1b1817', 0, 0, 0, 0, 0, 0, 12).cyl(.006, .006, .02, C.steel, 0, .003, 0, 0, 0, 0, 8); else K.cyl(.0035, .0065, 1, C.ink, 0, 0, 0, 0, 0, 0, 6); return ghost(K.mesh('matte', false)); }
 
 /* ---------- what hangs out from under the dash when something gives up ---------- */
 export function hoseLoop() { const K = kit(); K.tube([[-.17, .06, -.05], [-.13, -.03, .015], [0, -.075, .035], [.13, -.03, .015], [.17, .06, -.05]], .021, p => Math.abs(p.x * 32 % 1) < .28 ? '#3a3431' : C.rib, 26, 9); for (const s of [-1, 1]) K.torus(.023, .005, C.steel, s * .145, -.005, 0, 0, PI / 2, .5, 12); const m = K.mesh('rubber', false); m.userData.zone = 'fix'; const H = kit(); H.ball(.0085, '#0b0908', 0, 0, 0, [1.4, .7, .5], 8); for (let i = 0; i < 3; i++) H.box(.003, .02, .002, '#0b0908', 0, 0, .002, 0, 0, i * 1.1 + .5); const hole = ghost(H.mesh('matte', false)); return Object.assign(group(m, hole), { hole }); }

@@ -71,6 +71,8 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 - *Pictures with lights of their own* (pockets, workbench list): `G.soon(object, camera, scene, then)`. Not `compileAsync`, it says ready too early when the material is used in the world as well.
 - *Copies*: `twin(o)` in lib.js instead of `clone(true)`. three.js writes userData out as text when it copies, pictures included: half a second for a wrench.
 - *The first read-back of a 2D canvas* costs up to 0.8 s, once. shot.js does it at the start.
+
+**2026-12-31**, a report from a 167 Hz screen: tools in the hand flicker while walking. Everything is drawn between two steps (`a` in loop, core.js), but the eyes jumped from step to step. Now they glide too (`eyes(p, crouch, a)` in player.js), for the picture only: at the start of a step `p.eye` is the true place again. Whatever is placed by the eyes in `frame` has to use `p.eye`, not `p.pos`. Check: test/items/steady.js.
 - *Measuring*: the driver keeps finished programs on disk, so a second run looks fine whatever the code does. Put a random number into every fragment shader (wrap `shaderSource`). And a gap counts only once it is over: wait for the end of the last one.
 - *Bending metal* (`bendFrame` in carwreck.js) has a budget that follows the screen: about a quarter of a picture, 4.5 ms at 60 Hz as before, 1.6 at 165. What never changes about a sheet is worked out once (`flowAll` in softcar.js, must give the same as `flow` with fold), and a sheet that moved less than 0.4 mm is left alone.
 

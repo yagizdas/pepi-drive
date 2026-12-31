@@ -36,10 +36,12 @@ items/force.js
 items/guns.js
 items/melee.js
 items/melee2.js
+items/steady.js
 limbo/four.js
 limbo/well.mjs
 mobs/blows.js
 mobs/car.js
+mobs/creep.js
 mobs/drag.js
 mobs/phys.js
 needs/two.js

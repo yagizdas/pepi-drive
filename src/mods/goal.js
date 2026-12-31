@@ -281,8 +281,8 @@ G.goal = { state: S, run, hello: () => ({ km: S().best?.km || 0, color: friendCo
 const MARKS = [1, 3, 6, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150], seen = new Set(); let startKm = null;
 if (__TEST__) { const n = query.get('km'); if (n && !G.warp) { startKm = Number(n); system({ name: 'goalStart', order: -100, init() { G.origin.z = startKm * 1000; } }); } G.goalArt = A; G.edgeTest = E; }
 
-system({ name: 'goalMove', order: 5, frame(dt, a) {                    // before the player looks around: machines glide between steps, unless you stand on them
-  for (const e of G.ents.values()) if (e.kind === 'paver' || e.kind === 'liner') { const me = G.me, on = me && !me.seat && e.p.distanceToSquared(me.pos) < 120 && me.pos.y - e.p.y > 1.2; e.mesh.position.lerpVectors(e.p0, e.p, on ? 1 : a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, on ? 1 : a); } } });
+system({ name: 'goalMove', order: 5, frame(dt, a) {                    // before the player looks around: machines glide between steps, and so do the eyes of whoever stands on them (eyes in player.js)
+  for (const e of G.ents.values()) if (e.kind === 'paver' || e.kind === 'liner') { e.mesh.position.lerpVectors(e.p0, e.p, a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); } } });
 system({ name: 'goal', order: 60,
   init() {
     puffs = A.makePuffs(); flares = A.makeFlares(); prints = A.makePrints(); feet = A.makeFeet(); smoke = A.makeSmoke(); lamp = new T.PointLight('#ff9a2e', 0, 40, 1.7); lamp.position.y = -50; rays = A.makeRays();

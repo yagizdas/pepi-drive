@@ -1,0 +1,6 @@
+// node test/fast.mjs test/items/steady.js   what is in the hand stands still in the picture while you walk, also on a screen with more pictures than the physics has steps
+const { G } = P, me = G.me, out = {}, sys = G.systems.find(s => s.name === 'player'), key = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })); await wait(300); G.paused = true; if (me.seat) P.stand(me);
+for (const k of ['hammer', 'mufflermaul', 'jerrycan']) { const e = P.spawn(k, { pos: [me.eye.x, me.eye.y, me.eye.z + 1] }); if (!P.grab(me, e)) { console.error('cannot take ' + k); continue; } key('KeyW', 1); steps(90); const p0 = me.pos.clone(); let worst = 0, last = null;
+  for (let i = 0; i < 40; i++) { steps(1); for (const a of [.1, .4, .7, .99]) { e.mesh.position.lerpVectors(e.p0, e.p, a); sys.frame(0, a); const at = e.mesh.position.clone().sub(G.camera.position); if (last) worst = Math.max(worst, at.distanceTo(last)); last = at; } }
+  const walked = me.pos.distanceTo(p0); out[k] = { worstMm: +(worst * 1000).toFixed(1), walked: +walked.toFixed(2) }; if (walked < 1) console.error(k + ': did not walk'); if (worst > .012) console.error(`${k}: jumps ${(worst * 1000).toFixed(0)} mm in the picture`); key('KeyW', 0); steps(20); P.drop(me); P.remove(e); }
+return out;

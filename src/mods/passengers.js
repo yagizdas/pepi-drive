@@ -5,8 +5,8 @@ import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, get, act, on, emit, mount, unmount, mounted, touch, is, place } from '../core.js';
 import { input } from '../input.js';
 import { seated, sit, stand, grab, drop } from '../player.js';
-import { PI, TAU, clamp, damp, lerp, smooth, hash, vnoise, fbm } from '../lib.js';
-import * as A from '../art/passengers.js';
+import { PI, TAU, clamp, damp, lerp, smooth, hash, vnoise, MAT } from '../lib.js';
+import * as A from '../art/passengers.js'; import { makeFilm, fans, blade } from '../art/screenfilm.js';
 import { shut } from '../words.js';
 import { anchor } from '../art/bodies.js';
 
@@ -232,7 +232,7 @@ const WIPE = [0, { t: 1, rest: 2.4, clear: .5 }, { t: .8, rest: 0, clear: 1.4 },
 const shelter = (e, r) => { if ((r.roofT ?? -9) < G.time - .3 || r.roofT > G.time) { r.roofT = G.time; r.roofed = !!G.sheltered?.(e.p); } return r.roofed; };      // under a roof nothing falls on it, and what is wet dries
 function weather(e, r, dt) {
   const W = G.weather || {}, x = e.p.x + G.origin.x, z = e.p.z + G.origin.z, ground = r.kmh > 25 && G.surface?.(x, z), v = r.kmh / 60, dry0 = shelter(e, r), rain = dry0 ? 0 : clamp(W.rain || 0), dust = dry0 ? 0 : clamp(W.dust || 0), s = e.state.screen || (rain + dust > .05 || ground === 'mud' ? e.state.screen = { d: 0, k: 'rain' } : null); if (G.host && e.state.wipe && (r.stroke = (r.stroke || 0) - dt) <= 0) { const m = WIPE[+e.state.wipe]; r.stroke = m.t * 2 + m.rest; G.sfx.play('wiper', e.p, .3, .8 / m.t * (.95 + Math.random() * .1)); if (!m.rest) r.stroke /= 2; } r.grime = 0; if (!s) return;
-  let up = rain * .25 * (1 + v * .3) + dust * .17; if (ground === 'mud') { up += v * .12; if (s.k !== 'mud') s.k = 'mud'; } else if (up && s.k !== 'mud' && s.k !== (rain >= dust ? 'rain' : 'dust')) s.k = rain >= dust ? 'rain' : 'dust'; if (s.k === 'mud' && rain > .3) up -= .1; const dry = s.k === 'rain' && !rain ? .12 : s.k === 'rain' ? 0 : rain * .1;
+  let up = rain * .25 * (1 + v * .3) + dust * .07; if (ground === 'mud') { up += v * .12; if (s.k !== 'mud') s.k = 'mud'; } else if (up && s.k !== 'mud' && s.k !== (rain >= dust ? 'rain' : 'dust')) s.k = rain >= dust ? 'rain' : 'dust'; if (s.k === 'mud' && rain > .3) up -= .1; const dry = s.k === 'rain' && !rain ? .12 : s.k === 'rain' ? 0 : rain * .1;
   r.grime = Math.max(0, up); s.d = clamp(s.d + (up - dry) * dt); if (e.state.wipe) s.d = Math.min(s.d, Math.max(.05, s.d - WIPE[+e.state.wipe].clear * dt)); if (s.k !== 'rain' && rain > .2 && s.d < .15) s.k = 'rain'; const c8 = Math.round(s.d * 8); if (c8 !== r.c8) { r.c8 = c8; touch(e); }
 }
 
@@ -382,32 +382,32 @@ system({ name: 'paxWorld', order: 55,
   } });
 
 /* ---------- what it all looks like: props hang on the car mesh and are read from state every frame ---------- */
-const FILM = { rain: ['#a9bfc9', .62], dust: ['#c39a62', .95], mud: ['#4d331f', .985] }, FW = 256, FH = 96; let noise = null;
-// the film is the windscreen's own sheet, so it is exactly as big on every car; its uv runs 0..1 from side to side and from bottom to top
-function film() {
-  const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = T.LinearFilter; const m = ghostly(new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); m.renderOrder = 6;
-  if (!noise) { noise = { rain: new Float32Array(FW * FH), dust: new Float32Array(FW * FH), mud: new Float32Array(FW * FH) }; for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const n = j * FW + i, x = i * 168 / FW, y = j * 76 / FH; noise.rain[n] = clamp(vnoise(x * .33, y * .16, 5) * .75 + vnoise(x * .12, y * .1, 8) * .5 - .1); noise.dust[n] = clamp(fbm(x * .06, y * .08, 3, 4) * .8 + vnoise(x * .7, y * .7, 4) * .35 - .1); noise.mud[n] = clamp(fbm(x * .11, y * .13, 9, 3) * 1.25 - .1); } }
-  return Object.assign(m, { cv, img: cv.getContext('2d').createImageData(FW, FH), key: '', dirt: new Float32Array(FW), top: 0 });      // dirt: how much there is in each column, because the blades run from side to side
-}
-function paintFilm(m, k0) {
-  let key = k0; for (let i = 3; i < FW; i += 6) key += String.fromCharCode(48 + m.dirt[i] * 60); if (key === m.key) return; m.key = key; const [col, max] = FILM[k0] || FILM.dust, k = new T.Color(col).getRGB({}, T.SRGBColorSpace), N = noise[k0] || noise.dust, D = m.img.data, soft = k0 === 'rain' ? .16 : .3;
-  for (let i = 0; i < N.length; i++) { const d = m.dirt[i % FW], v = d <= .01 ? 0 : clamp((d * (1 + soft) - N[i]) / soft), j = i * 4, sh = .85 + N[i] * .3; D[j] = k.r * 255 * sh; D[j + 1] = k.g * 255 * sh; D[j + 2] = k.b * 255 * sh; D[j + 3] = v * max * 255; }
-  m.cv.getContext('2d').putImageData(m.img, 0, 0); m.material.map.needsUpdate = true;
-}
-// where the glass is at some uv: looked up in its triangles, because a dented car has another number of them. Kept as two rows of points, near the lower and the upper edge
-const EDGE = [.03, .96], ROW = 24;
+on('ready', () => { const F = makeFilm(); F.geometry = new T.PlaneGeometry(1, 1); G.rehearse?.(F); });      // so that the first dust does not hold up the picture
+const DUSTY = new T.Color('#c39a62'), hue = new T.Color(), KINDS = ['rain', 'dust', 'mud'];
+// where the glass is at some uv: looked up in its triangles, because a dented car has another number of them. Kept as three rows of points: near the lower edge, half way up, near the upper edge
+const EDGE = [.03, .5, .96], ROW = 24;
 function edges(g) {
   const p = g.attributes.position, m = g.attributes.uv, ix = g.index, n = (ix || p).count, rows = EDGE.map(v => Array.from({ length: ROW + 1 }, (_, s) => { const u = clamp(s / ROW, .01, .99); for (let t = 0; t < n; t += 3) { const [A, B, C] = [t, t + 1, t + 2].map(q => ix ? ix.getX(q) : q), x0 = m.getX(A), y0 = m.getY(A), x1 = m.getX(B) - x0, y1 = m.getY(B) - y0, x2 = m.getX(C) - x0, y2 = m.getY(C) - y0, D = x1 * y2 - x2 * y1; if (!D) continue; const j = ((u - x0) * y2 - x2 * (v - y0)) / D, k = (x1 * (v - y0) - (u - x0) * y1) / D; if (j < -1e-4 || k < -1e-4 || j + k > 1.0001) continue; const o = V().fromBufferAttribute(p, A).multiplyScalar(1 - j - k); o.addScaledVector(b.fromBufferAttribute(p, B), j); return o.addScaledVector(b.fromBufferAttribute(p, C), k); } return null; }));
   return rows.every(r => r.every(Boolean)) ? rows : null;
 }
-const onGlass = (rows, u, v, o) => { const x = clamp(u) * ROW, i = Math.min(ROW - 1, Math.floor(x)); return o.lerpVectors(rows[v][i], rows[v][i + 1], x - i); };
-const wp = [V(), V(), V(), V()];
-function wiping(v, c, r, dt) {                                         // two upright blades, each from its own side to the middle and back, so no corner is left out
-  const s = c.state, F = v.film, w = s.screen, g = v.pane.geometry, on = s.wipe || v.sweep % 2 > 0, was = v.sweep; if (F.geometry !== g) F.geometry = g;
-  if (on && !((v.rest = (v.rest || 0) - dt) > 0 && s.wipe)) { const m = WIPE[+s.wipe] || WIPE[2]; v.sweep += dt / m.t; if (Math.floor(v.sweep / 2) > Math.floor(was / 2) && (!s.wipe || m.rest)) { v.sweep = 0; v.rest = m.rest; } } const at = q => .5 - .5 * Math.cos(q * PI), k = at(v.sweep), k0 = at(was);
-  if (w) { if (on) { const up = (r.grime || 0) * dt, lo = Math.min(k, k0) * FW / 2 - 2, hi = Math.max(k, k0) * FW / 2 + 2; for (let i = 0; i < FW; i++) { const h = Math.min(i, FW - 1 - i); F.dirt[i] = h >= lo && h <= hi ? 0 : clamp(F.dirt[i] + up); } } else for (let i = 0; i < FW; i++) F.dirt[i] = damp(F.dirt[i], w.d, 3, dt); }
-  let top = 0; for (let i = 0; i < FW; i += 5) top = Math.max(top, F.dirt[i]); F.visible = top > .02; if (F.visible) paintFilm(F, w?.k || 'dust');
-  const ver = g.uuid + g.attributes.position.version, fresh = v.ver !== ver; if (fresh) { v.ver = ver; v.rows = edges(g); } if (v.rows && (on || fresh || was !== v.sweep)) { const E = v.rows; v.blades.forEach((b, i) => { const u = Math.abs(i - .015 - k * .48), n = wp[3]; onGlass(E, u, 0, wp[0]); onGlass(E, u, 1, wp[1]); onGlass(E, u + .05 > 1 ? u - .05 : u + .05, 0, wp[2]); n.copy(wp[2]).sub(wp[0]).cross(a.copy(wp[1]).sub(wp[0])).normalize(); if (n.z < 0) n.negate(); a.copy(wp[1]).sub(wp[0]); const l = a.length(); a.normalize(); b.rubber.position.copy(wp[0]).addScaledVector(n, .012); b.rubber.quaternion.setFromRotationMatrix((GLOVE.w ||= new T.Matrix4()).makeBasis(wp[2].crossVectors(a, n), a, n)); b.rubber.scale.set(1, l, 1); onGlass(E, i / 2 + .25, 0, wp[2]).addScaledVector(n, .03); wp[1].copy(wp[0]).addScaledVector(a, l * .5).addScaledVector(n, .024); link(b.arm, wp[2].clone(), wp[1]); }); }
+const gp = [V(), V(), V()], onGlass = (rows, u, v, o) => { const x = clamp(u) * ROW, i = Math.min(ROW - 1, Math.floor(x)), [e0, e1, e2] = EDGE; for (let r = 0; r < 3; r++) gp[r].lerpVectors(rows[r][i], rows[r][i + 1], x - i); return o.set(0, 0, 0).addScaledVector(gp[0], (v - e1) * (v - e2) / ((e0 - e1) * (e0 - e2))).addScaledVector(gp[1], (v - e0) * (v - e2) / ((e1 - e0) * (e1 - e2))).addScaledVector(gp[2], (v - e0) * (v - e1) / ((e2 - e0) * (e2 - e1))); };
+const wp = [V(), V(), V(), V()], ringP = Array.from({ length: 11 }, V), ringN = Array.from({ length: 11 }, V);
+function layBlades(v, k) {
+  const E = v.rows, L = v.fan, A0 = L.a0 + (L.a1 - L.a0) * k, uv = (x, r, o, dx = 0, dy = 0) => { const X = (x + Math.cos(A0) * r) / L.W, Y = (L.y + Math.sin(A0) * r) / L.H; return onGlass(E, clamp(L.side > 0 ? X : 1 - X, .006, .994) + dx, Math.max(Y, .006) + dy, o); };
+  const nor = (x, r, o) => { uv(x, r, wp[0]); uv(x, r, wp[1], wp[0].x < 0 ? .03 : -.03); uv(x, r, wp[2], 0, .04); o.copy(wp[1]).sub(wp[0]).cross(wp[2].sub(wp[0])).normalize(); return o.z < 0 ? o.negate() : o; };
+  v.blades.forEach((B, i) => { const x = L.x[i], n = B.rubber.rings; for (let q = 0; q < n; q++) { const r = lerp(L.r0 * 1.5, L.R, q / (n - 1)); nor(x, r, ringN[q]); uv(x, r, ringP[q]); } B.rubber.lay(ringP, ringN); const mid = Math.round(n * .55); uv(x, 0, wp[2]).addScaledVector(ringN[0], .022); wp[3].copy(ringP[mid]).addScaledVector(ringN[mid], .02); link(B.arm, wp[2].clone(), wp[3], 1.15); B.cap.position.copy(wp[2]).addScaledVector(ringN[0], -.006); B.cap.quaternion.setFromUnitVectors(UP, ringN[0]); });
+}
+function wiping(v, c, r, dt) {                                         // two blades that turn together, up towards the driver's side and back. What lies outside their fans stays until it rains or somebody dries it
+  const s = c.state, F = v.film, w = s.screen, g = v.pane.geometry, U = F.u, on = s.wipe || v.sweep % 2 > 0, was = v.sweep; if (F.geometry !== g) F.geometry = g;
+  const ver = g.uuid + g.attributes.position.version, fresh = v.ver !== ver && !(v.rows && c.bending); if (fresh) { v.ver = ver; v.rows = edges(g); const E = v.rows; if (E) { let W = 0; for (let i = 0; i < ROW; i++) W += E[1][i].distanceTo(E[1][i + 1]); const L = v.fan = fans(W / .98, (E[0][12].distanceTo(E[1][12]) + E[1][12].distanceTo(E[2][12])) / (EDGE[2] - EDGE[0]), v.right); U.uSize.value.set(L.W, L.H); U.uFan.value.set(...L.x, L.y, L.R); U.uArc.value.set(L.a0, L.a1, L.r0, L.side); U.uOdd.value = c.id % 17 * 1.37; } }
+  if (on && !((v.rest = (v.rest || 0) - dt) > 0 && s.wipe)) { const m = WIPE[+s.wipe] || WIPE[2]; v.sweep += dt / m.t; if (Math.floor(v.sweep / 2) > Math.floor(was / 2) && (!s.wipe || m.rest)) { v.sweep = 0; v.rest = m.rest; } } const at = q => .5 - .5 * Math.cos(q * PI), k = at(v.sweep), k0 = at(was), n = F.dirt.length;
+  if (w) {
+    const up = (r.grime || 0) * dt, rain = r.roofed ? 0 : clamp(G.weather?.rain || 0); if (on) { const lo = Math.min(k, k0) * (n - 1) - 1, hi = Math.max(k, k0) * (n - 1) + 1; for (let i = 0; i < n; i++) F.dirt[i] = i >= lo && i <= hi ? 0 : clamp(F.dirt[i] + up); F.rest = clamp(F.rest + up - (w.k !== 'rain' ? rain * .1 * dt : 0)); } else { for (let i = 0; i < n; i++) F.dirt[i] = damp(F.dirt[i], w.d, 3, dt); F.rest = Math.max(w.d, F.rest + Math.min(0, w.d - (F.last ?? w.d)) - (w.k === 'rain' && !rain ? .12 : 0) * dt); } F.last = w.d;
+    KINDS.forEach((q, i) => U.uKind.value.setComponent(i, F.seen ? damp(U.uKind.value.getComponent(i), w.k === q ? 1 : 0, 2.5, dt) : w.k === q ? 1 : 0)); const v0 = r.kmh / 3.6; U.uRun.value += dt * rain * (v0 > 14 ? -Math.min(1.6, (v0 - 14) * .07) : .35);      // drops run down, and up when the wind takes them
+  }
+  let top = F.rest; for (let i = 0; i < n; i += 3) top = Math.max(top, F.dirt[i]); F.visible = F.seen = top > .02; if (F.visible) { U.uRest.value = F.rest; let diff = false; for (let i = 0; i < n; i++) { const q = Math.round(F.dirt[i] * 255); if (q !== F.bytes[i]) { F.bytes[i] = q; diff = true; } } if (diff) F.tex.needsUpdate = true;
+    const f = G.scene.fog?.color; if (f) { const l = Math.max(f.r, f.g, f.b, .02); hue.setRGB(f.r / l, f.g / l, f.b / l).multiply(DUSTY).multiplyScalar(1.12); U.uDust.value.copy(DUSTY).lerp(hue, .5); } }      // dust has something of the air it came with
+  if (v.rows && v.fan && (on || fresh || was !== v.sweep)) layBlades(v, k);
 }
 const GLOVE = {}; let gloves = null, belts = [];
 function glove(slot, pose, parent, at, quat) { gloves ||= {}; const k = slot + pose; let m = gloves[k]; if (!m) { m = gloves[k] = A.hand(pose, slot === 'R' ? 1 : -1); } if (m.parent !== parent) parent.add(m); m.visible = true; m.position.copy(at); m.quaternion.copy(quat); return m; }
@@ -418,7 +418,7 @@ const tubeG = new T.CylinderGeometry(1, 1, 1, 6), cloth = new T.MeshStandardMate
 function dress(e, r, f) {
   const g = new T.Group(), v = { g, toys: [] }; g.userData.pax = true; e.mesh.add(g); const face = Q().setFromAxisAngle(UP, PI);
   v.strap = A.strap(); v.strap.quaternion.copy(face).multiply(q.setFromAxisAngle(a.set(1, 0, 0), -(G.cars?.[e.state.body]?.helm?.tilt ?? .4) * .5)); v.strap.position.copy(f.steer); v.brick = A.brick(); const pd = find(e, o => o.name === 'pedal:gas'); if (pd) v.brick.position.copy(inCar(e, pd)).add(a.set(0, -.02, -.07)); else v.brick.position.set(f.steer.x - .12, f.steer.y - .5, f.steer.z + .1); v.brick.rotation.x = .5; g.add(v.strap, v.brick);
-  v.pane = find(e, o => o.name === 'windscreen'); if (v.pane) { v.film = film(); v.film.geometry = v.pane.geometry; v.blades = [0, 1].map(() => ({ rubber: A.wiper(), arm: A.wiper(true) })); v.pane.add(v.film, ...v.blades.flatMap(b => [b.rubber, b.arm])); v.sweep = 0; }
+  v.pane = find(e, o => o.name === 'windscreen'); if (v.pane) { v.film = makeFilm(); v.film.geometry = v.pane.geometry; v.right = f.steer.x > 0; v.blades = [0, 1].map(() => ({ rubber: blade(MAT.matte), arm: A.wiper(), cap: A.wiper(true) })); v.pane.add(v.film, ...v.blades.flatMap(b => [b.rubber, b.arm, b.cap])); v.sweep = 0; }
   if (f.tb) for (const [i, k] of ['marble', 'nut', 'cube', 'snail'].entries()) { if (hash(e.id, i, 5) < .22) continue; const m = A.toy(k), [x0, x1, z0, z1, y] = f.tb; g.add(m); m.traverse(o => { if (o.isMesh) o.userData.zone = 'toy'; }); v.toys.push({ m, k, x: lerp(x0, x1, .15 + .7 * hash(e.id, i)), z: lerp(z0, z1, k === 'snail' ? .55 : .3 + .4 * hash(e.id, i, 2)), y: 0, vx: 0, vz: 0, vy: 0, spin: Q(), nod: 0, vn: 0 }); }
   v.fix = {}; v.stream = ghostly(new T.Mesh(tubeG, new T.MeshStandardMaterial({ transparent: true, opacity: .8, roughness: .15 }))); g.add(v.stream); if (!f.native) { v.filler = A.filler(); gaze(V().copy(f.fn).negate(), UP, v.filler.quaternion); v.filler.position.copy(f.filler); g.add(v.filler); } v.stain = ghostly(new T.Mesh(new T.CircleGeometry(1, 14), new T.MeshStandardMaterial({ transparent: true, opacity: .5, roughness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }))); v.stain.position.copy(f.filler).addScaledVector(f.fn, .008).add(a.set(0, -.14, 0)); gaze(V().copy(f.fn).setY(0).negate(), UP, v.stain.quaternion); g.add(v.stain);
   return v;

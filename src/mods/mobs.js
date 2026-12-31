@@ -133,6 +133,21 @@ function rammed(m, car, rel, told) {
   if (!told) { mine = true; emit('crash', car, sp * clamp(Math.sqrt(mass / 1100) * .85, .1, .5) * (1 - iron * .2), e.p.clone(), e); mine = false; } emit('noise', e.p, clamp(sp / 24, .1, .5), e);
   if (sp > 3.5 && sp < 17 && Math.abs(side) < .55 && mass < 90 && R3() < .28) hook(m, car);
 }
+/* A car that only creeps does not knock anybody over, it pushes at the knees: the feet stay where they are, balance goes, the faster the push the sooner, and down they go, away from the bumper. The big ones hold out longest.
+   Whoever lies in front of it is not shoved along the road: the car goes over them, and every wheel that does so is felt by both. */
+const touching = m => m.felt && G.time - m.felt < .2 ? cars.get(m.feltBy) : null;
+function pressed(m, r, dt) {
+  const e = m.e, k = m.k, x = e.p.x - r.e.p.x, z = e.p.z - r.e.p.z, push = (r.v.x * x + r.v.z * z) / (Math.hypot(x, z) || 1); if (push < .6) return false;
+  if (!m.planted) grip(m, .5); m.planted = G.time + .3; m.wob = Math.min(1, m.wob + dt * (1.15 + push * 2.4 * Math.sqrt(80 / k.mass))); if (m.wob > .25 && m.mode !== 'stagger' && m.mode !== 'rise') { free(m); sound(m, 'mobYelp', .7, 1.1); go(m, 'stagger'); } if (m.wob < .97) return false;
+  const l = r.sp || 1, D = V(r.v.x / l, 0, r.v.z / l); giveBack(m, D); m.planted = 0; m.grace = .5; const w = 1.5 + push * .25, o = l * .85 + w * m.c * .6; flop(m, { x: D.x * o, y: 0, z: D.z * o }, 0, .9 + push * .15); e.body.setAngvel({ x: D.z * w, y: (R3() - .5) * 1.5, z: -D.x * w }, true); harm(m, 1 + push * 2.6, D, 'chest'); emit('noise', e.p, .12, e); return true;
+}
+const CREEP = 7;                                                      // m/s: anything faster throws them about instead (rammed)
+function under(m, r) {
+  const e = m.e, c0 = G.cars?.[r.e.state.body]; q.copy(r.e.q).invert(); d.copy(e.p).sub(r.e.p).applyQuaternion(q); if (r.e.gone || !c0 || Math.abs(d.x) > c0.W / 2 + m.c || Math.abs(d.z) > c0.L / 2 + m.c + .2 || Math.abs(d.y) > 2) { m.under = null; mask(m, ALL); e.body.setAngularDamping(1.4); return; }
+  if (r.sp < .3) return; c.copy(UP).applyQuaternion(e.q).applyQuaternion(q); const half = Math.max(.05, m.c - m.k.r);      // the body as a line in the car's own space
+  for (const slot in c0.slots) { if (!slot.startsWith('wheel') || !r.e.rt?.slots?.[slot]?.def.round || G.time < (m.rolled?.[slot] || 0)) continue; const at = c0.slots[slot].at, t = clamp((at[0] - d.x) * c.x + (at[2] - d.z) * c.z, -half, half), far = Math.hypot(at[0] - d.x - c.x * t, at[2] - d.z - c.z * t); if (far > m.k.r * .6 + .14) continue;
+    (m.rolled ||= {})[slot] = G.time + .9; const B = r.e.body, M = B.mass(); a.set(...at).applyQuaternion(r.e.q).add(r.e.p); B.applyImpulseAtPoint({ x: 0, y: M * (.22 + Math.min(r.sp, 4) * .07), z: 0 }, { x: a.x, y: a.y, z: a.z }, true); const D = V(r.v.x, 0, r.v.z).normalize(); G.sfx.play('mobRunOver', e.p, clamp(.35 + r.sp * .07), clamp(1.25 - m.k.mass / 400, .6, 1.3)); puff(m, 'stuffing', 8, D); emit('noise', e.p, .2, e); if (m.mode !== 'dead') { harm(m, 10 + Math.min(r.sp, CREEP) * 3, D, 'chest'); if (m.mode === 'dead') return; sound(m, 'mobYelp', .8, .9); } }
+}
 function hook(m, car) {                                                // caught on the bumper by the belt loops: comes along for a while
   d.copy(m.e.p).sub(car.p).applyQuaternion(q.copy(car.q).invert()); d.y = Math.max(.35, d.y * .7); const h = a.copy(d).applyQuaternion(car.q).add(car.p).sub(m.e.p).applyQuaternion(q.copy(m.e.q).invert());      // the same point on both, as they are now: any gap between the two is a blow for the car
   m.snag = { car, joint: G.phys.createImpulseJoint(G.R.JointData.spherical({ x: d.x, y: d.y, z: d.z }, { x: h.x, y: h.y, z: h.z }), car.body, m.e.body, true), t: 1 + R3() * 3 }; sound(m, 'mobYelp', .8);
@@ -252,6 +267,7 @@ function act(m, dt) {
   if (LOOSE.has(m.mode)) return lie(m, v, dt);
   // contacts have been adding up for two steps: a car, or a wall while rolling
   if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar, rel = Math.min(J / k.mass, fastest(m, C)); m.Jc = 0; m.Jn = 0; if (m.grace <= 0) { const r = C && cars.get(C.id); if (r) { if (m.mode === 'roll') { mine = true; emit('crash', C, rel * .3, e.p.clone(), e); mine = false; return r.sp > 5 ? rammed(m, C, rel) : bonk(m, rel); } if (rel > 2.8 && r.sp > 1.8) return rammed(m, C, rel); if (rel > 4.5) { m.wob = Math.min(1, m.wob + rel * .1); m.grace = 1; sound(m, 'mobBonk', .9, 1.2); return go(m, 'stagger'); } } else if (m.mode === 'roll' ? rel > 4 : rel > 5) { if (m.mode === 'roll') return bonk(m, rel); m.wob = Math.min(1, m.wob + rel * .12); m.grace = .6; return go(m, 'stagger'); } } }
+  { const r = m.mode !== 'roll' && m.mode !== 'leap' && touching(m); if (r && pressed(m, r, dt)) return; if (m.planted && G.time > m.planted) { m.planted = 0; if (m.mode !== 'rise') grip(m); } }
   m.wob = Math.max(0, m.wob - dt * 1.15);
   if (m.mode === 'rise') { balance(m, dt, lerp(24, 78, clamp(m.t / .8)), 60, 11); if (m.tilt < .28 && m.t > .4) { grip(m); return NEXT.rise(m); } if (m.t > 2.4) { m.t = .3; if (++m.tries > 2) lift(m, m.floor + m.c + .03); else B.applyImpulse({ x: (R3() - .5) * k.mass, y: k.mass * 2.2, z: (R3() - .5) * k.mass }, true); } const f = Math.exp(-6 * dt); B.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, true); m.vx = m.vz = 0; return; }
   if (m.mode !== 'roll') { balance(m, dt); if (m.tilt > .92 && m.mode !== 'leap') { sound(m, 'mobYelp', .5, 1.1); return flop(m, null, 0, .5); } }
@@ -270,9 +286,10 @@ function lie(m, v, dt) {
   const sp = Math.hypot(v.x, v.y, v.z), s = m.e.state, y = m.e.p.y; if (y < m.floor + m.k.r - .12 && m.floor > -1e8) { a.copy(m.e.p); a.y = m.floor + m.k.r; m.e.body.setTranslation(a, true); if (v.y < 0) m.e.body.setLinvel({ x: v.x * .9, y: 0, z: v.z * .9 }, true); }
   if (m.snag) { m.snag.t -= dt; const r = cars.get(m.snag.car.id); if (!r || r.sp < 1.5 || m.snag.t < 0) { free(m); m.grace = .5; } else if (R3() < .12) puff(m, 'dust', 1); m.grace = .3; } if (sp > 5 && y < m.floor + m.k.r + .15 && R3() < .3) puff(m, 'dust', 1);
   if (m.Jc > 0 && ++m.Jn > 2) { const J = m.Jc, C = m.Jcar; m.Jc = m.Jn = 0; const r = C && cars.get(C.id), rel = Math.min(J / m.k.mass, fastest(m, C)); if (r && r.sp > 4 && rel > 3.5 && m.grace <= 0 && m.mode !== 'dead') return rammed(m, C, rel * .7); }
+  if (m.under) under(m, m.under); else if (m.mode === 'flop' && m.t > .25 && m.kind !== 'heaver' && !m.snag) { const r = touching(m); if (r && r.sp > .4 && r.sp < CREEP) { m.under = r; mask(m, ALL & ~LAYER.CAR); m.e.body.setAngularDamping(9); } }
   if (m.mode === 'dead' && (m.snag || pulled(m))) { m.t = Math.min(m.t, 2.5); m.still = 0; }
   if (false) for (const r of cars.values()) if (r.sp > 7 && flat(r.e.p, m.e.p) < 3.4 && gapTo(m, r.e) < .25) { const rel = Math.hypot(r.v.x - v.x, r.v.z - v.z); if (rel > 6) { rammed(m, r.e, rel * .7); break; } }
-  m.still = sp < .8 ? m.still + dt : 0; if (m.mode === 'flop') { if (m.t > m.down && (m.still > .35 || m.t > 5)) getUp(m); return; } if (m.t > 7 && (m.still > .5 || m.t > 14)) { if (!s.what) { s.what = 'flat'; touch(m.e); stiffen(m); } m.sag = (m.sag || 0) + dt; if (m.sag > 2.6) { puff(m, 'dust', 6); vanish(m); } }
+  m.still = sp < .8 ? m.still + dt : 0; if (m.mode === 'flop') { if (!m.under && m.t > m.down && (m.still > .35 || m.t > 5)) getUp(m); return; } if (m.t > 7 && (m.still > .5 || m.t > 14)) { if (!s.what) { s.what = 'flat'; touch(m.e); stiffen(m); } m.sag = (m.sag || 0) + dt; if (m.sag > 2.6) { puff(m, 'dust', 6); vanish(m); } }
 }
 function bonk(m, j) { sound(m, 'mobBonk', 1); puff(m, 'dust', 8); emit('noise', m.e.p, .3, m.e); unroll(m); m.grace = .5; go(m, 'dizzy'); }
 function bowl(m, v, dt) {
@@ -330,7 +347,7 @@ function scan() {
 /* ---------- everyone else's news ---------- */
 on('hit', (t, n, dir, by, weapon, J) => { if (t?.gone) return; if (t?.sag) struck(t.sag, n, dir, by, weapon, J); else if (t?.kind === 'sagbit') { const m = get(t.state.of)?.sag; if (m) { puff({ e: t, floor: m.floor, c: 0 }, 'stuffing', 4, dir); sound({ e: t, kind: m.kind }, 'mobThud', .6); } } });
 on('impact', (e, f, other, i) => {                                     // what the contacts say; act() reads it two steps later
-  const m = e.sag; if (!m || !G.host || !other || m.e.state.cling || m.mode === 'sleep') return; const J = f * STEP;
+  const m = e.sag; if (!m || !G.host || !other || m.e.state.cling || m.mode === 'sleep') return; const J = f * STEP; if (cars.has(other.id)) { m.felt = G.time; m.feltBy = other.id; }
   if (cars.has(other.id) || (m.mode === 'roll' && other.def?.fixed)) { m.Jc = (m.Jc || 0) + J; m.Jcar = cars.has(other.id) ? other : null; m.Jn ||= 0; return; }
   if (LOOSE.has(m.mode) || other.def?.layer !== LAYER.ITEM || other.holder || other.hang) return; const sp = Math.hypot(m.vx, m.vz), low = other.p.y < m.floor + .45; if (low && sp > 1.4 && other.body?.mass() > .8 && m.grace <= 0) { m.wob = Math.min(1, m.wob + sp * .16 + J / m.k.mass * .3); m.grace = .8; e.body.applyTorqueImpulse({ x: m.vz * m.k.mass * .12, y: 0, z: -m.vx * m.k.mass * .12 }, true); sound(m, 'mobYelp', .5, 1.2); }      // stumbles over what you left lying about
 });
