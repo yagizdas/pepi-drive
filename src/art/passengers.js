@@ -1,7 +1,7 @@
 // Things passengers fiddle with: hands, the tin radio, straps, wipers, the roadside hand-out arm. Shapes only.
 import * as T from 'three';
 import { posed, POSE } from './hands.js';
-import { kit, MAT, PI, TAU, group, lerp, clamp, vnoise, hash } from '../lib.js';
+import { kit, MAT, PI, TAU, group, lerp, clamp, vnoise, fbm, hash } from '../lib.js';
 
 const C = { hide: '#c98a3c', hide2: '#a86c2b', cuff: '#7d3a2c', stitch: '#ead9b0', tin: '#7f8f7a', tin2: '#5d6b5b', cream: '#eadfc4', ink: '#2a2320', iron: '#4a4440', steel: '#a8a298', rust: '#8a4c2a', red: '#c2452f', web: '#8f8a5a', web2: '#6d6943', brick: '#b0563a', wood: '#8f623a', paper: '#efe4c6', card: '#b98a55', card2: '#a07342', foot: '#c4633f', rib: '#2b2725', amber: '#ffb52e', copper: '#bd7244', mint: '#8fc4ae' };
 const V = (...a) => new T.Vector3(...a);
@@ -82,5 +82,21 @@ export function parcel(seed = 1) {
 }
 
 /* ---------- marks that swinging and throwing leave on roadside metal ---------- */
-export function dent() { const K = kit(); K.add(new T.CircleGeometry(.05, 7), '#3b3431', 0, 0, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + hash(i) * .6, l = .04 + hash(i, 2) * .05; K.box(.006, l, .001, '#d9d2c2', Math.cos(a) * (.04 + l / 2), Math.sin(a) * (.04 + l / 2), .001, 0, 0, a - PI / 2); } return K.geo(); }
+// Four scuffs in one picture: a smudge drawn out along x (the way the thing was going), scratches, and a crumbled chip with a few hairline cracks in the middle
+let scuffs = null; export function scuffTex() {
+  if (scuffs) return scuffs; const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N * 2; const g = cv.getContext('2d'), I = g.createImageData(N, N), D = I.data;
+  for (let k = 0; k < 4; k++) {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const X = x / N * 2 - 1, Y = y / N * 2 - 1, r = Math.hypot(X, Y), s = k * 37 + 5, big = fbm(X * 2.6 + s, Y * 2.6, s), fine = clamp(fbm(X * 21 + s, Y * 21, s, 5) * 1.5 - .22), rag = fbm(X * 7 + s, Y * 7, s + 3), line = vnoise(X * 3.2 + s, Y * 46, s + 1);
+      const smear = clamp(1 - Math.hypot(X * 1.12, Y * 1.75) - (big - .5) * 1.1) * (.55 + fine * .6), scratch = clamp((line - .66) * 5) * clamp(1.05 - Math.hypot(X * 1.05, Y * 2.1)) * clamp(big * 2.2 - .5);
+      const edge = .19 + (rag - .47) * .75 + (fine - .5) * .10, chip = clamp((edge - Math.hypot(X * .85, Y * 1.1)) * 14), lip = chip * (1 - chip) * 4 * clamp(.55 - Y * 3), i = (y * N + x) * 4;
+      let c = lerp(34, 122, scratch * .7), al = Math.max(smear * .5, scratch * .42) * clamp((1 - r) * 5); c = lerp(c, 62 + fine * 92, chip); al = lerp(al, .84, chip); c = lerp(c, 16, lip * .8); al = Math.max(al, lip * .6);
+      D[i] = c * 1.03; D[i + 1] = c * .97; D[i + 2] = c * .89; D[i + 3] = 255 * clamp(al);
+    }
+    const ox = k % 2 * N, oy = (k >> 1) * N; g.putImageData(I, ox, oy); g.save(); g.translate(ox + N / 2, oy + N / 2); g.lineCap = 'round';
+    for (let i = 0; i < 4 + k % 2; i++) { let w = i / (4 + k % 2) * TAU + hash(i, k, 3) * 1.1, x = Math.cos(w) * 17, y = Math.sin(w) * 17; const n = 3 + Math.floor(hash(i, k, 4) * 5); for (let j = 0; j < n; j++) { w += (hash(i, j, k + 9) - .5) * 1.1; const l = 5 + hash(j, i, k + 20) * 9, u = x + Math.cos(w) * l, v = y + Math.sin(w) * l; g.strokeStyle = `rgba(22,18,15,${.6 * (1 - j / n)})`; g.lineWidth = 2 * (1 - j / n) + .5; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke(); x = u; y = v; } } g.restore();
+  }
+  scuffs = new T.CanvasTexture(cv); scuffs.colorSpace = T.SRGBColorSpace; scuffs.anisotropy = 8; return scuffs;
+}
+export const scuffGeo = k => { const g = new T.PlaneGeometry(1, 1), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, (U.getX(i) + k % 2) / 2, (U.getY(i) + (k >> 1)) / 2); return g; };
 export const flame = () => { const K = kit(); K.add(new T.ConeGeometry(.06, .22, 6), p => p.y > .04 ? '#ffd24a' : p.y > -.05 ? '#ff8a1f' : '#ff4a12', 0, .11, 0); return K.geo(); };
