@@ -171,3 +171,9 @@ User: "totally amazing ideas please do them".
 - `src/art/running.js`: brakes, hubs, arms, stiff axles, springs, dampers, steering rods. Pieces from `tools/forge/make/running.py`, cut to the measure of each car and joined to one skinned mesh a car (one draw call, 3000 to 6500 triangles). Named `hubs`, hidden beyond 50 m, no raycasts, no shadow.
 - `RUN` says what is under which car, a new car may bring `run` in cardata.js, otherwise era and axles decide. `SEAT` is where the hub goes into a wheel; wheels drawn by `wheel()` get theirs alone.
 - The bodies no longer have axles, drums or springs baked in: do not add them again, they would not move. `ALL=1` bakes (without `unseen()`) are for shaping only, they leave hidden triangles in.
+
+## The Sixteen (2026-12-31)
+
+- Body `tools/forge/make/car_sixteen.py`, engine, wheel and pipe `sixteen_parts.py`. Never sold (`from: 1e9`); it stands only in the yard `lockup` (last in `PACE.yards`, about one in 70 km) and keeps its own parts there (`c.fast` in places.js).
+- Fields only it has so far: `fast` (m/s where the air gets thick, others 47.5), `down` (down force), `lead` (x and height of the battery lead, this car is too low for one under the floor), `swift` on a wheel (rolls easily at speed), `wet` in LOOK (clear coat; its shader is made ready at the start by a speck in ready.js, or the car stands there without panels at first).
+- Measured on seed 7 from km 40.96: 0 to 100 in 2.7 s, 0 to 200 in 7.8 s, holds about 370 km/h with all wheels down, 356 to 0 in 353 m. Things on the road are the danger, not the ground.
