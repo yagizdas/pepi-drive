@@ -93,7 +93,7 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     {vec3 w0=(modelMatrix*vec4(position,1.)).xyz;float hd=distance(w0.xz,cameraPosition.xz);transformed.y+=uHeat*smoothstep(150.,600.,hd)*(sin(uTime*6.+w0.z*.13+w0.x*.05)+sin(uTime*9.7-w0.z*.21))*.22;}`,
   decl: groundHead,
   color: groundColor(pudGLSL),
-  spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.12+.4*gRd)*(1.-uFreeze),0.,1.6)',
+  spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.10*gFy+.4*gRd)*(1.-uFreeze),0.,1.6)',
   norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze))+sk*(.10+.90*fr)*gMir+gGlow;
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
