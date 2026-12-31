@@ -44,6 +44,36 @@ def stitch(path, mat, gap=.026, long=.015, thick=.0014, out=(0, 1, 0)):
     CAR._raw(np.array(V), np.array(N), I, mat)
 
 
+def cushion(prof, W, put, m, mm=None, pleats=0, bolster=.05, rise=0., across=(), **k):
+    """loaf() of car.py with half the triangles: the same shape, but its seams only cut through the middle, and the cheeks get corners only where they bend"""
+    with instead(sheet=lambda *a, **k_: None): f, qb = CAR.loaf(prof, W, put, m, mm, pleats, bolster, rise, across=across, **k)
+    c = v3(put(0, sum(p[1] for p in prof) / len(prof), sum(p[0] for p in prof) / len(prof))); out = lambda p: v3(p) - c; D = span(0, 1, 160); P = [v3(f((1 + qb) / 2, v)) for v in D]; rows = [0]; i = 1
+    while i < len(D) - 1:                                               # as far as the line stays within 1.3 mm and turns less than 24 degrees
+        a, b = rows[-1], i + 1; ch = unit(P[b] - P[a]); far = max(float(np.linalg.norm((P[j] - P[a]) - ch * ch.dot(P[j] - P[a]))) for j in range(a + 1, b)); bend = float(unit(P[a + 1] - P[a]).dot(unit(P[b] - P[b - 1])))
+        if far > .0013 or bend < cos(math.radians(24)): rows.append(i)
+        i += 1
+    vb = [D[i] for i in rows] + [1.]; sm = sorted({q for s_ in across for q in (s_ - .012, s_, s_ + .012)} | {(a + b) / 2 for a, b in zip(sorted(across), sorted(across)[1:]) if b - a > .036}); vm = sorted([v for v in vb if all(abs(v - q) > .011 for q in sm)] + sm); lo, hi = min(across, default=2) - .03, max(across, default=-1) + .03
+    um = sorted({clamp(qb * (2 * (i + q) / pleats - 1), -qb, qb) for i in range(pleats) for q in (0, .11, .5, .89, 1)}) if pleats else [-qb, -qb * .92, -qb * .46, 0, qb * .46, qb * .92, qb]; um = [q for i, q in enumerate(um) if not i or q - um[i - 1] > 1e-6]; e = .9998 if pleats else 1.0002; um[0] = -qb * e; um[-1] = qb * e; ub = [lerp(qb, 1, t) for t in (0, .12, .32, .60, .82, .93, 1)]
+    for us, vs, mat in ((um, vm, mm or m), (ub, vb, m), ([-q for q in ub[::-1]], vb, m)): L = [(q - us[0]) / (us[-1] - us[0]) for q in us]; sheet(lambda u, v, us=us, L=L: f(float(np.interp(u, L, us)), v), L, vs, out, mat, hem=False)
+    if math.dist(prof[0], prof[-1]) > .004: A_ = [(q + 1) / 2 for q in sorted({*um, *ub, *[-q for q in ub]})]; sheet(lambda u, v: v3(f(2 * u - 1, 1)) * (1 - v) + v3(f(2 * u - 1, 0)) * v, A_, 1, out, m, hem=False)
+    return f, qb, vb, out
+def beside(f, q, v0, v1, vb, mat, out, **k):
+    """a row of threads on a cushion(), flat on the leather at q"""
+    S_ = [v for v in vb if v0 <= v <= v1]; P = [v3(f(q, v)) for v in S_]; nrm = lambda q, v: unit(np.cross(v3(f(q + .004, v)) - v3(f(q - .004, v)), v3(f(q, v + .004)) - v3(f(q, v - .004)))); w = math.copysign(1, sum(float(nrm(0, v).dot(out(v3(f(0, v))))) for v in S_)); N = [nrm(q, v) * w for v in S_]; sew(P, mat, out=lambda a: N[min(range(len(P)), key=lambda i: float(np.linalg.norm(P[i] - a)))], **k)
+def piping(f, q, v0, v1, vb, out, mat, rad=.0042):
+    """the cord in the seam of a cushion(): only the half that looks out, with the corners of the cushion"""
+    sweep([v3(f(q, v)) for v in [v0, *[v for v in vb if v0 + .012 < v < v1 - .012], v1]], [(-rad * .6, -rad), (rad * .55, -rad * .75), (rad, 0), (rad * .55, rad * .75), (-rad * .6, rad)], mat, out=lambda i, p: out(p), sharp=100, caps=False)
+def sew(path, mat, gap=.030, long=.018, out=(0, 1, 0), wide=.0012, up=.0018):
+    """the threads of stitch() as flat strips: two triangles each"""
+    P = [v3(p) for p in path]; L = [0.]
+    for p, q in zip(P, P[1:]): L.append(L[-1] + float(np.linalg.norm(q - p)))
+    A = lambda l: v3([np.interp(l, L, [p[i] for p in P]) for i in range(3)]); n = max(1, int(L[-1] / gap)); V = []; I = []; N = []
+    for i in range(n):
+        a, b = A((i + .5) / n * L[-1] - long / 2), A((i + .5) / n * L[-1] + long / 2); t = unit(b - a); o = v3(out(a) if callable(out) else out); o = unit(o - t * o.dot(t)); q = np.cross(o, t) * wide; e = o * (up + max(0., float((A((i + .5) / n * L[-1]) - (a + b) / 2).dot(o)))); k = len(V); V += [a - q + e, a + q + e, b + q + e, b - q + e]; N += [o] * 4; I += [[k, k + 2, k + 1], [k, k + 3, k + 2]]
+        if np.cross(V[k + 2] - V[k], V[k + 1] - V[k]).dot(o) < 0: I[-2:] = [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+    CAR._raw(np.array(V), np.array(N), I, mat)
+
+
 def screw(p, axis='z', rad=.006, mat=None):
     """a round head with its slot"""
     mat = mat or M('metal', STEEL); s = -1 if axis[0] == '-' else 1; a = axis[-1]; e = {'x': (s, 0, 0), 'y': (0, s, 0), 'z': (0, 0, s)}[a]; rot = {'x': (0, 0, -90 * s), 'y': (0, 0, 0) if s > 0 else (180, 0, 0), 'z': (90 * s, 0, 0)}[a]
@@ -104,25 +134,25 @@ def shiv_dash(s, *_, **__):
         f = lambda u, v: (hollow if hol else tuple)((lerp(x0, x1, u), float(np.interp(v * n, range(n + 1), ys)), float(np.interp(v * n, range(n + 1), zs)))); sheet(f, us, vs, out, m, r=r, deep=deep, hole=h); return lambda x, y, o=0.: v3([x, y, float(np.interp(-y, [-q for q in ys], zs)) - o])
     XS = [*span(-H, H, 22), *[X0 + k * (a + o) for k in (1, -1) for o in (.0, .010, .020, .030, .040)]]
     across([(.846, .640), (.80, .666), (.74, .690), (.66, .7015), (.60, .7025), (.572, .699), (.558, .690), (.552, .676), (.558, .663), (.574, .655)], -H, H, XS, TOP, (0, 1, -.4), r=.004)
-    for z, y in ((.600, .7027), (.5555, .686)): stitch([(x, y, z) for x in (-H + .02, X0 - a - .040)], TH, out=(0, 1, -.5))
+    for z, y in ((.600, .7027), (.5555, .686)): sew([(x, y, z) for x in (-H + .02, X0 - a - .040)], TH, out=(0, 1, -.5))
     # on the passenger's side: a hollow lined with hide, the rail before it, and the roll with the glove box
     for x0, x1 in ((-H, -w), (w, H)):
         across([(.578, .657), (.600, .650), (.604, .640), (.604, .594), (.600, .588)], x0, x1, XS, M('leather', '#3a3344'), (0, 0, -1))
         dr = x0 > 0; roll = [(.604, .589), (.572, .584), (.556, .572), (.550, .554), (.551, .532), (.560, .512), (.580, .499), (.64, .493)] if not dr else [(.640, .584), (.606, .580), (.590, .566), (.584, .548), (.586, .528), (.596, .510), (.616, .499), (.67, .493)]; R_ = across(roll, x0, x1, span(-H, H, 14), IV, (0, 0, -1), hol=False, fine=[(i + .5) / 7 for i in range(7)]); skin(lambda u, v: [lerp(x0, x1, u), .486, lerp(.63, .85, v)], 2, 1, (0, -1, 0), M('matte', '#1d1a20'))
-        stitch([R_(x, .5755, .0012) for x in span(x0 + .012, x1 - .012, 4)], TH, out=(0, .4, -1)); stitch([R_(x, .515, .0012) for x in span(x0 + .012, x1 - .012, 4)], TH, out=(0, -.4, -1))
+        sew([R_(x, .5755, .0012) for x in span(x0 + .012, x1 - .012, 4)], TH, out=(0, .4, -1)); sew([R_(x, .515, .0012) for x in span(x0 + .012, x1 - .012, 4)], TH, out=(0, -.4, -1))
         if not dr:
             for x in (-.30, -.66): sweep([R_(x, y, .0008) for y in (.572, .563, .554, .543, .532, .522, .514)], round_rect(.003, .0035, .001, 1), M('matte', '#171419'), out=(0, 0, -1))
             lathe([(.001, .010), (.010, .009), (.013, .004), (.014, 0)], R_(-.34, .545), CH, '-z', seg=16); box((.0025, .010, .002), R_(-.34, .545, .0105), DK, r=0); letters('Shiv', R_(-.575, .542, .002), .034, CH, (0, 180, 0), .0016, shear=.35)
-            tube([(-.215, .620, .606), (-.222, .621, .575), (-.250, .622, .560), (-.43, .623, .556), (-.61, .622, .560), (-.638, .621, .575), (-.645, .620, .606)], .0095, CH, seg=10, res=3); tube([(-.275, .6222, .5575), (-.43, .623, .5548), (-.585, .6222, .5575)], .0148, IV, seg=12, res=6); stitch([(x, .6225, .5455) for x in span(-.28, -.58, 4)], TH, out=(0, 0, -1))
+            tube([(-.215, .620, .606), (-.222, .621, .575), (-.250, .622, .560), (-.43, .623, .556), (-.61, .622, .560), (-.638, .621, .575), (-.645, .620, .606)], .0095, CH, seg=10, res=3); tube([(-.275, .6222, .5575), (-.43, .623, .5548), (-.585, .6222, .5575)], .0148, IV, seg=12, res=6); sew([(x, .6225, .5455) for x in span(-.28, -.58, 4)], TH, out=(0, 0, -1))
             for x in (-.215, -.645): lathe([(.018, 0), (.017, .004), (.010, .006)], (x, .620, .6035), CH, '-z', seg=16)
     vent(-H + .066, .622, .600, .070, .044); vent(H - .058, .622, .600, .058, .044)
     # the tower
     tow = [(.590, .660), (.552, .655), (.541, .646), (.540, .632), (.540, .575), (.540, .520), (.538, .504), (.528, .490), (.500, .463), (.484, .450), (.478, .436), (.478, .240)]; ry = .605; across(tow, -w, w, [-.150, 0, .150, .06, -.06], M('leather', '#322c39'), (0, .4, -1), r=.006, deep=.016, hol=False, hole=(-.0985, .0985, ry - .0345, ry + .0345)); radio_slot(0, ry, .539, bezel=M('plastic', '#0f0e11'))
-    with half(): n = len(tow); mesh([(w - .001, y, z) for z, y in tow] + [(w - .001, y, .66 if y > .47 else .80) for z, y in tow], [[n + i, n + i + 1, i + 1, i] for i in range(n - 1)], M('leather', '#2b2631'), 25); stitch([(w - .012, y, z - .0012) for z, y in tow[2:7]], TH, out=(0, 0, -1)); stitch([(w - .012, y + .001, z - .001) for z, y in tow[7:10]], TH, out=(0, 1, -1))
+    with half(): n = len(tow); mesh([(w - .001, y, z) for z, y in tow] + [(w - .001, y, .66 if y > .47 else .80) for z, y in tow], [[n + i, n + i + 1, i + 1, i] for i in range(n - 1)], M('leather', '#2b2631'), 25); sew([(w - .012, y, z - .0012) for z, y in tow[2:7]], TH, out=(0, 0, -1)); sew([(w - .012, y + .001, z - .001) for z, y in tow[7:10]], TH, out=(0, 1, -1))
     for k in (1, -1): vent(k * .073, .545, .538, .116, .032, 3)
     for i in range(5):                                                   # rockers on the slope, each with its colour and its small lamp
         p = v3([(i - 2) * .054, .4765, .514]); box((.044, .034, .010), p, DK, (-46, 0, 0), r=.003, seg=2); box((.034, .024, .012), p + v3([0, .004, -.004]), M('plastic', ('#d9cfbd', '#d9cfbd', '#c23a2a', '#d9cfbd', '#3a3344')[i]), (-46 + (9 if i % 2 else -9), 0, 0), r=.003, seg=2); ball(.0028, p + v3([.012, .0140, .0065]), M('plastic', ('#5fa04a', '#c98a34', '#c23a2a', '#c98a34', '#5fa04a')[i]), seg=6)
-    binnacle(s, '#2b2631', kind='leather', lip=.030); stitch([W((a + .008) * t, b + .0055, -.012) for t in span(-.80, .80, 12)], TH, out=(0, 1, 0))
+    binnacle(s, '#2b2631', kind='leather', lip=.030); sew([W((a + .008) * t, b + .0055, -.012) for t in span(-.80, .80, 12)], TH, out=(0, 1, 0))
 
 
 def shiv_seat(s):
@@ -131,17 +161,17 @@ def shiv_seat(s):
     def rotp(p, c, a): a = math.radians(a); return (c[0] + p[0], c[1] + p[1] * cos(a) - p[2] * sin(a), c[2] + p[1] * sin(a) + p[2] * cos(a))
     c0 = (x0, fl + .092, z0 + .045); on1 = lambda x, y, z: rotp((x, y, z), c0, -6); c1 = (x0, fl + .115, z0 - .175); on2 = lambda x, y, z: rotp((x, y, z), c1, -15)
     with at(slot):
-        f1, q1 = loaf([(-.27, -.050), (-.28, .0), (-.262, .034), (-.20, .036), (-.05, .030), (.08, .034), (.18, .048), (.235, .044), (.262, .018), (.266, -.015), (.250, -.052), (.22, -.066)], w * .98, on1, V, V2, 0, w * .19, .046, across=(.36, .43, .50, .57, .64, .71), q0=.24, q1=.90, groove=.010)
-        f2, q2 = loaf([(.018, -.01), (.050, .03), (.064, .10), (.060, .20), (.050, .32), (.044, .41), (.040, .455), (.044, .49), (.046, .525), (.036, .560), (.010, .578), (-.016, .566), (-.026, .53), (-.030, .45), (-.034, .30), (-.036, .12), (-.030, .0), (-.01, -.018)], w * .96, lambda x, y, z: on2(x * (1 - .30 * smooth(.38, .50, y)), y, z - .006 * smooth(.40, .52, y)), V, V2, 0, w * .19, .050, across=(.085, .125, .165, .205, .245, .285, .325, .44), q0=.05, q1=.42, groove=.010)
-        for f_, q_, r_ in ((f1, q1, span(.22, .92, 16)), (f2, q2, span(.045, .455, 18))):
-            for k in (1, -1): tube([v3(f_(k * q_, v)) for v in r_], .0042, PP, seg=6, res=1); stitch([v3(f_(k * (q_ + .045), v)) for v in r_], PP, out=(0, 1, .3))
+        f1, q1, r1, o1 = cushion([(-.27, -.050), (-.28, .0), (-.262, .034), (-.20, .036), (-.05, .030), (.08, .034), (.18, .048), (.235, .044), (.262, .018), (.266, -.015), (.250, -.052), (.22, -.066)], w * .98, on1, V, V2, 0, w * .19, .046, across=(.36, .43, .50, .57, .64, .71), q0=.24, q1=.90, groove=.010)
+        f2, q2, r2, o2 = cushion([(.018, -.01), (.050, .03), (.064, .10), (.060, .20), (.050, .32), (.044, .41), (.040, .455), (.044, .49), (.046, .525), (.036, .560), (.010, .578), (-.016, .566), (-.026, .53), (-.030, .45), (-.034, .30), (-.036, .12), (-.030, .0), (-.01, -.018)], w * .96, lambda x, y, z: on2(x * (1 - .30 * smooth(.38, .50, y)), y, z - .006 * smooth(.40, .52, y)), V, V2, 0, w * .19, .050, across=(.085, .125, .165, .205, .245, .285, .325, .44), q0=.05, q1=.42, groove=.010)
+        for f_, q_, a_, b_, r_, o_ in ((f1, q1, .22, .92, r1, o1), (f2, q2, .045, .455, r2, o2)):
+            for k in (1, -1): piping(f_, k * q_, a_, b_, r_, o_, PP); beside(f_, k * lerp(q_, 1, .12), a_, b_, r_, PP, o_, up=.0014, wide=.0005)
         # shell, rails, lever, and the hinge covers
         sheet(lambda u, v: on2((u - .5) * w * (.90 - .30 * smooth(.66, .92, v)), lerp(-.03, .545, v), -.050 - .010 * (1 - abs(2 * u - 1) ** 4) * sin(v * PI) + .012 * abs(2 * u - 1) ** 6), [0, .02, .1, .3, .5, .7, .9, .98, 1], [0, .03, .2, .5, .66, .74, .82, .92, .98, 1], (0, 0, -1), SH, r=.008, deep=.012); [sheet(lambda u, v, i=i: on2((u - .5) * w * .56, .16 + i * .10 + v * .055, -.0605 - .010 * sin(v * PI)), 4, 3, (0, 0, -1), M('plastic', '#312c38'), r=.003, deep=.008) for i in range(3)]
-        sweep([on1(k * w * .475, -.034, z) for k, z in ((1, -.26), (1, .20), (.96, .245), (-.96, .245), (-1, .20), (-1, -.26))], round_rect(.018, .050, .006, 2), SH, out=lambda i, p: (p[0] - x0, 0, 0) if i in (0, 5) else (p[0] - x0, 0, p[2] - z0))
+        sweep([on1(k * w * .475, -.034, z) for k, z in ((1, -.26), (1, .20), (.96, .249), (-.96, .249), (-1, .20), (-1, -.26))], round_rect(.018, .050, .006, 2), SH, out=lambda i, p: (p[0] - x0, 0, 0) if i in (0, 5) else (p[0] - x0, 0, p[2] - z0))
         for k in (1, -1):
             box((.030, .014, .56), (x0 + k * w * .34, fl + .006, z0), IR, r=.003); box((.020, .014, .44), (x0 + k * w * .34, fl + .0185, z0 + .01), ST, r=.002); [box((.024, .040, .050), (x0 + k * w * .34, fl + .030, z0 + z), IR, r=.004) for z in (-.16, .19)]; [bolt((x0 + k * w * .34, fl + .013, z0 + z), ST, .007) for z in (-.26, .26)]
-            m_ = (v3(on1(k * w * .475, -.01, -.235)) + v3(on2(k * w * .475, .05, -.01))) / 2; pad((.024, .13, .11), m_, SH, (-16, 0, 0), r=.45, n=3); lathe([(.001, .010), (.024, .008), (.028, 0)], m_ + v3([k * .011, 0, 0]), M('plastic', '#37313f'), rot=(0, 0, -90 * k), seg=18)
-        box((w * .70, .014, .020), (x0, fl + .036, z0 + .19), IR, r=.003); box((w * .70, .014, .020), (x0, fl + .036, z0 - .16), IR, r=.003); tube([(x0 - .06, fl + .036, z0 + .20), (x0 - .06, fl + .030, z0 + .285), (x0 + .06, fl + .030, z0 + .285), (x0 + .06, fl + .036, z0 + .20)], .006, ST, seg=7, res=3)
+            m_ = (v3(on1(k * w * .475, -.01, -.235)) + v3(on2(k * w * .475, .05, -.01))) / 2; pad((.024, .13, .11), m_, SH, (-16, 0, 0), r=.45, n=2); lathe([(.001, .010), (.024, .008), (.028, 0)], m_ + v3([k * .011, 0, 0]), M('plastic', '#37313f'), rot=(0, 0, -90 * k), seg=12)
+        box((w * .70, .014, .020), (x0, fl + .036, z0 + .19), IR, r=.003); box((w * .70, .014, .020), (x0, fl + .036, z0 - .16), IR, r=.003); tube([(x0 - .06, fl + .036, z0 + .20), (x0 - .06, fl + .030, z0 + .285), (x0 + .06, fl + .030, z0 + .285), (x0 + .06, fl + .036, z0 + .20)], .006, ST, seg=6, res=2)
         p = v3([x0 - w / 2 + .035, fl + .06, z0 - .13]); BK = M('plastic', '#1c1a19'); rod(p, p + v3([-.004, .115, .02]), .0065, BK, 7); box((.020, .060, .036), p + v3([-.004, .140, .026]), BK, (10, 0, 0), r=.006, seg=2); box((.012, .006, .022), p + v3([-.004, .1705, .032]), M('plastic', '#a8302a'), (10, 0, 0), r=.001)
 
 
@@ -273,20 +303,20 @@ def shiv():
     for i in range(3):
         for j in range(4): lathe([(.0001, .0008), (.008, .0008), (.0095, .002), (.011, 0)], FR_(.636 + i * .034, .17 + j * .22, .001), M('plastic', '#141217'), rot=(-56, 0, 0), seg=10)
     PF = lambda x, v, o=0.: (x, fl + (.030 + .115 * v) * 1.278 + .013 + o * .6, .695 + .115 * v - o * .8); sheet(lambda u, v: PF(-lerp(.24, .66, u), v, .0045 * (abs((v * 6) % 1 - .5) < .22)), [0, .03, .5, .97, 1], sorted({0, 1, *[(i + q) / 6 for i in range(6) for q in (.26, .30, .70, .74)]}), (0, .6, -1), M('rubber', RUBBER), r=.003, deep=.014)
-    tube([(.17, .470, .700), (.20, .455, .690), (.26, .440, .690), (.30, .415, .700)], .024, M('plastic', '#1d1a21'), seg=12, res=4); tube([(-.17, .470, .700), (-.20, .455, .690), (-.26, .440, .690), (-.30, .415, .700)], .024, M('plastic', '#1d1a21'), seg=12, res=4)
-    LM = [(x, .479 - .006 * abs(sin(x * 17)), .735) for x in span(.185, .765, 18)]; tube(LM, .0095, M('rubber', '#191719'), seg=8, res=1); [ring(.0105, .0026, LM[i], M('plastic', '#d9d2c4'), 'x', seg=12, n=5) for i in (2, 6, 10, 14, 17)]; box((.030, .012, .014), (.45, .487, .735), M('metal', STEEL), r=.002)
-    for i, col in enumerate(('#a8372a', '#c9a23a', '#2f4a6b', '#3f6b3a')): tube([(.700 + i * .008, .478, .735), (.705 + i * .008, .455, .742), (.690 + i * .012, .432, .748)], .0025, M('plastic', col), seg=5, res=3)
+    tube([(.17, .470, .700), (.20, .455, .690), (.26, .440, .690), (.30, .415, .700)], .024, M('plastic', '#1d1a21'), seg=8, res=3); tube([(-.17, .470, .700), (-.20, .455, .690), (-.26, .440, .690), (-.30, .415, .700)], .024, M('plastic', '#1d1a21'), seg=8, res=3)
+    LM = [(x, .479 - .006 * abs(sin(x * 17)), .735) for x in span(.185, .765, 18)]; tube(LM, .0095, M('rubber', '#191719'), seg=6, res=1); [ring(.0105, .0026, LM[i], M('plastic', '#d9d2c4'), 'x', seg=8, n=4) for i in (2, 6, 10, 14, 17)]; box((.030, .012, .014), (.45, .487, .735), M('metal', STEEL), r=.002)
+    for i, col in enumerate(('#a8372a', '#c9a23a', '#2f4a6b', '#3f6b3a')): tube([(.700 + i * .008, .478, .735), (.705 + i * .008, .455, .742), (.690 + i * .012, .432, .748)], .0025, M('plastic', col), seg=4, res=2)
     box((.075, .055, .026), (.705, .415, .752), M('plastic', '#1a181c'), r=.005, seg=2); box((.066, .046, .008), (.705, .415, .737), M('plastic', '#8f8878'), r=.003); box((.012, .030, .05), (.705, .415, .785), M('part', IRON), r=.002)
     # behind the seats: hide sewn in lozenges, a pocket of net, two loudspeakers
     QN = lambda x, y: .0135 * (abs(sin((x + y) / .105 * PI)) * abs(sin((x - y) / .105 * PI))) ** .45; sheet(lambda u, v: (lambda x, y: [x, y, zr + .018 + QN(x, y)])((1 - 2 * u) * .70, lerp(.245, .745, v)), 34, 14, (0, 0, 1), HD, r=.006, deep=.010)
     for k in (1, -1):
         x, y, z = k * .30, .660, zr + .030; lathe([(.072, 0), (.073, .008), (.066, .012), (.060, .007)], (x, y, z), M('plastic', '#1a181d'), 'z', seg=26, smooth_=50); lathe([(.061, .006), (.030, .011), (.001, .012)], (x, y, z), M('cloth', '#141216'), 'z', seg=20); [ring(r_, .0014, (x, y, z + .0125 - 1. * r_ * r_), ST, 'z', seg=20, n=4) for r_ in (.020, .040)]; [box((.0025, .118, .003), (x, y, z + .011), ST, (0, 0, a), r=0) for a in (0, 60, 120)]
     sheet(lambda u, v: [(1 - 2 * u) * .115, lerp(.43, .59, v), zr + .040 + .022 * sin(v * PI) ** .5 * sin(u * PI) ** .3], 6, 5, (0, 0, 1), M('cloth', '#5a4a6b'), r=.004, deep=.030); tube([(-.118, .592, zr + .040), (0, .588, zr + .052), (.118, .592, zr + .040)], .005, TH, seg=6, res=3)
-    sheet(lambda u, v: [(1 - 2 * u) * .80, .752 + .004 * sin(v * PI), lerp(zr - .02, zr + .088, v)], 4, 4, (0, 1, 0), HD, r=.006, deep=.024, back=M('matte', NIGHT)); stitch([(x, .7545, zr + .074) for x in (-.78, .78)], TH)      # a narrow shelf over it
+    sheet(lambda u, v: [(1 - 2 * u) * .80, .752 + .004 * sin(v * PI), lerp(zr - .02, zr + .088, v)], 4, 4, (0, 1, 0), HD, r=.006, deep=.024, back=M('matte', NIGHT)); sew([(x, .7545, zr + .074) for x in (-.78, .78)], TH)      # a narrow shelf over it
     # the box between the seats: a lid to lean on, stitched, a tray before it; the handbrake beside it
-    hw_ = .078; loft([[(sx * hw_, y, z) for sx, y in ((1, .29), (1, .366), (.86, .372), (-.86, .372), (-1, .366), (-1, .29))] for z in (-.535, -.028)], HD); pad((.158, .042, .33), (0, .392, -.330), IV, r=.32, n=3, puff=.005); [stitch([(k * .058, .4165, z) for z in span(-.46, -.20, 3)], TH) for k in (1, -1)]; box((.030, .010, .016), (0, .388, -.160), CH, r=.003)
+    hw_ = .078; loft([[(sx * hw_, y, z) for sx, y in ((1, .29), (1, .366), (.86, .372), (-.86, .372), (-1, .366), (-1, .29))] for z in (-.535, -.028)], HD); pad((.158, .042, .33), (0, .392, -.330), IV, r=.32, n=3, puff=.005); [sew([(k * .058, .4165, z) for z in span(-.46, -.20, 3)], TH) for k in (1, -1)]; box((.030, .010, .016), (0, .388, -.160), CH, r=.003)
     sheet(lambda u, v: [(1 - 2 * u) * .056, .379 - .006 * (abs(2 * u - 1) < .9) * (abs(2 * v - 1) < .9), lerp(-.140, -.045, v)], [0, .04, .08, .5, .92, .96, 1], [0, .04, .08, .5, .92, .96, 1], (0, 1, 0), M('plastic', '#141217'), r=.002, deep=.009)
-    rod((.106, .300, -.32), (.106, .395, -.075), .0085, CH, 10); tube([(.106, .377, -.130), (.106, .401, -.055), (.106, .413, -.018)], .0135, HD, seg=10, res=3); ball(.0085, (.106, .4165, -.009), CH, seg=8); pad((.046, .040, .12), (.106, .312, -.29), HD, (12, 0, 0), r=.5)
+    rod((.106, .300, -.32), (.106, .395, -.075), .0085, CH, 10); tube([(.106, .377, -.130), (.106, .401, -.055), (.106, .413, -.018)], .0135, HD, seg=8, res=2); ball(.0085, (.106, .4165, -.009), CH, seg=8); pad((.046, .040, .12), (.106, .312, -.29), HD, (12, 0, 0), r=.5)
 
     # ---- the doors
     inner = lambda z, y, o=.056: full(z, min(y, s.belt)) - o - .010 * smooth(s.belt - .02, s.sill + .1, y) - .078 * smooth(.45, -.45, z) * smooth(s.belt - .040, s.belt - .13, y)
@@ -297,8 +327,8 @@ def shiv():
         yl = lambda t: lerp(.300, .345, t); yh = lambda t: lerp(.500, .455, t); nf = 15; za, ze = z0 + .05, z1 - .10
         sheet(lambda u, v: (lambda z, y: [inn(z, y, .058 + .009 * abs(sin(u * nf * PI)) ** .5 * (1 - abs(2 * v - 1) ** 7)), y, z])(lerp(za, ze, u), lerp(yl(u), yh(u), v)), sorted({clamp((i + q) / nf) for i in range(nf + 1) for q in (0, .08, .25, .5, .75, .92)}), [0, .06, .2, .5, .8, .94, 1], (-1, 0, 0), IV, r=.003, deep=.008)
         tube([(inn(z, y, .0625), y, z) for z, y in [(lerp(za, ze, u), (yl if v == 0 else yh)(u)) for v, l in ((0, span(0, 1, 6)), (1, span(1, 0, 6))) for u in l]], .0038, TH, seg=6, res=1, closed=True)
-        AR = lambda t: .070 * (1 - abs(2 * t - 1) ** 6) ** .4; ya = lambda t: lerp(.565, .528, smooth(0, .8, t)); az = lambda u: lerp(z0 + .06, z1 - .22, u); sheet(lambda u, v: [inn(az(u), ya(u), .058) - AR(u) * sin(v * PI) ** .5, ya(u) + .030 * cos(v * PI) - .012 * smooth(.55, .75, u) * smooth(.95, .8, u) * (v < .4), az(u)], [0, .02, .06, .15, .35, .55, .65, .75, .85, .94, .98, 1], [0, .05, .14, .3, .5, .7, .86, .95, 1], (-1, 0, 0), IV, hem=False); stitch([(inn(az(u), ya(u), .058) - AR(u) * .55, ya(u) + .0262, az(u)) for u in span(.08, .52, 6)], TH)
-        sheet(lambda u, v: (lambda z, y: [inn(z, y, .0625), y, z])(lerp(z0 + .03, z1 - .02, u), lerp(.612, .690, v)), ZS, 7, (-1, 0, 0), M('leather', '#3a3344'), r=.004, deep=.010); [stitch([(inn(z, y, .0638), y, z) for z in span(z0 + .045, z1 - .035, 6)], TH, out=(-1, 0, 0)) for y in (.620, .683)]
+        AR = lambda t: .070 * (1 - abs(2 * t - 1) ** 6) ** .4; ya = lambda t: lerp(.565, .528, smooth(0, .8, t)); az = lambda u: lerp(z0 + .06, z1 - .22, u); sheet(lambda u, v: [inn(az(u), ya(u), .058) - AR(u) * sin(v * PI) ** .5, ya(u) + .030 * cos(v * PI) - .012 * smooth(.55, .75, u) * smooth(.95, .8, u) * (v < .4), az(u)], [0, .02, .06, .15, .35, .55, .65, .75, .85, .94, .98, 1], [0, .05, .14, .3, .5, .7, .86, .95, 1], (-1, 0, 0), IV, hem=False); sew([(inn(az(u), ya(u), .058) - AR(u) * .55, ya(u) + .0262, az(u)) for u in span(.08, .52, 6)], TH, up=.0035, wide=.0006)
+        sheet(lambda u, v: (lambda z, y: [inn(z, y, .0625), y, z])(lerp(z0 + .03, z1 - .02, u), lerp(.612, .690, v)), ZS, 7, (-1, 0, 0), M('leather', '#3a3344'), r=.004, deep=.010); [sew([(inn(z, y, .0638), y, z) for z in span(z0 + .045, z1 - .035, 6)], TH, out=(-1, 0, 0)) for y in (.620, .683)]
         sweep([(s.hw(z, s.belt) - .044, s.belt - .030, z) for z in span(z0 + .004, z1 - .004, 6)], round_rect(.060, .022, .009, 3), HD)      # the ledge under the window
         zk = z0 + .13; xk = inn(zk, .652, .060); pad((.012, .044, .118), (xk - .001, .652, zk + .04), M('plastic', '#17151a'), r=.35, n=2); tube([(xk - .006, .652, zk), (xk - .024, .653, zk + .02), (xk - .026, .652, zk + .075), (xk - .020, .651, zk + .086)], .0062, CH, seg=8, res=3); box((.006, .012, .016), (xk - .009, .636, zk + .080), M('plastic', '#b03a2a'), r=.002)
         x, y, z = inn(.47, .245, .058), .270, .455; lathe([(.066, 0), (.067, .008), (.060, .012), (.055, .007)], (x + .003, y, z), M('plastic', '#17151a'), rot=(0, 0, 90), seg=26, smooth_=50); lathe([(.056, .006), (.028, .010), (.001, .011)], (x + .003, y, z), M('cloth', '#141216'), rot=(0, 0, 90), seg=20); [box((.003, .108, .0025), (x - .008, y, z), ST, (a, 0, 0), r=0) for a in (0, 45, 90, 135)]
@@ -365,7 +395,7 @@ def shiv():
             sweep([(xm + a, y + b, z + .0395) for a, b in round_rect(.0815, .068, .006, 2)], round_rect(.004, .006, .001, 1), CH, out=lambda i, p, xm=xm: (p[0] - xm, p[1] - y, 0), closed=True, sharp=60)
         back_ = lambda u: -.010 * smooth(.35, 1, u) ** 2      # the outer end follows the round corner of the car
         G_ = lambda sx, sy, o, b: (lambda u, v: [x + (u - .5) * sx, y + (v - .5) * sy, z + o + back_(u) + b * (1 - (2 * u - 1) ** 4) * (1 - (2 * v - 1) ** 4)]); skin(G_(.172, .064, .0475, .002), 4, 4, (0, 0, 1), M('glow', '#fff1c9', 'glow')); skin(G_(.182, .074, .0500, .006), 8, 5, (0, 0, 1), M('glass', '#c2d8d4', 'lens')); e = G_(.182, .074, .0508, .006)
-        for i in range(-8, 9): sweep([e(i / 17 + .5, v) for v in (.04, .3, .7, .96)], [(-.0008, -.0009), (.0010, 0), (-.0008, .0009)], M('glass', '#e6efec', 'lens'), out=(0, 0, 1), caps=False)
+        for i in range(-8, 9): sweep([e(i / 17 + .5, v) for v in (.04, .5, .96)], [(-.0008, -.0009), (.0010, 0), (-.0008, .0009)], M('glass', '#e6efec', 'lens'), out=(0, 0, 1), caps=False)
         sweep([(x + a, y + b, z + .046 + back_(a / .19 + .5)) for a, b in round_rect(.188, .080, .010, 3)], [(-.005, -.010), (.006, -.010), (.008, .003), (.003, .010), (-.005, .008)], M('plastic', '#17151a'), out=lambda i, p: (p[0] - x, p[1] - y, 0), closed=True, sharp=60)
     # mirror: a flag of dull plastic with a painted cap
     x, y, z = s.S['mirror']['at']; mirror(s, 'flat', col='#211e25')
