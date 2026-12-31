@@ -145,6 +145,12 @@ User: "totally amazing ideas please do them".
 - A part of another car keeps the way it opens from the car it hangs on (`state.cut`).
 - Insides differ by car: dashboard `style`, `INSIDE` (door linings), seat `style` in car.py. `CLASH=1` before the bake prints what runs into what (seats, doors, wheel, bonnet); a seat rail in the floor is meant.
 
+### Second round (2026-12-31)
+- Every car, both trailers and the rocket engine have models of their own design. Helpers are shared: `oldies.py` (mallow, pip, tippet, grub, rocket), `car_nettle.py` (wattle, limo, tusker), `car_muckle.py` (drover, pantry, choir). Change one of these and bake all that borrow from it.
+- The radio sits in a slot: `radio_slot()` in car.py leaves a hole and writes its place as `a.radio` in the json; `anchor(body, 'radio')` reads it, and `furnish` in mods/passengers.js moves the radios of old saves there.
+- Still drawn in code (`GEAR`, cars.js): dials, steering wheel, pedals, the hood over the gearbox (three kinds: carpet and leather, plastic, bolted sheet) and engine parts. The lamp under the roof is `domeLamp` in vehicles.js.
+- `CLASH=1` also prints `flicker` (two faces in one plane) and `loose` (a piece that touches nothing). Seat rails in the floor are meant.
+
 ## The Weevil and its turret (2026-12-31)
 - `weevil` in cardata.js: `shut` (nobody leans out, is thrown out or gets hit inside; parts hold 2.4 times as much), `turret` (where the ring is: a slot of that name), `gunner` (seat number and where its eyes go once the turret is on). `without` keeps mirror and turret off a new one.
 - `turret` is a part (`TURRETS`) and works like the gunner's seat: `holds()` in mods/gunseat.js. The host gives every new one a `heavygun` once (`state.armed`), and that gun never comes off.

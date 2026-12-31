@@ -152,7 +152,7 @@ def drover():
     for x, L in ((-.075, .54), (.075, .46)):
         lathe([(.001, 0), (.030, .002), (.033, .02), (.013, .034), (.011, .06), (.014, L * .6), (.022, L * .82), (.040, L * .95), (.058, L), (.055, L + .003), (.034, L * .95), (.001, L * .84)], (x, H + .066, zl - .50), CR, 'z', seg=12, smooth_=60); [box((.016, .066, .020), (x, H + .026, zl - .50 + q), KP, r=.003) for q in (.05, L * .62)]
     box((.19, .012, .30), (0, H - .004, zl - .30), KP, r=.003)
-    with half(): lathe([(.001, 0), (.060, 0), (.060, .019), (.052, .029), (.001, .029)], (.70, H - .024, .62), KP, seg=12); lathe([(.046, 0), (.048, .012), (.045, .060), (.036, .082), (.018, .092), (.001, .094)], (.70, H, .62), M('plastic', AMB), seg=14, smooth_=60); ring(.050, .004, (.70, H + .006, .62), CR, seg=14, n=4)
+    with half(): lathe([(.060, 0), (.060, .019), (.052, .029), (.001, .029)], (.70, H - .024, .62), KP, seg=12); lathe([(.046, 0), (.048, .012), (.045, .060), (.036, .082), (.018, .092), (.001, .094)], (.70, H, .62), M('plastic', AMB), seg=14, smooth_=60); ring(.050, .004, (.70, H + .006, .62), CR, seg=14, n=4)
     # ---- what comes off
     card_(s, doorshell(s, 'doorL', vent=True, step=.15, handle_='bow', rail=M('wood', WALNUT))); zm = (dF['z0'] + dF['z1']) / 2
     with at('doorL'):
@@ -232,8 +232,8 @@ def rear_(s):
         sweep([(q * W, y - .010, z + en(q * W)) for q in (-1, -.96, -.88, -.80, 0, .80, .88, .96, 1)], sec, K, out=(0, 0, -1), sharp=30)
         for k in both():
             a, e = .36, .93; yy = y - .010; sheet(lambda u, v: (lambda q: [k * q, yy + lerp(-.066, .066, v), z - .0740 + en(q)])(lerp(a, e, u)), [0, .02, .5, .8, .98, 1], [0, .05, .95, 1], (0, 0, -1), M('matte', '#ddd2ae'), r=.003, deep=.006)
-            for i in range(5): q0 = a + .012 + i * .107; skin(lambda u, v: (lambda q: [k * q, yy + lerp(-.060, .060, v), z - .0712 + en(q)])(min(e - .006, q0 + lerp(0, .058, v) + .054 * u)), 1, 2, (0, 0, -1), M('matte', '#a03b2a'))
-            sweep([(k * lerp(a, e, .5) + p, yy + r_, z - .0705 + en(lerp(a, e, .5) + p * k)) for p, r_ in round_rect(e - a + .004, .136, .010, 2)], HALF(.0045, .005), CR, out=(0, 0, -1), closed=True)
+            for i in range(5): q0 = a + .012 + i * .107; skin(lambda u, v: (lambda q: [k * q, yy + lerp(-.060, .060, v), z - .0772 + en(q)])(min(e - .006, q0 + lerp(0, .058, v) + .054 * u)), 1, 2, (0, 0, -1), M('matte', '#a03b2a'))
+            sweep([(k * lerp(a, e, .5) + p, yy + r_, z - .0745 + en(lerp(a, e, .5) + p * k)) for p, r_ in round_rect(e - a + .004, .136, .010, 2)], HALF(.0045, .005), CR, out=(0, 0, -1), closed=True)
             q_ = (k * .280, yy + .030, z - .064); lathe([(.034, 0), (.034, .008), (.028, .010)], q_, CR, '-z', seg=16); lathe([(.030, .006), (.012, .012), (.001, .013)], q_, M('plastic', '#a5322a'), '-z', seg=14)
             box((.09, .10, .16), (k * .445, y - .02, z + .08), KP, r=.006); box((.060, .150, .050), (k * 1.010, yy, z - .064 + en(1.010)), M('rubber', '#1f2122'), (0, k * -14, 0), r=.010, seg=2)
             sheet(lambda u, v: [k * lerp(.36, .90, u), y + hh - .007, z + lerp(-.034, .026, v) + en(lerp(.36, .90, u))], 5, 1, (0, 1, 0), M('metal', '#c3c3bb'), r=.002, deep=.005); [dot((k * q, y + hh - .007, z - .004 + en(q) + g_), (0, 1, 0), .009, ST, .3, 4) for i, q in enumerate(span(.39, .87, 9)) for g_ in ((-.015, .015) if i % 2 else (0,))]

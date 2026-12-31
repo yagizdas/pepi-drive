@@ -67,7 +67,7 @@ def fan(P, mat, n):
 
 def arched(m, r, y0, ya, h, n=10, c=.030):
     """the outline of a window with a round head: middle m, half width r, from y0, the arch starts at ya and is h high"""
-    return [(m - r, y0 + c), (m - r + c, y0), (m + r - c, y0), (m + r, y0 + c)] + [(m + r * cos(a), ya + h * sin(a)) for a in span(0, PI, n)]
+    return [(m - r, y0 + c), (m - r + c, y0), *([(m - r * .67, y0), (m - r * .33, y0)] if m < -2 else []), (m, y0), (m + r - c, y0), (m + r, y0 + c)] + [(m + r * cos(a), ya + h * sin(a)) for a in span(0, PI, n)]
 
 
 STAIN = ('#c8862e', '#7d2f3c', '#4f8a78', '#c9a23f', '#4f8a78', '#7d2f3c', '#c8862e')
@@ -79,7 +79,7 @@ def church(f, m, r, y0, ya, h, out, name, d=.016, seal=.014, rays=5, turn=None):
         fan([A(PI * i / 6, .42, e) for i in range(7)], S('#e8b04a'), n_); [skin(lambda u, v: A(lerp(PI * i / rays, PI * (i + 1) / rays, u), lerp(.42, 1, v), e), 2, 1, n_, S(STAIN[i % 7])) for i in range(rays)]
         for i in range(1, rays): painted([A(PI * i / rays, .42, e), A(PI * i / rays, 1, e)], .013, v3(n_), LD, .0022)
         painted([A(PI * i / 6, .42, e) for i in range(7)], .013, v3(n_), LD, .0028)
-    sweep(E, [(-.022, -seal * .9), (seal * .3, -seal * .9), (seal * .55, 0), (seal * .3, seal * .9)], M('rubber', RUBBER), out=turn or out, closed=True, sharp=85); sweep([P(m - r, ya, d - .004), P(m + r, ya, d - .004)], [(.015, -.010), (.015, .010), (.009, .013), (-.015, .013), (-.015, -.013), (.009, -.013)], M('matte', IVORY), out=out)
+    sweep(E, [(-.022, -seal * .9), (seal * .3, -seal * .9), (seal * .55, 0), (seal * .10, seal * .9)], M('rubber', RUBBER), out=turn or out, closed=True, sharp=85); sweep([P(m - r, ya, d - .004), P(m + r, ya, d - .004)], [(.015, -.010), (.015, .010), (.009, .013), (-.015, .013), (-.015, -.013), (.009, -.013)], M('matte', IVORY), out=out)
     return L
 
 
@@ -148,7 +148,7 @@ def face_(s, lo, hi):
     P = lambda q, v: (lambda p: v3([p[0] * (1 + .01 * v), p[1] + .034 - .062 * v - .02 * v * v, p[2] + .020 + (.165 - .05 * abs(q) ** 3) * v]))(hi(q)); us = [0, .02, .10, .25, .5, .75, .90, .98, 1]; sheet(lambda u, v: P(2 * u - 1, v), us, [0, .3, .65, 1], (0, 1, .2), IV, r=.004, deep=.008, back=M('matte', '#4f6a5c')); sweep([P(2 * u - 1, 1) - v3([0, .004, -.002]) for u in us], HALF(.008, .006), CR, out=(0, 0, 1)); [sweep([P(q, v) + v3([0, .001, 0]) for v in (.02, .5, .98)], HALF(.006, .007), CR, out=(0, 1, 0)) for q in (-.8, -.4, 0, .4, .8)]
 
 
-RIM = [(-.003, -.004), (.015, .002), (.008, .012), (.012, .030), (-.003, .036)]; IRIM = [(-.002, -.006), (.014, .004), (.009, .018), (-.002, .032)]
+RIM = [(-.007, -.004), (.015, .002), (.008, .012), (.012, .030), (-.007, .036)]; IRIM = [(-.002, -.006), (.014, .004), (.009, .018), (-.002, .032)]
 BAND = [(-.006, -.036), (.006, -.034), (.010, -.026), (.008, -.012), (.008, .012), (.010, .026), (.006, .034), (-.006, .036)]
 Y0 = curve([(-3.24, 1.010), (-2.30, 1.012), (-1.55, .985), (-.70, .860), (-.05, .820), (.60, .860), (1.45, .985), (2.30, 1.012), (3.2, 1.000)]); GAP = .040      # the middle line of the stave
 def stave_(s, slot, za, zb):
@@ -172,7 +172,7 @@ def sides_(s, W_):
         sweep([(s.hw(z, 1.137) + .001, 1.137, z) for z in Zs(zr + .01, 1.99)], HALF(.006, .006), CR)
         # frames of the arches with a keystone, fluted pilasters between them, a frieze
         for m in at_z:
-            L = arched(m, r + .021, yw - .021, ya, h + .021); sweep([v3(f(a, b)) for a, b in L], RIM, IV, out=NW, closed=True, sharp=50); box((.026, .070, .050), (W_(m, 2.25) + .009, ya + h + .038, m), IV, r=0); dot((W_(m, 2.25) + .022, ya + h + .038, m), (1, 0, 0), .012, BR, .6)
+            L = arched(m, r + .021, yw - .021, ya, h + .021); sweep([v3(f(a, b)) + NW(0, f(a, b)) * .0035 for a, b in L], RIM, IV, out=NW, closed=True, sharp=50); box((.026, .070, .050), (W_(m, 2.25) + .0125, ya + h + .038, m), IV, r=0); dot((W_(m, 2.25) + .022, ya + h + .038, m), (1, 0, 0), .012, BR, .6)
         for i in range(n + 1):
             z = z0 + i * w + (.050 if i == 0 else -.036 if i == n else 0); sweep([(W_(z, y) + .001, y, z) for y in (1.408, 1.460, 2.160, 2.213)], [(-.003, -.036), (.013, -.034), (.013, -.020), (.004, -.010), (.013, 0), (.004, .010), (.013, .020), (.013, .034), (-.003, .036)], IV, out=NW, sharp=80, caps=False); [box((.030, hh, ww), (W_(z, y) + .008, y, z), IV, r=0) for y, hh, ww in ((1.392, .030, .092), (2.226, .024, .092))]; box((.024, .010, .082), (W_(z, 2.208) + .008, 2.208, z), BR, r=0)
         Z = [z0 + .02, -3.04, -2.82, -2.60, *span(-1.9, 1.985, 4), 2.40, 2.78]; sweep([(W_(z, 2.345) + .004, 2.345, z) for z in Z], [(-.003, -.052), (.007, -.052), (.009, -.046), (.005, -.040), (.005, .040), (.009, .046), (.007, .052), (-.003, .052)], IV, sharp=30)
@@ -275,7 +275,7 @@ def bumpers_(s):
         with at(q, 'trim'): [sweep([(t * bw / 2, y + dy, z + e * (en(t) + .012)) for t in TT], bar_, CR, out=(0, 0, e), sharp=50) for dy in (-.047, .047)]
         with at(q, 'body'):
             sweep([(t * bw / 2 * .99, y, z + e * en(t)) for t in TT], [(-.006, -.030), (.010, -.030), (.010, .030), (-.006, .030)], KP, out=(0, 0, e), sharp=30); sweep([(t * bw / 2 * .985, y + .047, z + e * (en(t) + .0450)) for t in TT], [(-.003, -.008), (.006, -.006), (.006, .006), (-.003, .008)], RB, out=(0, 0, e), sharp=30)
-            for _ in both(): xg = .40; pad((.060, bh * 1.30, .074), (xg, y + .004, z + e * (.034 + en(xg * 2 / bw))), CR, r=.42, n=2); pad((.036, bh * .95, .020), (xg, y + .008, z + e * (.073 + en(xg * 2 / bw))), RB, r=.4, n=1); box((.045, .05, .14), (.44, y, z - e * .08), KP, r=0); [dot((t * bw / 2, y - .047, z + e * (en(t) + .041)), (0, 0, e), .008, M('metal', STEEL), .5) for t in (.14, .62, .88)]
+            for _ in both(): xg = .40; pad((.060, bh * 1.30, .074), (xg, y + .004, z + e * (.038 + en(xg * 2 / bw))), CR, r=.42, n=2); pad((.036, bh * .95, .020), (xg, y + .008, z + e * (.077 + en(xg * 2 / bw))), RB, r=.4, n=1); box((.045, .05, .14), (.44, y, z - e * .08), KP, r=0); [dot((t * bw / 2, y - .047, z + e * (en(t) + .041)), (0, 0, e), .008, M('metal', STEEL), .5) for t in (.14, .62, .88)]
 
 
 def room_(s, W_):

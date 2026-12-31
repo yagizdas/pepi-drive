@@ -108,7 +108,7 @@ def band_(s, slot, za, zb, line):
 def same_(s, W_, line):
     """what both sides share"""
     d0 = s.doors['L'][0]; flank(s, 'fenderL', d0['z1'], s.zf, step=.18); [arch(s, a, lip=.017, lining='#3a3632') for a in s.arches]; rocker(s, s.arches[1][0] + s.arches[1][2] - .03, s.arches[0][0] - s.arches[0][2] + .03); pillarA(s)
-    post(s, lambda y: d0['z0'] - .008, lambda y: s.zA(y) - .025, d0['top'] + .004, s.yg + .004, wide=.003); jamb(s, d0['z1'] + .035, w=.05); jamb(s, d0['z0'] - .035, w=.05); sweep([(W_(d0['z0'] - .035, y) - .056, y, d0['z0'] - .035) for y in (s.belt - .04, s.yg)], round_rect(.030, .060, .010, 2), M('matte', shade(MINT, .86)))
+    post(s, lambda y: d0['z0'] - .008, lambda y: s.zA(y) - .025, d0['top'] + .004, s.yg + .004, wide=-.0005); jamb(s, d0['z1'] + .035, w=.05); jamb(s, d0['z0'] - .035, w=.05); sweep([(W_(d0['z0'] - .035, y) - .056, y, d0['z0'] - .035) for y in (s.belt - .04, s.yg)], round_rect(.030, .060, .010, 2), M('matte', shade(MINT, .86)))
     line_ = line; za, zb = 2.050, 2.235; skin(lambda u, v: (lambda z: (lambda y: [s.hw(z, y) + .0050, y, z])(line_(z) - lerp(.125, .035, v)))(lerp(d0['z1'] + .006, zb, u)), 8, 2, (1, 0, 0), M('matte', BLUE)); skin(lambda u, v: (lambda z: (lambda y: [s.hw(z, y) + .0050, y, z])(line_(z) - lerp(.150, .138, v)))(lerp(d0['z1'] + .006, zb, u)), 8, 1, (1, 0, 0), M('matte', RED_))
     p = v3([s.hw(2.18, .80) + .002, .985, 2.13]); p[0] = s.hw(p[2], p[1]) + .001; pad((.016, .046, .100), p, M('metal', CHROME), r=.45, n=1); pad((.020, .030, .078), p + v3([.007, 0, 0]), M('plastic', '#d8792a'), r=.45, n=1)
 
@@ -186,7 +186,7 @@ def back_(s, W_):
             y = lerp(.31, yg + .004, v); x = X(y); r = .032
             if u < .5: return [lerp(.826, x - r, u * 2), y, -2.458]
             t = (u - .5) * PI; return [x - r + r * sin(t), y, -2.426 - r * cos(t)]
-        vs = sorted({(y - .31) / (yg + .004 - .31) for y in (.31, .7, .89, .92, 1.13, 1.145, 1.16, 1.17, 1.1799, 1.185, 1.6, yg + .004)}); sheet(f, [0, .5, .62, .75, .88, 1], vs, (.3, 0, -1), M('paint', '#ffffff', name), deep=.025, back=TIN)
+        vs = sorted({(y - .31) / (yg + .004 - .31) for y in (.31, .7, .89, .92, 1.13, 1.145, 1.16, 1.17, 1.1799, 1.185, 1.6, yg + .004)}); sheet(f, [0, .5, .62, .75, .88, 1], vs, (.3, 0, -1), M('paint', '#ffffff', name), deep=.022); skin(lambda u, v: (lambda p, r, k: [lerp(.832, p[0] - r, u * 2), p[1], -2.438] if u < .5 else [p[0] - r + .012 * sin((u - .5) * PI), p[1], -2.426 - .012 * cos((u - .5) * PI)])(f(1, v), .032, 0), [0, .5, .75, 1], vs, (-.3, 0, 1), TIN)
     corner('tail')
     with right(): corner('tail')
     sheet(lambda u, v: (lambda p: [p[0] * .995, lerp(2.256, max(2.262, p[1] - .004), v), -2.449])(s.roof(u * 2 - 1, 0)), [(a + 1) / 2 for a in A], 2, (0, 0, -1), M('paint', '#ffffff', 'tail'), deep=.03, r=.003, back=TIN); box((1.60, .045, .03), (0, 2.232, -2.405), M('matte', shade(MINT, .86)), r=0)
@@ -329,14 +329,14 @@ def load_(s, W_):
         for z, L, w, h, cu in q: loaf((x1(z) - .105, y + .008, z), L, w, h, BRD, 'z', cu, 14 if cu else 8, 6, M('matte', '#ecca8d') if cu else None)
         for z in (-2.05, -1.40) if n_ == 'R' else (-2.05, -.72, -.10): ring(.022, .0040, (W_(z, 1.30) - .086, 1.285, z), CR, 'x', seg=10, n=3); box((.012, .040, .040), (W_(z, 1.30) - .079, 1.306, z), CR, r=0)
     # a string of little flags on the bare side, a print in a frame under it
-    F_ = lambda t: v3([W_(-.3, 2.05) - .060, 2.085 - .10 * 4 * t * (1 - t) * .55, lerp(.33, -.93, t)]); _tube([F_(t) - v3([.0045, 0, 0]) for t in span(0, 1, 8)], .0022, M('cloth', '#e6dcc0'), seg=4, res=1)
-    for i in range(9): a, b = F_((i + .12) / 9), F_((i + .88) / 9); m = v3((a + b) / 2) - v3([0, .125, 0]); [fan([a + v3([o, 0, 0]), b + v3([o, 0, 0]), m + v3([o, 0, 0])], M('matte', (RED_, '#efe5c9', BLUE)[i % 3]), (k, 0, 0)) for k, o in ((-1, -.0050), (1, -.0040))]
+    F_ = lambda t: v3([W_(-.3, 2.05) - .088, 2.085 - .10 * 4 * t * (1 - t) * .55, lerp(.33, -.93, t)]); _tube([F_(t) for t in span(0, 1, 8)], .0022, M('cloth', '#e6dcc0'), seg=4, res=1)
+    for i in range(9): a, b = F_((i + .12) / 9), F_((i + .88) / 9); m = v3((a + b) / 2) - v3([0, .125, 0]); [fan([a + v3([o, 0, 0]), b + v3([o, 0, 0]), m + v3([o, 0, 0])], M('matte', (RED_, '#efe5c9', BLUE)[i % 3]), (k, 0, 0)) for k, o in ((-1, -.0005), (1, .0005))]
     zp, yp, w, h = -.02, 1.690, .34, .44; P = lambda x, y, o=0.: v3([W_(zp, yp + y) - .034 - o, yp + y, zp + x]); skin(lambda u, v: P((u - .5) * w, (v - .5) * h, .004), 2, 2, (-1, 0, 0), M('matte', '#efe5c9')); sweep([P(p, q, .002) for p, q in round_rect(w, h, .008, 1)], [(-.004, -.014), (.012, -.012), (.014, 0), (.010, .012), (-.004, .014)], M('matte', '#a8743c'), out=(-1, 0, 0), closed=True, sharp=50); [wheat(lambda x, y, g=g: P(x * cos(g) - y * sin(g), -.110 + x * sin(g) + y * cos(g), .0050), .25, M('matte', '#b98232'), (-.4, 0, 0), 5) for g in (-.40, 0, .40)]; letters('GOOD', .040, .0075, (0, 0, 0), M('matte', RED_), .001, (-1, 0, 0), gap=.012, put=lambda x, y: P(x, y + .165, .0045)); letters('CRUMBS', .036, .0068, (0, 0, 0), M('matte', RED_), .001, (-1, 0, 0), gap=.010, put=lambda x, y: P(x, y - .170, .0045))
     wall_('L')
     with right(): wall_('R')
     with half():
-        P = lambda t, o=0.: (max(.42, ay + sin(t) * (ar + o)), az + cos(t) * (ar + o)); T = span(math.asin((.42 - ay) / ar), PI - math.asin((.42 - ay) / ar), 13); skin(lambda u, v: (lambda p: [xi - .010, lerp(.42, p[0], v), p[1]])(P(T[0] + u * (T[-1] - T[0]), .012)), 12, 1, (-1, 0, 0), T2); skin(lambda u, v: (lambda p: [lerp(xi - .010, .90, v), p[0], p[1]])(P(T[0] + u * (T[-1] - T[0]), .012)), 12, 1, lambda p: (0, p[1] - ay, p[2] - az), T2)
-        [skin(lambda u, v: [lerp(.80, .895, u), .4205, lerp(a, b, v)], 1, 1, (0, 1, 0), AL) for a, b in ((-2.37, az - dz), (az + dz, .40))]; sweep([(xi - .012, *P(t, .010)) for t in T[::2]], [(-.003, -.006), (.005, 0), (-.003, .006)], AL, out=lambda i, p: (-.5, p[1] - ay, p[2] - az))
+        P = lambda t, o=0.: (max(.42, ay + sin(t) * (ar + o)), az + cos(t) * (ar + o)); T = span(math.asin((.42 - ay) / ar), PI - math.asin((.42 - ay) / ar), 13); skin(lambda u, v: (lambda p: [xi - .010, lerp(.42, p[0], v), p[1]])(P(T[0] + u * (T[-1] - T[0]), .017)), 12, 1, (-1, 0, 0), T2); skin(lambda u, v: (lambda p: [lerp(xi - .010, .90, v), p[0], p[1]])(P(T[0] + u * (T[-1] - T[0]), .017)), 12, 1, lambda p: (0, p[1] - ay, p[2] - az), T2)
+        [skin(lambda u, v: [lerp(.80, .895, u), .4205, lerp(a, b, v)], 1, 1, (0, 1, 0), AL) for a, b in ((-2.37, az - dz), (az + dz, .40))]; sweep([(xi - .012, *P(t, .015)) for t in T[::2]], [(-.003, -.006), (.005, 0), (-.003, .006)], AL, out=lambda i, p: (-.5, p[1] - ay, p[2] - az))
         for a, b in ((-2.32, -2.0), (-1.10, .33)): sweep([(.700, .4245, a), (.700, .4245, b)], [(-.002, -.018), (.005, -.016), (.005, .016), (-.002, .018)], AL, out=(0, 1, 0), sharp=30); [ring(.020, .004, (.700, .428, z), CR, seg=10, n=3) for z in ((a + b) / 2, b - .08)]
 
 

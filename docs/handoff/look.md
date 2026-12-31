@@ -59,6 +59,10 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 - Look at a thing in the game: `node tools/forge/hold.mjs out.png kind +kind !kind` (in the hand, on the road, broken). A hand beside it: give it a line in `HANDLE` of `handview.js`.
 - When things break, `fine()` in `breaks.js` halves triangles and the halves share their corners: never move the corners afterwards, or lids turn into spikes.
 
+## Paint, glass, chrome and cloth of the cars (31 December 2026)
+- `SHEEN` and `PANE` in look.js: paint has a coat of lacquer that mirrors sky and ground (cars themselves: the panel skin in mods/work.js), glass is clear from the front and a mirror from the side. `MAT` has `chrome`, `cord` and `carpet` besides leather, cloth, plaid and wood.
+- Leather, walnut, carpet, wool and corduroy come from two pictures with a surface in each colour channel: `src/tex/hide.jpg` and `rug.jpg`, packed by `tools/forge/fabrics.py`.
+
 ## Who can go on the trip (31 December 2026)
 - `CAST` is ten Pepis first, then the people of `src/art/crowd.js`; the menu shows the new people first and the Pepis as a group of their own. The place in CAST travels to friends and is kept as the choice: never put anybody in between.
 - **Pepis** keep their files; `src/art/flesh.js` gives them pores, wrinkles, weave, leather and hairs in the shader, meant to be far too real. Everything is measured in the rest pose (attribute `rest`: place and kind). Fine bumps fade with distance, or they sparkle.
