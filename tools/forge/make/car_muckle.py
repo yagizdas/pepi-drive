@@ -456,7 +456,7 @@ def hood_back(s, col):
     for i in range(k): j = (i + 1) % k; I += [i, j, k] if np.cross(P[j] - P[i], m - P[i]).dot(n) > 0 else [j, i, k]
     C_._raw(P + [m], [n] * (k + 1), I, M('plastic', col))
 _arch, _ends, _lid = C_.arch, C_.ends, C_.lid
-def arch(s, a, deep=.2, lip=.012, mat=None, lining='#3a332d'):
+def arch(s, a, deep=None, lip=.012, mat=None, lining='#3a332d'):
     """the wheel house of the library, its drum a little wider than the cut in the side, so that the two edges do not lie in each other"""
     az, ay, r = a; _arch(s, (az, ay, r + .004), deep, 0, None, lining)
     if lip:
@@ -478,12 +478,7 @@ def spots_(L, body):
     """extra lights that come on with the lamps, with few corners: [(x, y, z, radius)]"""
     for x, y, z, r in L: lathe([(.001, -.050), (r * .60, -.044), (r * .95, -.018), (r * 1.05, .026), (r * .90, .036)], (x, y, z), M('metal', body), 'z', seg=16, smooth_=50); lathe([(r * .90, .030), (r * .5, .036), (.001, .038)], (x, y, z), M('metal', '#d9d5c6'), 'z', seg=14); lathe([(r * .88, .0325), (.001, .0405)], (x, y, z), M('glow', '#fff1c9', 'glow:front'), 'z', seg=14)
 def gear_(s, wide=.10):
-    """what turns under a car: a drum behind every wheel, the axles, the ball of the driven ones"""
-    c = s.c; D = M('part', '#3b342f')
-    for n, z, *one in c['axles']:
-        w, y = c['track'] / 2 - .08, c['wheelR']
-        with half(): lathe([(.001, -.028), (.085, -.026), (.085, .02), (.05, .034), (.03, .05)], (w, y, z), D, 'x', seg=12); rod((.02, y, z), (w, y, z), .036, D, 8)
-        if n in c['drive']: ball(wide, (0, y, z), D, (1, .9, .95), 10)
+    """was: axles and brakes. They move now, src/art/running.js puts them there"""
 def grooved(p, L, r, k, mat, ax='x', seg=14, d=.10):
     """a drum wound with rope, or a rubber bellows: k rings on one body"""
     lathe([(r * (1 if i % 2 else 1 - d), -L / 2 + L * i / 2 / k) for i in range(2 * k + 1)], p, mat, ax, seg=seg, smooth_=70)
@@ -547,10 +542,6 @@ def muckle():
         sweep([(.36, .37, -.10), (.36, .37, -.30), (.36, .60, -.62), (.36, .60, z0 + .03)], [(-.062, -.03), (-.062, .03), (-.050, .03), (-.050, -.018), (.050, -.018), (.050, .03), (.062, .03), (.062, -.03)], RUST, out=(0, 1, 0), sharp=30)
         sweep([(.36, .698, z1 - .02), (.36, .698, z0 + .02)], round_rect(.074, .055, .008, 1), M('matte', '#5b4833'), out=(0, 1, 0))      # bearers of hardwood
         for z in (z1 - .16, -1.0, -1.85, z0 + .12): tube([(.396, .53, z), (.396, .742, z), (.324, .742, z), (.324, .53, z)], .008, IR, seg=6, res=1, smooth_=False)
-        for k, R in enumerate((.42, .36, .29, .21)): sweep([(.52, .415 + .0088 * k + .10 * (t * R / .42) ** 2, -1.42 + t * R) for t in span(-1, 1, 6)], [(-.0044, -.031 + .0013 * k), (-.0044, .031 - .0013 * k), (.0044, .031 - .0013 * k), (.0044, -.031 + .0013 * k)], RUST, out=(0, 1, 0))      # leaf springs
-        for e in (-1, 1): rod((.34, .58, -1.42 + e * .42), (.555, .518, -1.42 + e * .42), .015, IR); box((.05, .09, .034), (.36, .57, -1.42 + e * .42), IR, r=.006)
-        for q in (-.05, .05): tube([(.550, .46, -1.42 + q), (.550, .385, -1.42 + q), (.490, .385, -1.42 + q), (.490, .46, -1.42 + q)], .008, IR, seg=6, res=1, smooth_=False)
-        box((.075, .012, .13), (.52, .452, -1.42), IR, r=.003); lathe([(.001, -.06), (.022, -.06), (.022, .03), (.030, .03), (.030, .20), (.018, .21), (.018, .27)], (.60, .40, -1.30), M('part', '#6a5648'), rot=(14, 0, 12), seg=10); rod((.52, .43, -1.30), (.62, .41, -1.30), .012, IR, 6); rod((.36, .665, -1.235), (.58, .662, -1.235), .012, IR, 6)
         # the rear wings: round and painted like the front ones, hung on the side of the bed
         ay, az = .39, -1.42; Rw = lambda a: .492 + .075 * smooth(PI * .60, PI, a) + .018 * smooth(PI * .35, 0, a); sec = [(.874, .000), (.894, .012), (.916, .016), (.937, .009), (.953, -.008), (.961, -.034), (.960, -.066), (.950, -.080)]; A0, A1 = .10, PI - .02; m = len(sec) - 1
         def rw(u, v): a = lerp(A0, A1, u); k = v * m; i = min(m - 1, int(k)); x, o = lerp(sec[i][0], sec[i + 1][0], k - i), lerp(sec[i][1], sec[i + 1][1], k - i); R = Rw(a) + o; return [x, ay + sin(a) * R * (.965 if a < 0 else 1), az + cos(a) * R]

@@ -45,9 +45,8 @@ let tick = 0;
 /* ---------- what is seen of them ---------- */
 function dress(e, car, ax) {
   const C = CARS[car.state.body], one = !C.slots['wheel' + ax + 'L'], R = C.wheelR, w = e.def.variant.wide || 0, xs = one ? [.13] : [C.track / 2 - .2 + w, -(C.track / 2 - .2 + w)], g = springAxle(e.kind, xs, .55); e.mesh.userData.loose ||= [...e.mesh.children]; for (const o of e.mesh.userData.loose) o.visible = false; e.mesh.add(g); e.strut = g; e.strutOf = car.id + ax; g.userData.R = R; g.userData.names = one ? ['wheel' + ax] : ['wheel' + ax + 'L', 'wheel' + ax + 'R'];
-  const h = car.mesh.getObjectByName('hubs:' + ax); if (h) h.visible = false; e.hubs = h || null;
 }
-function undress(e) { if (!e.strut) return; e.strut.traverse(o => o.geometry?.dispose()); e.strut.removeFromParent(); e.strut = null; for (const o of e.mesh.userData.loose || []) o.visible = true; if (e.hubs) e.hubs.visible = true; e.hubs = null; }
+function undress(e) { if (!e.strut) return; e.strut.traverse(o => o.geometry?.dispose()); e.strut.removeFromParent(); e.strut = null; for (const o of e.mesh.userData.loose || []) o.visible = true; }
 const between = (m, x0, y0, z0, x1, y1, z1) => { d.set(x1 - x0, y1 - y0, z1 - z0); const l = d.length(); m.position.set(x0, y0, z0); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(l, 1e-4))); };
 function pose(e, car) {
   const g = e.strut, U = g.userData, S = K.springs(car), r = car.rt, top = U.R + .03, C = CARS[car.state.body], ys = U.names.map(n => (r.wheels[n]?.vis || 0) - (S[n]?.lift || 0)), yL = ys[0], yR = ys[1] ?? ys[0], X = U.units[0].userData.x;
