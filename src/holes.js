@@ -11,7 +11,7 @@ import { flow, bentOf } from './softcar.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), c = V(), n = V(), A = V(), B = V(), C = V(), bary = V(), m4 = new T.Matrix4(), i4 = new T.Matrix4(), rc = new T.Raycaster(), sph = new T.Sphere(), ray = new T.Ray(), LID = new Set(['bumper', 'hood', 'trunk', 'door']);
 export const round = e => e.kind.startsWith('wheel');
-export const HOLE = 0, OUT = 1, PIT = 2, GRAZE = 3, SCUFF = 4, SLIT = 5, PATCH = 6;
+export const HOLE = 0, OUT = 1, PIT = 2, GRAZE = 3, SCUFF = 4, SLIT = 5;
 export const skinned = e => !!e?.mesh && !e.mount && !e.gone && (!!e.rt?.cols && !e.state.bare || is(e, 'part') && LID.has(e.kind));
 const owner = o => { while (o && o.userData.ent === undefined) o = o.parent; return o && get(o.userData.ent); };
 const solid = m => { const k = Array.isArray(m) ? m[0] : m; return k.depthWrite !== false && k.visible !== false; };
@@ -67,12 +67,11 @@ function shape(k) {                                                    // triang
   else if (i === GRAZE) { rings(o, R, 12, [[s * .35, .0011, DARK, .3], [s * .6, .0012, EDGE, .3], [s * .95, .0006, BARE, .5]], 4.2); }
   else if (i === SCUFF) { streaks(o, R, s, 4, s * 1.15, s * .13, BARE); streaks(o, R, s, 3, s * .75, s * .07, EDGE); }
   else if (i === SLIT) rings(o, R, 14, [[s * .07, .001, BLACK, .35], [s * .10, .0045, EDGE, .3], [s * .17, .0008, BARE, .4]], 5);
-  else if (i === PATCH) { rings(o, R, 10, [[s * .8, .0045, '#aaa398', .07], [s, .004, '#958e84', .07], [s * 1.05, .0006, '#3a332d', .1], [s * 1.16, .0005, '#3a332d', .12]]); for (let t = 0; t < 16; t++) { const q = t / 16 * 6.2832, x = Math.cos(q) * s, y = Math.sin(q) * s, r = .006 + R() * .003, g = t % 2 ? '#c9c2b4' : '#b0a99c'; for (let j = 0; j < 5; j++) { const u = j / 5 * 6.2832, w = (j + 1) / 5 * 6.2832; o.push([[x, y, .0085], [x + Math.cos(u) * r, y + Math.sin(u) * r, .002], [x + Math.cos(w) * r, y + Math.sin(w) * r, .002], g, g]); } } }
   return o;
 }
 const D0 = V(), E0 = V(), F0 = V(), U = V(), W = V(), N0 = V();
 function draw(e, isCar) {                                              // all marks of one sheet are one mesh
-  const s = e.state, L = [...(s.scars || []), ...(e.guesses || []).map(g => g.k)], old = e.scarMesh; if (old) { old.geometry.dispose(); old.removeFromParent(); e.scarMesh = null; } if (!L.length) return; const D = s.dents, K = isCar ? shapeOfCar(e) : bentOf(e), r0 = V(); if (!isCar) { if (D) field(D, 0, 0, 0, r0); if (K) flow(K, 0, 0, 0, r0); }
+  const s = e.state, L = [...(s.scars || []).filter(k => k[6] <= SLIT), ...(e.guesses || []).map(g => g.k)], old = e.scarMesh; if (old) { old.geometry.dispose(); old.removeFromParent(); e.scarMesh = null; } if (!L.length) return; const D = s.dents, K = isCar ? shapeOfCar(e) : bentOf(e), r0 = V(); if (!isCar) { if (D) field(D, 0, 0, 0, r0); if (K) flow(K, 0, 0, 0, r0); }
   const move = (p, o) => { o.copy(p); if (D) field(D, p.x, p.y, p.z, o); if (K) flow(K, p.x, p.y, p.z, o, true); return o.sub(r0); }, pos = [], nor = [], colr = [];
   for (const k of L) {
     N0.set(k[3], k[4], k[5]).normalize(); basis(N0, a, b); const t = k[8] / 57.3, cs = Math.cos(t), sn = Math.sin(t); U.copy(a).multiplyScalar(cs).addScaledVector(b, sn); W.crossVectors(N0, U); c.set(k[0] / 1000, k[1] / 1000, k[2] / 1000); const e1 = Math.max(.015, k[7] / 1000);
@@ -86,14 +85,16 @@ export function scarShow(e, isCar) {
   if (!s.scars?.length && !e.scarMesh && !e.guesses?.length) return; const key = (s.scarN || 0) + '/' + (e.guessN || 0) + '/' + (e.dentShown || 0) + '/' + (e.bendShown || 0); if (e.scarKey === key && (!e.scarMesh || e.scarMesh.parent === e.mesh)) return; e.scarKey = key; draw(e, isCar);
 }
 
-/* ---------- the welder closes them: everything within reach, one rod ---------- */
-const NEAR = 260, open = k => k[6] === HOLE || k[6] === OUT || k[6] === SLIT;
+/* ---------- the welder takes holes and scratches away: everything within reach, one rod. Dents stay, they are for the hammer (old saves still hold kind 6, a patch: nobody draws it) ---------- */
+const NEAR = 260, open = k => k[6] <= SLIT;
 const where = (e, p) => { e.mesh.updateWorldMatrix(true, false); return a.copy(p).applyMatrix4(m4.copy(e.mesh.matrixWorld).invert()).clone(); };
 const holed = (e, p) => { const s = e?.state; if (!s?.scars?.length && !s?.dents?.some(d => d[9])) return false; const l = where(e, p); return (s.scars || []).some(k => open(k) && Math.hypot(k[0] - l.x * 1000, k[1] - l.y * 1000, k[2] - l.z * 1000) < NEAR) || (s.dents || []).some(d => d[9] && Math.hypot(d[0] - l.x * 100, d[1] - l.y * 100, d[2] - l.z * 100) < NEAR / 10 + d[6] / 10); };
 const about = (e, p) => { const car = e?.rt?.cols ? e : e?.mount && get(e.mount.to); return [...new Set([e, car?.rt?.cols ? car : null])].filter(x => x && p && holed(x, p)); };
 export const leaky = (e, p) => about(e, p).length > 0;
 export function weldShut(e, p) {
-  let n = 0; for (const o of about(e, p)) { const l = where(o, p), s = o.state; for (const k of s.scars || []) if (open(k) && Math.hypot(k[0] - l.x * 1000, k[1] - l.y * 1000, k[2] - l.z * 1000) < NEAR) { k[7] = Math.round(k[6] === SLIT ? k[7] * .9 : Math.max(22, k[7] * 1.9)); k[6] = PATCH; n++; }
-    for (const d of s.dents || []) if (d[9] && Math.hypot(d[0] - l.x * 100, d[1] - l.y * 100, d[2] - l.z * 100) < NEAR / 10 + d[6] / 10) { const r = d[9]; d.length = 9; (s.scars ||= []).push([d[0] * 10, d[1] * 10, d[2] * 10, -d[3], -d[4], -d[5], PATCH, r * 13, 0].map(Math.round)); n++; s.dentN = (s.dentN || 0) + 1; }
-    s.scars = s.scars?.map(k => [...k]); s.scarN = (s.scarN || 0) + 1; touch(o); } return n;
+  let n = 0; for (const o of about(e, p)) {
+    const l = where(o, p), s = o.state, near = k => Math.hypot(k[0] - l.x * 1000, k[1] - l.y * 1000, k[2] - l.z * 1000) < NEAR, by = d => Math.hypot(d[0] - l.x * 100, d[1] - l.y * 100, d[2] - l.z * 100) < NEAR / 10 + d[6] / 10;
+    if (s.scars) { const q = s.scars.filter(k => k[6] <= SLIT && !near(k)); n += s.scars.length - q.length; s.scars = q; s.scarN = (s.scarN || 0) + 1; }
+    if (s.dents?.some(d => d[9] && by(d))) { s.dents = s.dents.map(d => d[9] && by(d) ? (n++, [...d.slice(0, 9), 0]) : d); s.dentN = (s.dentN || 0) + 1; }
+    touch(o); } return n;
 }

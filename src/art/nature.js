@@ -35,7 +35,11 @@ function makeTile() {
 export function tile(u, v, ch) {                                       // same bilinear lookup the graphics card does
   if (!tileData) makeTile(); u = u * TN - .5; v = v * TN - .5; const i = floor(u), j = floor(v), a = u - i, b = v - j, g = (x, y) => tileData[(((y & 511) << 9) + (x & 511)) * 4 + ch]; return lerp(lerp(g(i, j), g(i + 1, j), a), lerp(g(i, j + 1), g(i + 1, j + 1), a), b) / 255;
 }
-export const puddle = (x, z) => tile(x / 32, z / 32, 0) * .72 + tile(x / 8, z / 8, 0) * .28;                              // compare with 1 - wet * .45, like the shader does
+// Where the puddles lie. Each layer is the noise tile, turned and at its own size: [a, b, weight], a tile is 1024 / hypot(a, b) metres wide. Whole numbers, so that all of it fits again after 1024 m, the step in which the world moves its middle; nothing comes back sooner.
+// The last two numbers stretch the sum so that a wet world has as much water as with one tile. Shader and wheels use the same: compare with 1 - wet * .45
+const PUD = [[23, 11, .32], [15, -29, .32], [89, -67, .18], [7, 3, .18]], PUDK = 1.479, PUD0 = -.192;
+export const puddle = (x, z) => { let s = PUD0; for (const [a, b, w] of PUD) s += tile((a * x + b * z) / 1024, (a * z - b * x) / 1024, 0) * w * PUDK; return s; };
+const pudGLSL = PUD.map(([a, b, w]) => `texture2D(uN,vec2(dot(P,vec2(${a}.,${b}.)),dot(P,vec2(${-b}.,${a}.)))/1024.).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
@@ -107,7 +111,7 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
       float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn)*step(5.1*uEx,old);amt*=1.-cov*.55*(1.-op);
       c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op))*(1.-gone));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
     }else{gRd=0.;gSpec=0.;}
-    gPud=0.;if(uWet>=.12){float pn2=texture2D(uN,P/32.).r*.72+texture2D(uN,P/8.).r*.28;gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;}
+    gPud=0.;if(uWet>=.12){float pn2=${pudGLSL};gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;else gPud*=max(uFreeze,smoothstep(.965,.992,nW.y));}
     float soak=uWet*(1.-uFreeze);c*=mix(1.,mix(.62,.42,gRd),soak);c=mix(c,mix(vec3(.03,.032,.03)+c*.25,vec3(.42,.55,.62),uFreeze),gPud*mix(.85,.7,uFreeze));gH*=1.-gPud*.95;
     float sn=uSnow*smoothstep(.55,.9,nW.y)*smoothstep(1.-uSnow*1.1,1.25-uSnow*1.1,n0.r*.5+n1.r*.5+.42);sn*=1.-gRd*.55*smoothstep(.55,.0,abs(abs(au-1.75)-.78));c=mix(c,vec3(.80,.85,.92)*(.9+.15*n2.g),sn);
     diffuseColor.rgb=c;`),

@@ -33,7 +33,7 @@ export function field(D, x, y, z, o) {
   return o;
 }
 const touch1 = (d, x, y, z, m) => { const px = x - d[0] / 100, py = y - d[1] / 100, pz = z - d[2] / 100, t = (px * d[3] + py * d[4] + pz * d[5]) / 100; return t < d[7] / 100 + m && px * px + py * py + pz * pz - t * t < (d[8] / 77 + m) ** 2; };
-const needs = (D, x, y, z, m) => { let n = 9; for (const d of D) if (touch1(d, x, y, z, m)) n = Math.min(n, d[9] ? .03 : clamp(d[8] * .004, .03, .13)); return n; };       // how small the triangles have to be there: a bullet's pit wants finer ones than a dented wing
+const needs = (D, x, y, z, m) => { let n = 9; for (const d of D) if (touch1(d, x, y, z, m)) n = Math.min(n, d.length > 9 ? .03 : clamp(d[8] * .004, .03, .13)); return n; };       // how small the triangles have to be there: a bullet's pit wants finer ones than a dented wing
 // a new dent; close ones pointing the same way melt together, the oldest shallow one makes room
 export function dent(st, p, d, depth, w, r = Math.max(.16, depth * 2.1), rip = 0) {               // rip: radius of the hole torn in the middle of it
   if (depth < .008) return; const L = st.dents ||= [], n = [p.x * 100, p.y * 100, p.z * 100, d.x * 100, d.y * 100, d.z * 100, Math.min(depth, .85) * 1000, r * 100, w * 100].map(Math.round); if (rip > .02) n[9] = Math.round(rip * 100); const far = k => Math.hypot(k[0] - n[0], k[1] - n[1], k[2] - n[2]), same = k => k[3] * n[3] + k[4] * n[4] + k[5] * n[5] > 7500; let twin = L.find(k => far(k) < Math.max(Math.min(14, n[8] * .8), Math.min(k[8], n[8]) * .6) && same(k)); if (!twin && L.length >= MAX) { let bd = 90; for (const k of L) if (far(k) < bd && same(k)) { bd = far(k); twin = k; } }
