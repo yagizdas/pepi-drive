@@ -24,6 +24,7 @@ death/knock.mjs
 death/late.mjs
 death/page.js
 death/shoulder.js
+death/standup.mjs
 death/two.js
 death/wall.js
 death/wreck.mjs

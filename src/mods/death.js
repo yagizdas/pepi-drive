@@ -52,11 +52,15 @@ function limp(p, { vel, spin, why = '' } = {}) {
   const car = p.seat && get(p.seat.to), i = p.seat?.i; const seat = car ? { car, i } : {}, l = vel || (car?.body ? car.body.velocityAtPoint(p.pos) : p.vel), e0 = l && { x: l.x, y: l.y, z: l.z }; P.drop(p); P.letGo(p); const e = make(p, { ...seat, vel: e0, spin, limp: 1, why }); if (p.seat) P.stand(p); p.col.setEnabled(false); p.vel.set(0, 0, 0); p.limp = { t: 0, still: 0 }; p.runT = 1e9; emit('limp', p); snd('oof', p.eye, .8, .9 + Math.random() * .2); return e;
 }
 const shove = (e, dv) => { for (const o of parts(e)) if (o?.body) { const m = o.body.mass(); o.body.applyImpulse({ x: dv.x * m, y: dv.y * m, z: dv.z * m }, true); } };
-function getup(p, e) {
-  const at = e.p.clone(), l = e.body.linvel(), h = ray(v.set(at.x, at.y + .25, at.z), { x: 0, y: -1, z: 0 }, 2.5, LAYER.GROUND | LAYER.CAR), y = Math.max(h ? h.p.y : -1e9, G.height(at.x + G.origin.x, at.z + G.origin.z)); remove(e); p.limp = null; p.on = 0; p.pos.set(at.x, y + .86, at.z);
+// from lying to standing: with the feet on what is below, beside whatever is in the way
+function upright(p, at) {
+  const h = ray(v.set(at.x, at.y + .25, at.z), { x: 0, y: -1, z: 0 }, 2.5, LAYER.GROUND | LAYER.CAR), y = Math.max(h ? h.p.y : -1e9, G.height(at.x + G.origin.x, at.z + G.origin.z)); p.on = 0; p.pos.set(at.x, y + .86, at.z);
   const R = G.R, cap = new R.Capsule(.5, .26); for (let k = 0; k < 24; k++) { const a = k * 2.4, r = k * .11; v.set(at.x + Math.sin(a) * r, p.pos.y + (k ? .1 : 0), at.z + Math.cos(a) * r); if (!G.phys.intersectionWithShape(v, { x: 0, y: 0, z: 0, w: 1 }, cap, undefined, layers(0xffff, LAYER.CAR | LAYER.GROUND), p.col, undefined, c => c.shape.type !== R.ShapeType.TriMesh && c.shape.type !== R.ShapeType.HeightField)) { p.pos.copy(v); break; } }
-  p.vel.set(l.x * .4, 0, l.z * .4); p.grounded = true; p.duck = .55; p.runT = G.time + .8; p.col.setEnabled(true); p.body.setTranslation(p.pos, true); emit('getup', p);
+  p.grounded = true; p.duck = .55; p.col.setEnabled(true); p.body.setTranslation(p.pos, true);
 }
+function getup(p, e) { const at = e.p.clone(), l = e.body.linvel(); remove(e); p.limp = null; upright(p, at); p.vel.set(l.x * .4, 0, l.z * .4); p.runT = G.time + .8; emit('getup', p); }
+// Everybody walks in their own game, so a guest stands up there as well: with the place of the lying body they would stand in the ground up to the knees, and never get out
+for (const ev of ['getup', 'revive']) on(ev, p => { if (!G.host && p === G.me) { upright(p, p.pos.clone()); p.vel.set(0, 0, 0); } });
 // carwreck.js: a car brushed somebody that cars() below did not see coming. The pain is counted there, so the tumble only hurts where it is worse
 on('runOver', (p, car, speed) => { if (!G.host || !p?.eye || p.dead || p.limp || p.seat || !(speed > 0)) return; const e = limp(p, { vel: p.vel.clone(), why: 'runover' }), d = e && dolls.get(e.id); if (d) { d.by = car || null; d.peak = Math.min(100, (speed - 2.6) * 7.5); } });
 on('thrown', (p, ...a) => {                                           // vehicles.js: somebody leaves through the windscreen
