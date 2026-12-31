@@ -101,6 +101,7 @@ vehicles/gas.js
 vehicles/gearcover.js
 vehicles/glass.js
 vehicles/holes.js
+vehicles/leftbehind.js
 vehicles/lids.js
 vehicles/look10.js
 vehicles/look9.js

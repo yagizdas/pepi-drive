@@ -1,0 +1,4 @@
+// A car that was driven stays in the world when its driver goes far away, and so does a friend's car far from the host. It used to be cleared with the road crew's things, which carry a key as well.
+G.starterCar = false; await run(.3); await goTo(3000); const mine = carAt('mallow', 3000), other = carAt('pantry', 3040); await run(1); const t = await start(mine); if (!mine.state.key) console.error('the car did not start', t); loose(); P.stand(me); await run(.5);
+for (const far of [900, 2500]) { await goTo(3000 + far); await run(3); if (mine.gone) console.error(`the car is gone ${far} m away`); if (other.gone) console.error(`the other car is gone ${far} m away`); }
+await goTo(3010); await run(2); return { mine: !mine.gone && J(az(mine), 0), other: !other.gone && J(az(other), 0), key: mine.state.key };

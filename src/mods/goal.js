@@ -117,7 +117,8 @@ function stock(i) {                                                    // the so
 function stream(z) {
   const c = Math.floor(z / CELL), upto = E.front - 30; for (const [i, g] of cells) if (i < c - 4 || i > c + 9) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); cells.delete(i); }
   let n = 0; for (let j = 0; j <= 9; j++) for (const i of j && j < 4 ? [c + j, c - j] : [c + j]) if (i >= 0 && (i + 1) * CELL < upto) { if (!cells.has(i) && n++ < 2) cells.set(i, buildCell(i)); if (G.host && cells.has(i)) stock(i); }
-  if (G.host) for (const e of G.ents.values()) if (e.state.key && !e.mount && !e.holder && e.kind !== 'amberLamp' && Math.abs(e.p.z - G.me.pos.z) > (e.def.fixed ? 1300 : 700)) { made.delete(e.kind === 'paintDrum' || e.kind === 'cone' ? e.state.key.split('.')[0] : e.state.key); remove(e); }
+  // its own things carry a name as key. Cars have a key too (true: it is turned), those are not ours to clear
+  if (G.host) for (const e of G.ents.values()) if (typeof e.state.key === 'string' && !e.mount && !e.holder && e.kind !== 'amberLamp' && Math.abs(e.p.z - G.me.pos.z) > (e.def.fixed ? 1300 : 700)) { made.delete(e.kind === 'paintDrum' || e.kind === 'cone' ? e.state.key.split('.')[0] : e.state.key); remove(e); }
 }
 
 /* ---------- drums boom, tip over and lose their paint ---------- */
