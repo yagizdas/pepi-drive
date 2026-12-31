@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, groundGLSL, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js';
+import * as T from 'three'; import { groundDecl, groundU, rockGLSL, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { landU, groundHead, groundColor } from './ground.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, kit } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -39,7 +39,7 @@ export function tile(u, v, ch) {                                       // same b
 // The last two numbers stretch the sum so that a wet world has as much water as with one tile. Shader and wheels use the same: compare with 1 - wet * .45
 const PUD = [[23, 11, .32], [15, -29, .32], [89, -67, .18], [7, 3, .18]], PUDK = 1.479, PUD0 = -.192;
 export const puddle = (x, z) => { let s = PUD0; for (const [a, b, w] of PUD) s += tile((a * x + b * z) / 1024, (a * z - b * x) / 1024, 0) * w * PUDK; return s; };
-const pudGLSL = PUD.map(([a, b, w]) => `texture2D(uN,vec2(dot(P,vec2(${a}.,${b}.)),dot(P,vec2(${-b}.,${a}.)))/1024.).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
+const pudGLSL = PUD.map(([a, b, w]) => `cell4(P,vec2(${a}.,${b}.)).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
 
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
@@ -78,46 +78,18 @@ const patch = (mat, { vs = '', vbegin = '', color = '', norm = '', spec = '', em
   }; mat.customProgramCacheKey = () => 'world' + key; return mat;
 };
 
-// The ground. aRoad: metres from the centre line, sand on top, wear, glitter. aDet: pebbles, cracks, ripples, rock layers. aLine: paint, wet paint, new asphalt, hole.
-const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#ffffff', shininess: 55 }), { key: 'ground', inst: false,
-  vs: `attribute vec4 aRoad,aDet,aLine;attribute vec2 aGen;varying vec4 vRoad,vDet,vLine;varying float vCol;flat out vec3 vFlat;
+// The ground: src/art/ground.js says what it is made of. aRoad: metres from the centre line, sand on top, wear, glitter. aDet: two lands, how much of the second, burnt. aLine: paint, trodden, new asphalt, hole.
+const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#ffffff', shininess: 55 }), { key: 'ground', inst: false, tex: landU,
+  vs: `attribute vec4 aRoad,aDet,aLine;attribute vec2 aGen;varying vec4 vRoad,vDet,vLine;varying float vCol;flat out vec3 vFlat;flat out vec2 vBio;
     float level(float i,float dy,float a,vec2 id){if(i<.5)return 0.;if(i>5.5)return dy;float q=48.*exp2(-i);return floor(dy/q+.5)*q+(h21(id+i*7.31)*2.-1.)*a*pow(.62,i-1.);}`,
-  vbegin: `vRoad=aRoad;vDet=aDet;vLine=aLine;vCol=aGen.y;vFlat=color.rgb;
+  vbegin: `vRoad=aRoad;vDet=aDet;vLine=aLine;vCol=aGen.y;vBio=aDet.xy;vFlat=color.rgb;
     if(uOn>.5){vec3 wg=(modelMatrix*vec4(position,1.)).xyz;float s=uBeat-wg.z;if(s<-35.){vec2 id=vec2(aGen.y*3.1+40.,floor(mod(wg.z,1024.)/8.+.5));float L=clamp((s-h21(id)*8.+112.)/9.5,0.,6.),i=floor(L),f=1.-L+i;f=1.-f*f*f;float dy=position.y-aGen.x,a=min(max(abs(aRoad.x)-9.,0.)*.3,44.);transformed.y=mix(aGen.x+mix(level(i,dy,a,id),level(i+1.,dy,a,id),f),position.y,nearWho(wg));}}
     {vec3 w0=(modelMatrix*vec4(position,1.)).xyz;float hd=distance(w0.xz,cameraPosition.xz);transformed.y+=uHeat*smoothstep(150.,600.,hd)*(sin(uTime*6.+w0.z*.13+w0.x*.05)+sin(uTime*9.7-w0.z*.21))*.22;}`,
-  decl: `varying vec4 vRoad,vDet,vLine;varying float vCol;flat in vec3 vFlat;uniform float uDab;uniform vec3 uLine2;float gSpec,gPud,gRd;vec3 gRef;
-    vec3 bump(vec3 n,vec3 p,float h,float k){vec3 a=dFdx(p),b=dFdy(p),r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-k*g);} float gH;vec2 gE=vec2(0.);`,
-  color: groundGLSL(`
-    vec2 P=vWp.xz;float ds=distance(vWp,cameraPosition),nr=1.-smoothstep(18.,75.,ds);vec3 nW=normalize(vWn);float flt=smoothstep(.80,.97,nW.y);
-    vec4 n0=texture2D(uN,P/64.),n1=texture2D(uN,P/16.),n2=texture2D(uN,P/4.),n3=texture2D(uN,P);
-    vec3 c=vColor.rgb,base=vColor.rgb;c*=.74+.34*n0.r+.18*n1.r;c*=1.+(n2.g-.5)*.34+(n3.g-.5)*.22*nr;gH=n2.g*.05+n3.g*.012;
-    vec3 rock=c;if(vDet.w>.001){float st=vWp.y*.42+(n0.r-.5)*1.6,lay=texture2D(uN,vec2(.31,st*.09)).r;rock=mix(c*.62,c*1.28,smoothstep(.3,.7,lay));rock=mix(rock,c*vec3(1.35,1.18,.98),step(.8,fract(st*.37))*.5);
-    c=mix(c,rock,clamp(vDet.w,0.,1.)*smoothstep(.97,.72,nW.y));}
-    float peb=vDet.x>.001?smoothstep(.55,.8,texture2D(uN,P/9.+.37).b)*vDet.x:0.;c=mix(c,c*(.62+1.*n2.r),peb*.8);gH+=peb*.05;
-    float cr=vDet.y>.001?1.-smoothstep(.02,.16,texture2D(uN,P/22.+n1.r*.02).a):0.;c*=1.+cr*vDet.y*.42;gH+=cr*vDet.y*.03;
-    float rp=sin((P.x*.32+P.y*.95)*5.6+n0.r*22.+n1.r*5.);c*=1.+rp*.085*vDet.z*(1.-smoothstep(25.,110.,ds));gH+=rp*.02*vDet.z*nr;
-    float u=vRoad.x,au=abs(u),old=uEnd-vWp.z-uSkew*u,neu=1.-smoothstep(120.,650.,old),wear=vRoad.z*(1.-neu),fresh=max(vLine.z,neu),wetp=.45*smoothstep(900.,700.,old)+.55*smoothstep(330.,250.,old);
-    float edge=3.52-(n2.r*.55+n1.r*.5)*(.08+wear*.75)*(1.-fresh);float rd=smoothstep(edge+.05,edge-.05,au)*step(0.,old);
-    if(au<9.){
-      vec3 as=mix(vec3(.118,.108,.098),vec3(.245,.222,.196),n0.r*.6+n2.r*.25+wear*.25);as*=.8+.45*n3.g;as*=1.-.13*smoothstep(.5,.0,abs(abs(au-1.75)-.78));
-      vec2 cell=floor(vec2((u+3.5)/1.75,vWp.z/6.));float pat=step(.9,fract(sin(dot(cell,vec2(12.98,78.23)))*43758.5));as=mix(as,vec3(.052,.05,.05)*(1.+n3.g),pat*.75);
-      float ck=1.-smoothstep(.0,.045+wear*.06,texture2D(uN,P/13.+n2.r*.015).a);ck*=smoothstep(.75-wear*.5,.85-wear*.4,n1.r+.12);as=mix(as,as*.3,ck);gH=mix(gH,n3.g*.008-ck*.03,rd);
-      as=mix(as,vec3(.036,.036,.04)*(.8+.5*n3.g),fresh);
-      float cov=smoothstep(.42,.58,vRoad.y+(n1.r-.5)*.42+(n2.g-.5)*.16)*smoothstep(15.,420.,old);cov=max(cov,smoothstep(1.35,1.65,vRoad.y+(n1.r-.5)*.3));float hole=clamp(vLine.w,0.,1.),gone=smoothstep(1.3,1.5,vRoad.y);
-      vec3 dirt=base*(.55+.5*n2.g);as=mix(as,dirt*.62,smoothstep(.12,.5,hole));
-      float gr=smoothstep(4.9,3.6,au)*(1.-rd);c=mix(c,base*(.6+.5*n2.g),gr*.55);float past=step(old,0.)*smoothstep(4.6,3.4,au);c=mix(c,base*vec3(.72,.68,.64)*(.75+.5*n2.g)*(1.-.25*smoothstep(.45,.1,abs(abs(au-1.75)-.78))),past);
-      c=mix(c,as,rd*(1.-cov));
-      float op=max(vLine.x,neu),ln=smoothstep(.095,.065,au)*step(fract(vWp.z/8.),.5)*rd*step(5.1,old),pn=n3.g*.35+n2.r*.4+n1.g*.25,amt=max(smoothstep(.95-op,1.15-op,pn+.18)*(.45+.55*op),.10+.3*op);
-      float side=smoothstep(.07,.045,abs(au-3.12))*rd*smoothstep(.55-op*.6,.8-op*.5,pn)*step(5.1*uEx,old);amt*=1.-cov*.55*(1.-op);
-      c=mix(c,(vWp.z<uDab?uLine:uLine2)*(.82+.25*n3.g),max(ln*amt,side*.5*(1.-cov)*(.3+op))*(1.-gone));gRd=rd*(1.-cov);gSpec=max(ln*amt,.35*gRd)*wetp;
-    }else{gRd=0.;gSpec=0.;}
-    gPud=0.;if(uWet>=.12){float pn2=${pudGLSL};gPud=smoothstep(1.-uWet*.45,1.04-uWet*.45,pn2+clamp(vLine.w,0.,1.)*.4*uWet)*flt*step(.12,uWet);if(au<5.)gPud*=1.-.6*fresh;else gPud*=max(uFreeze,smoothstep(.965,.992,nW.y));}
-    float soak=uWet*(1.-uFreeze);c*=mix(1.,mix(.62,.42,gRd),soak);c=mix(c,mix(vec3(.03,.032,.03)+c*.25,vec3(.42,.55,.62),uFreeze),gPud*mix(.85,.7,uFreeze));gH*=1.-gPud*.95;
-    float sn=uSnow*smoothstep(.55,.9,nW.y)*smoothstep(1.-uSnow*1.1,1.25-uSnow*1.1,n0.r*.5+n1.r*.5+.42);sn*=1.-gRd*.55*smoothstep(.55,.0,abs(abs(au-1.75)-.78));c=mix(c,vec3(.80,.85,.92)*(.9+.15*n2.g),sn);
-    diffuseColor.rgb=c;`),
-  spec: 'clamp(gSpec*.8+gPud*1.2+uWet*(.12+.4*gRd)*(1.-uFreeze),0.,1.6)',
-  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k*(1.-gRd*mix(.45,.93,uWet)));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
-  emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze));
+  decl: groundHead,
+  color: groundColor(pudGLSL),
+  spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.12+.4*gRd)*(1.-uFreeze),0.,1.6)',
+  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),k*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
+  emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze))+sk*(.10+.90*fr)*gMir+gGlow;
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
   stage: `{float s=uBeat-vWp.z;if(s<uLag+8.&&!(uEx>.5&&abs(vRoad.x)<3.75&&vWp.z+uSkew*vRoad.x<uEnd)){float au=abs(vRoad.x),cz=au<14.?4.:au<36.?8.:au<106.?16.:32.,zz=mod(vWp.z,1024.);vec2 g=vec2(vCol,zz/cz),id=floor(g+1e-3);float h=h21(id+vec2(40.,0.)),sc=uBeat-(floor(vWp.z/cz)+.5)*cz-h*9.;

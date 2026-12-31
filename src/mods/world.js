@@ -4,7 +4,7 @@ import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
 import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, SHAPES, shape, face, digits, names, popDepth } from '../art/nature.js';
-import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
+import { dressLands, loadLands } from '../art/ground.js'; import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
 
 const { abs, floor, ceil, sin, cos, min, max, hypot, sqrt, sign, atan, round } = Math, R = G.R, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const CH = 128, HALF = 3.5, NEAR = 14, FAR = 740, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
@@ -186,7 +186,7 @@ function burn(x, z, c) { if (!pit?.r) return; const R = pitR(x, z), q = R / pit.
 let hole = null; function crater() {                                    // the fine ground: rings round the middle, wearing the same material as everything else
   if (hole) { hole.mesh.removeFromParent(); hole.mesh.geometry.dispose(); G.phys.removeRigidBody(hole.body); hole = null; } if (!pit?.r) return;
   const A = 176, N = 50, nv = A * N + 1, P = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3), Rr = new Float32Array(nv * 4), Dd = new Float32Array(nv * 4), Ll = new Float32Array(nv * 4), Ge = new Float32Array(nv * 2), I = [], c3 = [0, 0, 0];
-  const put = (k, x, z) => { const q = pitR(x, z) / pit.r, y = lookup(x, z), m = mixAt(z), e = 1.2, ny = 1 / sqrt(1 + ((lookup(x + e, z) - y) / e) ** 2 + ((lookup(x, z + e) - y) / e) ** 2), u = edgeOf(x, z), d = abs(u), kk = tint(x, z, y, ny, m, 1, c3), a = B[m.a], b = B[m.b], raw = sm(1.15, .8, q); P[k * 3] = x - pit.x; P[k * 3 + 1] = y; P[k * 3 + 2] = z - pit.z; for (let i = 0; i < 3; i++) Cc[k * 3 + i] = c3[i]; for (let i = 0; i < 4; i++) Dd[k * 4 + i] = lerp(lerp(a.det[i], b.det[i], kk), [1, .5, 0, .8][i], raw); Rr[k * 4] = u; Rr[k * 4 + 1] = max(d < 4.7 ? coverOf(u, z, m) : 1, 2.2 * sm(1.12, .8, q + (vn(x / 3, z / 3, 93) - .5) * .25)); Rr[k * 4 + 2] = wearOf(z, m); Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk) * (1 - raw); Ll[k * 4] = lineOf('opacity', z / 1000, .25); Ge[k * 2] = roadY(z); };
+  const put = (k, x, z) => { const q = pitR(x, z) / pit.r, y = lookup(x, z), m = mixAt(z), e = 1.2, ny = 1 / sqrt(1 + ((lookup(x + e, z) - y) / e) ** 2 + ((lookup(x, z + e) - y) / e) ** 2), u = edgeOf(x, z), d = abs(u), kk = tint(x, z, y, ny, m, 1, c3), a = B[m.a], b = B[m.b], raw = sm(1.15, .8, q); P[k * 3] = x - pit.x; P[k * 3 + 1] = y; P[k * 3 + 2] = z - pit.z; for (let i = 0; i < 3; i++) Cc[k * 3 + i] = c3[i]; Dd[k * 4] = m.a; Dd[k * 4 + 1] = m.b; Dd[k * 4 + 2] = m.k; Dd[k * 4 + 3] = burnt(x, z); Rr[k * 4] = u; Rr[k * 4 + 1] = max(d < 4.7 ? coverOf(u, z, m) : 1, 2.2 * sm(1.12, .8, q + (vn(x / 3, z / 3, 93) - .5) * .25)); Rr[k * 4 + 2] = wearOf(z, m); Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk) * (1 - raw); Ll[k * 4] = lineOf('opacity', z / 1000, .25); Ge[k * 2] = roadY(z); };
   put(0, pit.x, pit.z); for (let j = 0; j < N; j++) for (let i = 0; i < A; i++) { const q = pit.r * PIT.end * ((j + 1) / N) ** .92, a = (i + j % 2 * .5) / A * TAU; put(1 + j * A + i, pit.x + sin(a) * q, pit.z + cos(a) * q); }
   for (let i = 0; i < A; i++) I.push(0, 1 + i, 1 + (i + 1) % A); for (let j = 0; j < N - 1; j++) for (let i = 0; i < A; i++) { const a = 1 + j * A + i, b = 1 + j * A + (i + 1) % A, o = j % 2 ? 1 : 0, c = 1 + (j + 1) * A + (i + o) % A, d = 1 + (j + 1) * A + (i + o + A - 1) % A; if (o) I.push(a, d, c, a, c, b); else I.push(a, c, b, a, d, c); }
   const g = new T.BufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(a, s)); at('position', P, 3); at('color', Cc, 3); at('aRoad', Rr, 4); at('aDet', Dd, 4); at('aLine', Ll, 4); at('aGen', Ge, 2); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const mesh = new T.Mesh(g, M.ground), body = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(pit.x - G.origin.x, 0, pit.z - G.origin.z)); mesh.position.set(pit.x - G.origin.x, 0, pit.z - G.origin.z); mesh.receiveShadow = true; mesh.userData.ghost = true; G.scene.add(mesh); body.userData = null; G.phys.createCollider(R.ColliderDesc.trimesh(P, new Uint32Array(I), R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.9).setCollisionGroups(GROUND), body); hole = { mesh, body };
@@ -241,10 +241,13 @@ const TC = [0, 0, 0]; function tint(x, z, y, ny, m, wt, o) {
   col.copy(a.c1).lerp(a.c2, n1).lerp(a.c3, steep); let cr = col.r, cg = col.g, cb = col.b; if (kk > 0) { col.copy(b.c1).lerp(b.c2, n1).lerp(b.c3, steep); cr = lerp(cr, col.r, kk); cg = lerp(cg, col.g, kk); cb = lerp(cb, col.b, kk); }
   let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); o[0] = cr * wt * low; o[1] = cg * wt * low; o[2] = cb * wt * low; if (pit) burn(x, z, o); return kk;
 }
+// the two lands a chunk can hold: the one it starts in and the one it ends in
+const twoOf = z0 => { const m = mixAt(z0), a = m.a, b0 = m.b, e = mixAt(z0 + CH); return [a, b0 !== a ? b0 : e.a !== a ? e.a : e.b]; };
+const burnt = (x, z) => pit?.r ? sm(4.2, 2.6, pitR(x, z) / pit.r) : 0;
 function* build(c) {
   const f = field(c.i), z0 = f.z0, nv = f.z.reduce((n, z) => n + z.nr * z.nc, 0), nt = f.z.reduce((n, z) => n + (z.nr - 1) * (z.nc - 1) * 2, 0), old = c.ground && { ground: c.ground, body: c.body, extra: c.extra }; let n = 0;
   for (const t of [1, 2, 0]) { const q = f.z[t]; for (let r = 0; r < q.nr; r++) { for (let j = 0; j < q.nc; j++) vh(f, t, r, j); if ((n += q.nc) > 230) { n = 0; yield; } } }
-  const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3), Rr = new Float32Array(nv * 4), Dd = new Float32Array(nv * 4), Ll = new Float32Array(nv * 4), Ge = new Float32Array(nv * 2), I = new Uint32Array(nt * 3), off = [0, 0, 0]; let vi = 0, ii = 0; off[1] = 0; off[2] = f.z[1].nr * f.z[1].nc; off[0] = off[2] + f.z[2].nr * f.z[2].nc;
+  const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3), Rr = new Float32Array(nv * 4), Dd = new Float32Array(nv * 4), Ll = new Float32Array(nv * 4), Ge = new Float32Array(nv * 2), I = new Uint32Array(nt * 3), off = [0, 0, 0]; let vi = 0, ii = 0; const [idA, idB] = twoOf(z0); off[1] = 0; off[2] = f.z[1].nr * f.z[1].nc; off[0] = off[2] + f.z[2].nr * f.z[2].nc;
   const get3 = (t, r, j) => { let g = f; if (r < 0) { g = field(c.i - 1); r += g.z[t].nr - 1; } else if (r >= f.z[t].nr) { g = field(c.i + 1); r -= f.z[t].nr - 1; } const q = g.z[t]; j = min(j, q.nc - 1); const X = q.X[r * q.nc + j], Z = g.z0 + q.zs[r]; return [X, vh(g, t, r, j) + (pit ? dig(X, Z) : 0), Z]; };
   for (const t of [1, 2, 0]) {
     const q = f.z[t]; for (let r = 0; r < q.nr; r++) { const cx = q.c[r], m = cx.m, z = z0 + q.zs[r], km = z / 1000, op = t ? 0 : lineOf('opacity', km, .25), we = 0, fr = t ? 0 : lineOf('smooth', km, 0);
@@ -257,8 +260,8 @@ function* build(c) {
         }
         Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz;
         const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1, a = B[m.a], b = B[m.b], kk = tint(x, z, y, ny, m, wt, TC); Cc[k * 3] = TC[0]; Cc[k * 3 + 1] = TC[1]; Cc[k * 3 + 2] = TC[2];
-        for (let e = 0; e < 4; e++) Dd[k * 4 + e] = lerp(a.det[e], b.det[e], kk); Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
-        if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; Rr[k * 4 + 1] = cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 1] = we; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (d < 5 && gapOf(z, d, cx.f) > .3 ? 1 : 0); }
+        Dd[k * 4] = idA; Dd[k * 4 + 1] = idB; Dd[k * 4 + 2] = m.a !== idA ? 1 : m.k; Dd[k * 4 + 3] = pit ? burnt(x, z) : 0; Ll[k * 4 + 1] = fl ? 1 : 0; Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
+        if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; Rr[k * 4 + 1] = cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (d < 5 && gapOf(z, d, cx.f) > .3 ? 1 : 0); }
       }
       if ((n += q.nc * 2) > 300) { n = 0; yield; }
     }
@@ -539,7 +542,7 @@ system({ name: 'world', order: 1,
   init() {
     G.scene.fog = new T.Fog('#e6c79a', 90, 870); sky = makeSky(); G.scene.add(sky.mesh); front = makeFront(); drops = makeFall(6500, false); puffs = makeFall(700, true); G.scene.add(front, drops, puffs); makeBoards(); pmrem = new T.PMREMGenerator(G.renderer);
     sun = new T.DirectionalLight('#fff', 3); hemi = new T.HemisphereLight('#fff', '#a86', 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 420 }); G.scene.add(sun, sun.target, hemi); G.sun = sun;
-    G.height(0, 0); for (const n in SHAPES) idle.push(() => shape(n));
+    dressLands(IDS); loadLands(G.renderer); G.height(0, 0); for (const n in SHAPES) idle.push(() => shape(n));
   },
   fixed(dt) { if (live) { stream(1.7); weather(dt); } }, frame(dt) { if (!live) return; paintSky(dt); showWeather(dt); },
 });

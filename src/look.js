@@ -127,17 +127,6 @@ export function dressHerd(s) { if (!GRIT) return; Object.assign(s.uniforms, texU
 /* ---------- the ground, rocks and plants ---------- */
 export const groundDecl = GRIT ? '\n' + decl(['earth', 'pebble', 'ripple', 'road', 'stain']) + GL : '';
 export const groundU = GRIT ? texU('earth', 'pebble', 'ripple', 'road', 'stain') : {};
-export function groundGLSL(c) {
-  if (GRIT) return c.replace('float u=vRoad.x,au=abs(u)', `
-    {vec3 b2=mix(vec3(lm(base)),base,.78)*vec3(.98,.90,.82);vec3 e1=mix(vec3(1.),dt(texture2D(t_earth,P/3.7).rgb),.72),e2=dt(texture2D(t_earth,P.yx/17.3+.4).rgb),pb=dt(texture2D(t_pebble,P/5.1+.2).rgb),rr=dt(texture2D(t_ripple,P/6.3).rgb);
-    float big=dt(texture2D(t_stain,P/61.).rgb).g;float hard=smoothstep(.34,.60,n0.r*.6+n1.r*.4+smoothstep(22.,6.,abs(vRoad.x))*.22);
-    vec3 sand=b2*rr*mix(vec3(1.),pb,.45),clay=b2*vec3(.86,.80,.76)*mix(e1,vec3(1.),smoothstep(40.,160.,ds))*mix(vec3(1.),pb,.35);vec3 so=mix(sand,clay,hard)*mix(vec3(1.),e2,.55)*mix(.8,1.1,clamp(big,0.,1.5)/1.2);
-    float steep=clamp(vDet.w,0.,1.)*smoothstep(.97,.72,nW.y);c=mix(so,rock*vec3(.9,.84,.8)*e1,steep);gH=0.;vec2 e=vec2(.012,0.);if(ds<70.&&hard>.001){float h0=(lm(e1)-.28)/.72;gE=vec2(lm(dt(texture2D(t_earth,(P+e.xy)/3.7).rgb))-h0,lm(dt(texture2D(t_earth,(P+e.yx)/3.7).rgb))-h0)/e.x*.013*hard;}}
-    float u=vRoad.x,au=abs(u)`).replace('c=mix(c,as,rd*(1.-cov));', `
-      vec3 r1=dt(texture2D(t_road,P/1.9).rgb),r2=dt(texture2D(t_stain,P/9.7+.1).rgb),r3=dt(texture2D(t_earth,P/4.3+.6).rgb);as=mix(as,vec3(lm(as)),.3)*vec3(.98,.90,.80)*mix(vec3(1.),r1,mix(.5,.25,smoothstep(8.,45.,ds)))*mix(vec3(1.),r2,.8)*mix(vec3(1.),r3,.25+.45*wear);
-      as=mix(as,base*.50*r1,.30*smoothstep(1.3,3.4,au)*smoothstep(.35,.65,n1.r));c=mix(c,as,rd*(1.-cov));`).replace('(.82+.25*n3.g),max(', '(.5+.25*n3.g)*dt(texture2D(t_stain,P/1.3).rgb),max(');
-  return c;
-}
 export const rockGLSL = GRIT ? '{vec3 q=pow(abs(normalize(vWn)),vec3(4.));q/=q.x+q.y+q.z;vec3 e=texture2D(t_earth,vWp.zy*.55).rgb*q.x+texture2D(t_earth,vWp.xz*.55).rgb*q.y+texture2D(t_earth,vWp.xy*.55).rgb*q.z;diffuseColor.rgb=mix(vec3(lm(diffuseColor.rgb)),diffuseColor.rgb,.62)*dt(e)*.85;}' : '';
 // dead cars (art/hulks.js): photographs from three sides by the car's own metres. vColor.a says how much paint there was; rust eats it from the edges of its flakes, runs down, and where it is worst the sheet has holes
 export const hulkU = GRIT ? texU('rusty', 'rust', 'chips', 'steel') : {}, hulkDecl = GRIT ? decl(['rusty', 'rust', 'chips', 'steel']) + 'varying vec3 vHn;\n#define HT(t,s) (texture2D(t,vLp.zy*(s)).rgb*hq.x+texture2D(t,vLp.xz*(s)+.37).rgb*hq.y+texture2D(t,vLp.xy*(s)+.71).rgb*hq.z)\n' : '';
