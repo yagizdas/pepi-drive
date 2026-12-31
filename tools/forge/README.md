@@ -85,9 +85,11 @@ Bodies, doors, lids, bumpers, seats, lamps and mirrors of the cars: `car.py` (th
 - The radio sits in a hole: `dashboard()` cuts it and calls `radio_slot(x, y, z)`; a car with a dashboard of its own leaves an opening (`sheet(..., hole=(u0, u1, v0, v1))`) and calls it itself. The place goes into the json as `a.radio` and the game puts the radio there (mods/passengers.js). View `x` of show.mjs looks at it.
 - `CLASH=1` before the run prints `clash` (seats, doors, wheel, gear hood), `flicker` (two faces in the same place) and always `loose` (pieces that hang in the air, nothing within 4 mm). Aim for none.
 - `loaf()` stuffs a cushion out of its section, `seat()` is made of two.
-- Budget: up to 60 thousand triangles for the shell, 10 thousand a part, 450 KB a file. The run prints where they went.
+- Budget: 60 to 75 thousand triangles for a whole car as it is drawn (both sides, two of every seat), a seat 4 thousand. The run prints where they went.
+- After Blender `lighter.mjs` takes out what nobody would miss (the line LIGHT): faces no eye can reach, then corners pulled into their neighbours, measured against the full model in pixels as seen from the nearest place somebody can look from (outside, the seats, open doors, open lids). Colours, normals, names and order of the meshes stay. It stops at the first strength that brings the car under `AIM`, and never goes further than its last one: what is still too heavy then needs fewer pieces in `make/`, mostly stitches, screws and quilts.
+- `LIGHT=0` before the run leaves the full model, `LIGHT=2.3` is that strength (1: half a pixel), `ALL=1` is for shaping: no lighter, no `unseen()`. By hand on a finished file: `node tools/forge/lighter.mjs in.json out.json mallow 2.3`; a file that has been through it once is marked and left alone.
+- `clash`, `flicker` and `loose` look at the full model, before that step.
 - `make/oldies.py` is the box of parts of the round old cars and of the rocket (`from oldies import *`): trims, lamps, handles, doors, chairs, linings, `Board` for a dashboard out of one line, `frame(p, n)` to stand things on a surface.
-- With it a run ends by leaving out every face no eye can reach (`unseen()`: backs against the shell, closed hollows). That takes minutes: put `ALL=1` before the run while you are shaping, and leave it away for the last one.
 - `make/car_rocket.py` is not a car but the rocket's pieces (bell and engine, frame, tank rings, struts, shoes), each round its own origin. `src/art/rocket.js` puts them together to the measure of the car and keeps the fire and the sizes: change those there.
 
 ## People
