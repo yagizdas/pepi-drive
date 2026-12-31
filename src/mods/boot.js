@@ -11,7 +11,7 @@ const V = () => new T.Vector3(), v = V(), w = V(), c3 = V(), q = new T.Quaternio
 function room(body) {
   if (rooms[body]) return rooms[body]; const c = G.cars[body], t = c.slots.trunk, top = (z0, z1) => c.roof === false ? 9 : z1 < c.cabin[0] - .05 && c.H - c.clear > 1.2 && !(c.bed?.wall === 0) ? 9 : c.H; let load = null;
   if (c.bed) { const b = c.bed, roofed = !b.wall && c.H > b.y + 1; load = { x0: -b.w / 2 + .05, x1: b.w / 2 - .05, y0: b.y, y1: roofed ? c.H - .14 : b.y + Math.max(b.wall || 0, .2) + .55, z0: b.z0 + .06, z1: b.z1 - .06, lid: roofed && t ? 'trunk' : null, open: !roofed }; }
-  else if (t && t.size[1] < .2) { const [x, y, z] = t.at, [W, , D] = t.size, y0 = Math.max(c.clear + .1, y - .46); load = { x0: x - W / 2 + .07, x1: x + W / 2 - .07, y0, y1: y - .03, z0: z - D / 2 + .05, z1: z + D / 2 - .05, lid: 'trunk' }; }
+  else if (t && t.size[1] < .2) { const [x, y, z] = t.at, [W, , D] = t.size, y0 = c.tub ?? Math.max(c.clear + .1, y - .46); load = { x0: x - W / 2 + .07, x1: x + W / 2 - .07, y0, y1: y - .03, z0: z - D / 2 + .05, z1: z + D / 2 - .05, lid: 'trunk' }; }
   else if (t) { const [x, y, z] = t.at, [W, h] = t.size; load = { x0: x - W / 2 + .1, x1: x + W / 2 - .1, y0: c.clear + .1, y1: Math.min(c.H - .1, y + h / 2 - .04), z0: z + .06, z1: Math.min(z + .92, (c.wall ?? 9) - .03), lid: 'trunk' }; }
   if (load && load.z0 > 0) load.solid = true;                              // a boot in the nose has no hollow for the physics: what lies there is held at once, and stays
   return rooms[body] = { load, cabin: { x0: -c.W / 2 + .08, x1: c.W / 2 - .08, y0: c.clear + .05, y1: c.H - .05, z0: c.cabin[0], z1: c.cabin[1] } };

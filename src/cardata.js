@@ -340,7 +340,7 @@ export const CARS = {
   sixteen: car('sixteen', {
     name: 'Pepi Sixteen', L: 4.46, W: 2.0, H: 1.20, clear: .11, belt: .80, cabin: [-.62, .98], hoodY: .74, tailY: .90, rake: [.12, .84], tuck: .56, track: 1.62, wheelR: .35, axles: [['F', 1.36], ['B', -1.35]], wheel: 'wheelVelvet',
     mass: 1080, com: [0, .36, -.02], drive: 'FB', steer: .56, travel: .13, hz: 2.05, damp: .62, brake: 34000, drag: .175, side: 3.2, box: 'sevenSlip', paint: '#a3161b', dial: 420, fast: 112, down: .85, era: 'modern', from: 1e9, run: { F: ['arms', 'disc'], B: ['arms', 'disc'], col: '#8a8d90' },
-    engine: { at: [0, .50, -1.16], size: 3, stock: 'engineSixteen' }, battery: [.36, .42, -1.66], stockBattery: 'batterySliver', radiator: [-.17, .43, -1.655], alternator: [-.40, .50, -.86],
+    engine: { at: [0, .50, -1.16], size: 3, stock: 'engineSixteen' }, battery: [.36, .42, -1.66], tub: .43, stockBattery: 'batterySliver', radiator: [-.17, .43, -1.655], alternator: [-.40, .50, -.86],
     hood: { at: [0, .895, -1.24], size: [1.12, .04, .96], hinge: { at: [0, 0, .48], axis: 'x', angle: 1.0 } }, trunk: { at: [0, .785, 1.40], size: [1.10, .04, .76], hinge: { at: [0, 0, -.38], axis: 'x', angle: -1.0 }, rot: [.15, 0, 0] },
     doors: [[-.52, .82, { top: 1.07 }]], seats: [['seatL', .39, .36, -.14], ['seatR', -.39, .36, -.14]], seatSize: [.50, .74, .66], sit: [[.39, .95, .02], [-.39, .95, .02]],
     bumperY: .22, lamp: [.66, .585, 1.95], exhaust: [0, .205, -1.94], fillers: { fuel: { at: [-.80, .80, -.80], n: [-.5, .8, 0] }, oil: { at: [.20, .82, -1.16], n: [0, 1, 0] }, cool: { at: [-.33, .69, -1.655], n: [0, 1, 0] } },
