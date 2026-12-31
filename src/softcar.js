@@ -52,6 +52,16 @@ export function flow(C, x, y, z, o, fold) {
   for (let h = 0; h < 8; h++) { const w = (h & 1 ? p : 1 - p) * (h & 2 ? q : 1 - q) * (h & 4 ? r : 1 - r); if (!w) continue; const e = g + (h & 1) + (h & 2 ? n[0] : 0) + (h & 4 ? n[0] * n[1] : 0); X += u[e * 3] * w; Y += u[e * 3 + 1] * w; Z += u[e * 3 + 2] * w; m += c[e] * w; }
   o.x += X; o.y += Y; o.z += Z; if (fold && m > .09) { const A = .075 * smooth(.09, .75, m), s = x + z; o.x += (vnoise(s * 9 + 3, y * 11, 1) - .5) * A; o.y += (vnoise(x * 8 + 7, z * 10 + y * 4, 2) - .5) * A * 1.3; o.z += (vnoise(x * 10, y * 9 + z * 5, 3) - .5) * A; } return o;
 }
+// The same with fold for all points of a sheet at once, added to out. Where they sit in the cage and their creases never change: that is worked out once and stays in keep
+export function flowAll(C, at, out, keep) {
+  const { K, u, c } = C, n = K.n, N = at.length / 3; if (keep.K !== K) { keep.K = K; keep.g = new Uint32Array(N); keep.f = new Float64Array(N * 3); if (!keep.v) keep.v = new Float64Array(N * 3).fill(NaN);
+    for (let i = 0, a = 0; i < N; i++, a += 3) { const fx = clamp((at[a] - K.lo[0]) / K.step[0], 0, n[0] - 1.0001), fy = clamp((at[a + 1] - K.lo[1]) / K.step[1], 0, n[1] - 1.0001), fz = clamp((at[a + 2] - K.lo[2]) / K.step[2], 0, n[2] - 1.0001); keep.g[i] = ((fz | 0) * n[1] + (fy | 0)) * n[0] + (fx | 0); keep.f[a] = fx - (fx | 0); keep.f[a + 1] = fy - (fy | 0); keep.f[a + 2] = fz - (fz | 0); } }
+  const { g, f, v } = keep, row = n[0], lay = n[0] * n[1];
+  for (let i = 0, a = 0; i < N; i++, a += 3) {
+    const p = f[a], q = f[a + 1], r = f[a + 2]; let m = 0, X = 0, Y = 0, Z = 0; for (let h = 0; h < 8; h++) { const w = (h & 1 ? p : 1 - p) * (h & 2 ? q : 1 - q) * (h & 4 ? r : 1 - r); if (!w) continue; const e = g[i] + (h & 1) + (h & 2 ? row : 0) + (h & 4 ? lay : 0), j = e * 3; X += u[j] * w; Y += u[j + 1] * w; Z += u[j + 2] * w; m += c[e] * w; }
+    if (m > .09) { if (v[a] !== v[a]) { const x = at[a], y = at[a + 1], z = at[a + 2]; v[a] = vnoise((x + z) * 9 + 3, y * 11, 1) - .5; v[a + 1] = (vnoise(x * 8 + 7, z * 10 + y * 4, 2) - .5) * 1.3; v[a + 2] = vnoise(x * 10, y * 9 + z * 5, 3) - .5; } const A = .075 * smooth(.09, .75, m); X += v[a] * A; Y += v[a + 1] * A; Z += v[a + 2] * A; }
+    out[a] += X; out[a + 1] += Y; out[a + 2] += Z; }
+}
 
 /* ================= obstacles ================= */
 const act = new Map(), byBody = new Map();                             // entity -> what is happening to it; rigid body handle -> what the solver has to leave alone

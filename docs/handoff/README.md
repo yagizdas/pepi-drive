@@ -72,6 +72,7 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 - *Copies*: `twin(o)` in lib.js instead of `clone(true)`. three.js writes userData out as text when it copies, pictures included: half a second for a wrench.
 - *The first read-back of a 2D canvas* costs up to 0.8 s, once. shot.js does it at the start.
 - *Measuring*: the driver keeps finished programs on disk, so a second run looks fine whatever the code does. Put a random number into every fragment shader (wrap `shaderSource`). And a gap counts only once it is over: wait for the end of the last one.
+- *Bending metal* (`bendFrame` in carwreck.js) has a budget that follows the screen: about a quarter of a picture, 4.5 ms at 60 Hz as before, 1.6 at 165. What never changes about a sheet is worked out once (`flowAll` in softcar.js, must give the same as `flow` with fold), and a sheet that moved less than 0.4 mm is left alone.
 
 **2026-12-26**: the supply train: see train.md.
 

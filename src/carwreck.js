@@ -9,7 +9,7 @@ import { stand } from './player.js';
 import { clamp, damp, lerp, smooth, vnoise, PI } from './lib.js';
 import { CARS } from './cardata.js';
 import { see, scar, sheet, scarShow, SLIT, SCUFF, GRAZE, PIT } from './holes.js';
-import { flow, bentOf, imprint, ease, sink, crashStep, crashAfter } from './softcar.js';
+import { flow, flowAll, bentOf, imprint, ease, sink, crashStep, crashAfter } from './softcar.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), rand = Math.random, eu = new T.Euler(), a = V(), b = V(), c3 = V(), f3 = V(), qa = Q(), qb = Q();
 export const K = {};                                                   // filled by vehicles.js: worldOf, fit, limbo, spark, puff, setFault, blow, die, kindOf
@@ -72,18 +72,24 @@ function bend(mesh, D, C, rel, root) {
   if (D?.length) { base.boundingSphere || base.computeBoundingSphere(); const bs = base.boundingSphere; P0.copy(bs.center); if (M) P0.applyMatrix4(M); D = D.filter(d => touch1(d, P0.x, P0.y, P0.z, bs.radius)); } if (!D?.length && !C) return unbend(mesh);        // only the dents that reach this sheet: a shot at the door leaves the bonnet alone
   const cuts = (C ? D?.filter(d => d[8] < 30) : D) || [], key = (C ? 'c' : '') + cuts.map(d => [d[0], d[1], d[2], d[7], d[8], d[9] || 0].join()).join('|'), old = mesh.userData.fine, F = old?.key === key && mesh.geometry === old.g ? old : fine(mesh, cuts, C, M, key), { at, moved, to, pos, nor, g } = F;
   if (!C) { const same = JSON.stringify([D, r0.x, r0.y, r0.z]); if (F.same === same) return; F.same = same; } else F.same = null;
-  for (let i = 0; i < at.length; i += 3) { o1.set(0, 0, 0); if (D) field(D, at[i], at[i + 1], at[i + 2], o1); if (C) flow(C, at[i], at[i + 1], at[i + 2], o1, true); P0.set(at[i] + o1.x - r0.x, at[i + 1] + o1.y - r0.y, at[i + 2] + o1.z - r0.z); if (M) P0.applyMatrix4(i4); moved[i] = P0.x; moved[i + 1] = P0.y; moved[i + 2] = P0.z; }
-  const P = g.attributes.position.array, N = g.attributes.normal?.array; for (let i = 0; i < to.length; i++) { const u = to[i] * 3; P[i * 3] = moved[u]; P[i * 3 + 1] = moved[u + 1]; P[i * 3 + 2] = moved[u + 2]; }
+  const n = at.length; if (OFF.length < n) OFF = new Float64Array(n * 2); const O = OFF.subarray(0, n).fill(0); if (D) for (let i = 0; i < n; i += 3) { field(D, at[i], at[i + 1], at[i + 2], o1.set(0, 0, 0)); O[i] = o1.x; O[i + 1] = o1.y; O[i + 2] = o1.z; } if (C) flowAll(C, at, O, F.keep ||= {});
+  let far = F.drawn ? 0 : 9; const E = M && i4.elements, holes = D?.some(d => d[9]); for (let i = 0; i < n; i += 3) { let x = at[i] + O[i] - r0.x, y = at[i + 1] + O[i + 1] - r0.y, z = at[i + 2] + O[i + 2] - r0.z; if (E) { const a = x, b = y, c = z; x = E[0] * a + E[4] * b + E[8] * c + E[12]; y = E[1] * a + E[5] * b + E[9] * c + E[13]; z = E[2] * a + E[6] * b + E[10] * c + E[14]; } O[i] = x; O[i + 1] = y; O[i + 2] = z; far = Math.max(far, Math.abs(x - moved[i]), Math.abs(y - moved[i + 1]), Math.abs(z - moved[i + 2])); }
+  if (far < SAME && !holes && !F.ripped) return; moved.set(O); F.drawn = true;                  // nothing to see: this sheet is where it was
+  const P = g.attributes.position.array, N = g.attributes.normal?.array; for (let i = 0, k = 0; i < to.length; i++, k += 3) { const u = to[i] * 3; P[k] = moved[u]; P[k + 1] = moved[u + 1]; P[k + 2] = moved[u + 2]; }
   tear1(D, F, P);
-  if (N) for (let i = 0; i < P.length; i += 9) {                      // every normal turns the way its triangle turned: sharp creases, and smooth where nothing happened
-    const f = (Q, o) => { const ax = Q[i + 3] - Q[i], ay = Q[i + 4] - Q[i + 1], az = Q[i + 5] - Q[i + 2], bx = Q[i + 6] - Q[i], by = Q[i + 7] - Q[i + 1], bz = Q[i + 8] - Q[i + 2]; o.set(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx); const l = o.length(); return l > 1e-9 ? o.divideScalar(l) : o; }; f(pos, o1); f(P, o2); const dx = o2.x - o1.x, dy = o2.y - o1.y, dz = o2.z - o1.z; for (let k = i; k < i + 9; k += 3) { const x = nor[k] + dx, y = nor[k + 1] + dy, z = nor[k + 2] + dz, l = Math.hypot(x, y, z); if (l < .2) { N[k] = o2.x; N[k + 1] = o2.y; N[k + 2] = o2.z; } else { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } } }
-  g.attributes.position.needsUpdate = true; if (N) g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); g.boundingBox = null;
+  if (N) { const flat = F.flat ||= facing(pos, new Float32Array(P.length / 3)); for (let i = 0; i < P.length; i += 9) {                      // every normal turns the way its triangle turned: sharp creases, and smooth where nothing happened
+    face(P, i); const dx = f3.x - flat[i / 3], dy = f3.y - flat[i / 3 + 1], dz = f3.z - flat[i / 3 + 2]; for (let k = i; k < i + 9; k += 3) { const x = nor[k] + dx, y = nor[k + 1] + dy, z = nor[k + 2] + dz, l = Math.sqrt(x * x + y * y + z * z); if (l < .2) { N[k] = f3.x; N[k + 1] = f3.y; N[k + 2] = f3.z; } else { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } } } }
+  g.attributes.position.needsUpdate = true; if (N) g.attributes.normal.needsUpdate = true; g.boundingBox = null; ballOf(moved, g.boundingSphere ||= new T.Sphere());
 }
+const SAME = .0004; let OFF = new Float64Array(6000);                  // metres nobody sees
+function face(Q, i) { const ax = Q[i + 3] - Q[i], ay = Q[i + 4] - Q[i + 1], az = Q[i + 5] - Q[i + 2], bx = Q[i + 6] - Q[i], by = Q[i + 7] - Q[i + 1], bz = Q[i + 8] - Q[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z), k = l > 1e-9 ? 1 / l : 1; f3.x = x * k; f3.y = y * k; f3.z = z * k; }
+function facing(Q, o) { for (let i = 0; i < Q.length; i += 9) { face(Q, i); o[i / 3] = f3.x; o[i / 3 + 1] = f3.y; o[i / 3 + 2] = f3.z; } return o; }
+function ballOf(A, s) { let a = 1e9, b = 1e9, c = 1e9, d = -1e9, e = -1e9, f = -1e9, r = 0; for (let i = 0; i < A.length; i += 3) { const x = A[i], y = A[i + 1], z = A[i + 2]; if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > e) e = y; if (z < c) c = z; if (z > f) f = z; } const x = (a + d) / 2, y = (b + e) / 2, z = (c + f) / 2; for (let i = 0; i < A.length; i += 3) r = Math.max(r, (A[i] - x) ** 2 + (A[i + 1] - y) ** 2 + (A[i + 2] - z) ** 2); s.center.set(x, y, z); s.radius = Math.sqrt(r); }
 const SKIP = /^(steer|tread|gear|key|needle|lamp:|pedal|beam|hubs)/;
-/* Drawing bent metal is the dear part of a crash, not the physics: so it has a purse, a few milliseconds of every picture. A car is bent sheet by sheet, and goes on
+/* Drawing bent metal is the dear part of a crash, not the physics: so it has a purse, a quarter of every picture: 4.5 ms at 60 a second, 1.6 at 165. A car is bent sheet by sheet, and goes on
    where it stopped in the next picture. The nearest crash is served first, what is far off or behind it catches up when there is time. */
-const PURSE = 4.5; let spent = 0, queueN = [], turn = 0;
-export function bendFrame() { spent = 0; if (!queueN.length) return; const eye = G.me?.eye || G.camera.position, l = queueN.filter(x => !x.e.gone && x.e.bending === x); for (const x of l) x.rank = x.e.p.distanceToSquared(eye) / (1 + (turn - x.since) * .25); l.sort((x, y) => x.rank - y.rank); queueN = l; turn++;
+let PURSE = 4.5, beat = 17, drawnAt = 0, spent = 0, queueN = [], turn = 0;
+export function bendFrame() { spent = 0; const t = performance.now(), d = clamp(t - drawnAt, 4, 17); drawnAt = t; beat += (d - beat) * (d < beat ? .2 : .01); PURSE = clamp(beat * .27, 1.2, 4.5); if (!queueN.length) return; const eye = G.me?.eye || G.camera.position, l = queueN.filter(x => !x.e.gone && x.e.bending === x); for (const x of l) x.rank = x.e.p.distanceToSquared(eye) / (1 + (turn - x.since) * .25); l.sort((x, y) => x.rank - y.rank); queueN = l; turn++;
   for (const x of l) { while (x.i < x.list.length) { if (spent > PURSE) return; const t0 = performance.now(), m = x.list[x.i++]; if (m.parent) bend(m, x.e.state.dents, x.isCar ? shapeOfCar(x.e) : bentOf(x.e), !x.isCar, x.e.mesh); spent += performance.now() - t0; } x.e.bending = null; } queueN = queueN.filter(x => x.e.bending === x);
 }
 // where a point of the car has gone to, without the fine creases
