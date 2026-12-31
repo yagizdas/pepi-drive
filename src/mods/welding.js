@@ -6,7 +6,7 @@
 import * as T from 'three';
 import { G, system, on, emit, get, touch, remove } from '../core.js';
 import { input } from '../input.js';
-import { clamp, damp, lerp, smooth, kit, PI } from '../lib.js';
+import { clamp, damp, lerp, smooth, kit, twin, PI } from '../lib.js';
 import { CARS } from '../cardata.js';
 import { K } from '../carwreck.js';
 import { weldMesh } from '../art/weld.js';
@@ -68,7 +68,7 @@ function make() {                                                      // once, 
 function begin(o) {
   const { p, e, to } = o; if (J || !e || !to || e.gone || to.gone || p !== G.me || !find(p)) return false; const M = new T.Matrix4(); if (o.at) M.compose(V(...o.at.pos), q.set(...o.at.rot), V(1, 1, 1)); to.mesh.updateWorldMatrix(true, true);
   const S = o.at ? foot(e, to, o.at, M, a.copy(p.eye).applyMatrix4(I4.copy(to.mesh.matrixWorld).invert()).clone()) : edge(to, o.plate, p.look?.p || p.eye); if (!S || !input.capture('weld')) return false; bench ||= make();
-  const grp = new T.Group(); grp.userData.ghost = true; M.decompose(grp.position, grp.quaternion, grp.scale); let put; if (o.at) { put = e.mesh.clone(true); put.position.set(0, 0, 0); put.quaternion.identity(); put.visible = true; } else { const w = { n: 0, t: 0, l: 0, r: 0, ...to.state.weld }; w[o.plate]++; put = weldMesh(to.state.body, w, to.id); if (to.weldMesh) to.weldMesh.visible = false; } put.traverse(k => { k.userData = { ghost: true }; }); grp.add(put); const k = kit(); strip(k, S.pts, S.n); const bar = k.mesh('metal'); bar.userData.ghost = true; const N = bitsOf(S.pts), P = line(S.pts).getSpacedPoints(N - 1); grp.add(bar, bench.bead, bench.glow); bench.bead.count = bench.glow.count = N; to.mesh.add(grp); to.mesh.updateWorldMatrix(true, true);
+  const grp = new T.Group(); grp.userData.ghost = true; M.decompose(grp.position, grp.quaternion, grp.scale); let put; if (o.at) { put = twin(e.mesh); put.position.set(0, 0, 0); put.quaternion.identity(); put.visible = true; } else { const w = { n: 0, t: 0, l: 0, r: 0, ...to.state.weld }; w[o.plate]++; put = weldMesh(to.state.body, w, to.id); if (to.weldMesh) to.weldMesh.visible = false; } put.traverse(k => { k.userData = { ghost: true }; }); grp.add(put); const k = kit(); strip(k, S.pts, S.n); const bar = k.mesh('metal'); bar.userData.ghost = true; const N = bitsOf(S.pts), P = line(S.pts).getSpacedPoints(N - 1); grp.add(bar, bench.bead, bench.glow); bench.bead.count = bench.glow.count = N; to.mesh.add(grp); to.mesh.updateWorldMatrix(true, true);
   J = { ...o, S, grp, put, bar, N, P, heat: new Float32Array(N), done: new Uint8Array(N), scr: P.map(() => V()), x: 0, y: 0, t: 0, k: 0, out: 0, free: 0, tip: V(), tick: 0, hot: 0, puff: 0, on: false }; e.mesh.visible = false;
   // the eyes: close, from where you stood, but never through the thing itself
   const W = grp.matrixWorld, mid = P[N >> 1].clone().applyMatrix4(W), out = S.n.clone().negate().transformDirection(W), eye = V().copy(p.eye).sub(mid).normalize(), wide = P[0].distanceTo(P[N - 1]); if (eye.dot(out) < .5) eye.addScaledVector(out, .5 - eye.dot(out)).normalize(); const far = clamp(wide * 1.15 + .14, .42, .62), away1 = V().copy(mid).sub(a.setFromMatrixPosition(W)).addScaledVector(out, -a.copy(mid).sub(b.setFromMatrixPosition(W)).dot(out)); if (o.at && away1.lengthSq() > 1e-5) away1.normalize(); else away1.set(0, 0, 0);

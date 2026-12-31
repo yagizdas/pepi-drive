@@ -20,7 +20,7 @@ async function part(p, q, own) {
 export const load = name => cache[name] ||= (() => { const [full, piece] = name.split('/'), [own, face] = full.split('#'), d = piece ? data[own].moves[piece] : data[own]; return Promise.all(d.parts.map(p => part(face && p.pic === data[own].faces.pic ? { ...p, tex: data[own].faces.all[face - 1] } : p, d.q, face && p.pic === data[own].faces.pic ? full : own))); })();
 // a picture frame with one of the pictures there are for it, always the same one in the same place
 export const framed = (name, i) => { const n = data[name]?.faces?.all.length; if (!n) return name; const k = i % (n + (name.startsWith('fancy') ? 1 : 0)); return name.startsWith('fancy') ? k ? name + '#' + k : name : name + '#' + (k + 1); };
-function paint(p, room) {
+export function paint(p, room) {
   const m = new T.MeshStandardMaterial(p.glass ? { map: p.map, color: '#c9d6d0', transparent: true, opacity: .35, roughness: .15, depthWrite: false } : { map: p.map, color: p.map ? '#fff' : '#6b655c', roughness: .78, metalness: .05 }); if (!room) return m;
   m.onBeforeCompile = s => { s.uniforms.uOpen = room.open; s.uniforms.uBase = room.base; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uOpen[8];uniform float uBase;varying vec3 vPl;').replace('#include <lights_fragment_end>', DAY); }; m.customProgramCacheKey = () => 'modelIn'; return m;
 }

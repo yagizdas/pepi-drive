@@ -72,6 +72,8 @@ function dress(P) {                                                    // give t
   m.customProgramCacheKey = () => 'pepi-skin'; P.base = base; P.mesh.material = m;
 }
 
+// the panels of a car, with and without places of their own in the picture: made ready while the game starts (ready.js), or the first car on the road holds it up
+on('ready', () => { if (G.rehearse) for (const uv of [true, false]) { const g = new T.PlaneGeometry(.01, .01); g.setAttribute('color', new T.BufferAttribute(new Float32Array(12).fill(1), 3)); const P = { mesh: new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true })), uv, u: { ...Object.fromEntries(['kA', 'kB', 'kC', 'kL'].map(k => [k, { value: blank }])), kT: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, kLo: { value: V() }, kSz: { value: V() }, kG: { value: new T.Vector4() }, kUp: { value: new T.Vector4() } } }; P.mesh.receiveShadow = true; dress(P); G.rehearse(P.mesh); } });
 class Panel {
   constructor(e, mesh, key) {
     this.e = e; this.mesh = mesh; this.key = key; const g = mesh.geometry; g.computeBoundingBox(); g.computeBoundingSphere(); const lo = g.boundingBox.min, sz = g.boundingBox.getSize(V()); for (const k of 'xyz') sz[k] = Math.max(sz[k], .01); this.lo = lo; this.sz = sz; this.c = g.boundingSphere.center; this.r = g.boundingSphere.radius;

@@ -8,7 +8,7 @@ import * as T from 'three';
 import { G, STEP, system, on, emit, get, is, mount, unmount, touch, act, spawn } from '../core.js';
 import { drop, grab, seated } from '../player.js';
 import { input } from '../input.js';
-import { clamp, damp, smooth, kit, PI } from '../lib.js';
+import { clamp, damp, smooth, kit, twin, PI } from '../lib.js';
 import { CARS } from '../cardata.js';
 import { K } from '../carwreck.js';
 import { mist } from './breaks.js';
@@ -68,7 +68,7 @@ let seen = { t: -1 }, lit = 0, heldWas = null; const ghost = { key: '', g: null,
 });
 function sparks(L) { if (!input.held('KeyE') || G.time < lit) return; lit = G.time + .05; for (let i = 0; i < 3; i++) K.spark?.(L.p, (rand() - .5) * 2, 1.5, (rand() - .5) * 2); if (rand() < .3) snd('weld', L.p, .35, .9 + rand() * .4); }
 function show(p, e, s) {                                                // the thing itself, see-through, where it would be
-  const key = e.id + '/' + s.to.id; if (ghost.key !== key) { ghost.g?.removeFromParent(); ghost.key = key; const g = ghost.g = e.mesh.clone(true); g.traverse(o => { o.userData = { ghost: true }; if (o.isMesh) { o.material = ghost.mat; o.castShadow = o.receiveShadow = false; } }); s.to.mesh.add(g); } ghost.g.position.set(...s.pos); ghost.g.quaternion.set(...s.rot); ghost.t = G.time; const z = G.hands.boxOf(e).getSize(a); if (Math.max(z.x, z.y, z.z) > .45) { ghost.hid = e; e.mesh.visible = false; }      // a big thing in the hands would hide the place it goes to
+  const key = e.id + '/' + s.to.id; if (ghost.key !== key) { ghost.g?.removeFromParent(); ghost.key = key; const g = ghost.g = twin(e.mesh); g.traverse(o => { o.userData = { ghost: true }; if (o.isMesh) { o.material = ghost.mat; o.castShadow = o.receiveShadow = false; } }); s.to.mesh.add(g); } ghost.g.position.set(...s.pos); ghost.g.quaternion.set(...s.rot); ghost.t = G.time; const z = G.hands.boxOf(e).getSize(a); if (Math.max(z.x, z.y, z.z) > .45) { ghost.hid = e; e.mesh.visible = false; }      // a big thing in the hands would hide the place it goes to
 }
 
 /* ---------- done by the host ---------- */

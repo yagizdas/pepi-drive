@@ -8,7 +8,7 @@ import { input } from '../input.js';
 import { addIcon } from '../hud.js';
 import { clamp, damp, lerp, smooth, PI } from '../lib.js';
 import * as A from '../art/death.js';
-import { seatRoot } from '../art/people.js';
+import { seatRoot } from '../art/people.js'; import { load, figure } from '../art/cast.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), u = V(), n = V(), q = new T.Quaternion(), q2 = new T.Quaternion(), e3 = new T.Euler(0, 0, 0, 'YXZ'), UP = V(0, 1, 0);
 const SOLID = LAYER.GROUND | LAYER.CAR | LAYER.ITEM | LAYER.MOB | LAYER.PART, FREE = layers(LAYER.ITEM, SOLID), THIN = layers(LAYER.ITEM, LAYER.GROUND), SAT = layers(LAYER.ITEM, LAYER.SENSOR), snd = (name, p, vol = .7, pitch = 1) => G.sfx.play(name, p, vol, pitch), qa = o => [o.x, o.y, o.z, o.w], still = { x: 0, y: 0, z: 0 };
@@ -213,6 +213,8 @@ function alive(d) {                                                   // the hea
 /* a serum fits in the chest pocket: one last chance for whoever travels alone */
 const pocket = p => G.save?.pocket?.[p.id];
 function unpocket(p) { if (!pocket(p) || p.held || p.dead) return; delete G.save.pocket[p.id]; const e = spawn('serum', { pos: p.eye.clone().addScaledVector(p.dir, .6).toArray() }); P.grab(p, e); snd('pocket', p.eye, .6, 1.1); }
+// a body that goes limp is eleven pieces nobody has seen before, and a crash is the worst moment to wait for them (up to eleven seconds on Windows): cut out and made known while the game starts
+on('ready', () => { const who = G.who ?? 0, g = new T.Group(); A.RIG.forEach((b, i) => g.add(A.limbModel(who, i))); load(who).then(() => (G.rehearse || G.newcomer)?.(g)); if (G.rehearse) { const f = figure(who); f.ready.then(() => G.rehearse(f.root)); } });      // and the whole body, for whoever sits down in front of a mirror
 on('ready', () => {
   if (G.rescue) G.rescue.owner = 'death'; G.rules = { friendlyShove: 1, ...G.rules, friendlyDamage: 1 }; G.net?.share?.('knock', 'ad'); G.net?.share?.('gameover', 'n'); for (const n of ['limboWon', 'limboFell']) G.net?.share?.(n, 'a', { up: (g, a) => a[0] === g.p && g.p.dead });
   const s = G.defs.serum; if (s) { const uses = s.uses, deed = s.act; s.uses = (e, p, L) => [...(uses?.(e, p, L) || []), ...(!e.state.used && !pocket(p) ? [{ id: 'pocket', key: 'KeyH', icon: 'pocket' }] : [])]; s.act = (e, id, p, arg) => { if (id !== 'pocket') return deed?.(e, id, p, arg); if (e.state.used || pocket(p) || p.held !== e.id) return; (G.save.pocket ||= {})[p.id] = 1; P.drop(p); remove(e); snd('pocket', p.eye, .7); }; }

@@ -159,7 +159,7 @@ export function plot(seed, ctx = {}) {
 export function furniture(d, inside, m4) {
   if (d.f === 'real') { const name = d.a[0], D = REAL[name], g = thingOf(name, inside?.userData, m4), e = new T.Euler(), q = new T.Quaternion(); return { group: g, real: D, forget: g.userData.forget, inside: d.in, solids: D.solid.map(([w, h, l, x, y, z, ry = 0]) => ({ w, h, d: l, p: [x, y + h / 2, z], q: q.setFromEuler(e.set(0, ry, 0)).toArray(), c: D.c })) }; }
   const b = plot(7); if (d.in) b.mat = 'in'; b.furnish.raw[d.f](...d.a); const g = new T.Group(); for (const k in b.kits) { const m = new T.Mesh(mergeGeometries(b.kits[k]), k === 'in' ? inside || OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow'; m.receiveShadow = true; g.add(m); } return { group: g, solids: b.solids, inside: d.in }; }
-export { OUT, METAL };
+export { OUT, METAL }; export const roomCoat = () => dress(grimy(true), 'room');
 
 /* ---------- from a plan to meshes ---------- */
 const FONT = { bold: '900 {}px "Arial Narrow",Impact,"Helvetica Neue",sans-serif', hand: '700 {}px "Marker Felt","Comic Sans MS","Bradley Hand",cursive', mono: '700 {}px "Courier New",monospace', script: 'italic 700 {}px Georgia,"Times New Roman",serif' };

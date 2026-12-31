@@ -67,6 +67,7 @@ function drawWall() {
   for (const h of hands) h.visible = false; wall.m.visible = false; if (own) own.visible = dressed(own); R.shadowMap.autoUpdate = false; R.setRenderTarget(wall.t); R.render(G.scene, cam); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; wall.m.visible = true; hands.forEach((h, i) => { h.visible = on1[i]; }); if (own && !G.chase) own.visible = false; wall.done = true;
 }
 G.mirrors = { live, glasses, KIND, wall };
+on('ready', () => (G.rehearse || G.newcomer)?.(new T.Mesh(new T.PlaneGeometry(.01, .01), paint())));      // one that stays: without it the shader goes with the last mirror, and the next car waits for a new one
 on('remove', e => { known.delete(e.id); for (const g of [...live]) if (g.userData.seen?.car === e.id) forget(g); });
 system({ name: 'mirrors', order: 99, frame() {                           // last of all: the head is where it will be in the picture
   const p = G.me; if (p?.crew && !G.chase) p.crew.root.visible = false; if (!p || G.view) { G.mirror = false; return; } if (++frame > 20) prepare(p); let c = p.seat && get(p.seat.to); if (!c?.def.parts) { c = null; if (!p.dead && !p.seat) { let best = 9; for (const e of G.ents.values()) if (e.def.parts && e.rt) { const r = e.p.distanceToSquared(p.eye); if (r < best) { best = r; c = e; } } } }

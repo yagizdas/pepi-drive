@@ -50,7 +50,7 @@ function draw() {
   if (m.sag) { pose({ kind: m.sag, t, ph: t * 4.2, go: .8, run: 0, id: 1, mode: 'stroll' }); S.turn.updateMatrixWorld(true); herd.begin(0); herd.add(m.sag, 0, root.makeTranslation(0, m.o.position.y, 0), POSE); herd.end(); herd.use(); }
   R.shadowMap.autoUpdate = false; R.setRenderTarget(S.t);
   try {
-    if (!m.ready) { if (!m.asked) { m.asked = true; const done = () => { m.ready = true; m.t = performance.now(); }; Promise.race([R.compileAsync(S.s, S.cam), new Promise(f => setTimeout(f, 30000))]).then(done, done); } return; }      // the shaders first, in the background: no hitch when the mouse runs down the list
+    if (!m.ready) { if (!m.asked) { m.asked = true; const done = () => { m.ready = true; m.t = performance.now(); }; if (G.soon) G.soon(S.s, S.cam, S.s, done); else Promise.race([R.compileAsync(S.s, S.cam), new Promise(f => setTimeout(f, 30000))]).then(done, done); } return; }      // the shaders first, in the background: no hitch when the mouse runs down the list
     R.render(S.s, S.cam); busy = true; R.readRenderTargetPixelsAsync(S.t, 0, 0, RES, RES, S.px).then(() => { busy = false; if (now !== m) return; const D = S.im.data, w = RES * 4; for (let y = 0; y < RES; y++) D.set(S.px.subarray((RES - 1 - y) * w, (RES - y) * w), y * w); S.x.putImageData(S.im, 0, 0); S.box.classList.add('on'); }, () => { busy = false; });
   } finally { R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; if (m.sag) main?.use(); }
 }

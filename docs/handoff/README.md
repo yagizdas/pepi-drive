@@ -64,6 +64,15 @@ Measured at 95 km/h: worst single picture 141 ms before, about 25 after; longest
 - **Big things are built over many steps**: depots (`building` in cargo.js, `depotAhead` in robots.js), houses (`walls`, `furnish`, `stock` in places.js), cars (`G.buildCar`), the goods on a shop wall (`fill` of `vend`), the metal of a car before its first dent (`cutting` in carwreck.js). All are generators; close by, on saving and in tests they run through at once. A half-built depot is not in `G.depots` yet.
 - **Glass**: a see-through material with `side: DoubleSide` needs `forceSinglePass: true`, or three.js sets it up again for every pane in every picture.
 
+**2026-12-31**, a report from Windows: freezes up to several seconds. There one big program takes 1 to 5 s to compile, and the driver spends up to another second when it first draws with it. What keeps that away, all in `src/mods/ready.js`:
+- *Nothing waits for a program* (`guard`). A surface that is not ready is drawn in a plain coat or left out for a moment. For a picture that is taken once and kept (photos): `G.exact(f)`.
+- *Programs are kept for good.* three.js throws one away with the last thing that used it, and the next car waited again.
+- *The start asks for everything at once*, so the programs are made side by side. (Tried and dropped: drawing the world unseen behind the menu. The menu came 10 s later and the wait after Start hardly got shorter.) `src/art/wardrobe.js` holds the surfaces of places. A new kind of surface that appears in the middle of a trip: put it in there, or call `G.rehearse(object)` on ready (death.js, mirrors.js, work.js, handview.js do).
+- *Pictures with lights of their own* (pockets, workbench list): `G.soon(object, camera, scene, then)`. Not `compileAsync`, it says ready too early when the material is used in the world as well.
+- *Copies*: `twin(o)` in lib.js instead of `clone(true)`. three.js writes userData out as text when it copies, pictures included: half a second for a wrench.
+- *The first read-back of a 2D canvas* costs up to 0.8 s, once. shot.js does it at the start.
+- *Measuring*: the driver keeps finished programs on disk, so a second run looks fine whatever the code does. Put a random number into every fragment shader (wrap `shaderSource`). And a gap counts only once it is over: wait for the end of the last one.
+
 **2026-12-26**: the supply train: see train.md.
 
 **2026-12-27**: connections that come back by themselves, connection notes in developer mode, `node test/net/cut.mjs <how>`: see net.md.

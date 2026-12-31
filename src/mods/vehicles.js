@@ -5,7 +5,7 @@ import * as T from 'three';
 import { G, STEP, LAYER, layers, define, system, on, emit, spawn, remove, mount, unmount, get, touch, act, is, place } from '../core.js';
 import { drop, grab, seated, sit, stand, inBoot, spent } from '../player.js';
 import { input } from '../input.js';
-import { kit, MAT, clamp, lerp, damp, smooth, rng, hash, PI, TAU, group } from '../lib.js';
+import { kit, MAT, clamp, lerp, damp, smooth, rng, hash, PI, TAU, group, twin } from '../lib.js';
 import { CARS, ENGINES, PARTS, TUNE, RIGS, TURRETS, SPRINGS, TOWS, BATTERIES, WHEELS, GEARBOXES, PAINTS } from '../cardata.js';
 import * as artFile from '../art/cars.js'; import { running } from '../art/running.js';
 import * as W from '../carwreck.js';
@@ -689,7 +689,7 @@ function domeFrame() {                                                  // the s
   rear.intensity = 0; if (red?.def.ride) { rear.position.set(0, .55, -1.55).applyQuaternion(red.mesh.quaternion).add(red.mesh.position); rear.intensity = (red.state.lights ? .3 : 0) + (red.r.brk ? 1.1 : 0); } else if (red) { const c = CARS[red.state.body]; rear.position.set(0, c.bumperY + .15, -c.L / 2 - .45).applyQuaternion(red.mesh.quaternion).add(red.mesh.position); rear.intensity = (red.state.lights ? 1.6 : 0) + (red.rt.vBrk ? 4 : 0); }
 }
 function ghostFrame(p) {
-  const B = p?.held && p.fit?.car.def.ride ? p.fit.car : null, f = p?.held && p.fit && !(B ? B.r : p.fit.car.rt).slots[p.fit.slot] ? p.fit : null, key = f ? p.held + '/' + f.car.id + f.slot : ''; if (key !== ghost.key) { ghost.g?.removeFromParent(); ghost.g = null; ghost.key = key; if (f) { const h = get(p.held), g = h.mesh.clone(true); g.traverse(o => { o.userData = { ghost: true }; if (o.isMesh) { o.material = ghost.mat; o.castShadow = o.receiveShadow = false; } }); if (B) G.motorbike.seat(g, B, f.slot, h); else { g.position.set(...CARS[f.car.state.body].slots[f.slot].at); g.quaternion.copy(slotRot(CARS[f.car.state.body].slots[f.slot], f.slot, h)); } f.car.mesh.add(g); ghost.g = g; } } ghost.mat.opacity = .24 + .1 * Math.sin(G.time * 6); if (p) p.fit = null;
+  const B = p?.held && p.fit?.car.def.ride ? p.fit.car : null, f = p?.held && p.fit && !(B ? B.r : p.fit.car.rt).slots[p.fit.slot] ? p.fit : null, key = f ? p.held + '/' + f.car.id + f.slot : ''; if (key !== ghost.key) { ghost.g?.removeFromParent(); ghost.g = null; ghost.key = key; if (f) { const h = get(p.held), g = twin(h.mesh); g.traverse(o => { o.userData = { ghost: true }; if (o.isMesh) { o.material = ghost.mat; o.castShadow = o.receiveShadow = false; } }); if (B) G.motorbike.seat(g, B, f.slot, h); else { g.position.set(...CARS[f.car.state.body].slots[f.slot].at); g.quaternion.copy(slotRot(CARS[f.car.state.body].slots[f.slot], f.slot, h)); } f.car.mesh.add(g); ghost.g = g; } } ghost.mat.opacity = .24 + .1 * Math.sin(G.time * 6); if (p) p.fit = null;
 }
 
 /* ================= local hands: turned into act() before player.js clears the keys ================= */
