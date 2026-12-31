@@ -35,7 +35,11 @@ function* survey(k) {                                                  // the be
     for (let i = 0; i <= n; i++) pts[i][1] = y[i]; let steep = 0; for (let i = A0; i <= B0; i++) { const d = Math.abs(i * 4 - sc); y[i] = lerp(yc, y[i], smooth(9, 130, d)); if (d > 14) bury = Math.max(bury, g[i] - y[i] + .05); high = Math.max(high, y[i] - Math.min(pts[i][3], pts[i][4])); pts[i][1] = y[i]; if (i > A0) steep = Math.max(steep, Math.abs(y[i] - y[i - 1]) / 4); } yield;
     const bad = Math.max(0, bury) * 6 + Math.max(0, high - 3.5) + Math.max(0, steep - .045) * 60; if (!best || bad < best.bad) best = { k, zc, side, sc, pts, n, len: n * 4, z0: pts[0][2], z1: pts[n][2], ja, jb, a: A0, b: B0, bad, bury, high, steep }; if (bad < .6) break;
   }
-  return best && best.bad < 5 ? best : null;
+  if (!best || best.bad >= 5) return null;
+  // Now that the place is chosen: over the road the rails follow the road, which may climb there, and beside it they stay clear of the ground, or sleepers and bed are buried in it
+  const ps = best.pts; for (let i = 0; i <= best.n; i++) { const d = Math.abs(i * 4 - best.sc); if (d > 60) continue; const p = ps[i], a = ps[Math.max(0, i - 1)], b = ps[Math.min(best.n, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = (b[2] - a[2]) / l * .76, nz = -(b[0] - a[0]) / l * .76, u = Math.abs(G.road.off(p[0], p[2])), top = Math.max(G.height(p[0], p[2]), G.height(p[0] + nx, p[2] + nz), G.height(p[0] - nx, p[2] - nz)); p[1] = Math.max(top + lerp(.045, .3, smooth(4.4, 9, u)), lerp(G.road.y(p[2]) + .045, p[1], smooth(5, 45, d))); }
+  const y1 = ps.map(p => p[1]); for (let i = 1; i < best.n; i++) { const d = Math.abs(i * 4 - best.sc); if (d > 13 && d <= 60) ps[i][1] = Math.max(y1[i], (y1[i - 1] + y1[i + 1]) / 2); }
+  return best;
 }
 const lines = new Map(), jobs = new Map(); let seed = null;
 const fresh = () => { if (seed === G.seed) return; seed = G.seed; for (const l of lines.values()) if (l) clear(l); lines.clear(); jobs.clear(); };
@@ -62,6 +66,8 @@ function furnish(l) {                                                  // the cr
   const [cx, , cz] = l.pts[Math.round(l.sc / 4)], h = G.road.heading(l.zc), hw = (G.roadW || 8) / 2, p = at(l, l.sc - 6).clone(), n = at(l, l.sc + 6).clone(), lean = Math.atan2(n.x - p.x, n.z - p.z) - h, back = 5.2 + hw * Math.abs(Math.tan(clamp(lean, -1, 1)));
   l.gates = [-1, 1].map(s => { const g = A.gate(hw * 2 - .4), z = l.zc + s * -back, y = G.road.y(z), hh = G.road.heading(z), u = -s * (hw + 1.1); g.position.set(G.roadX(z) + u * Math.cos(hh) - G.origin.x, y, z - u * Math.sin(hh) - G.origin.z); g.rotation.y = hh + (s > 0 ? PI : 0); g.userData.k = 0; g.userData.half = z; G.scene.add(g); return g; });      // for whoever comes, the arm starts on the right
   const d = l.sc + RAIL.halt + 9, u = at(l, d).clone(), t = at(l, d + 4), hh = Math.atan2(t.x - u.x, t.z - u.z), side = l.side; l.sig = A.signal(); l.sig.position.set(u.x + Math.cos(hh) * 3.1 * side, u.y - .3, u.z - Math.sin(hh) * 3.1 * side); l.sig.rotation.y = hh + PI; G.scene.add(l.sig);
+  // the planks between the rails: they go where the first gate goes
+  const o = at(l, l.sc).clone(), X = o.x + G.origin.x, Z = o.z + G.origin.z, dk = A.planks(t => { const a = at(l, l.sc + t - .5).clone(), b = at(l, l.sc + t + .5), L = Math.hypot(b.x - a.x, b.z - a.z); return [(a.x + b.x) / 2 - o.x, (a.z + b.z) / 2 - o.z, (b.x - a.x) / L, (b.z - a.z) / L]; }, (x, z) => G.height(x + X, z + Z) - o.y, (x, z) => G.road.off(x + X, z + Z), l.k), g0 = l.gates[0]; g0.updateMatrix(); q.copy(g0.quaternion).invert(); dk.quaternion.copy(q); dk.position.copy(o).sub(g0.position).applyQuaternion(q); g0.add(dk);
 }
 
 /* ================= THE TRAIN ================= */

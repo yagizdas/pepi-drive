@@ -150,3 +150,10 @@ places/every.js ONLY=clinic
 places/newcar.js
 vehicles/anycar.mjs SEED=1517 CARS=1
 places/oldwreck.mjs
+world/levels.js
+world/mud.js
+world/driveways.js
+world/roadside.js
+vehicles/headup.js
+vehicles/afloat.js
+net/rainmud.mjs

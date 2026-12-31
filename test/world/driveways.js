@@ -1,0 +1,10 @@
+// node test/fast.mjs test/world/driveways.js     At every depot: nothing of it stands up out of the road, and both ways in can be driven, without a kerb, from the asphalt to the floor.
+const { G } = P, R = G.R, o = { depots: 0, side: 0, road: 0, kerb: 0 }, bad = []; G.dev.allow(1); G.dev.god = true; G.mobs.auto = false; if (G.surprises) G.surprises.off = true;
+const top = (x, y, z) => { const h = G.phys.castRay(new R.Ray({ x, y: y + 1.6, z }, { x: 0, y: -1, z: 0 }), 12, true, undefined, undefined, undefined, undefined, c => !c.parent()?.player && (!c.parent() || c.parent().userData?.kind === 'depot' || !c.parent().userData?.kind)); return h ? y + 1.6 - h.timeOfImpact : NaN; };
+const all = G.places.plan(0, 120000).filter(p => p.kind === 'depot'), on = all.filter(p => p.on).slice(0, 2);
+for (const p of [...all.filter(p => !p.on).slice(0, 4), ...on]) {
+  G.dev.go(p.z, null); steps(40); const d = G.depots.get(p.n); if (!d) { bad.push('no depot ' + p.n); continue; } o.depots++; if (p.on) o.side++; const X = p.on ? z => G.road.trailX(p.on, z) : G.roadX, hw = p.on ? 2.5 : (G.roadW || 8) / 2 - .2;
+  for (let z = p.z - 26; z <= p.z + 26; z += 1) for (let u = -hw; u <= hw; u += .5) { const x = X(z) + u, g = G.height(x, z), t = top(x - G.origin.x, g, z - G.origin.z) - g; if (t > o.road) o.road = t; if (!(t < .08)) bad.push(`depot ${p.n}: ${t.toFixed(2)} m on the road at ${z - p.z | 0}, ${u.toFixed(1)}`); }
+  for (const s of [-1, 1]) for (const k of [-2.6, 0, 2.6]) { let last = null; for (let x = -10; x <= -4.6; x += .1) { const w = new G.T.Vector3(x, 0, s * 17 + k).applyQuaternion(d.q).add(d.p), y = top(w.x, d.p.y + 3, w.z); if (last !== null) { const up = Math.abs(y - last); if (up > o.kerb) o.kerb = up; if (!(up < .13)) bad.push(`depot ${p.n}: a step of ${up.toFixed(2)} m on the way in at ${x.toFixed(1)}, ${s * 17 + k}`); } last = y; } }
+}
+if (o.depots < 4) bad.push('too few depots'); for (const k of ['road', 'kerb']) o[k] = +o[k].toFixed(3); o.n = bad.length; o.bad = bad.slice(0, 6); if (bad.length) throw new Error(JSON.stringify(o)); return o;

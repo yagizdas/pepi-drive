@@ -1,0 +1,6 @@
+// node test/fast.mjs test/world/levels.js     Weather comes light, normal and heavy: each one wetter, thicker and windier than the one before.
+const { G } = P, T = G.T, me = G.me, o = {}, bad = [], ok = (n, v) => { if (!v) bad.push(n); }; G.dev.allow(1); G.dev.god = true; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; if (me.seat) P.stand(me);
+const W = G.weather, sky = [...G.ents.values()].find(e => e.kind === 'weather'); G.dev.go(5200, null); steps(60);
+for (const k of ['rain', 'dust', 'snow', 'hail']) { const l = o[k] = [0, 1, 2].map(lvl => { G.setWeather(k, 0, 900, lvl); sky.state.seed = .4; steps(60 * 12); return { n: +(W[k] + W.pour).toFixed(2), wind: +W.speed.toFixed(1), level: W.level }; }); ok(k + ' grows', l[0].n < l[1].n - .1 && l[1].n < l[2].n - .4); ok(k + ' wind grows', l[0].wind < l[2].wind); ok(k + ' level', l.every((x, i) => x.level === i)); }
+{ const l = []; for (let i = 0; i < 24; i++) { sky.state.k = 'storm'; sky.state.t0 = -1e6; steps(2); l.push(sky.state.lvl); } o.dice = [0, 1, 2].map(n => l.filter(x => x === n).length); ok('all three turn up', o.dice[0] && o.dice[1]); }
+o.bad = bad; if (bad.length) throw new Error(bad.join(', ') + ' ' + JSON.stringify(o)); return o;

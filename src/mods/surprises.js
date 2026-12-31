@@ -2,17 +2,17 @@
 import * as T from 'three';
 import { G, STEP, LAYER, define, spawn, remove, system, on, emit, get, is, touch } from '../core.js';
 import { TAU, PI, clamp, lerp, kit } from '../lib.js';
-import { dress } from '../look.js';
+import { dress } from '../look.js'; import { parachute, collapse } from '../art/parachute.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rand = Math.random, live = [], snd = (n, p, v = 1, k = 1) => G.sfx.play(n, p, v, k), AT = V();
 const lead = () => { let best = null, bz = -1e9; for (const p of G.players.values()) if (!p.dead) { const z = p.pos.z + G.origin.z; if (z > bz) { bz = z; best = p; } } return best && { p: best, z: bz, car: best.seat && get(best.seat.to)?.def.parts ? get(best.seat.to) : null }; };
 const road = (z, off = 0, up = 0) => { const x = G.roadX(z) + off; return V(x - G.origin.x, G.height(x, z) + up, z - G.origin.z); };
 
 /* ---------- a crate on a parachute ---------- */
-const silk = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide }), wood = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 'board'); let chute = null;
+const wood = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 'board');
 define('airdrop', { mass: 60, tags: ['nograb'], nosave: true, drag: 1.1, spin: 3, shape: [{ t: 'box', w: 1.0, h: .8, d: .8 }], state: { open: 1 }, model: e => {
   const g = new T.Group(), k = kit(); k.box(1, .8, .8, '#6d6a45'); for (const s of [-1, 1]) { k.box(.07, .84, .84, '#4a452f', s * .36, 0, 0); k.box(1.04, .07, .84, '#4a452f', 0, s * .34, 0); } k.box(.5, .3, .01, '#d8c9a0', 0, 0, .405); for (const y of [-.08, 0, .08]) k.box(.42, .035, .012, '#a8361f', 0, y, .408); const m = k.mesh(wood); g.add(m);
-  chute ||= (() => { const g1 = new T.SphereGeometry(2.6, 28, 9, 0, TAU, 0, PI * .44), p = g1.attributes.position; for (let i = 0; i < p.count; i++) { const an = Math.atan2(p.getZ(i), p.getX(i)), r = 1 - .06 * Math.abs(Math.cos(an * 7)); p.setXYZ(i, p.getX(i) * r, p.getY(i) * .72 + 3.0 - (1 - r) * 4, p.getZ(i) * r); } g1.computeVertexNormals(); const k1 = kit(); k1.add(g1, q => new T.Color(Math.floor((Math.atan2(q.z, q.x) / TAU + 1) * 14) % 2 ? '#c4562e' : '#d9c8a4')); for (let i = 0; i < 7; i++) { const an = i / 7 * TAU, c = Math.cos(an) * 2.48, s = Math.sin(an) * 2.48; k1.tube([[c * .16, .4, s * .13], [c, 3.25, s]], .012, '#c8bda0', 2, 4); } return k1.geo(); })(); const c = new T.Mesh(chute, silk); c.castShadow = true; c.name = 'chute'; g.add(c); g.userData.chute = c; return g; },
+  const c = parachute(); g.add(c); g.userData.chute = c; return g; },
   actions: (e, p, held) => e.state.open ? [{ id: 'open', key: 'KeyE', icon: 'open', hold: 1.2, text: 'Break it open' }] : [], act(e, id, p) { if (id !== 'open' || !e.state.open || e.p.y - G.height(e.p.x + G.origin.x, e.p.z + G.origin.z) > 1.6) return; e.state.open = 0; snd('crate_break', e.p); const at = e.p.clone(); remove(e); G.breaks?.mist(at, '#c9ab7c', 14, 2.4, .1); ['weapon', 'weapon', 'rare', 'fuel', 'workshop', 'kitchen'].forEach((t, i) => { AT.set(at.x + Math.cos(i) * .45, at.y + .1 + i * .05, at.z + Math.sin(i) * .45); G.loot?.(t, AT.clone(), rand, { exact: 1 }); }); const km = Math.max(0, at.z + G.origin.z) / 1000; if (G.items) spawn(G.items.boxed(rand, km + 5), { pos: [at.x, at.y + .5, at.z], state: { n: 12 } }); } });
 
 /* ---------- what can happen. from: earliest km (spread out like the creatures in mobs.js, so new things keep coming), w: how often ---------- */
@@ -38,5 +38,5 @@ system({ name: 'surprises', order: 46, fixed() {
   if (!G.host) return; for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; o.t -= STEP; if (o.step(o)) live.splice(i, 1); } if (++wait % 60 || G.surprises.off || !G.save) return;
   const L = lead(), s = G.save.surprise ||= { next: Math.max(FIRST, (L?.z || 0) + 900), last: '' }; if (!L || L.z < s.next || L.z > 98000 && L.z < 103000 || !calm(L.z)) return; const km = L.z / 1000, pool = Object.entries(KIND).filter(([k, K]) => km >= K.from && k !== s.last && (!K.ok || K.ok(L))); if (!pool.length) return;
   let n = rand() * pool.reduce((a, [, K]) => a + K.w, 0), pick = pool[0][0]; for (const [k, K] of pool) if ((n -= K.w) <= 0) { pick = k; break; } if (!start(pick, L)) return void (s.next = L.z + 300); s.last = pick; s.next = L.z + lerp(GAP[0], GAP[1], rand());
-}, frame(dt) { for (const e of G.ents.values()) if (e.kind === 'airdrop') { const c = e.mesh.userData.chute; if (e.state.down && c.scale.y > .06) { const k = Math.exp(-2.2 * dt); c.scale.y *= k; c.position.x += dt * 1.1 * (c.scale.y); } else if (!e.state.down) c.rotation.z = Math.sin(G.time * 1.1 + e.id) * .06; } } });
+}, frame(dt) { for (const e of G.ents.values()) if (e.kind === 'airdrop') { const c = e.mesh.userData.chute; if (e.state.down) collapse(c, e.mesh, dt, (x, z) => G.height(x + G.origin.x, z + G.origin.z), G.weather.wind, G.origin, !e.hung); else { e.hung = 1; c.rotation.z = Math.sin(G.time * 1.1 + e.id) * .06; } } } });
 G.surprises = { start, kinds: Object.keys(KIND), live, off: false };

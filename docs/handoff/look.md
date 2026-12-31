@@ -85,3 +85,7 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 - Left alone: DataTextures (the noise `uN` is read at chosen mip levels), render targets, pictures without mipmaps.
 - WebGL has no bias setting: the shader text gets `uBias` through two macros (`texture2D`, `textureGrad`), only in shaders that read `map` or `t_…`. So `texture2D` with a bias of its own as third argument does not work there; use `textureGrad` or `textureLod`.
 - Developer menu: "Go to a land".
+
+## Parachutes (1 January 2027)
+
+`parachute()` and `collapse()` in art/parachute.js, for the airdrop and the SOS crate: after landing the cloth loses its air, drifts down beside the crate with the wind and lies on the ground in folds.

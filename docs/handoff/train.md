@@ -16,3 +16,7 @@ Own idea, made while the user was away ("impress me"). Files: `src/mods/train.js
 **Found by playing (26 Dec):** a puff of smoke whose age went past its life got the opacity NaN and flashed as a solid black or white lump for one picture: never let `k` pass 1 before a broken power. Whoever was wedged in a load or under the ramp kept gaining falling speed and died of a fall on coming loose: `walk` in `src/player.js` now forgets speed that moved nobody, and `loosen` lets them out. A train below 2 m/s pushes but does not hurt. Trains are also made for the next cell, else a crossing right behind its border got none.
 
 **Walking on it:** Rapier's character controller carries people on moved bodies only now and then, and on perfectly flat floors it can answer "no step" while it is pressed down. So on kinematic bodies `walk` uses `glide` (own shape casts, in the frame of the body), elsewhere a step that came to nothing is asked again without the pressing. Measured on the standing train: 44 of 74 steps lost before, none after; moving: 3.55 m/s, no step backwards.
+
+## Crossings (1 January 2027)
+
+Rails follow the road within 60 m of a crossing (rail top 3 to 5 cm above it) and lie in planks (`planks()` in art/train.js). Before, they ran at a height of their own, up to 20 cm below the road or a metre above it.

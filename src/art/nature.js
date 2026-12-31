@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { clad, crease, around, cladU, cladVS, felledVS, cladDecl, cladGLSL, cladNorm, leafNorm, cladEmis } from './cladding.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { PRESS, landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex, plainKit } from './lands.js';
+import * as T from 'three'; import { groundDecl, groundU, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { clad, crease, around, cladU, cladVS, felledVS, cladDecl, cladGLSL, cladNorm, leafNorm, cladEmis } from './cladding.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { PRESS, landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex, plainKit, WIND, SWAYLEAF } from './lands.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, MAT } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -93,7 +93,7 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
     {vec3 w0=(modelMatrix*vec4(position,1.)).xyz;float hd=distance(w0.xz,cameraPosition.xz);transformed.y+=uHeat*smoothstep(150.,600.,hd)*(sin(uTime*6.+w0.z*.13+w0.x*.05)+sin(uTime*9.7-w0.z*.21))*.22;}`,
   decl: groundHead,
   color: groundColor(pudGLSL),
-  spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.10*gFy+.4*gRd)*(1.-uFreeze),0.,1.6)',
+  spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.035*gFy+.465*gRd)*(1.-uFreeze),0.,1.6)',
   norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),(1.-smoothstep(8.,34.,ds))*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze))+sk*(.10+.90*fr)*gMir+gGlow;
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
@@ -119,16 +119,24 @@ export const M = {
   // street lights: chipped paint, bare iron, tarred wood, concrete. What a corner is made of stands in its colour's fourth number (art/streetlights.js)
   street: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'street', tex: streetU, vs: 'varying vec3 vSn;', vbegin: 'vSn=normal;', decl: streetDecl, color: streetGLSL + TOPS, pop: '1.3' }),
   small: made('small', {}, ['rock', 'bark', 'iron', 'paint', 'concrete', 'glaze', 'plain', 'cell', 'wicker'], { pop: '4.', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);' }),
-  leaf: made('leaf', { side: T.DoubleSide }, ['leaf', 'grass', 'bark', 'plain'], { pop: '4.', norm: cladNorm + leafNorm, vs: 'uniform vec3 uGust;', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);float hh=max(position.y,0.);transformed.xz+=min(hh*hh,hh)*uGust.xz*(.10+.07*sin(uTime*(1.4+uGust.y*2.)+ro.x*.35+ro.z*.27)+.035*sin(uTime*5.3+ro.x*1.9));' }),
+  leaf: made('leaf', { side: T.DoubleSide }, ['leaf', 'grass', 'bark', 'plain'], { pop: '4.', norm: cladNorm + leafNorm, vs: WIND, vbegin: SWAY + SWAYLEAF + 'transformed*=smoothstep(170.,130.,cdist);' }),
   fir: made('fir', { side: T.DoubleSide }, ['fir', 'bark'], { pop: '1.3' }),
   // sun-followers: everything above the hinge at y 2.1 turns about the z axis with the sun
   panel: patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#8899bb', shininess: 40 }), { key: 'panel', tex: cladU, decl: cladDecl, color: cladGLSL(['cell', 'iron']) + TOPS, norm: cladNorm, emis: cladEmis, vs: cladVS.vs + 'uniform float uTilt;', vbegin: cladVS.vbegin + 'if(position.y>1.9){float ta=uTilt+sin((modelMatrix*vec4(instanceMatrix[3].xyz,1.)).z*.7)*.05,tc=cos(ta),ts=sin(ta);vec2 q=transformed.xy-vec2(0.,2.1);transformed.xy=vec2(q.x*tc+q.y*ts,q.y*tc-q.x*ts)+vec2(0.,2.1);}' }),
   shard: patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#d8fff0', shininess: 70, transparent: true, opacity: .74, side: T.DoubleSide }), { key: 'shard', color: 'float vein=textureLod(uN,vec2(vWp.x+vWp.z,vWp.y*.35)*.23,1.).r;diffuseColor.rgb*=.62+.80*vein;diffuseColor.a=min(1.,diffuseColor.a*(.82+.45*pow(1.-abs(dot(normalize(vWn),normalize(cameraPosition-vWp))),2.)));', emis: 'totalEmissiveRadiance+=diffuseColor.rgb*pow(1.-abs(dot(normalize(vWn),normalize(cameraPosition-vWp))),2.)*uHor*.55;' }),
-  water: patch(new T.MeshPhongMaterial({ color: '#1f2b22', specular: '#ffffff', shininess: 90, transparent: true, opacity: .9 }), { key: 'water', inst: false, stage: 'if(uBeat-vWp.z<-10.)gl_FragColor.a=0.;',
-    decl: 'vec4 turn(vec2 p,vec2 k,float t){return texture2D(uN,vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.+t);}',      // layers turned against each other, or their tiles make a grid
-    color: 'vec2 P=vWp.xz;float w1=turn(P,vec2(47.,-22.),uTime*.006).r,w2=turn(P,vec2(190.,83.),-uTime*.013).r*.5+turn(P,vec2(-97.,151.),uTime*.011).r*.5;diffuseColor.rgb*=.7+.7*w1;float alg=smoothstep(.52,.70,turn(P,vec2(13.,19.),0.).r*.6+turn(P,vec2(41.,-29.),0.).r*.4+.12*w2);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.13,.035),alg*.8);',
-    norm: 'normal=normalize(normal+vec3(w1-.5,0.,w2-.5)*(.18+.3*uRain));', spec: '(1.-alg)',
-    emis: '{vec3 vd=normalize(cameraPosition-vWp);float fr=.08+.92*pow(1.-clamp(vd.y+(w2-.5)*.22,0.,1.),4.);vec3 sk=mix(uHor,uMid,.4+.5*vd.y);totalEmissiveRadiance+=sk*sk*fr*.85*(1.-alg*.8);}' }),
+  // Water of the marsh: dark and brown like tea, clear at the edge. aDeep is how deep it is (world.js cuts it out of the ground), so it thins out towards the shore instead of ending where two surfaces cut each other: that flickered.
+  // Duckweed in patches that gather at the shore, small leaves from near by; the sky lies in it, darker low down where the far bank would be
+  water: patch(new T.MeshPhongMaterial({ color: '#ffffff', specular: '#ffffff', shininess: 160, transparent: true, depthWrite: false }), { key: 'water', inst: false, stage: 'if(uBeat-vWp.z<-10.)gl_FragColor.a=0.;', vs: 'attribute float aDeep;varying float vDeep;', vbegin: 'vDeep=aDeep;',
+    decl: 'varying float vDeep;uniform vec3 uGust;vec4 turn(vec2 p,vec2 k,vec2 t){return texture2D(uN,vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.+t);}',      // layers turned against each other, or their tiles make a grid
+    color: `vec2 P=vWp.xz;float wd=distance(vWp,cameraPosition),dp=vDeep+(turn(P,vec2(211.,97.),vec2(0.)).r-.5)*.09,sh=smoothstep(.0,.10,dp),mu=turn(P,vec2(47.,-22.),vec2(0.)).r;if(sh<=0.)discard;
+      float pat=turn(P,vec2(13.,19.),vec2(0.)).r*.55+turn(P,vec2(41.,-29.),vec2(0.)).r*.35+turn(P,vec2(301.,173.),vec2(0.)).r*.30+.10*smoothstep(.55,.12,dp),weed=smoothstep(.70,.86,pat),leaf=turn(P,vec2(1013.,441.),vec2(0.)).b;
+      weed=mix(smoothstep(.86-weed*.80,.92-weed*.80,leaf)*step(.02,weed),weed*.92,smoothstep(7.,26.,wd));
+      float murk=1.-exp(-max(dp,0.)*2.6);diffuseColor.rgb=mix(vec3(.115,.082,.036),mix(vec3(.012,.017,.011),vec3(.026,.026,.012),mu),murk);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.050,.085,.014),vec3(.150,.185,.036),leaf*.7+mu*.5)*(1.-.3*uWet),weed);diffuseColor.a=max(mix(.30,.965,1.-exp(-max(dp,0.)*4.2)),weed)*sh;`,
+    norm: `vec2 sl=vec2(turn(P,vec2(310.,140.),vec2(.017,.006)*uTime).r+turn(P,vec2(-97.,151.),vec2(-.007,.011)*uTime).r,turn(P,vec2(-150.,290.),vec2(-.008,.015)*uTime).r+turn(P,vec2(163.,71.),vec2(.010,-.005)*uTime).r)-1.;sl*=(.05+.13*min(uGust.y,1.)+.08*uRain)*(1.-weed*.8)/(1.+wd*.02);
+      if(uRain>.02&&wd<34.){vec2 rq=P*2.2,ic=floor(rq),fq=fract(rq)-.5;float hs=fract(sin(dot(mod(ic,512.),vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.2+hs),rr=length(fq);sl+=fq/(rr+.01)*sin(rr*55.-rt*26.)*smoothstep(rt*.5+.06,rt*.5,rr)*(1.-rt)*.20*min(uRain,1.)*smoothstep(34.,14.,wd);}
+      vec3 wn=normalize(vec3(sl.x,1.,sl.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`, spec: '(1.-weed)*sh*(.5+.5*murk)',
+    emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=.025+.975*pow(1.-clamp(dot(vd,wn),0.,1.),5.);vec3 r=reflect(-vd,wn);float up=clamp(r.y,0.,1.);vec3 sk=mix(uHor,uMid,smoothstep(.03,.55,up));sk*=sk;sk*=mix(.42,1.,smoothstep(.015,.17,up+(mu-.5)*.05));totalEmissiveRadiance+=sk*fr*.92*(1.-weed*.88);diffuseColor.a=max(diffuseColor.a,fr*.9*sh);}` }),
   lamp: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   wire: patch(new T.LineBasicMaterial({ color: '#211c1a' }), { key: 'wire', inst: false, stage: 'if(uBeat-vWp.z<26.)discard;', vbegin: 'vec3 objectNormal=vec3(0.,1.,0.);' }),
   // a gravel track: two wheel marks, a rough middle, edges that fade into whatever lies beside it
@@ -146,7 +154,7 @@ const down = (key, o, kinds) => patch(new T.MeshLambertMaterial({ vertexColors: 
 export const downOf = (name, geo) => geo?.attributes.aCard ? M.card : !geo || geo.attributes.aS ? DOWN[SHAPES[name][2] || SHAPES[name][0]] || DOWN.solid : MAT.matte, downs = () => Object.values(DOWN);
 // shadows of things that are not there yet must not be there either
 Object.assign(M, landMats(patch, U));
-export const popDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); popDepth.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + BAND + POPV).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POP); }; popDepth.customProgramCacheKey = () => 'worlddepth'; export const leafDepth = cardDepth(landTex.t_card);
+export const popDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); popDepth.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + BAND + POPV).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POP); }; popDepth.customProgramCacheKey = () => 'worlddepth'; export const leafDepth = cardDepth(landTex.t_card, U);
 
 /* ---------- the sky: gradient, sun, moon, stars, clouds, far silhouettes ---------- */
 const SKYF = `uniform vec3 uTop,uMid,uHor,uGlow,uSun,uMoon,uCloudLit,uCloudDark,uFarCol,uGround;uniform vec4 uFar;uniform float uTime,uDisc,uNight,uCloud,uFlash,uLin,uSkyOn,uBeat,uHit,uMurk,uFair;uniform vec2 uDrift;uniform vec3 uVoid,uLattice,uChalk,uHaze;uniform vec2 uFogD;uniform sampler2D uN;varying vec3 vD;

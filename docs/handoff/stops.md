@@ -122,3 +122,8 @@
 - Do not call a field of a state `hung`: keepsakes.js takes it for something nailed to a wall.
 - Checks: `QUERY='?seed=7' sh test/places/run.sh test/places/haven.js out`, `node test/net/haven.mjs out`.
 - **How many Sags**: `CURVE` in mobs.js, new on the same day: 2 per km on the first 5 km, then 6, 12, 18, 24 (one player, by day), `cap` awake at once from 3 to 20, 4 more per friend, 32 at most. `STOP`: denser round houses. The empty stretch from km 97 to 103 was a leftover and is gone. Check: `test/mobs/density.js`.
+
+## The ways into a depot follow the road (2027-01-01)
+- The floor of a depot is level, the road is not. Both driveways were flat boxes that reached 40 cm into the lane: downhill they stood there like a kerb of up to 2 m. Now `rimOf` in cargo.js says where the asphalt ends in front of the four corners (`state.rim`, synced, worked out anew on every load, so old trips are repaired too) and `driveways` in robots.js makes ramps to there. Drawn and solid are the same pieces.
+- No plan, position or ground height changed. Where the road falls 11 % the ramp is steep (about 35 degrees), but there is no wall.
+- Rule: `test/world/driveways.js` (nothing of a depot on the road, no kerb on the way in).

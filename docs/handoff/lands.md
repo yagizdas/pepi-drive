@@ -15,6 +15,8 @@ Thirteen lands. Where to change what:
 `G.save.road` is the version of the ground. 5 = thirteen lands and the new heights, only for trips begun with it. Trips saved before keep 4 or less: the same order, heights and plants as before, only prettier surfaces. **Never change a height, a `grow` list or the order of an existing version: people's camps stand on it. Make version 5.** To check: hash the heights and the matrices of the plants for one seed before and after (seed 7, 30 stretches of 3 km, 12 places).
 A guest gets the save in `hi`, before its ground is built. PROTO went up to 32 because an older game would build other ground.
 
+Road 6 (1 January 2027, PROTO 36): the same heights as road 5, but trees and bushes come up to the road. `NEARER` in terrain.js has the orchard's rows from 7 m on; everywhere else `dress()` in world.js moves part of the plants closer (`close`, noise along the road, at least 4.9 m plus the size of the plant from the middle). Road 5 is untouched, down to the last plant.
+
 ## Ground picture
 - One texture array (14 layers, 768 px), one sampler. A pixel reads at most two kinds of ground of one land (`pick`), and a second land only where two meet. Do not add a third.
 - Against pictures that come back every two metres (`lay`, `lay1` in ground.js): a slow noise over the land counts in steps, each step has the picture in another place and every second one turned; between two steps they melt together. All of it is fixed to the land. **Nothing about a picture may depend on how far the camera is** (larger ones far away, say): that draws rings that slide over the ground with the car.
@@ -33,3 +35,16 @@ A guest gets the save in `hi`, before its ground is built. PROTO went up to 32 b
 - Each player draws the marks from what it sees moving: nothing is sent. Marks are kept for the last 14000 steps and wheel lengths, not in the save.
 - Not on the road, tracks, bridges, rails, or anywhere flattened (`G.softAt`). Fresh deep snow holds wheels back a little (`G.fresh`, vehicles.js).
 - Test cameras: the net follows the player's camera. A picture from elsewhere shows ruts only where the player was near.
+
+## Water in the marsh, wind, bridges (1 January 2027)
+
+- The water of a chunk is its own mesh, made from the ground triangles that lie under it (`water()` in world.js), with the depth in `aDeep`. The old sheet cut the ground at a flat angle, that was the twitching along the shore. Colour, duckweed and rings: `M.water` in art/nature.js.
+- Wind in leaves and cards: `WIND` in art/lands.js, one wind direction for the whole world. The strength may change, a frequency never: time times a changing frequency jumps, that was the odd movement in a storm.
+- Below a bridge the road's vertices get `aRoad.y` 2.2 (`under`), so that no asphalt and no lines are painted on the river bed.
+
+## Weather comes in three strengths (1 January 2027)
+
+- `state.lvl` of the weather entity: 0 light, 1 normal, 2 heavy; the host picks it together with the kind, friends read it. `LEVELS` in world.js says what is different, `G.setWeather(kind, delay, len, lvl)`, developer page: Drizzle, Downpour, Dusty breeze, Thick dust, Light snow, Blizzard.
+- `G.weather.pour` 0..1 is what a heavy one has on top, because rain and dust end at 1 for everybody who reads them. A shower swells and drops by itself (`swell`), from the shared clock and seed.
+- `G.mire(x, z)` 0..1: how much mud the ground throws up now. Loose ground counts as soon as it is wet, also after the rain.
+- Tests: world/levels.js, net/rainmud.mjs.

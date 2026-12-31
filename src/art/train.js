@@ -110,6 +110,17 @@ export function stretch(pts, seed, bare, earth = C.sand) {
   for (let i = 0; i < n - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), t = -Math.asin((b[1] - a[1]) / l), [dx, dz] = dirs[i]; for (const s of [-1, 1]) { const x = (a[0] + b[0]) / 2 + dz * s * GAUGE / 2, z = (a[2] + b[2]) / 2 - dx * s * GAUGE / 2, y = (a[1] + b[1]) / 2; const q = new T.Euler(t, h, 0, 'YXZ'); for (const [w, hh, yy, c] of [[.075, .05, -.025, C.rail], [.03, .09, -.08, C.rust], [.15, .025, -.125, C.rust]]) { const e = new T.BoxGeometry(w, hh, l + .015); e.rotateX(q.x); e.rotateY(q.y); R.add(e, c, x, y + yy, z); } } }
   if (!S.empty()) g.add(S.mesh(rough, false)); g.add(R.mesh(iron, false)); g.children.forEach(c => { c.receiveShadow = true; }); return g;
 }
+// The way across the road: tarred planks along the rails, laid on the road as it really is there (ground(x, z)), with a gap beside each rail for the wheels. line(d): [x, z, along x, along z] d metres from the middle; edge(x, z): metres from the middle of the road. All relative to one spot
+export function planks(line, ground, edge, seed, wide = 4.35) {
+  const r = rng(seed * 31 + 7), P = [], N = [], K = [], I = [], g = GAUGE / 2, rows = []; for (let i = 0; i < 5; i++) rows.push([lerp(-g + .1, g - .1, (i + .5) / 5), (GAUGE - .2) / 5 - .014]); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) rows.push([s * (g + .2 + i * .27), .255]);
+  const spot = (d, v) => { const [x, z, a, b] = line(d); return [x + b * v, z - a * v]; };
+  for (const [v, w] of rows) {
+    let d0 = 0, d1 = 0; while (d0 > -30 && Math.abs(edge(...spot(d0, v))) < wide) d0 -= .1; while (d1 < 30 && Math.abs(edge(...spot(d1, v))) < wide) d1 += .1; d0 += r() * .12; d1 -= r() * .12;
+    for (let d = d0, e; d < d1 - .3; d = e + .012) { e = Math.min(d1, d + 2.2 + r() * 1.6); if (d1 - e < .8) e = d1; const n = Math.max(1, Math.round((e - d) / .8)), k = .75 + r() * .45, up = .024 + r() * .008, o = P.length / 3; ca.set(r() < .7 ? '#4d4035' : '#655646').multiplyScalar(k);
+      for (let i = 0; i <= n; i++) { const t = lerp(d, e, i / n), l = spot(t, v - w / 2), m = spot(t, v + w / 2), a = ground(...l) + up, b = ground(...m) + up; for (const [q, y, f] of [[l, a - .09, .45], [l, a, 1], [m, b, 1], [m, b - .09, .45]]) { P.push(q[0], y, q[1]); K.push(ca.r * f, ca.g * f, ca.b * f); } if (i) for (let j = 0; j < 3; j++) { const u = o + (i - 1) * 4 + j; I.push(u, u + 4, u + 1, u + 1, u + 4, u + 5); } }
+      for (const u of [o, o + n * 4]) u === o ? I.push(u, u + 1, u + 2, u, u + 2, u + 3) : I.push(u, u + 2, u + 1, u, u + 3, u + 2); } }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(K, 3)); geo.setIndex(I); const flat = geo.toNonIndexed(); flat.computeVertexNormals(); const m = new T.Mesh(flat, rough); m.receiveShadow = true; m.userData.ghost = true; return m;
+}
 const bedMat = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'matte');
 // a pole of the old telegraph line that follows the rails
 export const pole = () => kit().cyl(.09, .13, 6.4, worn(C.wood2, .1, -4, 6), 0, 3, 0, 0, 0, 0, 8).box(1.5, .1, .1, C.wood2, 0, 5.8, 0).box(1.1, .1, .1, C.wood2, 0, 5.35, 0).cyl(.03, .03, .14, C.bone, .65, 5.92, 0, 0, 0, 0, 6).cyl(.03, .03, .14, C.bone, -.65, 5.92, 0, 0, 0, 0, 6).mesh(rough);

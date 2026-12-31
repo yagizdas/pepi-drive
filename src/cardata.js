@@ -140,7 +140,7 @@ function car(id, c) {
   const { L, W, H, clear, belt, axles, track, wheelR, cabin: [c0, c1], doors = [] } = c, hw = W / 2, s = {}, S = (name, at, fits, size, more) => { s[name] = { at: at.map(R3), rot: [0, 0, 0], fits, size: size.map(R3), ...more }; };
   for (const [name, z, x = 1] of axles) { if (x) for (const [side, k] of [['L', 1], ['R', -1]]) S('wheel' + name + side, [k * track / 2, wheelR, z], 'round', [.2, wheelR * 2, wheelR * 2]); else S('wheel' + name, [0, wheelR, z], 'round', [.2, wheelR * 2, wheelR * 2]); }
   const e = c.engine; S('engine', e.at, 'engine' + e.size, [[.44, .42, .44], [.58, .64, .72], [.76, .66, .80]][e.size - 1]);
-  S('battery', c.battery, 'battery', [.44, .24, .22]); S('radiator', c.radiator, 'radiator', [Math.min(.62, W * .45), .42, .08]); S('alternator', c.alternator, 'alternator', [.17, .17, .19]);
+  S('battery', c.battery, 'battery', [.44, .24, .22], c.batteryTurned && { rot: [0, HP, 0] }); S('radiator', c.radiator, 'radiator', [Math.min(.62, W * .45), .42, .08]); S('alternator', c.alternator, 'alternator', [.17, .17, .19]);
   S('gearbox', [c.lever[0], Math.max(c.clear + .16, c.lever[1] - .15), c.lever[2]], 'gearbox', [.24, .22, .36]);
   if (c.hood) S('hood', c.hood.at, 'hood', c.hood.size, { hinge: c.hood.hinge, rot: c.hood.rot || [0, 0, 0] });
   if (c.trunk) S('trunk', c.trunk.at, 'trunk', c.trunk.size, { hinge: c.trunk.hinge, rot: c.trunk.rot || [0, 0, 0] });
@@ -181,10 +181,10 @@ export const CARS = {
     name: 'Pip', era: 'old', look: 'a bread bin on casters: rounded box, one huge visor-like front window, engine under a slatted lid at the back', paint: '#e3a72f',
     L: 2.5, W: 1.26, H: 1.42, clear: .18, belt: .82, cabin: [-.52, .78], hoodY: .74, tailY: .80, rake: [.12, .3], tuck: .16, track: 1.06, wheelR: .23, axles: [['F', .86], ['B', -.80]], wheel: 'wheelCrumb',
     mass: 225, com: [0, .46, -.05], drive: 'B', steer: .62, travel: .1, hz: 2.0, damp: .3, brake: 5200, drag: .95, side: 2.6, box: 'fourSpeed',
-    dial: 120, engine: { at: [0, .44, -.90], size: 1, stock: 'engineSputnip' }, battery: [.36, .42, 1.02], stockBattery: 'batteryPebble', radiator: [0, .47, -1.165], alternator: [.32, .40, -.82],
+    dial: 120, engine: { at: [0, .44, -.90], size: 1, stock: 'engineSputnip' }, battery: [-.345, .545, -.86], batteryTurned: true, stockBattery: 'batteryPebble', radiator: [0, .47, -1.165], alternator: [.32, .40, -.82],
     hood: { at: [0, .80, -.88], size: [1.02, .04, .62], hinge: { at: [0, 0, .31], axis: 'x', angle: 1.1 } }, trunk: { at: [0, .75, 1.0], size: [1.0, .04, .42], hinge: { at: [0, 0, -.21], axis: 'x', angle: -1.1 } },
     doors: [[-.38, .62]], seats: [['seatL', .28, .56, -.12], ['seatR', -.28, .56, -.12]], seatSize: [.42, .72, .46], sit: [[.28, 1.13, .02], [-.28, 1.13, .02]],
-    bumperY: .34, lamp: [.42, .60, 1.23], exhaust: [-.30, .20, -1.05], fillers: { fuel: { at: [.60, .72, -.72], n: [1, .35, 0], out: 0.028 }, oil: { at: [.10, .68, -.86], n: [0, 1, 0] }, cool: { at: [-.36, .73, -.98], n: [0, 1, 0] } },
+    bumperY: .34, lamp: [.42, .60, 1.23], exhaust: [-.30, .20, -1.05], fillers: { fuel: { at: [.60, .72, -.72], n: [1, .35, 0], out: 0.028 }, oil: { at: [.10, .68, -.86], n: [0, 1, 0] }, cool: { at: [.20, .74, -1.10], n: [0, 1, 0] } },
     dash: { at: [.28, .80, .60], tilt: .45, dials: ['speed', 'fuel'], w: .26 }, helm: { at: [.28, .76, .42], tilt: .75, r: .15, kind: 'hoop' }, lever: [0, .46, .36], tank: 18, oil: 2, cool: 2,
   }),
   // 2. A sofa that learned to roll. Heavy, soft, wallows, floats over holes, needs a field to stop.
@@ -237,10 +237,10 @@ export const CARS = {
     name: 'Shiv', era: 'modern', look: 'one folded sheet: a plain doorstop wedge with a single crease, cut-off tail full of slots, tiny side windows', paint: '#5a3f8f',
     L: 4.05, W: 1.88, H: 1.10, clear: .12, belt: .74, cabin: [-.55, .82], hoodY: .58, tailY: .80, rake: [.10, .72], tuck: .44, track: 1.64, wheelR: .31, axles: [['F', 1.28], ['B', -1.22]], wheel: 'wheelLick',
     mass: 790, com: [0, .43, -.10], drive: 'B', steer: .54, travel: .08, hz: 2.5, damp: .45, brake: 17500, drag: .312, side: 3.6, box: 'fiveSpeed',
-    dial: 200, engine: { at: [0, .46, -1.18], size: 3, stock: 'engineWhirl' }, battery: [.50, .40, 1.50], stockBattery: 'batterySliver', radiator: [0, .36, 1.84], alternator: [-.36, .52, -.90],
+    dial: 200, engine: { at: [0, .46, -1.18], size: 3, stock: 'engineWhirl' }, battery: [.42, .42, -1.70], stockBattery: 'batterySliver', radiator: [-.17, .45, -1.70], alternator: [-.36, .52, -.90],
     hood: { at: [0, .82, -1.26], size: [1.42, .04, 1.12], hinge: { at: [0, 0, .56], axis: 'x', angle: 1.0 } }, trunk: { at: [0, .56, 1.38], size: [1.40, .04, .88], hinge: { at: [0, 0, -.44], axis: 'x', angle: -1.0 }, rot: [.18, 0, 0] },
-    doors: [[-.42, .70, { top: .98 }]], seats: [['seatL', .40, .40, -.12], ['seatR', -.40, .40, -.12]], seatSize: [.50, .62, .66], sit: [[.40, .90, .02], [-.40, .90, .02]],
-    bumperY: .30, lamp: [.70, .46, 1.94], exhaust: [-.34, .22, -1.78], fillers: { fuel: { at: [.88, .74, -.74], n: [.8, .8, 0], out: 0.05 }, oil: { at: [.16, .74, -1.12], n: [0, 1, 0] }, cool: { at: [-.30, .55, 1.72], n: [0, 1, 0] } },
+    doors: [[-.42, .70, { top: .98 }]], seats: [['seatL', .40, .40, -.12], ['seatR', -.40, .40, -.12]], seatSize: [.50, .62, .66], head: .05, sit: [[.40, .90, .02], [-.40, .90, .02]],
+    bumperY: .30, lamp: [.70, .46, 1.94], exhaust: [-.34, .22, -1.78], fillers: { fuel: { at: [.88, .74, -.74], n: [.8, .8, 0], out: 0.05 }, oil: { at: [.16, .74, -1.12], n: [0, 1, 0] }, cool: { at: [-.33, .70, -1.70], n: [0, 1, 0] } },
     dash: { at: [.40, .72, .60], tilt: .25, dials: ['rpm', 'speed', 'temp', 'fuel'], w: .50, style: 'slab' }, helm: { at: [.40, .68, .40], tilt: .3, r: .16, kind: 'flat' }, lever: [0, .46, .24], tank: 55, oil: 4, cool: 8,
   }),
   // 7. A wardrobe on a tricycle. One wheel in front, driver in the middle, falls over with dignity.
@@ -286,7 +286,7 @@ export const CARS = {
     mass: 860, com: [0, .50, .02], drive: 'FB', steer: .66, travel: .18, hz: 1.95, damp: .40, brake: 17500, drag: .74, side: 4.4, box: 'fiveSpeed',
     dial: 200, engine: { at: [0, .47, 1.40], size: 2, stock: 'engineTurbo' }, battery: [.52, .58, 1.56], stockBattery: 'batterySliver', radiator: [0, .53, 1.78], alternator: [-.44, .52, 1.36],
     hood: { at: [0, .92, 1.47], size: [1.40, .04, .74], hinge: { at: [0, 0, -.37], axis: 'x', angle: -1.1 } }, trunk: { at: [0, .985, -1.90], size: [1.46, .83, .06], hinge: { at: [0, .415, 0], axis: 'x', angle: 1.35 } },
-    doors: [[-.02, .98], [-.93, -.04]], seats: [['seatL', .39, .61, .14], ['seatR', -.39, .61, .14], ['seatBL', .39, .61, -.68], ['seatBR', -.39, .61, -.68]], seatSize: [.50, .76, .54], sit: [[.39, 1.19, .28], [-.39, 1.19, .28], [.39, 1.18, -.54], [-.39, 1.18, -.54]],
+    doors: [[-.02, .98], [-.93, -.04]], seats: [['seatL', .39, .61, .14], ['seatR', -.39, .61, .14], ['seatBL', .39, .61, -.68], ['seatBR', -.39, .61, -.68]], seatSize: [.50, .76, .54], head: .05, sit: [[.39, 1.19, .28], [-.39, 1.19, .28], [.39, 1.18, -.54], [-.39, 1.18, -.54]],
     bumperY: .42, lamp: [.60, .68, 1.90], exhaust: [-.50, .23, -1.56], fillers: { fuel: { at: [.86, .78, -1.30], n: [1, .3, 0], out: 0.063 }, oil: { at: [.16, .71, 1.38], n: [0, 1, 0] }, cool: { at: [-.20, .78, 1.72], n: [0, 1, 0] } },
     dash: { at: [.39, .95, .89], tilt: .32, dials: ['speed', 'rpm', 'temp', 'fuel'], w: .50, style: 'slab' }, helm: { at: [.39, .90, .61], tilt: .5, r: .18, kind: 'thick' }, lever: [0, .72, .56], tank: 48, oil: 4, cool: 8,
   }),
@@ -342,7 +342,7 @@ export const CARS = {
     mass: 1080, com: [0, .36, -.02], drive: 'FB', steer: .56, travel: .13, hz: 2.05, damp: .62, brake: 34000, drag: .175, side: 3.2, box: 'sevenSlip', paint: '#a3161b', dial: 420, fast: 112, down: .85, era: 'modern', from: 1e9, run: { F: ['arms', 'disc'], B: ['arms', 'disc'], col: '#8a8d90' },
     engine: { at: [0, .50, -1.16], size: 3, stock: 'engineSixteen' }, battery: [.36, .42, -1.66], tub: .43, stockBattery: 'batterySliver', radiator: [-.17, .43, -1.655], alternator: [-.40, .50, -.86],
     hood: { at: [0, .895, -1.24], size: [1.12, .04, .96], hinge: { at: [0, 0, .48], axis: 'x', angle: 1.0 } }, trunk: { at: [0, .785, 1.40], size: [1.10, .04, .76], hinge: { at: [0, 0, -.38], axis: 'x', angle: -1.0 }, rot: [.15, 0, 0] },
-    doors: [[-.52, .82, { top: 1.07 }]], seats: [['seatL', .39, .36, -.14], ['seatR', -.39, .36, -.14]], seatSize: [.50, .74, .66], sit: [[.39, .95, .02], [-.39, .95, .02]],
+    doors: [[-.52, .82, { top: 1.07 }]], seats: [['seatL', .39, .36, -.14], ['seatR', -.39, .36, -.14]], seatSize: [.50, .74, .66], head: .08, sit: [[.39, .95, .02], [-.39, .95, .02]],
     bumperY: .22, lamp: [.66, .585, 1.95], exhaust: [0, .205, -1.94], fillers: { fuel: { at: [-.80, .80, -.80], n: [-.5, .8, 0] }, oil: { at: [.20, .82, -1.16], n: [0, 1, 0] }, cool: { at: [-.33, .69, -1.655], n: [0, 1, 0] } },
     dash: { at: [.39, .80, .66], tilt: .25, dials: ['speed', 'rpm', 'temp', 'fuel'], w: .46, style: 'round' }, helm: { at: [.39, .74, .44], tilt: .32, r: .17, kind: 'thick' }, lever: [0, .46, .22], tank: 100, oil: 12, cool: 14,
   }),

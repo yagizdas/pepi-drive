@@ -25,6 +25,7 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 32 (2026-12-31): road 4, the calm road. An old page does not know it and would lay other stops.
 - PROTO 34 (2026-12-31): road 5, the calm road with thirteen lands (lands.md) and two more yards. Road 4 keeps nine.
 - PROTO 35 (2026-12-31): battery, radiator and water cap of one car sit elsewhere (cars.md).
+- PROTO 36 (2027-01-01): road 6 with plants up to the road (lands.md), rails at crossings, battery and radiator of pip and shiv in the back, strength of the weather.
 - PROTO 15 (2026-12-27): the ending has another shape (the damper in the cold exhaust, a chamber behind it, motorbikes one rides instead of the bomb one carries).
 - PROTO 19 (2026-12-28): two endings side by side, the host's choice for everybody ("Two endings" in colossus.md).
 - PROTO 22 (2026-12-28): one ending again; two fans, the reactor round the corner, the Foreman instead of the motorbikes in there (colossus.md).

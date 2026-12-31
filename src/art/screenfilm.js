@@ -13,7 +13,7 @@ function noisy() {
   noise = new T.DataTexture(D, NS, NS); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.magFilter = T.LinearFilter; noise.minFilter = T.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.anisotropy = 4; noise.needsUpdate = true; return noise;
 }
 
-const HEAD = `varying vec2 vG;uniform sampler2D tN,tD;uniform vec2 uSize;uniform vec4 uFan,uArc;uniform float uRest,uRun,uOdd;uniform vec3 uDust,uMud,uKind;
+const HEAD = `varying vec2 vG;uniform sampler2D tN,tD;uniform vec2 uSize;uniform vec4 uFan,uArc;uniform float uRest,uRun,uOdd,uSplat;uniform vec3 uDust,uMud,uKind;
 vec3 rnd(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 // how deep a point lies inside a fan (metres, below 0: outside), at which angle (0..1), how far from the pivot
 vec3 fan(vec2 p,float x){vec2 d=vec2(p.x-x,p.y-uFan.z);float r=length(d),a=atan(d.y,d.x);return vec3(min(min(a-uArc.x,uArc.y-a)*r,min(r-uArc.z,uFan.w-r)),(a-uArc.x)/(uArc.y-uArc.x),r);}
@@ -38,13 +38,13 @@ float splat(vec2 m,float c,float d,float s,float n){vec2 g=m/c,i=floor(g);float 
   if(uKind.x>.01){vec3 b=runs(m,d);if(b.z<.05)b=beads(m,.026,d*.8,uOdd);if(b.z<.05)b=beads(m+.31,.0125,d,uOdd+40.);if(b.z<.05)b=beads(m+.77,.0062,d*.9,uOdd+80.);float l=length(b.xy);
     float up=smoothstep(-.85,.75,b.y),sh=mix(1.5,.16,up)*(1.-.45*smoothstep(.72,1.,l));sh+=2.4*smoothstep(.30,.08,length(b.xy-vec2(-.32,.42)));                    // a drop shows the world upside down: bright below, dark above, and one glint
     float k=max(b.z*mix(.42,.86,l*l),(d*.10+gather*d*.12+smear*.35)*(.6+c1))*uKind.x;sum+=vec3(.78,.86,.90)*mix(.9,sh,b.z)*k;all+=k;left0*=1.-k;lean=b*uKind.x;wet=b.z*uKind.x;}
-  if(uKind.z>.01){float f=max(max(splat(o,.17,d*.75,1.,c2),splat(o,.075,d*.85,31.,c2)),splat(o,.026,d*.8,61.,c2)),fill=smoothstep(.30,.0,(c1*.6+c2*.4)-(d-.52)*1.25);f=max(f,fill*smoothstep(.45,.8,d));float t=d*(.25+.6*c1)+d*gather*.7+ridge*1.4+smear;float k=max(f*.985,(1.-exp(-1.5*t))*(.75+.3*c3))*uKind.z;
-    vec3 col=uMud*mix(1.35,.62+.75*c2+.3*(c3-.5),f);sum+=col*k;all+=k;left0*=1.-k;wet=max(wet,f*.55*uKind.z);}
+  if(uKind.z>.01){d*=uSplat;gather*=uSplat;ridge*=uSplat;smear*=uSplat;float f=max(max(splat(o,.17,d*.75,1.,c2),splat(o,.075,d*.85,31.,c2)),splat(o,.026,d*.8,61.,c2)),fill=smoothstep(.30,.0,(c1*.6+c2*.4)-(d-.52)*1.25);f=max(f,fill*smoothstep(.45,.8,d));float t=d*(.25+.6*c1)+d*gather*.7+ridge*1.4+smear;float k=max(f*.985,(1.-exp(-1.5*t))*(.75+.3*c3))*uKind.z;
+    vec3 col=uMud*mix(1.35,.62+.75*c2+.3*(c3-.5),f);float over=1.-f*uKind.z;sum*=over;all*=over;sum+=col*k;all+=k;left0*=1.-k;wet=max(wet,f*.55*uKind.z);}
   if(left0>.996)discard;diffuseColor.rgb=sum/max(all,.001);diffuseColor.a=1.-left0;
 `;
 export function makeFilm() {
   const D = new Uint8Array(ANGLES), tex = new T.DataTexture(D, ANGLES, 1, T.RedFormat); tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true;
-  const u = { tN: { value: noisy() }, tD: { value: tex }, uSize: { value: new T.Vector2(1.3, .6) }, uFan: { value: new T.Vector4(.1, .7, 0, .5) }, uArc: { value: new T.Vector4(.06, 1.66, .08, 1) }, uRest: { value: 0 }, uRun: { value: 0 }, uOdd: { value: 0 }, uDust: { value: new T.Color('#c39a62') }, uMud: { value: new T.Color('#4d331f') }, uKind: { value: new T.Vector3(0, 1, 0) } };
+  const u = { tN: { value: noisy() }, tD: { value: tex }, uSize: { value: new T.Vector2(1.3, .6) }, uFan: { value: new T.Vector4(.1, .7, 0, .5) }, uArc: { value: new T.Vector4(.06, 1.66, .08, 1) }, uRest: { value: 0 }, uRun: { value: 0 }, uSplat: { value: 1 }, uOdd: { value: 0 }, uDust: { value: new T.Color('#c39a62') }, uMud: { value: new T.Color('#4d331f') }, uKind: { value: new T.Vector3(0, 1, 0) } };
   const mat = new T.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .95, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv;').replace('void main() {', '#ifndef USE_UV\n#define PEPI_UV\n#endif\nvoid main() {'); s.fragmentShader = HEAD + s.fragmentShader.replace('#include <map_fragment>', BODY).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,wet);')
     // the light falls on it from outside, and from inside one sees it shine through: the normal looks outwards on both sides

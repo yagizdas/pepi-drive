@@ -1,0 +1,7 @@
+// node test/net/rainmud.mjs   Friends stand in the same weather: how strong it is, and how it swells, is the same for both. And the mud on the host's wheels is there for the guest.
+import { lab, wait, until } from './lib.mjs';
+const L = await lab({ mods: 'all', toys: false }), { ok } = L, G = (p, f, ...a) => p.evaluate(f, ...a), host = await L.page('host', '?bus&seed=7'); await wait(1500); await G(host, () => { const { G } = PEPI; G.mobs.auto = false; if (G.surprises) G.surprises.off = true; G.net.open(); }); await until(host, () => PEPI.G.net.ready); const code = await G(host, () => PEPI.G.net.code), g = await L.page('guest', '?bus#' + code); await until(g, () => PEPI.G.net.test.me()?.full, 15000);
+const w = p => G(p, () => { const W = PEPI.G.weather; return { level: W.level, rain: W.rain, pour: W.pour, fog: PEPI.G.scene.fog.far }; });
+for (const lvl of [0, 2, 1]) { await G(host, l => PEPI.G.setWeather('rain', 0, 900, l), lvl); await wait(16000); const a = await w(host), b = await w(g); ok('level ' + lvl + ' for both', a.level === lvl && b.level === lvl && Math.abs(a.rain - b.rain) < .08 && Math.abs(a.pour - b.pour) < .08, JSON.stringify([a, b])); }
+const id = await G(host, () => { const e = [...PEPI.G.ents.values()].find(e => /^wheel/.test(e.mount?.slot || '')); e.state.mud = .7; e.mudded = .7; e.dirty = true; return e.id; }); ok('there is a wheel', id !== undefined); await wait(1200);
+ok('the guest sees a brown wheel', await G(g, id => { const e = PEPI.G.ents.get(id); return e.state.mud > .5 && e.mudSeen > .5; }, id)); await L.done();

@@ -202,3 +202,11 @@ One's own body is only drawn in mirrors. Its surfaces were made at that moment a
 - `specks()` shows every kind of surface once behind the loading screen, in the number formats of the copies. A new kind of surface belongs in that list, or the first car that has it stops the picture for 100 ms and more.
 - Building is cut into steps, `STEP` ms a picture. Memory on the graphics chip: about 11 MB a car, up to 28 MB when it is dented all over (`ready` in carwreck.js cuts its sheets up finer), freed when the car goes or is far away (`FAR`).
 - To compare: `PEPI.G.joined.on = false` draws every piece by itself; `G.joined.of(car)`, `.made`, `.worst` for tests.
+
+## Mud, head height, mirrors, floating wrecks (1 January 2027)
+
+- **Wheels** have `state.mud` in tenths (`roll()` in work.js, once a second on the host): brown after a few hundred metres on wet dirt, clean on a wet road, in water, in the car wash. The picture is a copy of the wheel's material per tenth (`cake()`), shared by all wheels that look the same. **Body**: mud starts behind the wheels (`axles()`, `spray()`; the same sum is in the shader and in `bake()`, change both). **Windscreen**: `state.screen.m` is how much of the film is mud, splats lie between the drops. The car wash now really takes off dirt and mud (`washed`). Test: world/mud.js.
+- **Head height**: arrow up and down in a car, remembered per body on this computer (`headUp` in player.js). A good start for a body: `head` in cardata.js.
+- **Inner mirror**: it was aimed 60 cm above the eye, so no angle was right. It follows the head height now, turns further, and leaves out the bomb button that hangs in front of it.
+- **Engine in the back** (pip, shiv): battery, radiator and caps are there too. `batteryTurned` turns battery and tray.
+- **Wrecks that hung in the air**: while a body crumples the solver leaves out what it hit, the road too. The road came back only when nothing overlapped any more, up to four seconds later; until then `rise()` held the car up and took its speed. Now the road is back after five steps (`parting()` in softcar.js). Test: vehicles/afloat.js.

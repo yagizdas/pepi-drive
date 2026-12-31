@@ -30,6 +30,11 @@ export const AGAIN = {
   glass: { relief: .8, grow: [['spire', 2.4, 22, 170, 1, .8, 2.4, { solid: [1, 4], pad: 4 }], ['shards', 11, 9, 110, 1.3, .6, 2, { solid: [.5, 2] }], ['strike', 5, 10, 90, 1.1, .8, 1.7, { solid: [.25, 3] }], ['puddleglass', 9, 6, 60, 1.2, .6, 1.8], ['goldrock', 5, 8, 120, 1.4, .5, 1.6, { solid: [.8, .7] }], ['drygrass', 10, 4.8, 50, 1.4, .5, 1]] },
 };
 
+// Trips from road 6 on: what grows comes up to the road here and keeps back there (`close` in dress(), world.js), instead of stopping at one line. Only what cannot be had that way stands here
+export const NEARER = {
+  orchard: { grow: AGAIN.orchard.grow.map(g => g[0] === 'fruit' ? ['fruit', 0, 6, 120, 1, .85, 1.15, { grid: [6.6, 7, .74, 7, 95], wild: 1, solid: [.18, 2.5] }] : g[0] === 'fruit2' ? ['fruit2', 0, 6, 120, 1, .85, 1.15, { grid: [6.6, 7, .5, 7, 95, 3], wild: 1, solid: [.18, 2.5] }] : g) },
+};
+
 // vn: soft noise 0..1 of place and seed, sm: smoothstep, line: a slow line along z (-1..1), tile: the noise picture (art/nature.js), rnd: a fixed number per whole number
 export function heights({ vn, sm, line, tile, rnd }, old) {
   const { abs, floor, hypot, max, min, sin, exp } = Math;
