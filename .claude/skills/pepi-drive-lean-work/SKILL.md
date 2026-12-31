@@ -30,7 +30,7 @@ Follow pepi-drive-workflow for pulling, pushing and the shared files. This page 
 
 ## Tests worth knowing
 
-- `node test/fast.mjs [scripts]` first: the whole game without a browser, many times faster, same scripts. `AGAINST=origin/main` shows what a change changed (docs/handoff/fast.md). Use a real browser only for what is seen, heard or played with friends.
+- `npm test` first: the whole game without a browser, also with friends, and only what the change can reach. `node test/fast.mjs test/<script>` runs one, `AGAINST=origin/main` shows what a change changed (docs/handoff/fast.md). Use a real browser only for what is seen or heard.
 - `sh test/places/run.sh script.js outdir` runs a script inside the whole game, with helpers from test/places/_real.js
 - `node test/menu.mjs`, `node test/net/guest.mjs`, `node test/net/coop.mjs`
 - Change what friends see: run at least one test from test/net.
