@@ -287,7 +287,7 @@ def cabin_(s):
 def under_(s, b):
     """all that is low down in the cab: a padded front wall, side panels, sills, a rest for the foot, pipes and wires, the ovens under the seats, the half wall behind the driver"""
     fl, zc = s.floor, s.zc; zf = zc + .045; CR = M('metal', CHROME); ST = M('metal', STEEL); HI = M('leather', BLUE); WD = M('wood', ASH); EN = M('plastic', CREAM_); AL = M('metal', '#c3c3bb'); xi = s.c['track'] / 2 - .2; s.quiet = True; TIN = M('matte', MINT)
-    diamonds(lambda u, v: [(1 - 2 * u) * (xi - .016), lerp(.500, .905, v), zf - .016], 7, 2.5, (0, 0, -1), HI, .015); sheet(lambda u, v: [(1 - 2 * u) * (xi - .016), lerp(fl + .004, .492, v), lerp(zf - .150, zf - .016, v)], 1, [0, .04, .96, 1], (0, 1, -1), M('carpet', '#4a6a6c'), r=.004, deep=.006); box((1.17, .012, .010), (0, .496, zf - .022), CR, r=0)
+    diamonds(lambda u, v: [(1 - 2 * u) * (xi - .016), lerp(.500, .905, v), zf - .016], 7, 2.5, (0, 0, -1), HI, .015, n=1); sheet(lambda u, v: [(1 - 2 * u) * (xi - .016), lerp(fl + .004, .492, v), lerp(zf - .150, zf - .016, v)], 1, [0, .04, .96, 1], (0, 1, -1), M('carpet', '#4a6a6c'), r=.004, deep=.006); box((1.17, .012, .010), (0, .496, zf - .022), CR, r=0)
     skin(lambda u, v: [(1 - 2 * u) * .87, s.belt - .252, lerp(zc - .09, zf - .010, v)], 1, 1, (0, -1, 0), M('matte', '#17191a'))
     with half():
         x = lambda y: s.hw(zc - .02, y) - .040; sheet(lambda u, v: (lambda y: [x(y), y, lerp(zc - .110, zf - .010, u)])(lerp(.715, .925, v)), 1, [0, .04, .96, 1], (-1, 0, 0), HI, r=.004, deep=.008)
@@ -364,8 +364,8 @@ def card_(s, slot, inn, d):
     a, e = d['z0'] + .040, d['z1'] - .040; HI = M('leather', BLUE); GI = M('plaid', '#b0392c'); WD = M('wood', ASH); CR = M('metal', CHROME); RB = M('rubber', '#26302f'); s.quiet = True; zA = lambda u: lerp(a, e, u); L = [0, .02, .5, .98, 1]
     with at(slot):
         sheet(lambda u, v: [inn(zA(u), y := lerp(1.080, 1.130, v), .056 + .012 * sin(v * PI) ** .6), y, zA(u)], L, [0, .06, .3, .7, .94, 1], (-1, 0, 0), WD, r=.004, deep=.010)
-        ya, yb = .845, 1.068; n = round((e - a) / .075); us = sorted({0, 1, *[(i + q) / n for i in range(n) for q in (0, .12, .5, .88)]}); sheet(lambda u, v: [inn(zA(u), y := lerp(ya, yb, v), .054 + .014 * abs(sin(u * n * PI)) ** .5 * min(1, 8 * v, 8 * (1 - v)) ** .5), y, zA(u)], us, [0, .07, .5, .93, 1], (-1, 0, 0), HI, r=.003, deep=.008)
-        ym0, ym1 = .555, .825; sheet(lambda u, v: [inn(zA(u), y := lerp(ym0, ym1, v), .056), y, zA(u)], [0, .01, .5, .99, 1], [0, .04, .96, 1], (-1, 0, 0), GI, r=.004, deep=.008); [sweep([(inn(z, y, .0610), y, z) for z in span(a, e, 3)], HALF(.0075, .0050), CR, out=(-1, 0, 0)) for y in (.835, .545)]
+        ya, yb = .845, 1.068; n = round((e - a) / .075); us = sorted({0, 1, *[(i + q) / n for i in range(n) for q in (0, .22, .78)]}); sheet(lambda u, v: [inn(zA(u), y := lerp(ya, yb, v), .054 + .014 * abs(sin(u * n * PI)) ** .5 * min(1, 8 * v, 8 * (1 - v)) ** .5), y, zA(u)], us, [0, .07, .5, .93, 1], (-1, 0, 0), HI, r=.003, deep=.008)
+        ym0, ym1 = .555, .825; sheet(lambda u, v: [inn(zA(u), y := lerp(ym0, ym1, v), .056), y, zA(u)], [0, .01, .5, .99, 1], [0, .04, .96, 1], (-1, 0, 0), GI, r=.004, deep=.008); [sweep([(inn(z, y, .0610), y, z) for z in span(a, e, 3)], HALF(.0075, .0050), CR, out=(-1, 0, 0)) for y in (.832, .545)]
         yl = s.sill + .030; k = 5; ry = sorted({0, 1, *[(i + q) / k for i in range(k) for q in (.1, .3, .7, .9)]}); sheet(lambda u, v: (lambda z: (lambda y: [inn(z, y, .0545 + .005 * (abs((v * k) % 1 - .5) < .25)), y, z])(lerp(max(yl, s.under(z) + .035), .535, v)))(zA(u)), [0, .01, .3, .6, .8, .99, 1], ry, (-1, 0, 0), RB, r=.003, deep=.006)
         front = slot == 'doorL'; zm = (a + e) / 2
         # an arm of ash with a pad
