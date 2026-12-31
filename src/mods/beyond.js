@@ -14,7 +14,7 @@ import { U } from '../art/nature.js';
 const { abs, min, max, floor, round, sin, cos, sqrt } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), B = A.B, v = V(), w = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion();
 /* q = metres into the coil's own road. 0 begins 3.6 km past the edge as it was when somebody first crossed it */
 export const PLAN = { start: 3600, core: 4000, curl: [-600, 1350], big: 420, small: 175, tighten: [2300, 3850], odd: [[1500, 2600], [3600, 4900], [6000, 7400]], agePerSec: 8, ageMax: 1600 };
-const CELL = 100, CAP = 1000, INK = { scrub: '#d99a52', salt: '#efe6d6', scrap: '#a9603c', orchard: '#93ad4c', canyon: '#cf5a3b', marsh: '#4c8a70', solar: '#e0b040', snow: '#bcd8f2', glass: '#3fb8a6' };
+const CELL = 100, CAP = 1000, INK = { scrub: '#d99a52', salt: '#efe6d6', scrap: '#a9603c', orchard: '#93ad4c', canyon: '#cf5a3b', marsh: '#4c8a70', solar: '#e0b040', snow: '#bcd8f2', glass: '#3fb8a6', lava: '#ff6a2a', seabed: '#e2cfa0', burnt: '#8d8681', forest: '#4f8a3a' };
 
 /* ---------- memory: G.save.beyond belongs to this trip, the browser keeps what passes from trip to trip ---------- */
 const KEY = 'pepi-drive.beyond', S = () => { G.save ||= {}; const b = G.save.beyond ||= {}; b.cells ||= []; b.ev ||= []; b.odd ||= [0, 0, 0]; b.done ||= [0, 0, 0]; b.inside ||= 0; return b; };
