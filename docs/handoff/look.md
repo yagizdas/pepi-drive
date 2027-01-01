@@ -90,6 +90,12 @@ Small things, engines, gearboxes, exhausts, batteries, radiators, wheels and car
 
 `parachute()` and `collapse()` in art/parachute.js, for the airdrop and the SOS crate: after landing the cloth loses its air, drifts down beside the crate with the wind and lies on the ground in folds.
 
+## Bridges (1 January 2027)
+Shapes in nature.js, set up in world.js. The deck is one smooth surface along the road, no longer a box for every slab, so a car does not hop at the joints. The slabs that are missing or broken off stay as they are: the user wants the gaps. Piers and abutments are solid. Check: `test/world/bridges.js`.
+
+## Ground in the light of lamps (1 January 2027)
+User: "grainy with the headlights on, even with TAA". Not shadows: lamps shine along the ground, and there every grain of the made-up relief (`norm` of groundMat in nature.js) is either white or black. At night the relief is a fifth as strong.
+
 ## Edge smoothing (src/aa.js, 1 January 2027)
 - Menu, `G.aa`: 0 off, 1 FXAA, 2 SMAA (both from three.js), 3 TAA. It works before the gritty pass. For TAA that pass is split (`ONE`, `TWO`): dust, haze and contact shadows need the distance and belong to each single picture, colours and grain come after the mixture. The moving film grain is off with TAA.
 - TAA has no motion vectors. It works out where a spot was from its distance, in three ways: the land stands still, the four nearest cars take what is in their box along (`src/mods/steady.js`), and on foot what is nearer than .95 m moves with the eye. Something new that carries the player (a bigger ride, a train) wants a box there, or it gets soft while it moves.

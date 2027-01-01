@@ -5,7 +5,7 @@ import { G, LAYER, layers, system, on, emit, get, is, act } from '../core.js';
 import { input } from '../input.js';
 import { drop } from '../player.js';
 import { clamp, damp, smooth, kit, PI } from '../lib.js';
-import { dress } from '../look.js';
+import { dress } from '../look.js'; import { CAST } from '../art/cast.js'; import { ownLeg } from '../art/ownlimbs.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), n0 = V(), rand = Math.random;
 /* everybody a blow along d reaches, nearest first: [{ e, at, far }]. reach is measured from the eyes to their skin, cone is the cosine of the half angle. */
@@ -31,9 +31,11 @@ on('ready', () => { if (G.bagActs) G.bagActs.kick = (p, a) => kick(p, a); });
 const canKick = (p, e) => !p.seat && !p.dead && !p.limp && !p.tug && (!e || e.def.melee);
 
 /* ---------- your side of it ---------- */
-const K = { t: 9, leg: null }, shake = { x: 0, z: 0, vx: 0, vz: 0 }, mark = { el: null, t: 9, seen: [] }; let gHold = 0, wantKick = 0;
+const K = { t: 9, leg: null, who: -1, own: null }, shake = { x: 0, z: 0, vx: 0, vz: 0 }, mark = { el: null, t: 9, seen: [] }; let gHold = 0, wantKick = 0;
 function jolt(x, z) { shake.vx += x; shake.vz += z; }                    // the head gives way and comes back: your aim stays where you put it
-function leg() { const k = kit(), m = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 'rubber'); k.tube([[0, -.30, .85], [0, -.16, .42], [0, -.03, .10]], .095, '#3b4048', 10, 12); k.tube([[0, -.10, .22], [0, -.03, .06]], .098, '#2b2019', 4, 12); k.tube([[0, -.05, .02], [0, .08, -.01], [0, .19, -.035]], .062, '#33261d', 8, 12); k.tube([[0, .14, -.02], [0, .215, -.045]], .066, '#3d2d22', 4, 12); for (const s of [-1, 1]) k.tube([[s * .022, -.08, -.045], [s * .024, .08, -.07], [s * .02, .20, -.095]], .045, '#14100e', 6, 8); for (const y of [.02, .065, .11]) k.tube([[-.05, y, .055], [0, y + .008, .072], [.05, y, .055]], .008, '#c9b48a', 4, 5); const g = k.mesh(m); g.frustumCulled = false; g.visible = false; g.userData.ghost = true; g.raycast = () => {}; return g; }
+function leg() { const k = kit(), m = dress(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 'rubber'); k.tube([[0, -.30, .85], [0, -.16, .42], [0, -.03, .10]], .095, '#3b4048', 10, 12); k.tube([[0, -.10, .22], [0, -.03, .06]], .098, '#2b2019', 4, 12); k.tube([[0, -.05, .02], [0, .08, -.01], [0, .19, -.035]], .062, '#33261d', 8, 12); k.tube([[0, .14, -.02], [0, .215, -.045]], .066, '#3d2d22', 4, 12); for (const s of [-1, 1]) k.tube([[s * .022, -.08, -.045], [s * .024, .08, -.07], [s * .02, .20, -.095]], .045, '#14100e', 6, 8); for (const y of [.02, .065, .11]) k.tube([[-.05, y, .055], [0, y + .008, .072], [.05, y, .055]], .008, '#c9b48a', 4, 5); const g = k.mesh(m); g.frustumCulled = false; g.userData.ghost = true; g.raycast = () => {}; return g; }
+// the leg of the character you chose, as soon as it is cut out of the figure; the boot above until then
+function dressLeg() { const who = CAST[G.who] ? G.who : 0; if (who === K.who) return; K.who = who; ownLeg(who).then(o => { if (K.who !== who) return; K.own = o; K.leg.clear(); K.leg.add(o.root); G.newcomer?.(o.root); }, () => {}); }
 function hitMark(kill) { const e = mark.el; mark.t = 0; e.className = kill ? 'kill' : ''; e.style.opacity = 1; }
 on('hit', (t, n, dir, by, thing) => { if (by !== G.me || !t || t.gone || !(t.sag || t.ape || t.kind === 'raider' || t.eye) || t === G.me) return; if ((t.state?.hp ?? 1) <= 0 && t.sag?.mode === 'dead') return; mark.seen.push({ t, at: G.time }); if (G.time - felt > .7) feel(thing); });
 let felt = -9; const feel = thing => { const h = thing?.def.melee?.heavy || 0; hitMark(false); G.swingStop?.(.045 + h * .05); jolt(.5 + h * .7, (rand() - .5) * .6); };
@@ -45,13 +47,13 @@ system({ name: 'combatHands', order: 6, frame(dt) {                      // befo
     if (e?.def.melee && !input.owner) { if (input.held('KeyG')) { gHold += dt; if (gHold > .28 && gHold < 9) { gHold = 9; G.host ? drop(p, 14) : emit('ask', { id: 'throw' }); } } else { if (gHold > 0 && gHold < 9) G.host ? drop(p) : emit('ask', { id: 'drop' }); gHold = 0; } } else if (!input.held('KeyG')) gHold = 0;      // G puts a weapon down, held a moment longer it throws it
   } });
 system({ name: 'combat', order: 70,
-  init() { K.leg = leg(); G.scene.add(K.leg); (G.ownHands ||= []).push(K.leg); const s = document.createElement('style'); s.textContent = '#hitmark{position:fixed;left:50%;top:50%;width:0;height:0;opacity:0;pointer-events:none;z-index:4}#hitmark i{position:absolute;width:9px;height:2px;margin:-1px -4.5px;background:#fff;box-shadow:0 0 2px #0008}#hitmark.kill i{background:#ff5a36;width:13px;height:3px;margin:-1.5px -6.5px}'; document.head.append(s); mark.el = document.createElement('div'); mark.el.id = 'hitmark'; mark.el.innerHTML = [45, 135, 225, 315].map(a => `<i style="transform:rotate(${a}deg) translateX(11px)"></i>`).join(''); document.body.append(mark.el); },
+  init() { K.leg = new T.Group(); K.leg.visible = false; K.leg.add(leg()); G.scene.add(K.leg); (G.ownHands ||= []).push(K.leg); const s = document.createElement('style'); s.textContent = '#hitmark{position:fixed;left:50%;top:50%;width:0;height:0;opacity:0;pointer-events:none;z-index:4}#hitmark i{position:absolute;width:9px;height:2px;margin:-1px -4.5px;background:#fff;box-shadow:0 0 2px #0008}#hitmark.kill i{background:#ff5a36;width:13px;height:3px;margin:-1.5px -6.5px}'; document.head.append(s); mark.el = document.createElement('div'); mark.el.id = 'hitmark'; mark.el.innerHTML = [45, 135, 225, 315].map(a => `<i style="transform:rotate(${a}deg) translateX(11px)"></i>`).join(''); document.body.append(mark.el); },
   frame(dt) {
     const p = G.me, c = G.camera; if (!p) return;
     dt = Math.min(dt, .05); shake.vx += (-shake.x * 260 - shake.vx * 22) * dt; shake.vz += (-shake.z * 260 - shake.vz * 22) * dt; shake.x += shake.vx * dt; shake.z += shake.vz * dt; if (!G.view && !p.dead && Math.abs(shake.x) + Math.abs(shake.z) > 1e-4) { c.rotateX(clamp(shake.x, -.12, .12)); c.rotateZ(clamp(shake.z, -.12, .12)); }
-    K.t += dt; const kt = K.t / .42, L = K.leg; L.visible = kt < 1 && !G.view && !p.dead; if (L.visible) { const out = kt < .28 ? smooth(0, .28, kt) : 1 - smooth(.42, 1, kt); L.position.set(.13, -.62 + out * .26, -.05 - out * .62).applyQuaternion(c.quaternion).add(c.position); L.quaternion.copy(c.quaternion).multiply(TILT.setFromAxisAngle(XX, -.35 + out * .2)); }
+    if (K.t > .42 && G.who !== K.who) dressLeg(); K.t += dt; const kt = K.t / .42, L = K.leg; L.visible = kt < 1 && !G.view && !p.dead; if (L.visible) { const out = kt < .28 ? smooth(0, .28, kt) : 1 - smooth(.42, 1, kt); if (K.own) { K.own.kick(out); L.position.copy(c.position); L.quaternion.copy(c.quaternion); } else { L.position.set(.13, -.62 + out * .26, -.05 - out * .62).applyQuaternion(c.quaternion).add(c.position); L.quaternion.copy(c.quaternion).multiply(TILT.setFromAxisAngle(XX, -.35 + out * .2)); } }
     mark.t += dt; for (let i = mark.seen.length - 1; i >= 0; i--) { const s = mark.seen[i]; if ((s.t.state?.hp ?? (s.t.dead ? 0 : 1)) <= 0) { hitMark(true); mark.seen.splice(i, 1); } else if (G.time - s.at > .5) mark.seen.splice(i, 1); } if (mark.t < .4) { mark.el.style.opacity = 1 - smooth(.09, .3, mark.t); mark.el.style.transform = `scale(${1 + .5 * (1 - smooth(0, .1, mark.t))})`; }
   } });
 const TILT = new T.Quaternion(), XX = V(1, 0, 0);
 (G.handy ||= []).push((p, L, held, list) => { if (canKick(p, held) && !list.some(a => a.key === 'Mouse2' && a.id !== 'none')) list.push({ id: 'none', key: 'Mouse2', icon: null, run() {} }); });
-G.combat = { foresee, targets, fling, blow, jolt };
+G.combat = { foresee, targets, fling, blow, jolt }; G.legs = { get who() { return K.own ? K.who : -1; }, of: ownLeg, now: K };      // for tests and pictures

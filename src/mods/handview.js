@@ -8,7 +8,7 @@ import { input } from '../input.js';
 import { PI, TAU, clamp, lerp, smooth, damp } from '../lib.js';
 import { PROPS, shaped } from '../art/props.js';
 import { glove, wrap, TONE } from '../art/hands.js';
-import { CAST } from '../art/cast.js';
+import { CAST } from '../art/cast.js'; import { ownArms, coatsToTry } from '../art/ownlimbs.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), HALFTURN = Q().setFromAxisAngle(V(0, 1, 0), PI), ONE = V(1, 1, 1);
 const a = V(), b = V(), c = V(), d = V(), n = V(), x = V(), y = V(), z = V(), q = Q(), q2 = Q(), m4 = new T.Matrix4(), inv4 = new T.Matrix4(), caster = new T.Raycaster(); caster.layers.enableAll();
@@ -139,15 +139,17 @@ function outline(e, light, dt, only) {                                  // only:
   if (!e) return; halo.k = Math.min(1, halo.k + dt * 8); rim.opacity = halo.k * (light ? .95 : .5); rim.color.set(light ? '#ffe2a0' : '#ff9c5a'); rim.userData.fat.value = (light ? .0042 : .0028) * (1 + Math.sin(G.time * 5) * .15);
 }
 
-let R0, L0, worn = -1; const el = V(), SKIN = new T.Color(TONE), CLOTH = .12;
-function wear() {                                                      // your own hands have the skin and the sleeve of the character you chose
-  const who = CAST[G.who] ? G.who : 0; if (who === worn || !R0) return; worn = who; const { tone, shirt } = CAST[who]; for (const { mesh } of [R0, L0]) { const a = mesh.geometry.attributes.color, b = mesh.userData.base ||= a.array.slice(); for (let i = 0; i < b.length; i += 3) { const cloth = b[i] < .2, c = cloth ? shirt : tone; for (let k = 0; k < 3; k++) { const l = 'rgb'[k]; a.array[i + k] = cloth ? .012 + c[l] * b[i] / CLOTH : b[i + k] * c[l] / SKIN[l] * .68; } } a.needsUpdate = true; }
+let R0, L0, worn = -1, plain = null; const el = V(), SKIN = new T.Color(TONE), CLOTH = .12;
+function wear() {                                                      // your own hands have the skin, the build and the sleeve of the character you chose. Until those are cut out (ownlimbs.js) the old pair has to do, in the right colours
+  const who = CAST[G.who] ? G.who : 0; if (who === worn || !R0) return; worn = who; ownArms(who).then(o => { if (worn !== who) return; o.use(); for (const [H, g] of [[R0, o.r], [L0, o.l]]) { H.mesh.geometry = g; H.mesh.material = o.mat; H.long = o.len; } }, e => { if (!ownArms.said) console.warn('own arms', e?.message || e); ownArms.said = true; });
+  if (R0.mesh.geometry !== plain[0]) return; const { tone, shirt } = CAST[who]; for (const { mesh } of [R0, L0]) { const a = mesh.geometry.attributes.color, b = mesh.userData.base ||= a.array.slice(); for (let i = 0; i < b.length; i += 3) { const cloth = b[i] < .2, c = cloth ? shirt : tone; for (let k = 0; k < 3; k++) { const l = 'rgb'[k]; a.array[i + k] = cloth ? .012 + c[l] * b[i] / CLOTH : b[i + k] * c[l] / SKIN[l] * .68; } } a.needsUpdate = true; }
 }
 system({ name: 'handview', order: 72,
-  init() { R0 = glove(1); L0 = glove(-1); G.scene.add(R0.mesh, L0.mesh); (G.ownHands ||= []).push(R0.mesh, L0.mesh); wear(); },
+  init() { R0 = glove(1); L0 = glove(-1); plain = [R0.mesh.geometry, L0.mesh.geometry]; G.scene.add(R0.mesh, L0.mesh); (G.ownHands ||= []).push(R0.mesh, L0.mesh); wear(); },
   frame(dt) {
     const p = G.me; if (!p?.camq) return; if (G.chase) update(p, dt); for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands && !G.chase && !G.scoped; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
     const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { s > 0 && W.grips?.gun && H.mode === 'hold' ? el.set(.2, H.p.y - .3, H.p.z - .3) : el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06); el.applyQuaternion(FQ).add(FP); if (H.mode === 'cuff') el.lerp(d.set(s * .03, -.02, -.8).applyQuaternion(H.wq).add(H.wp), smooth(0, .8, H.k)); M.set(H.wp, H.wq, H.bend, el, 1.08); }
     const L = p.look?.e, free = L && !p.held && !p.tug && !input.owner && p.look.d < 2.8, light = free && canGrab(L), bit = L && !input.owner && !p.held && p.look.d < 2.8 && (G.wound?.(L, p.look, p) ? L.mesh.getObjectByName('winder') : p.look.zone === 'gearcover' ? L.ui?.cover : null); if (bit) return outline(L, true, dt, bit); outline(light || (free && canTug(L) && !L.def.parts) ? L : null, light, dt);
   } });
-G.hands = { pairs, fit, boxOf };
+on('ready', () => { if (R0) for (const m of coatsToTry()) { const o = new T.SkinnedMesh(R0.mesh.geometry, m); o.bind(R0.mesh.skeleton, new T.Matrix4()); G.rehearse?.(o); } });
+G.hands = { pairs, fit, boxOf, get own() { return [R0, L0]; } };

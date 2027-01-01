@@ -1,0 +1,135 @@
+// Your own arms and your own kicking leg, cut to the character you chose. Nothing here is drawn by hand for one person: the sleeve, its cloth, its hem, the watch and the leg are read off the finished figure (cast.js load).
+//   ownArms(who) => promise of { r, l, mat, len }     geometry for the two gloves of hands.js, their material, how long the sleeve is at rest
+//   ownLeg(who)  => promise of { root, kick(k) }      the right leg as worn, for the camera's space; k: 0 down and out of sight .. 1 as far out as it goes
+// An arm is unrolled first: every corner of the model's arm gets an angle round the bone and a way up from the wrist, the outermost layer wins. That one picture gives colours and thickness.
+import * as T from 'three';
+import { clamp, lerp, smooth, vnoise } from '../lib.js'; import { GL, texU } from '../look.js';
+import { load, jointsOf, BONES, CAST, PEPIS, S } from './cast.js'; import { real } from './flesh.js'; import { bare, TONE, ARMB, WRIST } from './hands.js';
+
+const W = 128, H = 256, A0 = -.12, A1 = .44, SEG = 30, ROWS = 64, CUFF = .105, JOIN = .152, WR = .052, PI = Math.PI, pause = () => new Promise(r => setTimeout(r, 0));
+/* skin round the same bones, in metres more or less: palm, first, second, last joint of a finger, thumb, wrist. cloth: where the sleeve begins above the wrist, from: where its picture is clean (a belt is painted across some of them) */
+const PEPI = { fat: [.0026, .0026, .0032, .0030, .0030, .0027], nails: false, k: .58, L: .75 };
+const BUILD = [
+  { fat: [-.0008, -.0008, -.0009, -.0008, -.0008, -.0016], cloth: .30 }, { fat: [.0012, .0012, .0014, .0013, .0014, .0016], cloth: 0, from: .09 }, { fat: [-.0008, -.0007, -.0008, -.0009, -.0008, -.0014], cloth: 0, from: .02 }, { fat: [.0004, .0004, .0005, .0004, .0005, .0006], cloth: -.02, from: .125 },
+  { fat: [-.0004, -.0006, -.0006, -.0004, -.0005, -.0010], cloth: .295 }, { fat: [-.0010, -.0010, -.0011, -.0010, -.0010, -.0020], cloth: .288 }, { fat: [.0009, .0008, .0010, .0009, .0010, .0012], cloth: 0, from: .115 }, { fat: [.0013, .0013, .0014, .0014, .0014, .0016], cloth: 0, from: .065 }];
+
+/* ---------- an arm laid flat ---------- */
+const pixels = new WeakMap(), shot = img => { let p = pixels.get(img); if (!p) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); pixels.set(img, p = { w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data }); } return p; };
+const toS = v => 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055), toL = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+function unroll(d, who, side) {
+  const J = jointsOf(who), h = J['hand' + side], f = J['fore' + side], u = J['upper' + side], s = side === 'R' ? 1 : -1, mine = ['hand', 'fore', 'upper'].map(n => BONES.indexOf(n + side)), man = BUILD[who - PEPIS], R = new Float32Array(W * H), K = new Uint8Array(W * H), px = new Uint8Array(W * H * 4), extras = [];
+  const flat = v => { const y = d.P[v * 3 + 1], lo = y < f[1] ? h : f, hi = y < f[1] ? f : u, t = (y - lo[1]) / (hi[1] - lo[1]), x = d.P[v * 3] - lerp(lo[0], hi[0], t), z = d.P[v * 3 + 2] - lerp(lo[2], hi[2], t); return { v, a: y - h[1], t: Math.atan2(z, -s * x), r: Math.hypot(x, z) }; };
+  for (const [cls, start, count] of d.parts) {
+    if (cls === 'hairs' || cls === 'glass' || cls.startsWith('prop')) continue; const tri = []; let lo = 9, hi = -9;
+    for (let i = start; i < start + count; i += 3) { const v = d.X[i], b = d.W[v * 4] >= d.W[v * 4 + 1] ? d.B[v * 4] : d.B[v * 4 + 1]; if (!mine.includes(b)) continue; const t = [flat(v), flat(d.X[i + 1]), flat(d.X[i + 2])]; if (Math.max(t[0].r, t[1].r, t[2].r) > .18) continue; for (const q of t) { lo = Math.min(lo, q.a); hi = Math.max(hi, q.a); } tri.push(t); }
+    if (!tri.length) continue; if (cls === 'metal' || cls === 'glow' || cls === 'gloss' && hi - lo < .1) { for (const t of tri) if (t[0].a > 0 && t[0].a < .2) extras.push([cls, t]); continue; }      // a watch, a bracelet, studs: they stay what they are
+    const map = d.mats[cls].map, pic = map?.image && shot(map.image), leather = cls === 'gloss';
+    for (const t of tri) {
+      if (Math.max(t[0].t, t[1].t, t[2].t) - Math.min(t[0].t, t[1].t, t[2].t) > PI) for (const q of t) if (q.t < 0) q.t += 2 * PI;
+      for (const turn of [0, -1]) {
+        const [a, b, c] = t, ax = (a.t / 2 / PI + .5 + turn) * W - .5, bx = (b.t / 2 / PI + .5 + turn) * W - .5, cx = (c.t / 2 / PI + .5 + turn) * W - .5, hy = q => (q.a - A0) / (A1 - A0) * H - .5, ay = hy(a), by = hy(b), cy = hy(c), area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(area) < 1e-5) continue;
+        for (let y = Math.max(0, Math.ceil(Math.min(ay, by, cy) - .01)), y1 = Math.min(H - 1, Math.max(ay, by, cy) + .01); y <= y1; y++) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - .01)), x1 = Math.min(W - 1, Math.max(ax, bx, cx) + .01); x <= x1; x++) {
+          const p = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, q = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area, w = 1 - p - q; if (p < -.01 || q < -.01 || w < -.01) continue; const r = p * a.r + q * b.r + w * c.r, o = y * W + x; if (r <= R[o]) continue; R[o] = r; const v = p > q && p > w ? a.v : q > w ? b.v : c.v;
+          K[o] = man ? (A0 + (y + .5) / H * (A1 - A0) < man.cloth ? 1 : 2) : leather ? 3 : d.K[v * 4 + 3] === 1 ? 1 : 2; let n = o * 4; if (pic) { const U = clamp(p * d.U[a.v * 2] + q * d.U[b.v * 2] + w * d.U[c.v * 2], 0, .9999) * pic.w | 0, V = clamp(p * d.U[a.v * 2 + 1] + q * d.U[b.v * 2 + 1] + w * d.U[c.v * 2 + 1], 0, .9999) * pic.h | 0; let m = (V * pic.w + U) * 4; for (let k = 0; k < 3; k++) px[n++] = pic.d[m++]; } else for (let k = 0; k < 3; k++) px[n++] = toS(p * d.C[a.v * 3 + k] + q * d.C[b.v * 3 + k] + w * d.C[c.v * 3 + k]); px[n] = 255;
+        }
+      }
+    }
+  }
+  // how thick it is, skin and cloth apart, on the grid of the tube that is drawn
+  const thick = want => { const sum = new Float32Array(SEG * ROWS), n = new Uint16Array(SEG * ROWS); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x; if (!K[o] || (K[o] === 1) !== want) continue; const i = (y * ROWS / H | 0) * SEG + Math.round((x + .5) / W * SEG) % SEG; sum[i] += R[o]; n[i]++; }
+    let any = -1; for (let j = 0; j < ROWS; j++) { let m = 0, c = 0; for (let i = 0; i < SEG; i++) if (n[j * SEG + i] > 1) { m += sum[j * SEG + i] / n[j * SEG + i]; c++; } if (c < SEG * .4) { n.fill(0, j * SEG, j * SEG + SEG); continue; } if (any < 0) any = j; for (let i = 0; i < SEG; i++) { const o = j * SEG + i; sum[o] = n[o] > 1 ? sum[o] / n[o] : m / c; n[o] = 9; } } if (any < 0) return null;
+    for (let j = any - 1; j >= 0; j--) sum.copyWithin(j * SEG, (j + 1) * SEG, (j + 2) * SEG); for (let j = any; j < ROWS; j++) if (!n[j * SEG]) sum.copyWithin(j * SEG, (j - 1) * SEG, j * SEG); const out = sum.slice(); for (let r = 0; r < 2; r++) { const was = out.slice(); for (let j = 0; j < ROWS; j++) for (let i = 0; i < SEG; i++) { const at = (a, b) => was[clamp(a, 0, ROWS - 1) * SEG + (b + SEG) % SEG]; out[j * SEG + i] = (at(j, i) * 4 + at(j, i - 1) * 1.5 + at(j, i + 1) * 1.5 + at(j - 1, i) * .5 + at(j + 1, i) * .5) / 8; } }
+    return (i, a) => { const y = clamp((a - A0) / (A1 - A0) * ROWS - .5, 0, ROWS - 1.001), j = y | 0, x = Math.floor(i), k = i - x, g = (r, c) => out[r * SEG + (c + SEG * 2) % SEG]; return lerp(lerp(g(j, x), g(j, x + 1), k), lerp(g(j + 1, x), g(j + 1, x + 1), k), y - j); }; };
+  let start = 9, hide = false; for (let y = 0; y < H && start > 8; y++) { let c = 0, a = 0, l = 0; for (let x = 0; x < W; x++) { const k = K[y * W + x]; if (k) a++; if (k > 1) c++; if (k === 3) l++; } if (a > W / 2 && c > a * .6) { start = A0 + (y + .5) / H * (A1 - A0); hide = l > c / 2; } }
+  const mean = (from, to, want) => { let r = 0, g = 0, b = 0, n = 0; for (let y = (from - A0) / (A1 - A0) * H | 0, y1 = (to - A0) / (A1 - A0) * H; y < y1; y++) for (let x = W >> 2; x < W * .75; x++) { const o = y * W + x; if (!K[o] || (K[o] === 1) !== want) continue; r += toL(px[o * 4]); g += toL(px[o * 4 + 1]); b += toL(px[o * 4 + 2]); n++; } return n ? new T.Color(r / n, g / n, b / n) : null; };
+  const tone = man ? mean(-.11, Math.min(.2, man.cloth - .01), true) : null, skin = thick(true), cloth = thick(false);
+  for (let x = 0; x < W; x++) { let last = -1; for (let y = 0; y < H; y++) { const o = y * W + x; if (K[o] > 1) { last = y; continue; } if (K[o] === 1 && last < 0) continue; const m = last < 0 ? -1 : Math.max(0, 2 * last - y), q = m < 0 ? -1 : m * W + x; if (q >= 0) for (let k = 0; k < 4; k++) px[o * 4 + k] = px[q * 4 + k]; } }      // under the armpit there is no sleeve: the cloth goes on as it came
+  return { px, start, leather: hide, skin, cloth, extras, tone };
+}
+
+/* ---------- the surface ---------- */
+const TRI = 'vec3 lw;vec3 lt(sampler2D t,float s){return texture2D(t,vHp.zy*s).rgb*lw.x+texture2D(t,vHp.xz*s+.37).rgb*lw.y+texture2D(t,vHp.xy*s+.71).rgb*lw.z;}\n', tone0 = new T.Color(TONE), skinTone = new T.Color(TONE), picture = { value: null };
+// limb: place in the picture of the arms, kind (0 skin, 1 cloth, 2 leather, 3 metal, 4 strap, 5 nail, 6 light), metres from the hem. hpos: where it is on the hand at rest
+function surface(pepi) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, texU('skin', 'weave', 'stain')); s.uniforms.uArm = picture; s.vertexShader = 'attribute vec4 limb;attribute vec3 hpos;varying vec4 vLm;varying vec3 vHp,vHn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=limb;vHp=hpos;vHn=normal;');
+    s.fragmentShader = 'varying vec4 vLm;varying vec3 vHp,vHn;uniform sampler2D uArm,t_skin,t_weave,t_stain;float lRough=-1.,lMetal=0.,lBump=0.;vec3 lGlow=vec3(0.);\n' + GL + TRI + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vLm.z>.5&&vLm.z<2.5)diffuseColor.rgb*=texture2D(uArm,vLm.xy).rgb;').replace('#include <color_fragment>', `#include <color_fragment>
+{ lw=pow(abs(normalize(vHn)),vec3(5.));lw/=lw.x+lw.y+lw.z;vec3 b=diffuseColor.rgb;float k=vLm.z,g=lm(lt(t_stain,4.3)),g2=lm(lt(t_stain,11.)),e=vLm.w;
+ if(k<.5||k>4.5&&k<5.5){
+  ${pepi ? 'b*=mix(vec3(1.),dt(lt(t_stain,2.3)),.5)*vec3(.62,.54,.47);' : `float w=lm(lt(t_skin,5.)),w2=lm(lt(t_skin,13.));b*=mix(vec3(1.),dt(vec3(w)),.62)*mix(1.,lm(dt(vec3(w2))),.28);float dirt=smoothstep(.50,.64,g+(g2-.5)*.6);b=mix(b,b*vec3(.52,.43,.35),dirt*(k>4.5?.25:.45));
+  b=mix(b,b*vec3(1.07,.90,.86),smoothstep(.42,.60,lm(lt(t_stain,1.9))));lRough=k>4.5?.38:mix(.56,.74,w);lBump=(w-.5)*.9+(w2-.5)*.35;`}
+  float sz=vHp.z+.074+(g2-.5)*.010+(g-.5)*.030+vHp.x*.03;          // the mark round both wrists, as in look.js
+  float bm=g*.62+g2*.38,bz=abs(sz)+(bm-.5)*.022,b0=smoothstep(.026,.008,bz)*smoothstep(.30,.55,bm+.08),b1=smoothstep(.0175,.003,bz)*smoothstep(.40,.60,bm+.02);
+  float hx=abs(vHp.x+.013),k1=length(vec2(hx,(vHp.z-.030)*.8))+(bm-.5)*.016,k2=length(vec2(vHp.x-.021,(vHp.z+.030)*1.1))+(g2-.5)*.012,up=smoothstep(.1,.6,vHn.y);b0=max(b0,up*max(smoothstep(.026,.008,k1),smoothstep(.021,.006,k2))*.9);b1=max(b1,up*max(smoothstep(.0165,.003,k1),smoothstep(.012,.001,k2))*.9);
+  b=mix(b,vec3(lm(b))*vec3(1.16,1.04,.60),b0*.5);b=mix(b,vec3(lm(b))*vec3(.98,.60,.80),b1*.68);b*=1.-b1*(.24+.14*smoothstep(.45,.65,g2));
+ } else if(k<2.5){ float seam=smoothstep(.0022,.0008,abs(e-.013))*step(.0,e),st=seam*smoothstep(.25,.5,abs(fract(vLm.x*110.)-.5));
+  ${pepi ? 'b*=mix(vec3(1.),dt(lt(t_stain,1.7)),.5)*.84;b*=1.-seam*.35;b+=st*.05;' : 'float wv=lm(dt(lt(t_weave,10.))),f=lm(dt(lt(t_weave,2.7)));b*=mix(1.,wv,.55)*mix(1.,f,.3)*mix(vec3(1.),dt(lt(t_stain,1.7)),.38);b*=1.-seam*.38;b+=st*.05;lRough=.95;lBump=(wv-1.)*.28+(f-1.)*.5-seam*.9;'}
+  b*=mix(.62,1.,smoothstep(-.002,.004,e));
+ } else if(k<3.5){lMetal=.85;lRough=.34+.3*g;b*=mix(vec3(1.),dt(vec3(g2)),.3);} else if(k<4.5)lRough=.5; else if(k>5.5)lGlow=b*.5;
+ diffuseColor.rgb=b; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(lRough>=0.)roughnessFactor=lRough;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=lMetal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lGlow;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float h=lBump*.0006;vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 a=cross(dy,normal),b=cross(normal,dx);float det=dot(dx,a);vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b);normal=normalize(max(abs(det),1e-9)*normal-g*float(abs(det)>1e-12)); }`);
+  }; m.customProgramCacheKey = () => pepi ? 'ownlimbP' : 'ownlimb'; return pepi ? real(m, { S, tone: skinTone, calm: true }) : m;
+}
+const coats = [], coat = pepi => coats[+pepi] ||= surface(pepi);
+
+/* ---------- one arm, in the space of hands.js ---------- */
+// up to 9 cm behind the palm it stays thin enough for the cuffs of the last machine (sleeper.js: 33.5 mm)
+const round = (i, z) => { const a = i / SEG * 2 * PI - PI, r = lerp(.0268, .031, clamp((-z - .05) / .135)); return r / Math.hypot(Math.sin(a), 1.36 * Math.cos(a)); };      // the wrist hands.js grows
+const raw = {}, rawHand = s => raw[s] ||= bare(s);
+async function arm(s, A, who, part) {                                    // in small bites: nobody should notice that it is made
+  const B = BUILD[who - PEPIS] || PEPI, k = B.k || .95, L = B.L || .95, src = B.from ?? A.start, long = A.start < .1, hem = long ? CUFF : Math.min(.5, WR + A.start * L), tone = A.tone || CAST[who].tone, g = rawHand(s), at = n => g.attributes[n].array, P = at('position'), N = at('normal'), C = at('color'), I = at('skinIndex'), Q = at('skinWeight'), n0 = P.length / 3, skinN = g.userData.skin;
+  const ring = (x, y) => (Math.atan2(s * x, y) / 2 / PI + .5) * SEG, skinAt = (i, z) => lerp(round(i, z) + B.fat[5], A.skin && !long ? k * A.skin(i, -z - WR > 0 ? (-z - WR) / L : 0) : round(i, z) + B.fat[5], smooth(-.092, -.165, z));
+  const clothAt = (i, t) => Math.max(k * A.cloth(i, src + t / L), (long ? round(i, -hem - t) + B.fat[5] : skinAt(i, -hem - t)) + .0045), crease = (i, t) => { const a = i / SEG * 2 * PI, e = smooth(.012, .07, t); return 1 + e * (Math.sin(t * 92 + Math.sin(a) * 2.2 + Math.cos(a * 2) * 1.3 + s) * .022 + (vnoise(Math.cos(a) * 2 + 9, t * 24 + Math.sin(a) * 2, who + 6) - .5) * (A.leather ? .10 : .13)); };
+  const shade = z => lerp(.42, 1, smooth(-hem - .004, -hem + .020, z));      // it is dark where the arm goes into the sleeve
+  const edge = [0, 0, 0, 0], belly = [0, 0, 0, 0], limb = [], hpos = [], pos = [], nor = [], col = [], si = [], sw = [], idx = []; const T0 = tone0.toArray(), T1 = tone.toArray(), soft = B === PEPI ? .6 : 1; for (let v = 0; v < n0; v++) {
+    if (v % 4000 === 3999) await pause(); let x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], nail = v >= skinN, f = 0; let nx = N[v * 3], ny = N[v * 3 + 1], nz = N[v * 3 + 2], side = 1, grip = 0; for (let q = 0; q < 4; q++) { const w = Q[v * 4 + q]; if (!w) continue; const b = I[v * 4 + q]; f += w * B.fat[b === 0 ? 0 : b >= 16 ? 5 : b > 12 ? 4 : 1 + (b - 1) % 3]; if (b > 0 && b < 13) side -= w * .45; if (b === 0) grip += w; }
+    if (ny < 0) f *= 1 - grip * .65 * -ny; if (nail) y += f; else { x += nx * f * side; y += ny * f; z += nz * f; } if (z < -.072 && !nail) { const i = ring(x, y + .001), m = skinAt(i, z) / (round(i, z) + B.fat[5]); x *= m; y = (y + .001) * m - .001; const t = smooth(-.066, -.085, z), l = Math.hypot(nx, ny) || 1, up = (skinAt(i, z - .004) - skinAt(i, z + .004)) / .008; nx = lerp(nx, nx / l, t); ny = lerp(ny, ny / l, t); nz = lerp(nz, up, t); const e = Math.hypot(nx, ny, nz); nx /= e; ny /= e; nz /= e; } if (z < -.149) { x *= .97; y *= .97; }
+    const e = nail || z > -.07 ? 1 : shade(z); pos.push(x, y, z); nor.push(nx, ny, nz); hpos.push(x, y, z); limb.push(0, 0, nail ? 5 : 0, 1); const E = z > -.135 || nail ? null : N[v * 3 + 1] > .1 ? edge : N[v * 3 + 1] < -.7 ? belly : null; if (E) E[3]++; for (let j = 0; j < 3; j++) { const r = C[v * 3 + j] / T0[j]; if (E) E[j] += r; col.push(T1[j] * (nail ? lerp(1, r, .55) * 1.02 : 1 + (r - 1) * soft) * e); }
+  }
+  for (const i of I) si.push(i); for (const i of Q) sw.push(i); await pause(); for (const i of g.index.array) idx.push(i); if (B.nails === false) { let n = 0; for (let i = 0; i < idx.length; i += 3) if (idx[i] < skinN) { idx[n++] = idx[i]; idx[n++] = idx[i + 1]; idx[n++] = idx[i + 2]; } idx.length = n; }
+  const put = (x, y, z, n, c, l) => { const far = z < -JOIN; pos.push(x, y, far ? z + JOIN - WR : z); nor.push(...n); col.push(...c); limb.push(...l); hpos.push(x, y, z); si.push(far ? ARMB : WRIST, 0, 0, 0); sw.push(1, 0, 0, 0); return pos.length / 3 - 1; };
+  // rows: [z, radius at i, colour, limb at i]
+  const tube = rows => { const at = rows.map(([z, r]) => Array.from({ length: SEG }, (_, i) => { const a = (i / SEG * 2 - 1) * PI, q = r(i); return [Math.sin(a) * q * s, Math.cos(a) * q - .001, z]; })), a = new T.Vector3(), b = new T.Vector3(), first = pos.length / 3;
+    rows.forEach(([z, , c, l], j) => { for (let i = 0; i <= SEG; i++) { const m = i % SEG, p = at[j][m], q = at[j][(m + 1) % SEG], o = at[j][(m + SEG - 1) % SEG], u = at[Math.min(rows.length - 1, j + 1)][m], d = at[Math.max(0, j - 1)][m]; a.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]); b.set(u[0] - d[0], u[1] - d[1], u[2] - d[2]); a.cross(b).normalize(); if (s < 0) a.negate(); put(...p, a.toArray(), typeof c === 'function' ? c(m) : c, l(i)); } });
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < SEG; i++) { const a = first + j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d = c + 1; s > 0 ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } };
+  const end = .47, skinC = z => i => { const t = smooth(.1, -.7, Math.cos(i / SEG * 2 * PI - PI)); return T1.map((v, j) => v * shade(z) * (1 + (lerp(edge[j] / (edge[3] || 1), belly[j] / (belly[3] || 1), t) - 1) * soft)); }, kind = A.leather ? 2 : 1, uv = t => i => [((i / SEG) * .96 + .02 + (s > 0 ? 0 : 1)) / 2, (src + .012 + t / L - A0) / (A1 - A0), kind, t];
+  if (!long) { const rows = [], stop = Math.min(hem + .025, end); for (let z = .1475; z < stop + .012; z += .0125) rows.push([-z, i => skinAt(i, -z), skinC(-z), () => [0, 0, 0, 1]]); tube(rows); }
+  if (hem < end - .04 && A.cloth) { const w = [1, 1, 1], dark = [.16, .15, .14], lip = A.leather ? .0035 : .0026, r0 = i => clothAt(i, 0), rows = [[-hem - .030, i => r0(i) - lip - .003, dark, uv(.03)], [-hem - .004, i => r0(i) - lip, [.45, .44, .43], uv(0)], [-hem, i => r0(i) - lip * .45, [.8, .8, .8], uv(0)], [-hem - .0012, i => r0(i) + lip * .35, w, uv(.0012)]]; for (let t = .0045; t < end - hem; t += t < .016 ? .0058 : .0115) rows.push([-hem - t, i => clothAt(i, t) * crease(i, t) + lip * .5 * smooth(.016, .006, t), w, uv(t)]); tube(rows); }
+  // a thin chain comes as loose splinters in the small figure: here it is two bangles of the same gold, as wide as it was
+  const chain = long || A.extras.some(e => e[0] !== 'metal') ? [] : A.extras; if (chain.length > 30) { const q = chain[0][1][0].v, c = [0, 1, 2].map(i => part.C[q * 3 + i]), lo = Math.min(...chain.map(e => e[1][0].a)), hi = Math.max(...chain.map(e => e[1][0].a));
+    for (const [h, fat] of [[lerp(lo, hi, .2), .0034], [lerp(lo, hi, .85), .0026]]) { const z0 = -WR - .034 - h * L, row = []; for (let i = 0; i <= SEG * 2; i++) { const a = (i / SEG - 1) * PI, tip = Math.sin(a + h * 90) * .006, r = skinAt((i / 2) % SEG, z0 + tip) + fat * (.55 + .5 * Math.max(0, -Math.cos(a))), l = []; for (let j = 0; j < 6; j++) { const b = (j + i % 2 * .5) / 6 * 2 * PI, R = Math.cos(b), U = Math.sin(b), w = fat * (i % 2 ? 1 : .72); l.push(put(Math.sin(a) * (r + R * w) * s, Math.cos(a) * (r + R * w) - .001, z0 + tip + U * w, [Math.sin(a) * R * s, Math.cos(a) * R, U], c, [0, 0, 3, 1])); } row.push(l); } for (let i = 0; i < SEG * 2; i++) for (let j = 0; j < 6; j++) { const a = row[i][j], b = row[i + 1][j], k = row[i][(j + 1) % 6], e = row[i + 1][(j + 1) % 6]; s > 0 ? idx.push(a, k, b, b, k, e) : idx.push(a, b, k, b, e, k); } } }
+  else for (const [cls, t] of A.extras) { const on = long && t[0].a > A.start, from = on ? 0 : .034, v = t.map(q => { const i = (q.t / 2 / PI + .5) * SEG, z = on ? -hem - (q.a - A.start) * L : -WR - from - q.a * L, was = on ? A.cloth(i, q.a) : A.skin(i, q.a), r = (on ? clothAt(i, -z - hem) : skinAt(i, z)) + Math.max(on ? 0 : -.0006, (q.r - was) * k * 1.15); return new T.Vector3(Math.sin(q.t) * r * s, Math.cos(q.t) * r - .001, z); }), n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();
+    const id = t.map((q, j) => put(v[j].x, v[j].y, v[j].z, n.toArray(), [0, 1, 2].map(c => part.C[q.v * 3 + c]), [0, 0, cls === 'metal' ? 3 : cls === 'glow' ? 6 : 4, 1])); idx.push(...id); }
+  const o = new T.BufferGeometry(), F = (n, a, k) => o.setAttribute(n, new T.BufferAttribute(new Float32Array(a), k)); F('position', pos, 3); F('normal', nor, 3); F('color', col, 3); F('limb', limb, 4); F('hpos', hpos, 3); F('skinWeight', sw, 4); o.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(si), 4)); o.setIndex(idx);
+  if (B === PEPI) { const n = pos.length / 3, r = new Float32Array(n * 4); for (let v = 0; v < n; v++) { const K = limb[v * 4 + 2]; r[v * 4] = hpos[v * 3]; r[v * 4 + 1] = hpos[v * 3 + 2] + .6; r[v * 4 + 2] = hpos[v * 3 + 1]; r[v * 4 + 3] = K === 0 || K === 5 ? 1 : K === 1 ? 0 : K === 2 ? 4 : 6; } o.setAttribute('rest', new T.BufferAttribute(r, 4)); }      // as the arm hangs on the body: up is along the arm
+  return o;
+}
+const arms = [];
+export const ownArms = who => arms[who] ||= (async () => {
+  const d = await load(who), R = unroll(d, who, 'R'); await pause(); const Lf = unroll(d, who, 'L'); await pause(); const px = new Uint8Array(W * H * 8); for (let y = 0; y < H; y++) { px.set(R.px.subarray(y * W * 4, (y + 1) * W * 4), y * W * 8); px.set(Lf.px.subarray(y * W * 4, (y + 1) * W * 4), y * W * 8 + W * 4); }
+  const map = new T.DataTexture(px, W * 2, H, T.RGBAFormat); map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter; map.anisotropy = 4; map.needsUpdate = true;
+  if (Lf.tone && R.tone) Lf.tone = R.tone.lerp(Lf.tone, .5); rawHand(1); await pause(); rawHand(-1); await pause(); const r = await arm(1, R, who, d); await pause(); const l = await arm(-1, Lf, who, d); await pause(); return { r, l, len: .47 - JOIN, map, tone: CAST[who].tone, mat: coat(who < PEPIS), use() { picture.value = map; skinTone.copy(CAST[who].tone); } };
+})();
+export const coatsToTry = () => [coat(true), coat(false)];
+
+/* ---------- the leg ---------- */
+const legs = [], V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), X = V(), Y = V(), Z = V(), m4 = new T.Matrix4(), POLE = V(.10, .80, -.35), hip = V(), knee = V(), ankle = V(), d1 = V(), d2 = V();
+const turn = (b, up, front) => { Y.copy(up).normalize(); Z.copy(front).addScaledVector(Y, -front.dot(Y)).normalize(); X.crossVectors(Y, Z); b.quaternion.setFromRotationMatrix(m4.makeBasis(X, Y, Z)); };
+export const ownLeg = who => legs[who] ||= (async () => {
+  const d = await load(who), J = jointsOf(who), names = ['thighR', 'shinR', 'footR'], ids = names.map(n => BONES.indexOf(n)), root = new T.Group(), at = names.map(n => V(...J[n])), bones = names.map(n => { const b = new T.Bone(); b.name = n; return b; }), sk = new T.Skeleton(bones, at.map(p => m4.clone().makeTranslation(-p.x, -p.y, -p.z))); root.add(...bones);
+  const own = (v, c) => d.W[v * 4 + c] > 20 && ids.includes(d.B[v * 4 + c]), has = v => own(v, 0) || own(v, 1), high = v => d.P[v * 3 + 1], bareSkin = v => d.K && d.K[v * 4 + 3] === 1, top = J.thighR[1] - .06 * J.thighR[1]; let tris = 0, hem = 9;
+  for (const [cls, start, count] of d.parts) if (d.K && cls === 'matte') for (let i = start; i < start + count; i++) { const v = d.X[i]; if (own(v, 0) && d.B[v * 4] === ids[0] && !bareSkin(v)) hem = Math.min(hem, high(v)); }      // where the trousers end: no skin is taken from above that, it is never seen on the figure either
+  for (const [cls, start, count] of d.parts) {
+    if (cls.startsWith('prop') || cls === 'glass') continue; const to = new Map(), ix = [], keep = []; for (let i = start; i < start + count; i += 3) { const t = [d.X[i], d.X[i + 1], d.X[i + 2]]; if (t.some(has) && t.some(v => high(v) < top) && !(t.every(bareSkin) && t.every(v => high(v) > hem + .012))) for (const v of t) { let n = to.get(v); if (n === undefined) { to.set(v, n = keep.length); keep.push(v); } ix.push(n); } } if (!ix.length) continue;
+    const pull = (a, k) => { const r = new Float32Array(keep.length * k); keep.forEach((v, i) => { for (let c = 0; c < k; c++) r[i * k + c] = a[v * k + c]; }); return new T.BufferAttribute(r, k); }, si = new Uint16Array(keep.length * 4), sw = new Float32Array(keep.length * 4), g = new T.BufferGeometry(); g.setAttribute('position', pull(d.P, 3)); g.setAttribute('normal', pull(d.N, 3)); g.setAttribute('color', pull(d.C, 3)); g.setAttribute('uv', pull(d.U, 2)); if (d.K) g.setAttribute('rest', pull(d.K, 4));
+    keep.forEach((v, i) => { for (let c = 0; c < 2; c++) { si[i * 4 + c] = Math.max(0, ids.indexOf(d.B[v * 4 + c])); sw[i * 4 + c] = d.W[v * 4 + c] / 255; } }); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); g.setIndex(ix);
+    const m = new T.SkinnedMesh(g, d.mats[cls]); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.userData.ghost = true; m.raycast = () => {}; root.add(m); tris += ix.length / 3;
+  }
+  const l1 = at[0].distanceTo(at[1]), l2 = at[1].distanceTo(at[2]), pepi = who < PEPIS, k = .86 / (l1 + l2), w = pepi ? 1.35 : 1.16, f = pepi ? 1.55 : 1.2, A = l1 * k, B = l2 * k; bones[0].scale.set(w, k, w); bones[1].scale.set(w, k, w); bones[2].scale.set(f, f, f);
+  const kick = o => {                                                  // camera space: x right, y up, -z ahead. First the knee comes up, then the sole goes out
+    const q = 1 - o, a = q * q, b = 2 * o * q, c = o * o; hip.set(.14, -.68, .10 - o * .06); ankle.set(.15 * a + .125 * b + .085 * c, -1.0 * a - .36 * b - .325 * c, -.10 * a - .34 * b - .69 * c); d1.copy(ankle).sub(hip); const l = Math.min(d1.length(), (A + B) * .992); d1.normalize(); ankle.copy(hip).addScaledVector(d1, l); const x = (A * A - B * B + l * l) / (2 * l), h = Math.sqrt(Math.max(0, A * A - x * x)); d2.copy(POLE).addScaledVector(d1, -POLE.dot(d1)).normalize(); knee.copy(hip).addScaledVector(d1, x).addScaledVector(d2, h);
+    bones[0].position.copy(hip); turn(bones[0], d1.copy(hip).sub(knee), d2.copy(POLE)); bones[1].position.copy(knee); turn(bones[1], d1.copy(knee).sub(ankle), d2.copy(POLE)); const t = lerp(-.3, 1.22, smooth(0, .8, o)); bones[2].position.copy(ankle); turn(bones[2], d1.set(-.05, Math.cos(t), Math.sin(t)), d2.set(.16, Math.sin(t), -Math.cos(t)));
+  }; kick(0); return { root, kick, tris };
+})();

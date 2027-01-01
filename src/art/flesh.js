@@ -20,7 +20,7 @@ vec2 rw(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++
 float ridge(float v){return 1.-abs(v*2.-1.);}
 `;
 const made = new WeakMap();
-export function real(base, { S, tone, head = 2.48 }) {
+export function real(base, { S, tone, head = 2.48, calm = false }) {      // calm: your own arms, a hand's width from the eye. No sweat, folds, moles or veins that stand out: there they look like holes
   let m = made.get(base); if (m) return m; m = base.clone(); made.set(base, m); const was = base.onBeforeCompile, key = base.customProgramCacheKey;
   m.onBeforeCompile = function (s, r) {
     was.call(this, s, r); s.uniforms.uSkin = { value: tone };
@@ -32,14 +32,15 @@ export function real(base, { S, tone, head = 2.48 }) {
   float blot=rf(q*.018),fine=rf(q*.09);vec2 w=rw(q*vec3(.30)+rn(q*.05)*1.5);float pore=smoothstep(.42,.10,w.x)*near1;
   c*=mix(vec3(1.),vec3(1.10,.80,.74),smoothstep(.46,.74,blot)*.75);c*=.90+.2*fine;                                   // red patches
   float vein=smoothstep(.93,.995,ridge(rf(q*.013+40.)))*smoothstep(.45,.65,rn(q*.011+9.));c=mix(c,c*vec3(.74,.86,1.),vein*.40*near2);
-  float mole=smoothstep(.10,.05,rw(q*.018+5.).x);c=mix(c,c*vec3(.36,.22,.17),mole*.75);float frek=smoothstep(.30,.16,rw(q*.11+11.).x)*smoothstep(.52,.68,rn(q*.02+50.));c=mix(c,c*vec3(.72,.52,.40),frek*.6);
+  float mole=smoothstep(.10,.05,rw(q*.018+5.).x);c=mix(c,c*vec3(.36,.22,.17),mole*${calm ? '.0' : '.75'});float frek=smoothstep(.30,.16,rw(q*.11+11.).x)*smoothstep(.52,.68,rn(q*.02+50.));c=mix(c,c*vec3(.72,.52,.40),frek*${calm ? '.12' : '.6'});
   c*=1.-pore*.34;float lines=0.;
   if(p.y>${(2.06 * S).toFixed(4)}&&p.z>0.){float wob=(rn(vec3(q.x*.03,1.,2.))-.5)*9.+(rn(q*.09)-.5)*3.;float brow=smoothstep(62.,78.,hy)*smoothstep(150.,120.,hy)*smoothstep(150.,90.,abs(q.x));lines+=brow*pow(ridge(fract((hy+wob)/17.)),7.);   // forehead
    vec2 e=vec2(abs(q.x)-150.,hy-12.);float a=atan(e.y,e.x),l=length(e);lines+=.8*smoothstep(58.,40.,l)*smoothstep(14.,24.,l)*smoothstep(1.1,.5,abs(a))*pow(ridge(fract(a*2.6+(rn(q*.06)-.5)*.35)),6.);                                                  // crow's feet
    vec2 b=vec2(abs(q.x)-68.,hy+26.);lines+=.7*smoothstep(3.2,.4,abs(length(b*vec2(.8,1.5))-46.+rn(q*.08)*4.))*step(b.y,-4.);c=mix(c,c*vec3(.80,.62,.66),smoothstep(44.,20.,length(b*vec2(.8,1.7)))*.45); }                                              // bags under the eyes
   else {float fold=pow(ridge(fract(q.y/23.+rn(q*vec3(.02,.05,.02))*1.6)),12.)*smoothstep(.45,.7,rn(q*.014+3.));lines+=fold*.7;}
-  float net=smoothstep(.16,.0,w.y-w.x)*.35*near1;c*=1.-lines*.38;c*=mix(vec3(1.),vec3(.96,.80,.76),lines*.6);
+  ${calm ? 'lines*=.2;' : ''}float net=smoothstep(.16,.0,w.y-w.x)*.35*near1;c*=1.-lines*.38;c*=mix(vec3(1.),vec3(.96,.80,.76),lines*.6);
   float oil=smoothstep(.40,.72,rf(q*.024+21.));if(p.y>${(2.06 * S).toFixed(4)})oil=max(oil,smoothstep(80.,20.,abs(q.x))*.8);vec2 dr=rw(q*.075+77.);float drop=smoothstep(.27,.20,dr.x)*step(.52,rn(q*.02+5.))*near2;
+  ${calm ? 'drop=0.;lines=0.;mole=0.;vein=0.;' : ''}
   rBump=-pore*.6*fineB-lines*2.6-net*.35*fineB+fine*1.1*near2+blot*2.2+mole*1.4+vein*.7+drop*2.2*sqrt(max(0.,1.-dr.x*dr.x/.075));rRough=mix(mix(.62,.34,oil),.06,drop)+pore*.15;rSheen=1.;
  } else if(k>1.5&&k<2.5){
   vec3 u=q+vec3(rn(q*.02)*26.,0.,rn(q*.02+9.)*26.);float st=rn(u*vec3(.62,.022,.62)),s2=rn(u*vec3(.30,.010,.30)+5.);s2=smoothstep(.15,.85,s2);float f=mix(.5,st,smoothstep(2.4,.7,px));
@@ -62,7 +63,7 @@ export function real(base, { S, tone, head = 2.48 }) {
 { float h=rBump*.001;vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 a=cross(dy,normal),b=cross(normal,dx);float det=dot(dx,a);vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b);normal=normalize(max(abs(det),1e-9)*normal-g*1.0*float(abs(det)>1e-12)); }`)
       .replace('#include <opaque_fragment>', `{float f=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);float l=dot(outgoingLight,vec3(.33));outgoingLight+=rSheen*f*l*(vR.w>.5&&vR.w<1.5?vec3(.55,.24,.16):vec3(.35));}\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = function () { return key.call(this) + 'real' + head; }; return m;
+  m.customProgramCacheKey = function () { return key.call(this) + 'real' + head + calm; }; return m;
 }
 
 /* A mouth that opens. The lower lip and the chin hang on the bone after the last of BONES (cast.js); how far that one has come down is how far the mouth is open, and the opening is drawn where the skin is now, not where it was: coarse triangles do not show. So everybody with the same face still talks for themselves.

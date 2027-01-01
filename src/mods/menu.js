@@ -127,26 +127,19 @@ function paintAlbum() {
   const have = new Map([...sheet.children].map(b => [b.k, b])); sheet.replaceChildren(...l.map((p, i) => { let b = have.get(p.k); if (!b) { b = el('button', { type: 'button', onclick: () => { big = p.k; paintAlbum(); one.querySelector('button').focus({ preventScroll: true }); } }, el('img', { src: G.photos.src(p.k), loading: 'lazy', alt: '' })); b.k = p.k; } b.style.setProperty('--a', [-1.6, 1.1, -.5, 1.9, -1.1, .6, 1.4][i % 7] + 'deg'); b.setAttribute('aria-label', `Photo ${i + 1}`); return b; }));
 }
 /* What's new: the newest update on top, each thing with its name and one short line. When the next one comes, its things go into NEWEST and the best of the old ones move down into OLDER, under their subject. No details, ever, about what waits at the end */
-const NEWEST = [['Edge smoothing', 'Settings: FXAA, SMAA or TAA. TAA calms flicker the most'],
-  ['Calmer ground', 'Sand, grass and mud look more natural'],
-  ['New lands', 'New trips: more of them, each with ground of its own'],
-  ['Soft ground', 'Snow, mud, sand and ash keep your tracks'],
-  ['New cars', 'Look for them along the road'],
-  ['Amplifier', 'Put it on your car and the radio is heard outside'],
-  ['Texture settings', 'Settings: how sharp things far away are, and how calm'],
-  ['Radio', 'Two more stations: hits from all over the world, and news'],
-  ['Smoother', 'Several cars side by side no longer slow the game down'],
-  ['Safe depots', 'Guns on the roof keep the zombies away'],
-  ['Depots without power', 'New trips: one in five is dark until you connect a battery'],
-  ['More zombies', 'From km 5 on, mostly around houses'],
-  ['A longer road', 'New trips: 30 km to the machine and more open road between stops']];
+const NEWEST = [['Brakes', 'Five kinds to fit, a pair for each axle. Hot brakes get weaker'],
+  ['Glass', 'Windows crack and break like glass, and the pieces lie about'],
+  ['New bridges', 'Smooth to drive on, and nicer to look at'],
+  ['Your own hands', 'They look like the character you chose, and so does the kick'],
+  ['Calmer road', 'Fewer zombies in the middle of it'],
+  ['Headlights', 'The ground in front of the car no longer flickers']];
 const OLDER = {
-  'Build your car': ['Weld seats, lamps, a wing or gas bottles on anywhere', 'Welder: ten welds, you do the seam yourself', 'Springs: low, truck, long travel, stilts, hydraulic', 'Trailers, and a drawbar to pull any car', 'Six engines, a turbo and a supercharger', 'Radiators, alternators, exhausts and batteries', 'Steering wheels swap between cars', 'The gearbox comes out from under its cover'],
+  'Build your car': ['Weld seats, lamps, a wing or gas bottles on anywhere', 'Welder: ten welds, you do the seam yourself', 'Springs: low, truck, long travel, stilts, hydraulic', 'Trailers, and a drawbar to pull any car', 'Six engines, a turbo and a supercharger', 'Radiators, alternators, exhausts and batteries', 'Steering wheels swap between cars', 'The gearbox comes out from under its cover', 'Amplifier: the radio is heard outside'],
   'Cars and motorbikes': ['New cars, and motorbikes that take car parts', 'Controllers and steering wheels (Settings)', 'Seat belts (T), or you fly out in a crash', 'Windows wind down, mirrors work and turn by hand', 'Fuel, oil and water have caps: open, fill, close', 'Flat tyres: mend them on trailers and loose wheels too', 'A small landing no longer strips the car', 'Doors push what stands in the way'],
   Guns: ['New guns, and a machine gun', 'Gunner seat: put any gun on it, sit down, fire', 'Guns welded to the car fire with G at the wheel'],
-  'Along the road': ['Street lights and road signs that fall when you hit them', 'Trees and rails stop a car', 'Every house made anew', 'Depots, casino, car parts and hospital too', 'Caravans you can go into', 'A bank vault', 'New pumps at the depots', 'More places to stop at'],
+  'Along the road': ['Street lights and road signs that fall when you hit them', 'Trees and rails stop a car', 'Every house made anew', 'Depots, casino, car parts and hospital too', 'Caravans you can go into', 'A bank vault', 'New pumps at the depots', 'More places to stop at', 'Guns on depot roofs keep the zombies away', 'Some depots are dark until you connect a battery', 'New lands, and snow, mud and sand that keep your tracks', 'A longer road with more open country'],
   'Things to do': ['Instant camera: take photos, hang them up, sell the good ones at the casino', 'Hang things up, set them down, tie them to the car', 'Sit on chairs, stools, sofas and drums', 'Basketball'],
-  'The game': ['Dead? Esc, Respawn puts you back beside your friends', 'Esc, Older saves: go back up to half an hour', 'Bug reports: press 9 when something breaks', 'Voice chat: hear friends from where they stand (Settings)', 'Orhun, a new character', 'New main screen', 'New ending', 'Better sounds', 'Invite links open in the app'],
+  'The game': ['Dead? Esc, Respawn puts you back beside your friends', 'Esc, Older saves: go back up to half an hour', 'Bug reports: press 9 when something breaks', 'Voice chat: hear friends from where they stand (Settings)', 'Orhun, a new character', 'New main screen', 'New ending', 'Better sounds', 'Two more radio stations', 'Edge smoothing: FXAA, SMAA or TAA', 'Texture settings', 'Invite links open in the app'],
 };
 page('news', el('h2', { textContent: 'What\u2019s new' }), el('div', { className: 'scroll', tabIndex: 0 }, el('dl', { className: 'newest' }, ...NEWEST.map(([t, d]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: d })))), el('p', { className: 'then', textContent: 'Earlier' }), el('div', { className: 'older' }, ...Object.entries(OLDER).map(([t, l]) => el('section', {}, el('h3', { textContent: t }), el('ul', {}, ...l.map(x => el('li', { textContent: x }))))))), back());
 page('fresh', el('h2', { textContent: 'Start a new trip?' }), el('p', { textContent: 'This trip, its car and everything in it will be gone.' }), button('Start over', () => G.keep ? G.keep.forget() : location.reload(), 'act hot'), back('Keep this trip'));

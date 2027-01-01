@@ -107,6 +107,17 @@ export const RIGS = {
   gunseat: { name: 'Gunner Seat', from: 4, price: 60, weight: 34, box: [.60, 1.12, .60], sit: { at: [0, .62, 0], out: [0, .5, -1] } },
 };
 
+/* ---------- brakes for one axle, instead of the ones the car came with ----------
+   force: how hard, 1 is what it was built with. fade: how much of that is gone when they are far too hot. room: how much warmth they swallow until then. air: how fast they cool.
+   bite: how much more the tyre holds while one brakes, because the wheel is kept just short of locking: this makes the way shorter, force alone does not. hold: what is left when it locks all the same. lag: seconds until they take hold. cold: share of the force until they are warm */
+export const BRAKES0 = { drum: { force: 1, fade: .55, room: .34, hold: .55 }, disc: { force: 1, fade: .35, room: .46, hold: .55, air: 1.25 } };      // those
+export const BRAKES = {
+  brakesDrum: { name: 'Drum Brakes', price: 8, weight: 18, box: [.46, .20, .36], force: 1, fade: .5, room: .42, hold: .55 },
+  brakesDisc: { name: 'Disc Brakes', from: 2, price: 20, weight: 15, box: [.46, .20, .36], force: 1.15, fade: .3, room: .60, hold: .45, air: 1.4, bite: 1.07 },
+  brakesTruck: { name: 'Truck Brakes', from: 5, price: 30, weight: 46, box: [.46, .24, .36], force: 1.6, fade: .25, room: 1.25, hold: .5, lag: .12, bite: 1.14 },
+  brakesVented: { name: 'Vented Discs', from: 8, price: 44, weight: 17, box: [.46, .20, .36], force: 1.35, fade: .15, room: .95, hold: .4, air: 2, bite: 1.16 },
+  brakesRace: { name: 'Racing Brakes', from: 15, price: 78, weight: 9, box: [.46, .20, .36], force: 1.6, fade: 0, room: 1.4, hold: .4, air: 1.6, cold: .5, bite: 1.28 },
+};
 /* ---------- springs for one axle, instead of the ones the car came with ----------
    lift: metres higher, up: what the rams add when they stand, hz and damp: times stiffer, travel: times as far, wide: metres further out on each side */
 export const SPRINGS = {
@@ -314,7 +325,7 @@ export const CARS = {
   }),
   // 13. Long, black and spotless. Comes up out of the ground in one place (mods/limo.js) and is dealt nowhere. armour: how much of every blow gets through; it looks like any other sheet metal. missile: what its bomb button does. seam: where it comes apart
   limo: car('limo', {
-    name: 'Longfellow', from: 1e9, armour: .22, missile: true, seam: -.30, era: 'old', look: 'a very long black saloon with an upright bright grille, dark glass, curtains in the back and not a scratch on it', paint: '#0d0d10',
+    name: 'Longfellow', from: 1e9, whip: true, armour: .22, missile: true, seam: -.30, era: 'old', look: 'a very long black saloon with an upright bright grille, dark glass, curtains in the back and not a scratch on it', paint: '#0d0d10',
     L: 7.4, W: 1.92, H: 1.55, clear: .25, belt: .97, cabin: [-2.50, 1.98], hoodY: .96, tailY: .96, rake: [.34, .58], tuck: .28, track: 1.62, wheelR: .34, axles: [['F', 2.76], ['B', -2.74]], wheel: 'wheelPillow', boot: 'trunk',
     mass: 2150, com: [0, .62, .05], drive: 'FB', steer: .72, travel: .19, hz: 1.45, damp: .34, brake: 38000, drag: .74, side: 7.4, box: 'twinClutch',
     dial: 260, engine: { at: [0, .62, 2.74], size: 3, stock: 'engineRegal' }, battery: [.60, .70, 2.22], stockBattery: 'batteryVault', radiator: [0, .64, 3.42], alternator: [-.38, .74, 3.14],
@@ -327,7 +338,7 @@ export const CARS = {
   // 14. A small armoured scout car of an old war: slanting plates as thick as a thumb, four seats, engine behind. Lies in one rare place (yard 'dugout') and nowhere else. armour: a tenth of every blow gets through. shut: nobody leans out and nothing gets at who sits inside; they look through slits.
   //     turret: the ring on its roof is empty, the turret lies somewhere else (yard 'warfield', mods/turret.js). gunner: the seat that then goes up into it, and where its eyes are
   weevil: car('weevil', {
-    name: 'Weevil', from: 1e9, armour: .10, shut: true, without: ['mirror', 'turret'], turret: [0, 2.12, -.14], gunner: { i: 2, at: [0, 2.36, -.14] }, era: 'old', look: 'a small four-wheeled scout car of slanting steel plates, slits to look through, an empty ring on the roof', paint: '#77784f',
+    name: 'Weevil', from: 1e9, whip: true, slits: { at: [.38, 1.485, .814], axis: [0, .511, .86] }, sos: [.02, 1.82, .44], armour: .10, shut: true, without: ['mirror', 'turret'], turret: [0, 2.12, -.14], gunner: { i: 2, at: [0, 2.36, -.14] }, era: 'old', look: 'a small four-wheeled scout car of slanting steel plates, slits to look through, an empty ring on the roof', paint: '#77784f',
     L: 4.2, W: 1.92, H: 1.88, clear: .40, belt: 1.24, cabin: [-.88, .96], hoodY: 1.06, tailY: 1.18, rake: [.14, .36], tuck: .46, track: 1.62, wheelR: .45, axles: [['F', 1.42], ['B', -1.42]], wheel: 'wheelScout',
     mass: 1950, com: [0, .62, -.04], drive: 'FB', steer: .56, travel: .2, hz: 1.7, damp: .4, brake: 30000, drag: 1.5, side: 7.6, box: 'haulFive', dashBox: false,
     dial: 120, engine: { at: [0, .78, -1.56], size: 2, stock: 'engineClatter' }, battery: [.26, 1.0, -1.03], stockBattery: 'batteryOxtwin', radiator: [0, .84, -1.95], alternator: [-.36, .96, -1.20],
@@ -338,7 +349,7 @@ export const CARS = {
   }),
   // 15. The fast one, about 2005: sixteen pots behind two seats, all four wheels pull. Stands in one very rare place (yard 'lockup') and nowhere else. fast: from this speed (m/s) on the air is a wall (the others: 47.5); down: how hard the air presses it on the road
   sixteen: car('sixteen', {
-    name: 'Pepi Sixteen', L: 4.46, W: 2.0, H: 1.20, clear: .11, belt: .80, cabin: [-.62, .98], hoodY: .74, tailY: .90, rake: [.12, .84], tuck: .56, track: 1.62, wheelR: .35, axles: [['F', 1.36], ['B', -1.35]], wheel: 'wheelVelvet',
+    name: 'Pepi Sixteen', whip: true, brakes: 'brakesVented', L: 4.46, W: 2.0, H: 1.20, clear: .11, belt: .80, cabin: [-.62, .98], hoodY: .74, tailY: .90, rake: [.12, .84], tuck: .56, track: 1.62, wheelR: .35, axles: [['F', 1.36], ['B', -1.35]], wheel: 'wheelVelvet',
     mass: 1080, com: [0, .36, -.02], drive: 'FB', steer: .56, travel: .13, hz: 2.05, damp: .62, brake: 34000, drag: .175, side: 3.2, box: 'sevenSlip', paint: '#a3161b', dial: 420, fast: 112, down: .85, era: 'modern', from: 1e9, run: { F: ['arms', 'disc'], B: ['arms', 'disc'], col: '#8a8d90' },
     engine: { at: [0, .50, -1.16], size: 3, stock: 'engineSixteen' }, battery: [.36, .42, -1.66], tub: .43, stockBattery: 'batterySliver', radiator: [-.17, .43, -1.655], alternator: [-.40, .50, -.86],
     hood: { at: [0, .895, -1.24], size: [1.12, .04, .96], hinge: { at: [0, 0, .48], axis: 'x', angle: 1.0 } }, trunk: { at: [0, .785, 1.40], size: [1.10, .04, .76], hinge: { at: [0, 0, -.38], axis: 'x', angle: -1.0 }, rot: [.15, 0, 0] },
@@ -348,7 +359,7 @@ export const CARS = {
   }),
   // 12. What the people of the big machine kept for the day it turns on them: a crawler walled in with steel, concrete and steel. Stands inside it (bay.js) and nowhere else. A blade in front, slits to look through, six seats in the dark. escape: its fan gives way to this one, it carries no bomb, and the wave takes it apart to the seats (escape.js). tracks: the six wheels run inside two chains; bare: what is left to slide on
   foreman: car('foreman', {
-    name: 'Foreman', from: 1e9, armour: .2, escape: true, tracks: true, without: ['mirror', 'bumperF', 'bumperB'], bare: { size: [1.5, .24, 2.9], at: [0, .78, -.36] }, era: 'modern', look: 'a bulldozer walled in with slabs of steel and concrete: huge striped blade, two crawler tracks, narrow slits all round, six seats in the dark', paint: '#8f8c80',
+    name: 'Foreman', from: 1e9, whip: true, armour: .2, escape: true, tracks: true, without: ['mirror', 'bumperF', 'bumperB'], bare: { size: [1.5, .24, 2.9], at: [0, .78, -.36] }, era: 'modern', look: 'a bulldozer walled in with slabs of steel and concrete: huge striped blade, two crawler tracks, narrow slits all round, six seats in the dark', paint: '#8f8c80',
     L: 5.8, W: 2.5, H: 2.7, clear: .46, belt: 1.7, cabin: [-2.12, 1.36], hoodY: 1.40, tailY: 0, rake: [.04, .04], tuck: .2, track: 1.94, wheelR: .47, axles: [['F', 1.75], ['M', 0], ['B', -1.75]], wheel: 'wheelGrubber', dashBox: false,
     mass: 3300, com: [0, .72, .0], drive: 'FMB', steer: .5, steerBack: true, travel: .12, hz: 2.1, damp: .8, brake: 46000, drag: 1.7, side: 9, box: 'haulFive',
     dial: 100, engine: { at: [0, .98, 1.98], size: 3, stock: 'engineBasso' }, battery: [.60, .84, 1.60], stockBattery: 'batteryOxtwin', radiator: [0, 1.02, 2.50], alternator: [-.42, 1.0, 1.72],
@@ -360,7 +371,7 @@ export const CARS = {
   // 15. A show truck: the cab and the short bed of an old pick-up, standing on a frame of tubes over four wheels as high as a chest. Climbs over whatever is in the way and flattens it. Lives in one rare place (yard 'crushring').
   //     over: how wide it is over its tyres. out: how far from its middle one lands who gets out. walk: steps only people feel, so that they never catch on what it drives over
   gulper: car('gulper', {
-    name: 'Gulper', from: 1e9, era: 'old', look: 'the round cab and short bed of an old pick-up high up on orange tubes, four wheels as tall as a car, teeth painted round every wheel', paint: '#1f7f7a',
+    name: 'Gulper', from: 1e9, whip: true, era: 'old', look: 'the round cab and short bed of an old pick-up high up on orange tubes, four wheels as tall as a car, teeth painted round every wheel', paint: '#1f7f7a',
     L: 4.7, W: 1.94, H: 2.98, clear: 1.46, belt: 2.30, cabin: [-.50, .80], hoodY: 2.27, tailY: 0, rake: [.06, .30], tuck: .18, track: 2.38, wheelR: .84, axles: [['F', 1.68], ['B', -1.68]], wheel: 'wheelGiant', over: 3.0, out: 1.86,
     mass: 2900, com: [0, .45, .0], drive: 'FB', steer: .50, travel: .34, hz: 1.2, damp: .5, brake: 60000, drag: 1.7, side: 9, box: 'crawler',
     dial: 160, engine: { at: [0, 1.97, 1.44], size: 3, stock: 'engineBrute' }, battery: [-.80, 1.22, -.42], stockBattery: 'batteryOxtwin', radiator: [0, 1.98, 2.00], alternator: [-.42, 2.05, 1.78],

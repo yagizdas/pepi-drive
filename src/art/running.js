@@ -14,7 +14,7 @@ export const RUN = {
 };
 export const SEAT = { wheelCrumb: [.030, .094], wheelPlain: [.026, .160], wheelPillow: [.040, .160], wheelMudlark: [.022, .175], wheelLick: [.018, .182], wheelCarter: [-.044, .250], wheelGrubber: [.002, .212], wheelHalo: [.036, .208], wheelSpoke: [-.062, .180], wheelGravel: [.010, .176], wheelTrail: [.006, .182], wheelHaul: [.024, .254], wheelVelvet: [.026, .228], wheelGiant: [.032, .330] };
 export const seatOf = ({ r = .32, w = .19, rim = .62, style = 'steel' } = {}) => [w / 2 * (style === 'wood' || style === 'wire' ? -.1 : .1), Math.max(.03, r * rim * .84 - .006)];
-const plan = c => c.run || RUN[c.id] || Object.fromEntries(c.axles.map(([n, , one]) => [n, c.trailer || c.axles.length > 2 ? ['leaf', 'drum'] : one === 0 ? ['fork', 'drum'] : c.era === 'old' ? [n === 'F' ? 'arms' : 'leaf', 'drum'] : ['arms', 'disc']]));
+export const plan = c => c.run || RUN[c.id] || Object.fromEntries(c.axles.map(([n, , one]) => [n, c.trailer || c.axles.length > 2 ? ['leaf', 'drum'] : one === 0 ? ['fork', 'drum'] : c.era === 'old' ? [n === 'F' ? 'arms' : 'leaf', 'drum'] : ['arms', 'disc']]));
 // the plain part of a long piece [from, to] and its whole length: only that is drawn out
 const LONG = { arm: [-.052, -.262, .346], tie: [-.062, -.252, .300], shaft: [-.068, -.292, .364], tube: [-.055, -.295, .358] };
 
@@ -54,8 +54,9 @@ function build(c, root) {
     /* ---- brake and hub: they stay with the wheel, whatever carries it. A wheel with less room makes them smaller (st.k), a cheese pushes them inwards (st.seat) */
     for (const [slot, s] of pair) {
       const S = c.slots[slot].at, st = { slot, s, x: S[0], y: S[1], z: S[2], turn: 0, lean: 0, th: 0, seat0: seat0[0], seat: seat0[0], k: 1, on: 1, ball: vec(), foot: vec(), tie: vec(), mid: vec() }; sts.push(st); moves.push(st); const fork = hang === 'fork';
-      st.body = new T.Matrix4(); const carrier = bone(m => m.copy(st.body)), spin = bone(m => m.copy(st.body).multiply(M.makeRotationX(st.th))), bolts = bone(m => m.copy(st.body).multiply(M.makeRotationX(st.th)).multiply(M.makeScale(st.on ? .02 : 1, 1, 1)));
-      add(disc ? 'rotor' : 'drum', spin, { s, k: [kx, k, k] }); add(disc ? 'calliper' : 'plate', carrier, { s, k: [kx, k, k], at: disc && !steered ? put(0, 0, 0, PI2) : null }); const many = R > .5 ? 10 : R > .37 ? 6 : R < .25 ? 4 : 5, rs = .056 * k; for (let i = 0; i < many; i++) { const a = i / many * Math.PI * 2; add('stud', bolts, { s, k: clamp(k, .8, 1.4), at: put(0, Math.cos(a) * rs, Math.sin(a) * rs) }); } add('cap', bolts, { s, k: clamp(k, .7, 1.7) });
+      st.body = new T.Matrix4(); const carrier = bone(m => m.copy(st.body)), bolts = bone(m => m.copy(st.body).multiply(M.makeRotationX(st.th)).multiply(M.makeScale(st.on ? .02 : 1, 1, 1)));
+      const own = f => m => st.kit ? m.makeScale(0, 0, 0) : f(m), spin0 = bone(own(m => m.copy(st.body).multiply(M.makeRotationX(st.th)))), still0 = bone(own(m => m.copy(st.body)));      // kit: somebody has fitted other brakes (mods/brakes.js)
+      add(disc ? 'rotor' : 'drum', spin0, { s, k: [kx, k, k] }); add(disc ? 'calliper' : 'plate', still0, { s, k: [kx, k, k], at: disc && !steered ? put(0, 0, 0, PI2) : null }); const many = R > .5 ? 10 : R > .37 ? 6 : R < .25 ? 4 : 5, rs = .056 * k; for (let i = 0; i < many; i++) { const a = i / many * Math.PI * 2; add('stud', bolts, { s, k: clamp(k, .8, 1.4), at: put(0, Math.cos(a) * rs, Math.sin(a) * rs) }); } add('cap', bolts, { s, k: clamp(k, .7, 1.7) });
       st.kx = kx; st.kr = k; st.up = .112 * k; st.low = .100 * k; st.back = .106 * kx; if (hang === 'arms' || steered && !fork && hang !== 'hub') add('knuckle', carrier, { s, k: [kx, k, k] });
     }
     const y = c.slots[pair[0][0]].at[1], half = c.track / 2, tyre = half - stock.w / 2, ref = sts[0];
@@ -110,6 +111,7 @@ export function running(c, shell) {
   const { g, bare, bones, moves, names } = build(c, shell); if (!skin) { skin = Th.skin(PIECES).clone(); skin.vertexColors = true; skin.userData = {}; }
   const m = new T.SkinnedMesh(g, skin), rig = new Rig(bones.length); m.bindMode = T.DetachedBindMode; m.bind(rig, new T.Matrix4()); m.name = 'hubs'; m.receiveShadow = true; m.castShadow = false; m.raycast = nil; m.boundingSphere = g.boundingSphere; m.boundingBox = g.boundingBox; const by = Object.fromEntries(moves.map(s => [s.slot, s])), last = new Float64Array(moves.length * 9); let fresh = true;
   const out = { mesh: m, rig, tris: g.index.count / 3, clear(axle, off) { if (names[axle] && names[axle].v !== +off) { names[axle].v = +off; fresh = true; } },
+    kit(axle, on) { for (const s of moves) if (s.slot[5] === axle && !!s.kit !== on) { s.kit = on; fresh = true; } }, at: slot => by[slot],
     set(slot, x, y, z, turn, lean, th, kind, round) { const s = by[slot]; if (!s) return; s.x = x; s.y = y; s.z = z; s.turn = turn; s.lean = lean; s.th = th; s.on = kind ? 1 : 0; s.w = round?.w || 0; const q = kind ? SEAT[kind] || (WHEELS[kind] ? SEAT[kind] = seatOf(round) : [-round.w / 2, round.r]) : null; s.seat = q ? q[0] : s.seat0; s.k = q ? Math.min(1, (q[1] - .009) / (s.kr * .150)) : 1; },
     draw() {
       let moved = fresh, i = 0; for (const s of moves) for (const q of [s.x, s.y, s.z, s.turn, s.lean, s.th, s.on, s.seat, s.k]) { if (Math.abs(last[i] - q) > 2e-4) { moved = true; last[i] = q; } i++; } if (!moved) return false; fresh = false; m.geometry = moves.some(s => !s.on) ? bare : g;

@@ -1,5 +1,5 @@
 // Bare hands: one smooth skin grown around sixteen joints, nails on top, a plain work sleeve behind the wrist. Every hand in the game comes from here:
-// glove(side) is the moving pair in your own view, posed(...) freezes one in a pose (tools, repairs, passengers, other people).
+// glove(side) is the moving pair in your own view (ownlimbs.js puts the skin and the sleeve of the chosen character on its bones), posed(...) freezes one in a pose (tools, repairs, passengers, other people).
 // Hand space: palm looks down -y, fingers point +z, the thumb of the right hand is at +x (the left one is a mirror). Origin: middle of the palm.
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -69,7 +69,7 @@ const grown = new Map(), skinOf = cell => { let g = grown.get(cell); if (!g) gro
 
 /* ---------- one hand: skin, nails, sleeve ---------- */
 const attr = (g, name, a, n) => g.setAttribute(name, new T.BufferAttribute(a, n));
-function body(s, bones, cell, sleeve = true) {
+function body(s, bones, cell, sleeve = true, raw = false) {
   const S = skinOf(cell), g = new T.BufferGeometry(), pos = S.pos.slice(), nor = S.nor.slice(), idx = S.idx.slice(); if (s < 0) { for (let i = 0; i < pos.length; i += 3) { pos[i] *= -1; nor[i] *= -1; } for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } }
   attr(g, 'position', pos, 3); attr(g, 'normal', nor, 3); attr(g, 'color', S.col.slice(), 3); attr(g, 'skinIndex', S.si.slice(), 4); attr(g, 'skinWeight', S.sw.slice(), 4); g.setIndex(idx); const list = [g];
   const put = (i, f) => { const k = kit(); f(k); const g = k.geo(), n = g.attributes.position.count, a = new Uint16Array(n * 4), w = new Float32Array(n * 4); g.applyMatrix4(bones[i].matrixWorld); for (let j = 0; j < n; j++) { a[j * 4] = i; w[j * 4] = 1; } attr(g, 'skinIndex', a, 4); attr(g, 'skinWeight', w, 4); g.setIndex([...Array(n).keys()]); list.push(g); };
@@ -77,17 +77,20 @@ function body(s, bones, cell, sleeve = true) {
   FIN.forEach(([, k, w], f) => nail(f * 3 + 3, SEG[2] * k - .003, RF[3] * w, 0)); nail(15, THUMB[2] - .003, RT[3], 0);
   if (sleeve) put(ARMB, k => { const seg = cell > .003 ? 12 : 26; const g = new T.CylinderGeometry(.052, .041, 1, seg, 40, true), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, z), e = smooth(.5, .42, y), f = 1 + e * (Math.sin(y * 46 + Math.sin(a) * 2.2 + Math.cos(a * 2) * 1.3) * .045 + (vnoise(Math.cos(a) * 3 + 9, y * 11 + Math.sin(a) * 3, 6) - .5) * .12); P.setX(i, x * f); P.setZ(i, z * f); } g.computeVertexNormals(); k.add(g, p => { const f = vnoise(Math.atan2(p.x, p.z) * 5, p.y * 14, 3); return f > .62 ? '#69654f' : f < .3 ? '#565240' : CLOTH; }, 0, 0, -.5, -Math.PI / 2); });
   if (sleeve) put(WRIST, k => { const seg = cell > .003 ? 12 : 30, z = -CUFF; k.add(new T.CylinderGeometry(.0405, .0385, .03, seg, 1, true), p => Math.sin(Math.atan2(p.x, p.z) * 30) > .2 ? RIB : CLOTH, 0, 0, z - .008, -Math.PI / 2); k.torus(.0375, .0032, RIB, 0, 0, z + .007, 0, 0, 0, seg); });
+  if (raw) { const g = mergeGeometries([list[0], weld(mergeGeometries(list.slice(1)))]); g.userData.skin = S.pos.length / 3; return g; }
   return weld(mergeGeometries(list));
 }
 const inv = new T.Quaternion(), dir = new T.Vector3(), Z = new T.Vector3(0, 0, -1);
 const bendTo = (B, s, bend) => { for (let i = 0; i < 12; i++) B[i + 1].rotation.x = bend[i]; for (let f = 0; f < 4; f++) B[f * 3 + 1].rotation.y = (1.2 - f) * bend[15] * s; B[13].rotation.set(bend[12] * .55, .85 * s - bend[12] * .7 * s, bend[12] * -.9 * s, 'YXZ'); B[14].rotation.y = -bend[13] * s; B[15].rotation.y = -bend[14] * s; };
-const armTo = (B, to) => { dir.copy(to); dir.z += .052; const l = dir.length(); B[WRIST].quaternion.setFromUnitVectors(Z, dir.divideScalar(l || 1)); const A = B[ARMB]; A.quaternion.copy(B[WRIST].quaternion); A.position.copy(dir).multiplyScalar(CUFF); A.position.z -= .052; A.scale.set(1, 1, clamp(l - CUFF, .2, 3)); };
+const armTo = (B, to, long = 1) => { dir.copy(to); dir.z += .052; const l = dir.length(); B[WRIST].quaternion.setFromUnitVectors(Z, dir.divideScalar(l || 1)); const A = B[ARMB]; A.quaternion.copy(B[WRIST].quaternion); A.position.copy(dir).multiplyScalar(CUFF); A.position.z -= .052; A.scale.set(1, 1, clamp(l - CUFF, .2, 3) / long); };
 
 /* glove(1).set(position, quaternion, bend, elbow, size)   bend: 15 angles (three for each finger from the index on, then the thumb: across, bend, bend) + spread; elbow: world position of the sleeve's far end */
 export function glove(s) {
   const bones = skeleton(s), m = new T.SkinnedMesh(body(s, bones, .0023), MAT.skin); m.add(bones[0]); m.bind(new T.Skeleton(bones), new T.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.userData.ghost = true; m.raycast = () => {}; m.updateMatrixWorld(true);
-  return { mesh: m, bones, side: s, set(pos, q, bend, elbow, size = 1) { bones[0].position.copy(pos); bones[0].quaternion.copy(q); bones[0].scale.setScalar(size); bendTo(bones, s, bend); armTo(bones, dir.copy(elbow).sub(pos).applyQuaternion(inv.copy(q).invert()).divideScalar(size)); } };
+  return { mesh: m, bones, side: s, long: 1, set(pos, q, bend, elbow, size = 1) { bones[0].position.copy(pos); bones[0].quaternion.copy(q); bones[0].scale.setScalar(size); bendTo(bones, s, bend); armTo(bones, dir.copy(elbow).sub(pos).applyQuaternion(inv.copy(q).invert()).divideScalar(size), this.long); } };
 }
+// skin and nails alone, at rest; userData.skin: how many of its corners are skin, the rest are nails
+export const bare = s => body(s, skeleton(s), .0023, false, true);
 /* posed(side, bend, { elbow: in hand space, tip: 'index' | 'pinch' moves that point to the origin, cell }) => geometry in hand space, metres, for MAT.skin */
 export function posed(s, bend, o = {}) {
   const B = skeleton(s), g = body(s, B, o.cell || .0032, o.sleeve), off = B.map(b => b.matrixWorld.clone().invert()); bendTo(B, s, bend); armTo(B, new T.Vector3(...(o.elbow || [0, 0, -.4]))); B[0].updateMatrixWorld(true); const M = B.map((b, i) => b.matrixWorld.clone().multiply(off[i])), P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, p = new T.Vector3(), n = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), t = new T.Vector3();

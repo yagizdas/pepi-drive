@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, MAT, PI, TAU, clamp, lerp, smooth, vnoise, fbm, hash, group } from '../lib.js';
-import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, TUNE } from '../cardata.js'; import * as Th from './things.js'; import * as Made from './bodies.js';
+import { CARS, ENGINES, BATTERIES, GEARBOXES, WHEELS, PARTS, SPRINGS, BRAKES, TUNE } from '../cardata.js'; import { brakePair } from './brakes.js'; import * as Th from './things.js'; import * as Made from './bodies.js';
 import { springPair } from './under.js'; import { SEAT, seatOf } from './running.js';
 import { trailerArt, drawbar } from './trailers.js';
 import { gunseat } from './gunseat.js';
@@ -828,7 +828,7 @@ const EXTRA = makeExtras({ C, beltOf }); Object.assign(ENG, EXTRA.ENGINE_ART); O
 Object.assign(carArt, trailerArt); partArt.drawbar = drawbar; partArt.gunseat = gunseat; partArt.turret = turret;
 for (const k of ['door', 'hood', 'trunk', 'bumper', 'lamp', 'mirror', 'seat']) { const f = partArt[k]; partArt[k] = o => GEAR[o?.body] && o.slot && CARS[o.body].slots[o.slot] && Made.has(o.body, o.slot) ? tag(made(o, o.slot, f, KEEP[k]), k) : f(o); }
 for (const k of ['door', 'hood', 'trunk', 'bumper', 'lamp', 'mirror']) { const f = partArt[k]; partArt[k] = o => LOOK[o?.body]?.clean ? polish(f(o)) : f(o); }
-for (const k in SPRINGS) partArt[k] = () => springPair(k);
+for (const k in SPRINGS) partArt[k] = () => springPair(k); for (const k in BRAKES) partArt[k] = () => brakePair(k);
 for (const k in EXTRA.PART_ART) partArt[k] = o => { const g = EXTRA.PART_ART[k](o), z = PARTS[k]?.is || k; g.traverse(m => { if (m.userData.zone) m.userData.zone = z; }); return g; };      // another kind of radiator is still a radiator to the pump nozzle
 for (const k in ENGINES) if (ENG[k]) partArt[k] = o => engine(k, o);
 for (const k in BATTERIES) if (BAT[k]) partArt[k] = () => battery(k);

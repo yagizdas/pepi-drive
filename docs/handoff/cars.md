@@ -119,6 +119,7 @@ User: "add more play area for car-building", "more engine or radiator etc varian
 ## Springs, trailers, guns on cars (2026-12-28, second part)
 User: "totally amazing ideas please do them".
 - **Springs** (`SPRINGS` in cardata.js, `src/mods/under.js`, `G.under`): a pair in the hands, E held at a wheel, slot `axle:<F|M|B>`; what sat there falls out. `springs(e)` in vehicles.js asks `G.under.kit`. Rams: R at the wheel, `state.hyd`. Stilts at more than .36 lift tip most cars over. Check: `test/vehicles/springs.js`.
+- **Brakes** (2027-01-01, `BRAKES` in cardata.js, `src/mods/brakes.js`, `src/art/brakes.js`, `G.brakes`): like springs, slot `brake:<F|M|B>`. Ordinary brakes already lock the wheels, so more force alone changes nothing: `bite` (the tyre holds more while braking) is what shortens the way. Heat `w.hot` is counted on the host for every car, also for the brakes it came with (`BRAKES0`, by `plan()` in running.js); `state.hotBrakes` tells guests. Small car from 100 km/h: own 43 m, discs 41, truck 40, vented 38, racing 46 cold and 35 warm, old drums far too hot 52 to 64.
 - **Trailers** (`TRAILERS` in cardata.js, `src/mods/tow.js`, `G.tow`): kind `trailer`, the definition of `car` without its tag, so nothing that looks for a car takes one. The tables live in `CARS` as non-enumerable properties: looking up works, listing leaves them out. One seat nobody can reach (`PHANTOM`) keeps "seat 0 drives" out of the way of people who sit on the bed.
 - **Coupling**: `state.tow` = id of what pulls. The host makes one spherical joint between the ball (`ballOf`) and the eye (`towAt`), nothing else. More than 2.5 m apart = the car was put somewhere, the trailer goes along; .35 m for .25 s = torn off; a crash over 9 m/s may tear it off. `towAt`, not `C.tow`: a car with a **drawbar** (`TOWS`) on its nose (slot `drawbar`) can be pulled as well, its front wheels then follow the pull. Whoever is pulled gets `G.tow.driver` as driver (brakes with the car in front), unless somebody sits at its wheel. Chains work.
 - **By the road**: `G.tow.leave`, called at the end of `leave` in places.js; about one old car in five, some hooked, some without a wheel. Dev menu: Cars.
@@ -171,6 +172,11 @@ User: "totally amazing ideas please do them".
 
 ## The first look into a mirror (31 December 2026)
 One's own body is only drawn in mirrors. Its surfaces were made at that moment and stopped the game for seconds. `prepare` in mods/mirrors.js now builds the figure early and has its shaders made on the side; until they are ready it is missing in the mirror (`dressed`).
+
+## Glass, and the first crash (1 January 2027)
+- `src/art/shatter.js`: cracks (three webs drawn once), teeth that stay in the frame (built from the border of the pane), splinters (one instanced mesh for all, at most 320). `glassShow` in carwreck.js starts them on every computer when `state.glass` changes, not when a broken car comes into view. Pieces lie on the car (`top0`, a rough outline) and blow off above 25 km/h.
+- The first crash of every kind of car stopped the game for 50 to 75 ms: `cageOf` in softcar.js compared every point with all others. Now a grid, same result to the last bit, and `ready` in carwreck.js builds it when somebody comes near.
+- `whip: true` in cardata.js: a car with an aerial of its own, never gets a bent wire. `slits`: blades without a windscreen (`slits()` in passengers.js turns the meshes sweepL and sweepR). `sos`: a place of its own for the button under the roof.
 
 ## What a wheel is fixed to
 

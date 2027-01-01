@@ -135,6 +135,7 @@ const ATTACH = [
     [['blower'], 'Up to 34% more power at once. Drinks 12% more, runs much hotter.']]],
   ['At a wheel', 'Hold the pair, look at a wheel, hold E. One pair for each axle.', [
     [['springsTruck'], '12 cm higher and stiffer.'], [['springsLow'], '7 cm lower and stiffer. Leans less in bends.'], [['springsLong'], '16 cm higher and soft. For bad ground.'],
+    [['brakesDrum'], 'Cheap. Gets weaker after a few hard stops, like most old ones.'], [['brakesDisc'], 'Stops a little sooner and copes with more heat.'], [['brakesTruck'], 'Stops sooner and hardly gets hot. Heavy, and takes a moment.'], [['brakesVented'], 'Stops clearly sooner, cools twice as fast.'], [['brakesRace'], 'Stops soonest and never fades. Poor until it is warm.'],
     [['springsRams'], 'R at the wheel throws the car up and lets it down again.'], [['springsStilts'], '36 cm higher and wider. Tips over easily.']]],
   ['Behind the car', 'Bring its front end to the ball at the back of a car and hold E. The drawbar goes on the nose of a car first.', [
     [Object.keys(TRAILERS), 'Carries what you load or weld on. Another trailer can go behind it.'], [['drawbar'], 'Makes any car something to pull. Somebody at its wheel can steer it.']]],

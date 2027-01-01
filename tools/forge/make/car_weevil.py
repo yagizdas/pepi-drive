@@ -94,7 +94,7 @@ def shell_(p, h=.30, r=.032, ax=(0, 1, 0)): lathe_n(p, ax, [(.004, .0), (r * .9,
 
 
 def LIGHT(): return instead(box=box, tube=tube, rod=rod, lathe=lathe, cyl=cyl, ring=ring, ball=ball)      # the parts of car.py with fewer sides
-IRN = RAW = INN = INL = STL = RUB = CAN = WD = BRS = HID = None
+IRN = RAW = INN = INR = INL = STL = RUB = CAN = WD = BRS = HID = None
 def PA(): return M('paint', camo)
 Xl, Xh, Xs = .74, .90, .68                                                # half width: at the floor, at the waist, at the roof
 Yf, Yb, Yr = .44, 1.24, 1.88                                              # floor, waist, roof
@@ -104,9 +104,10 @@ LEAN = math.degrees(math.atan2(Xh - Xs, Yr - Yb)); LEAN0 = math.degrees(math.ata
 
 @car
 def weevil():
-    global IRN, RAW, INN, INL, STL, RUB, CAN, WD, BRS, HID
+    global IRN, RAW, INN, INR, INL, STL, RUB, CAN, WD, BRS, HID
     s = Form('weevil'); c = s.c; IRN = M('part', '#37342d'); RAW = M('part', rusty('#6d675e', '#5b3a28', 4)); STL = M('metal', '#8f887c'); RUB = M('rubber', '#24221e'); BRS = M('metal', '#a8894e'); HID = M('leather', '#6b3c26'); STR = M('leather', '#4d311d'); BLK = M('matte', '#23221d')
     FO.IRN, FO.STL, FO.WELD, FO.RAW = IRN, STL, M('part', '#4d453b'), RAW
+    INR = M('plastic', lambda p, n: mix('#a6c6ea', '#8ba6c0', .5 * st3(noise(p[0] * 5, p[1] * 5, p[2] * 5))))      # under the roof: sand throws brown light up there and cream looked like wood
     INN = M('plastic', lambda p, n: mix(mix('#d3ccae', '#a2977a', .5 * st3(noise(p[0] * 5, p[1] * 5, p[2] * 5))), '#8a7a5c', .35 * st3(smooth(1.45, 1.25, p[1])))); INL = M('plastic', lambda p, n: mix(mix('#6f8068', '#5b6a55', st3(noise(p[0] * 5, p[1] * 5, p[2] * 5))), '#6b5a42', .7 * st3(smooth(.95, .45, p[1]))))
     CAN = M('cloth', lambda p, n: mix('#8b7f58', '#6a5f40', st3(noise(p[0] * 14, p[1] * 14, p[2] * 14)))); CA2 = M('cloth', '#5d6047'); WD = M('wood', lambda p, n: mix('#9b7444', '#6d4a28', noise(p[0] * 30, p[1] * 30, p[2] * 5)))
     WHT = M('plastic', '#d8d2bd'); YEL = M('matte', '#c79a35'); REDP = M('plastic', '#a92f20')
@@ -148,7 +149,8 @@ def weevil():
     for k in (1, -1):
         visor(P, n, .60, .165, .435, 80, k * .38); lay(P, n, rc(k * .38, .252, .60, .034, .010), .020, PA(), bolts=[(k * .38 + e, .252) for e in (-.27, 0, .27)], rad=.009); [lay(P, n, rc(k * .38 + e * .278, .345, .028, .150, .006), .014, PA()) for e in (1, -1)]
         rivets(P(k * .757, .06), P(k * .757, .68), 6, n)
-        rod(P(k * .38, .285, -.002), P(k * .38, .285, .034), .008, IRN); tube([P(k * .38, .285, .030), P(k * .38 - .12, .292, .030)], .0035, IRN, seg=5, res=1); tube([P(k * .38 - .20, .294, .030), P(k * .38 - .04, .290, .030)], .0045, RUB, seg=5, res=1)      # one small wiper to each slit
+        rod(P(k * .38, .285, -.002), P(k * .38, .285, .030), .008, IRN)
+        with at('shell', 'sweepL' if k > 0 else 'sweepR'): tube([P(k * .38, .285, .034), P(k * .38, .345, .034), P(k * .38, .405, .030)], .0035, IRN, seg=5, res=1); tube([P(k * .38, .315, .029), P(k * .38, .408, .027)], .0050, RUB, seg=5, res=1); cyl(.011, .010, P(k * .38, .285, .034), IRN, 'z', seg=8)      # one small wiper to each slit, standing up: passengers.js turns it about its pin
     rivets(P(-.75, .045), P(.75, .045), 11, n); rivets(P(-.75, .700), P(.75, .700), 8, n); seam(P(-.79, -.002, .003), P(.79, -.002, .003)); [seam(P(k * .790, 0, .001), P(k * .790, .742, .001)) for k in (1, -1)]
     lay(P, n, rc(0, .345, .13, .40, .03), .012, PA(), bolts=[(a * .045, .345 + b * .17) for a in (1, -1) for b in (1, -1)], rad=.010)
     TILT = -math.degrees(math.atan2(zF - .58, Yr - Yb)); lay(P, n, rc(0, .10, .34, .078, .012), .008, IRN, bolts=[(k * .155, .10) for k in (1, -1)], rad=.007, bmat=STL); letters('WEEVIL', P(0, .10, .0095), .056, BRS, (TILT, 0, 0), .0016, space=1.12)      # its name, cast
@@ -158,7 +160,7 @@ def weevil():
     sweep([P(x, .402, -.044) for x in (-.18, -.172, .172, .18)], [(cos(t) * .020, sin(t) * .024) for t in span(0, TAU, 9)[:-1]], HID, out=tuple(-n), sharp=70); [rivet(P(e * .18, .402, -.044), (e, 0, 0), .011, BRS) for e in (1, -1)]; sweep([P(x, .290, -.025) for x in (-.185, .185)], [(-.002, -.012), (.014, -.006), (.014, .004), (-.002, .006)], INN, out=tuple(-n))
     for x in (-.50, .50): lay(P, n, [(x + .10 * cos(t), .33 + .10 * sin(t)) for t in span(.39, TAU + .39, 8)[:-1]], .012, PA()); lathe_n(P(x, .33, .012), n, [(.055, 0), (.055, .008), (.044, .016), (.026, .020), (.012, .030), (.0004, .031)], IRN, 12); [rivet(P(x + .078 * cos(t), .33 + .078 * sin(t), .012), n, .008, STL) for t in span(.39, TAU + .39, 8)[:-1]]
     # ---- the roof, its ring
-    R = .47; arm(((-Xs, Yr, -.74), (Xs, Yr, -.74), (Xs, Yr, .58), (-Xs, Yr, .58)), (0, 1, 0), holes=[(0, TU[2] + .74, R, 0)], inn=INN, step=.18)
+    R = .47; arm(((-Xs, Yr, -.74), (Xs, Yr, -.74), (Xs, Yr, .58), (-Xs, Yr, .58)), (0, 1, 0), holes=[(0, TU[2] + .74, R, 0)], inn=INR, step=.18)
     lathe([(R - .004, -.050), (R - .004, .012), (R + .012, .016), (R + .046, .016), (R + .052, .010), (R + .052, 0)], TU, IRN, seg=40, smooth_=30); [rivet((TU[0] + (R + .032) * cos(a), Yr + .016, TU[2] + (R + .032) * sin(a)), (0, 1, 0), .010, STL) for a in span(0, TAU, 18)[:-1]]
     TE = [(TU[0] + r * cos(a), Yr - .050 + .0, TU[2] + r * sin(a)) for i in range(28) for r, a in ((R - .004, i / 28 * TAU), (R - .004, (i + .45) / 28 * TAU), (R - .018, (i + .55) / 28 * TAU), (R - .018, (i + .95) / 28 * TAU))]; loft([TE, [(x, Yr - .030, z) for x, _, z in TE]], STL, sharp=66, caps=False); RR = lambda y: [(TU[0] + (R - .003) * cos((i // 4 + (0, .45, .55, .95)[i % 4]) / 28 * TAU), y, TU[2] + (R - .003) * sin((i // 4 + (0, .45, .55, .95)[i % 4]) / 28 * TAU)) for i in range(112)]; loft([RR(Yr - .050), TE], STL, caps=False, sharp=20)      # its teeth
     with half():
@@ -166,12 +168,16 @@ def weevil():
     rivets((-Xs + .06, Yr, .545), (Xs - .06, Yr, .545), 9, (0, 1, 0)); rivets((-Xs + .06, Yr, -.705), (Xs - .06, Yr, -.705), 9, (0, 1, 0)); seam((-Xs, Yr, .581), (Xs, Yr, .581)); seam((-Xs, Yr, -.741), (Xs, Yr, -.741))
     box((.16, .020, .13), (.36, Yr + .010, .47), IRN, r=.004); loft([[(.36 + x, Yr + .018, .47 + z) for x, z in round_rect(.12, .09, .012, 2)], [(.36 + x, Yr + .085, .478 + z) for x, z in round_rect(.115, .075, .012, 2)], [(.36 + x, Yr + .092, .478 + z) for x, z in round_rect(.10, .06, .010, 2)]], PA(), sharp=30); box((.092, .034, .004), (.36, Yr + .058, .519), M('glass', '#35504c', 'lens'), r=0); sweep([(.36 + x, Yr + .058, .520) for x in (-.05, .05)], [(-.022, 0), (-.022, .006), (-.018, .006), (-.018, 0)], IRN, out=(0, 1, 0), sharp=30)      # a periscope
     lathe([(.050, 0), (.050, .030), (.075, .034), (.078, .044), (.060, .058), (.030, .066), (.0004, .067)], (-.40, Yr, .47), PA(), seg=14); lathe([(.052, .006), (.052, .026)], (-.40, Yr, .47), M('matte', '#15130f'), seg=14)      # a vent like a mushroom
-    # what lies over the empty ring: boards and a tarpaulin tied down. Gone while a turret is on
+    # what lies over the empty ring: a lid of two steel halves on hinges, dogged down. Gone while a turret is on
     with at('shell', 'cover'):
-        for i in range(6): x = -.40 + i * .16; w = 2 * math.sqrt(max(.01, (R + .02) ** 2 - x * x)); box((.150, .022, w), (x, Yr + .029, TU[2]), WD, rot=(0, .8 * (i % 3 - 1), 0), r=.004)
-        PL = M('plaid', '#a8a08c'); f = lambda u, v: [(1 - 2 * u) * (R + .06) * (1 - .25 * abs(2 * v - 1) ** 3), Yr + .053 + .013 * noise(u * 7, v * 5) + .006 * sin(u * 23 + v * 9) * abs(2 * v - 1) - .030 * max(abs(2 * u - 1), abs(2 * v - 1)) ** 7, TU[2] + (v - .5) * .74 + .02 * sin(u * 9)]; sheet(f, 18, 12, (0, 1, 0), CAN, r=.003, deep=.008)
-        for z in (-.24, .24): tube([((R + .10) * k, Yr + (.006 if abs(k) == 1 else .073 + .004 * noise(k * 5, z)), TU[2] + z + .02 * sin(k * 3)) for k in (-1, -.90, -.5, 0, .5, .90, 1)], .008, M('matte', '#a28c5c'), seg=6, res=3); [ring(.020, .005, (k * (R + .112), Yr + .006, TU[2] + z + .02 * sin(k * 3)), STL, seg=9, n=5) for k in (1, -1)]
-        for u in (.12, .5, .88): [lathe([(.010, .004), (.015, .002), (.015, -.003)], v3(f(u, v)) + v3([0, .001, 0]), BRS, seg=8) for v in (.05, .95)]
+        y0 = Yr + .018; lathe([(R + .040, 0), (R + .044, .004), (R + .044, .020), (R + .036, .027), (R - .03, .032), (R * .55, .040), (.0004, .043)], (TU[0], y0, TU[2]), PA(), seg=32, smooth_=40)
+        cyl(R + .036, .012, (0, y0 + .004, TU[2]), INR, 'y', seg=28); box((.030, .010, 2 * R - .06), (0, y0 - .006, TU[2]), IRN, r=0); [(box((.20, .012, .030), (0, y0 - .014, TU[2] + z), IRN, r=.003), rod((.08, y0 - .018, TU[2] + z), (.08, y0 - .075, TU[2] + z), .008, IRN, 6)) for z in (-.27, .27)]      # from below: the dogs and their levers
+        box((.022, .006, 2 * R + .02), (0, y0 + .043, TU[2]), IRN, r=.002); [rivet(((R - .005) * cos(t), y0 + .029, TU[2] + (R - .005) * sin(t)), (0, 1, 0), .010, STL) for t in span(.16, TAU + .16, 16)[:-1]]
+        for k in (1, -1):
+            for z in (-.20, .20): box((.13, .012, .050), (k * (R - .010), y0 + .034, TU[2] + z), IRN, r=.003); rod((k * (R + .050), y0 + .030, TU[2] + z - .032), (k * (R + .050), y0 + .030, TU[2] + z + .032), .012, IRN, 8)      # hinges
+            tube([(k * .10, y0 + .036, TU[2] - .07), (k * .10, y0 + .078, TU[2] - .06), (k * .10, y0 + .078, TU[2] + .06), (k * .10, y0 + .036, TU[2] + .07)], .008, IRN, seg=6, res=2)      # a handle each
+        for z in (-.27, .27): box((.16, .014, .034), (0, y0 + .050, TU[2] + z), IRN, r=.003); cyl(.014, .020, (0, y0 + .060, TU[2] + z), STL, 'y', seg=6)      # dogs across the gap
+        letters('W 17', (.24, y0 + .041, TU[2]), .085, WHT, (-90, 90, 0), .0012, space=1.06)
 
     # ---- the nose between the front wheels: glacis with a hatch, sides, a flat face
     zn, xn = 2.00, .58; q0 = ((-xn, .96, zn - .02), (xn, .96, zn - .02), (xn, Yb, zF), (-xn, Yb, zF)); n, P = arm(q0, (0, 1, .3), off=.002); GT = 90 - math.degrees(math.atan2(.28, 1.02))

@@ -100,7 +100,8 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
   decl: groundHead + RINGS,
   color: groundColor(pudGLSL),
   spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.035*gFy+.465*gRd)*(1.-uFreeze),0.,1.6)',
-  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),(1.-smoothstep(8.,34.,ds))*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 ro=rings(P,min(uRain,1.))*.24*smoothstep(40.,16.,ds)*gPud;normal=normalize(normal+(viewMatrix*vec4(ro.x,0.,ro.y,0.)).xyz);}}`,
+  norm: `{float lo=1.-.8*uNight,k=(1.-smoothstep(12.,70.,ds))*lo;normal=bump(normal,-vViewPosition,gH*(1.-gPud),(1.-smoothstep(8.,34.,ds))*(1.-gRd*.93*uWet)*lo);      // lo: lamps shine along the ground, there every grain of the relief is either white or black and the picture crawls
+    normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 ro=rings(P,min(uRain,1.))*.24*smoothstep(40.,16.,ds)*gPud;normal=normalize(normal+(viewMatrix*vec4(ro.x,0.,ro.y,0.)).xyz);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze))+sk*(.10+.90*fr)*gMir+gGlow;
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
@@ -370,9 +371,55 @@ export const SHAPES = {
     for (const z of [-1.9, 1.9]) { k.as('iron', p => .62 - p.y * .4).box(.06, 1.05, .11, '#98958c', .15, .33, z); k.as('wood', .5).box(.12, .30, .13, '#7d6751', .06, .60, z); } sheet(k.as('paint', .1), .10, .09, '#e08a32', -.115, .60, 0, 0, -PI / 2);
   }],
   billboard: ['solid', k => { for (const x of [-2.9, 2.9]) { k.as('wood', p => clamp(.55 - p.y * .2)).box(.24, 5.4, .24, rise('#6b5a4b', '#9c8a76', 5, -2.7), x, 2.2, .1); k.as('wood', .3).box(.12, 4.2, .12, '#7f6d5c', x, 1.9, .9, .42); } k.as('wood', .15).box(7.6, .06, .7, '#8c7a67', 0, 2.55, -.3); for (const x of [-3.4, -1.1, 1.1, 3.4]) k.box(.07, .07, .85, '#7f6d5c', x, 2.49, -.25); k.as('paint', .2).box(7.7, 3.95, .1, '#7a6c5e', 0, 4.65, .1); k.as('wood', .2); for (const y of [3.2, 4.6, 6]) k.box(7.5, .12, .07, '#7f6d5c', 0, y, .185); k.as('iron', .35); for (const x of [-2.4, 0, 2.4]) { limb(k, [[x, 2.6, -.5], [x, 2.75, -1.1], [x, 2.95, -1.25]], .022, .022, 3, 4, '#5a534d'); k.box(.5, .10, .2, '#4a4540', x, 2.955, -1.25, .6); } }],
-  // bridge parts: a 3.96 m plank of the deck, a trestle and a kerb
-  plank: ['solid', k => { k.as('concrete').box(7, .32, 3.94, (p, n) => mixc('#86806f', '#aba494', .45 + n.y * .3), 0, -.16, 0); }], halfplank: ['solid', k => { k.as('concrete').box(3.4, .32, 3.94, (p, n) => mixc('#86806f', '#aba494', .45 + n.y * .3), 0, -.16, 0); const r = rng(3); rock(k, 91, .22, .16, .9, '#7d7768', '#aba494', { d: 0, cuts: 8, x: 1.68, y: -.17, z: -.7 }); rock(k, 92, .2, .15, .7, '#7d7768', '#aba494', { d: 0, cuts: 8, x: 1.66, y: -.16, z: .9 }); k.as('iron', .9); for (const z of [-1.5, -1.0, -.3, .2, .7, 1.4]) { const l = .45 + r() * .4; twig(k, V(1.5, -.15, z), V(1.85 + l, -.12 - r() * .2, z + (r() - .5) * .3), .016, '#6d4a36'); } }],
-  trestle: ['solid', k => { k.as('concrete'); for (const x of [-2.8, 2.8]) k.box(.5, 9, .5, rise('#6f685c', '#a39a8a', 9, -4.5), x, -4.8, 0); k.box(7, .5, .7, '#968e7f', 0, -.62, 0); k.as('iron', .85); for (const s of [-1, 1]) beam(k, [-2.6 * s, -7.4, .12 * s], [2.6 * s, -1.7, .12 * s], .16, .09, '#77604f'); }], kerb: ['solid', k => { k.as('concrete').box(.2, .3, 3.9, '#a19888', 0, .13, 0); k.as('iron', .72); for (const z of [-1.6, 0, 1.6]) { k.box(.07, .66, .07, '#7d6b5c', 0, .60, z); } k.box(.08, .06, 3.96, '#8a7665', 0, .92, 0); }],
+  // bridge parts, all measured from the middle of the road surface. The road falls 12 mm a metre to both sides, like the one on the ground. plank: 4 m of road on concrete on three steel girders; halfplank: what is left where the right half has gone; stub: the torn end of a slab beside a hole;
+  // kerb: 4 m of railing; endpost: the pillar it ends in; trestle: a pier, foot: what that stands on; abut: where the bridge meets the bank, looks along +z
+  ...(() => {
+    const TAR = '#625f5b', TRACK = '#4f4d4b', DUST = '#7d7467', LINE = '#c9c1ad', CON = '#95908a', LOW = '#6a665f', NEW = '#b0aaa0', STEEL = '#6f7f77', RAIL = '#a8a593', BAR = '#6d4a36', fall = x => -.012 * abs(x);
+    const tris = (k, P, c, o = []) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return k.add(g, c, ...o); }, quad = (P, a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);      // corners against the clock, seen from outside
+    // an outline [[x, y], ...], against the clock, pulled out along z
+    const bar = (k, pts, z0, z1, c, ...o) => { const P = [], n = pts.length; pts.forEach(([x, y], i) => { const [u, v] = pts[(i + 1) % n]; quad(P, [x, y, z1], [x, y, z0], [u, v, z0], [u, v, z1]); }); const s = pts.map(p => new T.Vector2(...p)); for (const t of T.ShapeUtils.triangulateShape(s, [])) { P.push(...t.flatMap(i => [s[i].x, s[i].y, z1]), ...[t[0], t[2], t[1]].flatMap(i => [s[i].x, s[i].y, z0])); } return tris(k, P, c, o); };
+    // a torn edge L long, its teeth point along +z
+    const torn = (k, seed, L, n, y, th, r0, r1, c, c2, ...o) => { const r = rng(seed), E = Array.from({ length: n + 1 }, (_, i) => { const t = i / n * L - L / 2 + (i && i < n ? (r() - .5) * L / n * .7 : 0), a = lerp(r0, r1, r()); return [t, a, max(r0 * .4, a - .03 - r() * .14)]; }), P = [], Q = []; for (let i = 0; i < n; i++) { const [s, a, d] = E[i], [t, b, e] = E[i + 1]; quad(P, [s, y, 0], [s, y, a], [t, y, b], [t, y, 0]); quad(Q, [s, y, a], [s, y - th, d], [t, y - th, e], [t, y, b]); quad(Q, [s, y - th, d], [s, y - th, 0], [t, y - th, 0], [t, y - th, e]); } tris(k, P, c, o); return tris(k, Q, c2, o); };
+    // the road surface between two lines x, lighter and darker where wheels run. Only the strips that touch a < x < b
+    const PATH = [[.08, .5, TAR, TAR], [.5, .97, TAR, TRACK], [.97, 1.5, TRACK, TAR], [1.5, 2, '#5a5754', '#5a5754'], [2, 2.53, TAR, TRACK], [2.53, 3.06, TRACK, TAR], [3.06, 3.17, '#948e80', '#948e80'], [3.17, 3.64, '#6e685f', DUST]], top = (k, s, from = 0) => { k.as('concrete'); for (const [a, b, c, d] of PATH) if (a >= from) { const A = [s * a, fall(a)], B = [s * b, fall(b)], P = [], [l, r] = s > 0 ? [A, B] : [B, A]; quad(P, [...l, 1.93], [...r, 1.93], [...r, -1.93], [...l, -1.93]); tris(k, P, c === d ? c : p => mixc(c, d, (abs(p.x) - a) / (b - a))); } };
+    const flat = (k, x0, x1, z0, z1, y, c) => { const P = []; quad(P, [x0, y + fall(x0), z1], [x1, y + fall(x1), z1], [x1, y + fall(x1), z0], [x0, y + fall(x0), z0]); return tris(k, P, c); };
+    const girder = (k, x, out = 0) => { k.as('paint', .42); const W = []; for (const s of [-1, 1]) { const X = x + s * .018; quad(W, [X, -.8, 2 * s], [X, -.8, -2 * s], [X, -.3, -2 * s], [X, -.3, 2 * s]); } tris(k, W, rise('#56645d', STEEL, .5, -.8)); k.box(.28, .035, 4, STEEL, x, -.815, 0); if (!out) return; const X = x + out * .018; const P = []; for (const z of [-1, 1]) for (const s of [-1, 1]) { const a = x + (s > 0 ? min : max)(0, out * .13), b = x + (s > 0 ? max : min)(0, out * .13); quad(P, [a, -.8, z], [b, -.8, z], [b, -.3, z], [a, -.3, z]); } for (const y of [-.36, -.74]) for (let i = 0; i < 9; i++) { const z = (i - 4) * .44, q = j => [X, y + sin(j * TAU / 3 * out) * .021, z - cos(j * TAU / 3 * out) * .021]; for (let j = 0; j < 3; j++) P.push(...q(j), ...q(j + 1), X + out * .016, y, z); } tris(k, P, '#84938b'); };
+    const brace = (k, a, b) => { k.as('paint', .6); const m = (x, y, X, Y) => tube(k, .035, .035, hypot(X - x, Y - y), '#66756d', (x + X) / 2, (y + Y) / 2, 0, 0, 0, -Math.atan2(X - x, Y - y), 3); m(a, -.76, b, -.36); m(a, -.36, b, -.76); m(a, -.77, b, -.77); };
+    const shade = (p, n) => n.y > .5 ? _o.set(abs(p.x) < 3.6 ? '#2b2826' : CON) : n.y < -.5 ? _o.set(LOW) : mixc(LOW, CON, (p.y + .46) / .3);
+    return {
+      plank: ['solid', k => {
+        bar(k.as('concrete'), [[3.95, -.05], [3.64, -.056], [0, -.012], [-3.64, -.056], [-3.95, -.05], [-3.95, -.44], [-3.6, -.44], [-3.45, -.3], [3.45, -.3], [3.6, -.44], [3.95, -.44]], -2, 2, shade);
+        for (const s of [-1, 1]) { top(k, s); k.as('iron', .3); for (const e of [-1, 1]) flat(k, min(0, s * 3.64), max(0, s * 3.64), e * 1.96 - .03, e * 1.96 + .03, 0, '#6b645c'); }
+        k.as('concrete');
+        for (const [a, b, c] of [[-1.93, -1, TAR], [-1, -.35, LINE], [-.35, .2, '#b0a897'], [.2, 1, LINE], [1, 1.93, TAR]]) flat(k, -.08, .08, a, b, 0, c);
+        girder(k, -2.5, -1); girder(k, 0); girder(k, 2.5, 1); brace(k, -2.48, -.02); brace(k, .02, 2.48);
+      }],
+      halfplank: ['solid', k => {
+        bar(k.as('concrete'), [[3.95, -.05], [3.64, -.056], [.42, -.017], [.42, -.3], [3.45, -.3], [3.6, -.44], [3.95, -.44]], -2, 2, shade); top(k, 1, .5); k.as('iron', .3); for (const e of [-1, 1]) flat(k, .5, 3.64, e * 1.96 - .03, e * 1.96 + .03, 0, '#6b645c'); k.as('concrete');
+        torn(k, 31, 3.98, 11, -.024, .26, .14, .40, '#8d8474', NEW, .44, 0, 0, 0, -PI / 2); torn(k, 32, 3.86, 12, -.006, .05, .06, .30, TAR, '#45413d', .5, 0, 0, 0, -PI / 2); bars(k, 33, 10, 3.6, .2, .44, 0, -PI / 2); girder(k, .62); girder(k, 2.5, 1); brace(k, .64, 2.48);
+      }],
+      stub: ['solid', k => { k.as('concrete'); torn(k, 41, 3.66, 10, -.024, .26, .08, .34, '#8d8474', NEW, 0, 0, -.02); torn(k, 42, 3.4, 11, -.002, .05, .03, .22, TAR, '#45413d', 0, 0, -.05); bars(k, 43, 9, 3.3, .15, 0, 0, 0); }],
+      kerb: ['solid', k => {
+        bar(k.as('concrete'), [[.13, -.02], [.13, .12], [.09, .16], [-.09, .16], [-.13, .12], [-.13, -.02]], -1.985, 1.985, (p, n) => n.y > .5 ? _o.set('#aaa292') : mixc(LOW, CON, p.y / .16)); k.as('paint', p => .34 - p.y * .24);
+        for (const z of [-1, 1]) k.box(.075, .8, .11, RAIL, 0, .56, z); k.box(.06, .11, 3.98, RAIL, 0, .56, 0); k.cyl(.045, .045, 3.98, RAIL, 0, .97, 0, PI / 2, 0, 0, 6);
+      }],
+      endpost: ['solid', k => {
+        bar(k.as('concrete'), [[0, -1.2], [1.55, -1.2], [1.5, .42], [1.38, .52], [.62, 1.06], [.5, 1.1], [0, 1.1]], -.18, .18, (p, n) => n.y > .3 ? _o.set('#b0a897') : mixc(LOW, '#a69e8e', p.y / .7), 0, 0, 0, 0, -PI / 2);
+        k.as('paint', .25).box(.22, .34, .02, '#d8d2c0', 0, .19, 1.525, -.03); k.as('glaze').cyl(.07, .07, .03, '#d9711c', 0, .24, 1.54, PI / 2 - .03, 0, 0, 10);
+      }],
+      trestle: ['solid', k => {
+        k.as('concrete'); for (const x of [-2.5, 0, 2.5]) k.box(.42, .2, .42, LOW, x, -.91, 0); bar(k, [[3.25, -.98], [-3.25, -.98], [-3.25, -1.24], [-2.35, -1.66], [2.35, -1.66], [3.25, -1.24]], -.5, .5, (p, n) => n.y < -.3 ? _o.set(LOW) : mixc('#857d6f', CON, (p.y + 1.66) / .6));
+        for (const x of [-1.75, 1.75]) { k.cyl(.52, .42, .16, '#857d6f', x, -1.72, 0, 0, 0, 0, 16); tube(k, .41, .5, 9.6, rise('#61594d', '#989082', 6.5, -5), x, -6.5, 0, 0, 0, 0, 16); } k.box(2.9, .5, .4, rise(LOW, '#8f8778', .5, -.25), 0, -4.1, 0);
+      }],
+      foot: ['solid', k => { k.as('concrete'); for (const x of [-1.75, 1.75]) { k.cyl(.78, .9, .9, rise('#5c5448', '#8f8778', .6, -.1), x, -.1, 0, 0, 0, 0, 12); } }],
+      abut: ['solid', k => {
+        k.as('concrete'); bar(k, [[-.6, -12], [1.2, -12], [1.2, -1.22], [1.28, -1.2], [1.28, -.97], [.5, -.97], [.5, -.33], [-.6, -.33]], -4.15, 4.15, (p, n) => n.y > .5 ? _o.set(CON) : mixc('#61594d', CON, (p.y + 7) / 6), 0, 0, 0, 0, -PI / 2); for (const x of [-2.5, 0, 2.5]) k.box(.42, .18, .42, LOW, x, -.9, .9);
+        for (const s of [-1, 1]) { const W = [[4.12, .9, -.33], [6, 1.25, -1.7], [7.8, 2.3, -3.3]], P = [], q = (a, b, c, d) => s > 0 ? quad(P, a, b, c, d) : quad(P, d, c, b, a), at = ([x, z, y], dz, dy) => [s * x, dy ? y : -12, z + dz]; for (let i = 0; i < 2; i++) { const a = W[i], b = W[i + 1]; q(at(a, 0, 0), at(b, 0, 0), at(b, 0, 1), at(a, 0, 1)); q(at(a, 0, 1), at(b, 0, 1), at(b, -.4, 1), at(a, -.4, 1)); q(at(a, -.4, 1), at(b, -.4, 1), at(b, -.4, 0), at(a, -.4, 0)); } q(at(W[2], 0, 0), at(W[2], -.4, 0), at(W[2], -.4, 1), at(W[2], 0, 1)); tris(k, P, (p, n) => n.y > .5 ? _o.set(CON) : mixc('#61594d', CON, (p.y + 7) / 6)); }
+      }],
+    };
+    // bent steel that sticks out of broken concrete
+    function bars(k, seed, n, L, z, x0, y0, ry) { const r = rng(seed), q = new T.Euler(0, ry, 0); k.as('iron', .9); for (let i = 0; i < n; i++) { const t = (i + .5 + (r() - .5) * .7) / n * L - L / 2, l = .2 + r() * .4, y = -.11 - (i % 2) * .09, w = (r() - .5) * .3, d = -r() * .45 + .1, pts = [[t, y, z - .15], [t + w * .2, y + d * .15, z + l * .5], [t + w, y + d, z + l]].map(p => { const v = V(...p).applyEuler(q); return [v.x + x0, v.y + y0, v.z]; }); limb(k, pts, .014, .012, 2, 3, BAR); } }
+  })(),
 };
 addLands(SHAPES, { limb, snag, rock, jag, rise, mixc });
 for (const n of HULKS) SHAPES[n] = ['hulk'];
