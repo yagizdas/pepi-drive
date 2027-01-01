@@ -38,7 +38,7 @@ const KINDS = { filling: {
   vec2 p1=abs(q-vec2(-2.6,7.0))-vec2(1.9,.85),p2=abs(q-vec2(5.3,10.4))-vec2(1.0,1.6),p3=abs(q-vec2(-8.3,4.6))-vec2(.8,1.1);float pz=min(max(p1.x,p1.y),min(max(p2.x,p2.y),max(p3.x,p3.y)))+(M-.5)*.10+(F-.5)*.03,fresh=smoothstep(px,-px,pz);c=mix(c,vec3(.060,.056,.052)*mix(vec3(1.),dt(vec3(F)),.9)*mix(.8,1.2,M),fresh*.85);
   // one place to park for a room and two more: lines that slant, a bar before the slab. An arrow where one turns in
   float pa=0.,wh=smoothstep(px,-px,max(abs(fract(bu+.5)-.5)*2.5-.065,max(abs(q.y-3.45)-2.35,abs(bu-2.5)-2.55)));vec2 aq=vec2(-q.x-7.,q.y-11.3);aq=vec2(aq.x*.74+aq.y*.67,aq.y*.74-aq.x*.67);wh=max(wh,smoothstep(px,-px,min(max(abs(aq.y)-(.75-aq.x)*.5,.0-aq.x),max(abs(aq.y)-.09,abs(aq.x+.6)-.62))));
-  pa=smoothstep(px,-px,max(abs(q.y-.62)-.06,abs(q.x-1.)-6.5));`, last: `
+  pa=smoothstep(px,-px,max(abs(q.y-.62)-.06,abs(q.x-1.)-6.5));if(own>99.5)pa=wh=0.;      // from 100 on: bare, that place paints its own lines (testcentre.js)`, last: `
   // what the sun does to tar: a net of fine cracks, and long ones that somebody filled
   float n0=SB(o+2.,.24,.10),n1=SB(o+6.,.62,.05),g0=length(vec2(dFdx(n0),dFdy(n0)))/px,g1=length(vec2(dFdx(n1),dFdy(n1)))/px,zone=smoothstep(.50,.68,SN(o+11.,.16)),net=max(1.-smoothstep(.004,.006+px*1.1,abs(n0)/max(.5,g0)),.8*(1.-smoothstep(.003,.004+px*1.1,abs(n1)/max(1.,g1))))*zone*min(1.,.016/px);c*=1.-.36*net;
   float sn=1e3;for(float i=0.;i<4.;i++){float u=i<2.?q.y:q.x,v=i<2.?q.x:q.y,w=u*1.1+i*2.4+own;sn=min(sn,abs(v-(i<1.?-7.1:i<2.?3.2:i<3.?6.35:12.3)-.34*sin(w*.55)-.12*sin(w*1.7+1.)-.045*sin(w*4.3))+.05*step(.5,fract(u*.13+i*.37))*(M+.4));}
