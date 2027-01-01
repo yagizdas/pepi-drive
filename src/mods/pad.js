@@ -36,6 +36,7 @@ system({ name: 'pad', order: -900, frame(dt) {
 function hands(g, p, car, dt) {
   if (!g) { if (S.used) { S.used = false; calm(); } return; }
   names = /054c|playstation|dualsense|dualshock/i.test(g.id) ? SONY : XBOX; if (firm(g)) S.used = true; const st = g.buttons[9]?.pressed, hit = st && !start; start = st;
+  const load = window.pepiLoading; if (load?.on) { for (let i = 0; i < 16; i++) { const d = g.buttons[i]?.pressed; if (d && !held.has(i)) { held.add(i); load.skip(); } else if (!d) held.delete(i); } return; }      // the loading screen: a button only skips it
   if (hit) { if (G.menu?.open) G.menu.drive(); else document.exitPointerLock?.(); return 'menu'; } if (!S.used || !p || G.menu?.open) return calm();
   if (digit) { input.fake(digit, false); digit = null; } map = car ? CAR : p.dead ? DEAD : FOOT;
   const [ax, ay, bx, by] = g.axes; [stick.x, stick.y] = round(ax, -ay); [stick.rx, stick.ry] = round(bx, by); if (run && Math.hypot(stick.x, stick.y) < .3) { run = false; input.fake('ShiftLeft', false); }

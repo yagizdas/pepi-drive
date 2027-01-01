@@ -162,10 +162,11 @@ function away(q, now) {
   const { a, t } = q, still = calm(), v = smooth(0, .75, t), side = q.side, [l, y, z] = outward(q, t); cam = { l, y: y + Math.sin(now * 53) * .014 * v, z, pitch: lerp(a.pitch, .012, smooth(0, .5, t)), yaw: still ? 0 : lerp(a.yaw, 0, t) - Math.sin(PI * Math.min(1, t / .5)) * .17 * Math.sign(a.l - side), roll: Math.sin(PI * Math.min(1, t / .55)) * .035 * Math.sign(a.l - side), fov: lerp(a.fov, 74, smooth(.1, 1, t)) };
   shade(smooth(.56, .93, t)); if (t >= 1) { trip = null; night(q.then); }
 }
-function night(then) { shade(1); dark.on = true; trip = null; setTimeout(() => { if (dark.on) then?.(); }, 40); const n = ++nights; setTimeout(() => { if (dark.on && n === nights && S.on) { M().say('That took too long. Try once more.'); stay(); } }, 15000); } let nights = 0;
-function stay() { const was = dark.on || trip?.leave; document.body.classList.remove('leaving'); if (!was) return; trip = null; dark.on = false; S.at = 'main'; G.menu.page('main'); if (scene) land(); requestAnimationFrame(() => shade(0, .5)); }
+const load = window.pepiLoading;      // the loading screen, seen only when it takes longer than half a second
+function night(then) { shade(1); dark.on = true; trip = null; load?.start(500); setTimeout(() => { if (dark.on) then?.(); }, 60); const n = ++nights; setTimeout(() => { if (dark.on && n === nights && S.on) { M().say('That took too long. Try once more.'); stay(); } }, 15000); } let nights = 0;
+function stay() { const was = dark.on || trip?.leave; document.body.classList.remove('leaving'); if (!was) return; load?.hide(); trip = null; dark.on = false; S.at = 'main'; G.menu.page('main'); if (scene) land(); requestAnimationFrame(() => shade(0, .5)); }
 /* The world behind the black has to draw its first pictures, and those take as long as they take. Nobody sees them: it gets light once a few in a row were quick. */
-function lift() { if (!dark.on) return false; document.body.classList.remove('leaving'); settle(() => { dark.on = false; shade(0, 1.1); M().woke(); }); return true; }
+function lift() { if (!dark.on) return false; document.body.classList.remove('leaving'); settle(async () => { const shown = load?.seen; if (shown && !G.menu.open) await load.finish(); if (!dark.on) return; dark.on = false; shade(0, shown ? 0 : 1.1); load?.hide(); M().woke(); }); return true; }
 function settle(then) { const t0 = performance.now(); let was = t0, good = 0, n = 0; const look = () => { const t = performance.now(), d = t - was; was = t; n++; good = d < 42 ? good + 1 : 0; if (n > 14 && good > 7 && t - t0 > 350 || t - t0 > 7000) then(); else requestAnimationFrame(look); }; requestAnimationFrame(look); }
 function skip() { if (!trip) return false; if (!trip.leave) land(); else { const q = trip; trip = null; night(q.then); } return true; }
 
