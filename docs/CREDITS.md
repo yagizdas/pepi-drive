@@ -618,3 +618,7 @@ The eight travellers who are not Pepi (`src/art/crowd/`) were made in Blender wi
 | [cortu_cargo_pants](http://www.makehumancommunity.org/node/2798) | Cortu |
 | toigo_ankle_boots_male, toigo_wool_pants | MargaretToigo (MRT) |
 | namuhekam_male_polo_shirt | Namuhekam |
+
+## Font
+
+Signs and menu: Sofia Sans Extra Condensed (Lettersoup, The Sofia Sans Project Authors), SIL Open Font License 1.1, `src/font/FONT-LICENSE.txt`.

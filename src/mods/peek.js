@@ -12,10 +12,10 @@ const ghost = (kind, state) => ({ id: -1, kind, def: G.defs[kind], state: { ...s
 const made = (kind, state) => { const e = ghost(kind, state); e.mesh = e.def.model(e); return e; };
 
 /* ---------- the models ---------- */
-function car(body) {                                                    // a new one, with everything it leaves the factory with (vehicles.js: buildCar)
-  const c = G.cars[body] || TRAILERS[body], g = made(c.trailer ? 'trailer' : 'car', { body, paint: c.paint, dirt: .05, rust: 0, temp: 20, tank: { cap: c.tank || 0, mix: {} }, oil: { cap: c.oil || 0, mix: {} }, cool: { cap: c.cool || 0, mix: {} } });
-  for (const s in c.slots) { const S = c.slots[s]; if (c.without?.includes(s) || S.fits === 'roofload' || S.fits === 'bedload') continue; const k = s === 'engine' ? c.engine.stock : s === 'battery' ? c.stockBattery : s === 'gearbox' ? c.box : s.startsWith('wheel') ? c.wheel : S.fits; if (!G.defs[k]?.model || c.trailer && !s.startsWith('wheel')) continue;
-    const p = made(k, { hp: 1, dirt: 0, rust: 0, body, slot: s, paint: c.paint }); p.mesh.position.set(...S.at); p.mesh.quaternion.copy(K.slotRot(S, s, p)); g.mesh.add(p.mesh); } return g.mesh;
+function car(body, o = {}) {                                                    // a new one, with everything it leaves the factory with (vehicles.js: buildCar)
+  const c = G.cars[body] || TRAILERS[body], g = made(c.trailer ? 'trailer' : 'car', { body, paint: o.paint || c.paint, dirt: .05, rust: 0, temp: 20, ...o.state, tank: { cap: c.tank || 0, mix: {} }, oil: { cap: c.oil || 0, mix: {} }, cool: { cap: c.cool || 0, mix: {} } });
+  for (const s in c.slots) { const S = c.slots[s]; if (c.without?.includes(s) || S.fits === 'roofload' || S.fits === 'bedload') continue; const own = o.part?.(s, S); if (own === null) continue; const k = own?.kind || (s === 'engine' ? c.engine.stock : s === 'battery' ? c.stockBattery : s === 'gearbox' ? c.box : s.startsWith('wheel') ? c.wheel : S.fits); if (!G.defs[k]?.model || c.trailer && !s.startsWith('wheel')) continue;
+    const p = made(k, { hp: 1, dirt: 0, rust: 0, body, slot: s, paint: o.paint || c.paint, ...own?.state }); p.mesh.position.set(...S.at); p.mesh.quaternion.copy(K.slotRot(S, s, p)); g.mesh.add(p.mesh); o.seat?.(s, S, p); } return g.mesh;
 }
 function bike() { const e = made('motorbike', { i: 0 }); e.mesh.updateMatrixWorld(true); for (const s in G.motorbike.kit) { const p = made(G.motorbike.kit[s], { hp: 1, dirt: 0, rust: 0 }), o = new T.Object3D(); G.motorbike.seat(o, e, s, p); p.mesh.position.copy(o.position); p.mesh.quaternion.copy(o.quaternion); e.mesh.add(p.mesh); } return e.mesh; }
 let herd = null, flock = null;                                          // the creatures are drawn all at once from one table: this is a second, small one
@@ -55,4 +55,4 @@ function draw() {
   } finally { R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; if (m.sag) main?.use(); }
 }
 system({ name: 'peek', order: 99.7, frame() { if (!now) return; if (G.menu?.at !== 'dev') return hide(); if (!busy) draw(); } });
-G.peek = { show, beside, hide, build, get now() { return now?.id || ''; }, get ready() { return !!S?.box.classList.contains('on'); } };
+G.peek = { show, beside, hide, build, car, get now() { return now?.id || ''; }, get ready() { return !!S?.box.classList.contains('on'); } };
