@@ -92,8 +92,8 @@ const go = button('Loading', () => start(), 'first'), fresh = button('New trip',
 const bar = el('div', { id: 'fresh', hidden: true }), quiet = f => { try { G.keep?.now(); } catch { /* nothing to keep yet */ } setTimeout(f, 150); }; let latest = false; bar.setAttribute('role', 'status'); document.body.append(bar);
 setInterval(() => bar.classList.toggle('off', G.beyond?.k > 0 || !!G.limbo?.active), 1000);
 function row(id, o, name, word, f) {
-  let r = bar.querySelector('.' + id); if (!o) r?.remove(); else {
-    if (!r) { r = el('div', { className: id }); r.append(el('span'), el('b'), el('i')); bar.append(r); } r.querySelector('button')?.remove(); r.classList.toggle('done', !!o.ready); r.children[0].textContent = name + (o.ready ? ' is ready' : ' is loading'); r.children[1].textContent = o.ready ? '' : o.at + '%'; r.children[2].style.setProperty('--at', o.ready ? 1 : o.at / 100);
+  let r = bar.querySelector('.' + id); if (!o) r?.remove(); else if (o.bad) { r?.remove(); r = el('div', { className: id + ' done' }); r.append(el('span', { textContent: `This program is too old for ${name}. Get the new one from the game's page on GitHub` })); bar.append(r); } else {
+    if (r && !r.children[2]) { r.remove(); r = null; } if (!r) { r = el('div', { className: id }); r.append(el('span'), el('b'), el('i')); bar.append(r); } r.querySelector('button')?.remove(); r.classList.toggle('done', !!o.ready); r.children[0].textContent = name + (o.ready ? ' is ready' : ' is loading'); r.children[1].textContent = o.ready ? '' : o.at + '%'; r.children[2].style.setProperty('--at', o.ready ? 1 : o.at / 100);
     if (o.ready) { const b = button(word, () => { if (G.host && G.net?.online && !b.sure) { b.sure = true; b.textContent = 'This closes your room. Go on'; return; } quiet(f); }, 'act'); r.insertBefore(b, r.children[2]); }
   }
   bar.hidden = !bar.children.length;

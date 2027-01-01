@@ -10,3 +10,4 @@ const r = await build({ plugins: [mods, packed], entryPoints: [at('src/main.js')
 const parts = { '/*VERSION*/': String(version), '/*CSS*/': read(at('src/style.css'), 'utf8').replace(/url\((font\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${read(at('src/' + f)).toString('base64')})`), '/*JS*/': r.outputFiles[0].text.replace(/<\/script/g, '<\\/script') };
 let h = read(at('src/template.html'), 'utf8'); for (const [k, v] of Object.entries(parts)) h = h.replace(k, () => v);
 write(out, h); console.log(out, (h.length / 1048576).toFixed(2) + ' MB');
+const big = Buffer.byteLength(h); if (big > 200e6) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING: '}the page has ${Math.round(big / 1e6)} MB. The Windows program refuses more than 250 (MOST in app/main.js): make the page smaller, or raise it there and release a new program first`);
