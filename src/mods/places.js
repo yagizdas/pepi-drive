@@ -6,7 +6,7 @@ import { input } from '../input.js';
 import * as P from '../player.js';
 import { clamp, lerp, damp, rng, hash, pick, weighted, PI, TAU } from '../lib.js';
 import * as A from '../art/buildings.js'; import { M, shape } from '../art/nature.js'; import { STANDING, hulk } from '../art/hulks.js';
-import { SERVICES, YARDS } from '../art/services.js'; import { STATION } from '../art/station.js'; import { sitOf } from '../sits.js'; import { ajar, flapsOf } from './cabinets.js'; import '../art/homes.js'; import '../art/homes2.js'; import '../art/homes3.js'; import '../art/homes4.js'; import '../art/roadside.js';
+import { SERVICES, YARDS } from '../art/services.js'; import { STATION } from '../art/station.js'; import { sitOf } from '../sits.js'; import { ajar, flapsOf } from './cabinets.js'; import '../art/homes.js'; import '../art/filling.js'; import '../art/homes2.js'; import '../art/homes3.js'; import '../art/homes4.js'; import '../art/roadside.js';
 
 /* ================= PACING: every number that decides how worried people get (km, litres in art/buildings.js) ================= */
 export const PACE = {
@@ -188,7 +188,7 @@ function frag(p, s, L, col) {
   const f = { w: s.w, h: s.h, d: s.d, p: new T.Vector3(...s.p), q: new T.Quaternion(...s.q), c: s.c, ci: s.ci, col, k: L ? G.giveway.kindOf(s) : 'stone', home: p.real.group }; if (!L) return f; let signs = null;
   f.keepsake = () => { signs ||= L.filter(r => !r[3]).map(([m, at]) => { const g = new T.BufferGeometry(), P = m.geometry.attributes, n = 4; for (const [k, z] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new T.BufferAttribute(P[k].array.slice(at * z, (at + n) * z), z)); g.setIndex([0, 2, 1, 2, 3, 1]); return [g, m.material, false]; }); };
   f.geo = () => [...L.filter(r => r[3]).map(([m, , , g]) => [g, m.material, m.castShadow]), ...(signs || [])];
-  f.hide = () => { for (const [m, at, n] of L) { const P = m.geometry.attributes.position, A = P.array; for (let i = at * 3 + 3; i < (at + n) * 3; i += 3) { A[i] = A[at * 3]; A[i + 1] = A[at * 3 + 1]; A[i + 2] = A[at * 3 + 2]; } P.addUpdateRange(at * 3, n * 3); P.needsUpdate = true; } }; return f;
+  f.hide = () => { const hide = ([m, at, n]) => { const P = m.geometry.attributes.position, A = P.array; for (let i = at * 3 + 3; i < (at + n) * 3; i += 3) { A[i] = A[at * 3]; A[i + 1] = A[at * 3 + 1]; A[i + 2] = A[at * 3 + 2]; } P.addUpdateRange(at * 3, n * 3); P.needsUpdate = true; }; L.forEach(hide); L.late = hide; }; return f;      // late: a lamp that has only now loaded, and its wall is gone
 }
 function* furnish(p) {                                                  // doors, machines, seats, loose bits and cars: only the host brings things into the world
   p.stage = 2; if (!G.host) return; standNew(p); yield; const put = (kind, d, state) => { const e = spawn(kind, { pos: local(p, d.p).toArray(), rot: turned(p, d.q).toArray(), state: { at: p.id, ...state } }); p.ents.push(e); return e; }, s = seen(p.id)?.s || {}, b = p.b;

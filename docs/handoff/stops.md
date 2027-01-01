@@ -138,3 +138,11 @@
 - So a crash does what it did before: no more pieces, the same things come off. Check: `test/places/depotcrash.js` (cars into door, window, gate, wall, posts, barrier), `AGAINST=origin/main` shows the differences.
 - Doors with `state.look = 'depot'` (also switches, shutters, valves) take their model from fittings.js; without it the old ones. Torn off leaves keep the `look`.
 - Next building: give it its own folder beside `src/art/depot`, its own `look`, and the same split.
+
+## Filling station modelled in Blender (1 January 2027)
+- `src/art/filling.js` is the skeleton (taken out of homes.js, solids and dice in the same order), `src/art/filling/` draws: `shell.js` (walls, roofs, posts, island), `court.js` (the ground in front: slabs, cracks, oil, paint and sand in one surface, one shader, made ready while loading in `depotsand.js`), `decor.js` (roof things, what hangs in the shop), `fittings.js` (doors, window, switch). `src/art/pumps.js`: the post pump is new too, the nozzle and `userData` are as before. Pieces: `tools/forge/make/site_fill*.py`.
+- Which look belongs to which files: `FIT` in buildings.js (`depot`, `filling`), one line for the next building.
+- `b.near = true`: pieces without `fr` belong to the nearest solid, up to 32 cm away, otherwise they stay for ever. Models of `b.model` (lamps, clock) then leave with their wall as well, also when they load after the crash (`tell` in `put()`, `L.late` in places.js). Other buildings do not set it and keep the old way.
+- `lay(name, material, order)` in buildings.js: a surface of its own for `b.raw(g, ..., { m: name })`.
+- The box with the spare cans (`b.furnish.cans`) is modelled and shared with the garage and the museum.
+- Check: `test/places/fillingcrash.js` (`?house=7` another one). A crash is chaotic: count the pieces of several houses together, never one alone.

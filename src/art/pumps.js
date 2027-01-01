@@ -1,8 +1,8 @@
 // The pumps: one at a filling station (hand crank, small glass), a row of slim ones at a depot, each with its liquid, its name and its price. All face +z, the nozzle hangs on the left side (-x).
 import * as T from 'three';
-import * as R3 from './real.js';
+import * as R3 from './real.js'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PI, TAU, clamp } from '../lib.js';
-import { text, pic, quad, sheetMesh, FL } from './robots.js';
+import { text, pic, quad, digit, sheetMesh, FL } from './robots.js'; import { cast, model } from './moulds.js';
 const { rb, cy, to } = R3, CR = '#e2d7bb', D = '#24221f', ST = '#9aa0a0', DRUM = new T.CylinderGeometry(.045, .045, .08, 20, 1, true).rotateZ(PI / 2);
 let dg = null; const digits = () => dg ||= (() => { const c = document.createElement('canvas'); c.width = 320; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#e6dec8'; g.fillRect(0, 0, 320, 40); g.fillStyle = '#1c1a18'; g.font = '700 30px "Arial Narrow",sans-serif'; g.textAlign = 'center'; for (let i = 0; i < 10; i++) { g.save(); g.translate(16 + i * 32, 20); g.rotate(PI / 2); g.fillText(i, 0, 11); g.restore(); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return new T.MeshStandardMaterial({ map: t, roughness: .6 }); })();
 // the drums of one counter, and how they stand at n: the last one turns all the time, the others when it comes round
@@ -16,10 +16,15 @@ function body(c, w) {
     R3.partOf([to(.17, .012, ST, 0, 1.86, .05), to(.17, .012, ST, 0, 1.86, -.05), rb(w - .14, .02, .012, .005, ST, 0, 1.52, .206), rb(w - .14, .02, .012, .005, ST, 0, 1.2, .206)]), R3.partOf([tube], 'matte')];
 }
 const pane = o => new T.MeshStandardMaterial({ color: '#bfd6da', roughness: .06, transparent: true, opacity: o, depthWrite: false }), stand = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+// the one at a filling station, modelled in tools/forge/make/site_fillfit.py. What its name plates say comes from what is in its tank
+const ROLL = new T.CylinderGeometry(.045, .045, .08, 15, 1, true).rotateZ(PI / 2), NAME = { petrol: 'PETROL', diesel: 'DIESEL' }, clear = new T.MeshStandardMaterial({ color: '#cfe0e0', roughness: .06, metalness: .1, transparent: true, opacity: .2, depthWrite: false });
 export function post(s) {
-  const cr = stand(R3.partOf([cy(.022, .022, .06, ST, .03, 0, 0, { rz: PI / 2 }), rb(.02, .15, .03, .008, ST, .06, .06, 0), cy(.016, .016, .07, '#8d2a1e', .1, .13, 0, { rz: PI / 2 })]), .3, 1.04, 0), d = drums();
-  const liq = stand(new T.Mesh(new T.CylinderGeometry(.03, .03, 1, 14), new T.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .92 })), .16, .8, .2), glass = stand(new T.Mesh(new T.CylinderGeometry(.036, .036, .3, 16), pane(.25)), .16, .8, .2);
-  const g = new T.Group(); g.add(...body(s.c || '#a84a30', .6), cr, liq, glass, ...d); Object.assign(g.userData, { liq, y0: .66, h: .28, crank: cr, digits: d }); return g;
+  const g = new T.Group(), c = s.c || '#a84a30', dark = '#' + new T.Color(c).multiplyScalar(.62).getHexString(), mix = s.tank?.mix || {}, name = NAME[Object.keys(mix).sort((a, b) => mix[b] - mix[a])[0]] || 'FUEL', x = .1425, z = .18;
+  const shell = model('fillfit/pump', { tint: { body: c, cream: CR }, wear: { steel: .3, bare: .3 } }), trim = R3.partOf([cast('fillfit/pump_trim').fab]), glass = new T.Mesh(cast('fillfit/pump_glass').glass, clear), crank = stand(model('fillfit/crank', { wear: .2 }), .3, 1.04, 0), d = drums(); for (const m of d) { m.geometry = ROLL; m.position.z = .150; }
+  const face = shell.getObjectByName('fab'); face.geometry = mergeGeometries([face.geometry, cast('fillfit/pump_face').fab]);
+  const liq = stand(new T.Mesh(new T.CylinderGeometry(.034, .034, 1, 10), new T.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .92 })), x, .8, z), plate = text(name, '#e9dfc2', dark, 256, 96); glass.renderOrder = 2;
+  g.add(shell, trim, crank, liq, glass, ...d, sheetMesh([quad(plate, .272, .102, 0, 1.875, .063), quad(plate, .272, .102, 0, 1.875, -.063, 0, PI), quad(plate, .32, .12, 0, 1.34, -.212, 0, PI), quad(text(name, '#3b3833', CR, 256, 80), .205, .064, -.07, .915, .211), quad(text('LITRES', '#d9ceb0', D, 256, 80), .115, .036, 0, 1.275, .173), ...['0', '0', '0'].map((n, i) => quad(digit(n), .05, .075, -.123 + i * .053, .71, .2115))]));
+  Object.assign(g.userData, { liq, y0: .645, h: .33, crank, digits: d }); return g;
 }
 // a row at a depot. list = [{ k, label, price }]
 export const STEP = .78, SLIM = .5;

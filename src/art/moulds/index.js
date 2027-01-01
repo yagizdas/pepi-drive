@@ -6,4 +6,7 @@ import depotmach2 from './depotmach2.json';
 import depotprops from './depotprops.json';
 import depotshell from './depotshell.json';
 import depotyard from './depotyard.json';
-export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard };
+import filldecor from './filldecor.json';
+import fillfit from './fillfit.json';
+import fillshell from './fillshell.json';
+export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard, filldecor, fillfit, fillshell };
