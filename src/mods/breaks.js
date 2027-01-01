@@ -134,7 +134,7 @@ system({ name: 'breaks', order: 58,
     for (const e of G.items?.mine || []) if (e.def.jet) { const s = e.state, on1 = s.jet === 1 || s.spray, h = e.holder && G.players.get(e.holder); if (on1) { n.copy(UP).applyQuaternion(e.mesh.quaternion); a.copy(e.mesh.position).addScaledVector(n, size(e.kind).y * .5); if (s.jet !== 1 && h) { a.addScaledVector(h.dir, .12); n.copy(h.dir); } mist(a, e.def.foam, s.jet === 1 ? 3 : 2, s.jet === 1 ? 9 : 6, s.jet === 1 ? .09 : .06, n, s.jet === 1 ? 1.1 : .7, e.kind === 'puffer' ? 1.5 : -.4); e.hissing ||= G.sfx.loop('gasJet', () => e.p); e.hissing.set({ vol: s.jet === 1 ? 1 : .5, pitch: .7 + (s.gas || 0) * .6 }); } else if (e.hissing) { e.hissing.stop(); e.hissing = null; } }
     drift(dt);
   } });
-on('rebase', (dx, dz) => { for (let i = 0; i < N; i++) { mp[i * 3] -= dx; mp[i * 3 + 2] -= dz; } });
+on('rebase', (dx, dz, k) => { if (!k?.me) for (let i = 0; i < N; i++) { mp[i * 3] -= dx; mp[i * 3 + 2] -= dz; } });
 // a puffer sprays while the mouse is held
 let spraying = null; system({ name: 'spray', order: 6, frame() { const e = get(G.me?.held), want = e?.def.trigger && input.held('Mouse0') && !G.me.mouseWait && !input.owner; if (want && spraying !== e) { spraying = e; G.host ? e.def.act(e, 'spray', G.me, 1) : emit('ask', { e: e.id, id: 'spray', arg: 1 }); } else if (!want && spraying) { const o = spraying; spraying = null; if (!o.gone) G.host ? o.def.act(o, 'spray', G.me, 0) : emit('ask', { e: o.id, id: 'spray', arg: 0 }); } } });
 export const spray = (e, id, p, arg) => { if (id === 'spray') { e.state.spray = arg && e.state.gas > 0 && !e.state.jet ? 1 : 0; if (e.state.spray) jets.add(e); touch(e); } };

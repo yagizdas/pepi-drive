@@ -1,13 +1,13 @@
 // The world: an endless road as a function of absolute z, ground that is built around whoever is driving, nine regions, a sky with a clock and weather with bad manners.
 // One lattice of heights per 128 m chunk is the only truth: G.height reads it, the picture is drawn from it and the collider is made of it.
 import * as T from 'three';
-import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase } from '../core.js';
+import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase, WRAP } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
 import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, SHAPES, shape, face, digits, names, popDepth, leafDepth, tile, downOf } from '../art/nature.js';
 import { dressLands, loadLands, zoneOf, poolAt, LAVA, FUSED, LANDS } from '../art/ground.js'; import { bakeFar, NEARBY, TREES } from '../art/lands.js'; import { FRESH, AGAIN, NEARER, heights } from '../terrain.js'; import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js'; import { clad, felled } from '../art/cladding.js';
 
 const { abs, floor, ceil, sin, cos, min, max, hypot, sqrt, sign, atan, round } = Math, R = G.R, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const CH = 128, HALF = 3.5, NEAR = 14, FAR = 740, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
+const CH = 128, HALF = 3.5, NEAR = 14, AHEAD = 900, BEHIND = 350, BLEND = 800, WATER = -14.78, CELL = 512, BEND = 1152;
 const seedOf = (i, s = 0) => (floor(hash(i, s, G.seed) * 4294967296)) >>> 0, rnd = (i, s) => hash(i, s, G.seed), vn = (x, z, s = 0) => vnoise(x, z, G.seed + s);
 
 /* =====================================================================================================================
@@ -98,7 +98,10 @@ const slabs = f => f.slabs ||= (() => { const r = rng(seedOf(f.z, 31)), km = abs
 /* =====================================================================================================================
    THE GROUND: height lattice per chunk. zones: 0 along the road, 1 right side, 2 left side
    ===================================================================================================================== */
-const U0 = [-14, -11, -8.8, -7, -5.6, -4.6, -3.9, -3.5, -3, -2.5, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 3.9, 4.6, 5.6, 7, 8.8, 11, 14], U2 = [14, 17, 20.5, 25, 30, 36, 43, 51, 61, 73, 88, 106, 128, 155, 188, 224, 262, 302, 344, 388, 440, 510, 600, FAR], U1 = U2.map(u => -u).reverse(), COLS = [U0, U1, U2], NC = COLS.map(u => u.length);
+const U0 = [-14, -11, -8.8, -7, -5.6, -4.6, -3.9, -3.5, -3, -2.5, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 3.9, 4.6, 5.6, 7, 8.8, 11, 14], U2 = [14, 17, 20.5, 25, 30, 36, 43, 51, 61, 73, 88, 106, 128, 155, 188, 224, 262, 302, 344, 388, 440, 510, 562, 620, 680, 742, 806, 868, 922, 974, 1024, 1074, 1126], U1 = U2.map(u => -u).reverse(), COLS = [U0, U1, U2], NC = COLS.map(u => u.length);
+// The land is round: HALFWAY metres out on the left is the same place as HALFWAY metres out on the right, and whoever goes on comes back to the road from the other side (mods/round.js). So from STEADY on a column keeps the same distance from the road whatever its bends do,
+// the columns beyond HALFWAY lie where those of the other side lie (WRAP less), and from MIX on the land of both sides runs together. What lies beyond HALFWAY is there to stand on and for the light on the slopes, not to be drawn: twins() draws the other side there
+const FLAT = 510, STEADY = 868, MIX = 724, out = (u, s) => { const d = abs(u); return d <= FLAT ? u * s : d >= STEADY ? u : sign(u) * lerp(FLAT * s, STEADY, (d - FLAT) / (STEADY - FLAT)); }, mixOf = d => d > MIX ? smooth(MIX, WRAP - MIX, d) : 0;
 const sm = smooth, terrace = t => { const q = clamp(t) * 4, i = floor(q); return (i + sm(.5, 1, q - i)) / 4; };
 const SHAPE = {
   scrub: (x, z, d) => (vn(x / 90, z / 90, 1) - .36) * 9 * sm(14, 95, d) + (d < 60 ? (vn(x / 17, z / 17, 2) - .4) * 1.1 * sm(8, 20, d) : 0) + sm(.60, .66, vn(x / 210, z / 260, 3)) * 30 * sm(165, 230, d),
@@ -148,7 +151,7 @@ function field(i) {
   zs.sort((a, b) => a - b); const rows = []; for (const z of zs) { if (z < 0 || z > CH) continue; const l = rows[rows.length - 1]; if (rows.length && z - l < .16) { if (z % 2 === 0) { if (l % 2 !== 0) rows[rows.length - 1] = z; else rows.push(z); } continue; } rows.push(z); }
   const outer = Array.from({ length: CH / 8 + 1 }, (_, q) => q * 8), zone = (t, z) => ({ zs: Float64Array.from(z), nr: z.length, nc: NC[t], us: COLS[t], c: z.map(q => ctxOf(z0 + q)), X: new Float64Array(z.length * NC[t]), H: new Float32Array(z.length * NC[t]).fill(NaN) });
   f = { i, z0, holes, z: [zone(0, rows), zone(1, outer), zone(2, outer)], used: 0 };
-  for (const t of [1, 2]) { const o = f.z[t]; for (let r = 0; r < o.nr; r++) for (let c = 0; c < o.nc; c++) o.X[r * o.nc + c] = o.c[r].rx + o.us[c] * o.c[r].s; }
+  for (const t of [1, 2]) { const o = f.z[t]; for (let r = 0; r < o.nr; r++) for (let c = 0; c < o.nc; c++) o.X[r * o.nc + c] = o.c[r].rx + out(o.us[c], o.c[r].s); }
   const n = f.z[0], at8 = n.at8 = new Int32Array(CH / 8 + 1); for (let r = 0; r < n.nr; r++) { const z = n.zs[r], q = min(CH / 8 - 1, floor(z / 8)), t = z / 8 - q, a = f.z[1], b = f.z[2], c = n.c[r]; if (z % 8 === 0) at8[z / 8] = r;
     const eL = lerp(a.X[q * a.nc + a.nc - 1], a.X[(q + 1) * a.nc + a.nc - 1], t) - (c.rx - NEAR * c.s), eR = lerp(b.X[q * b.nc], b.X[(q + 1) * b.nc], t) - (c.rx + NEAR * c.s); for (let j = 0; j < n.nc; j++) { const u = n.us[j], w = clamp((abs(u) - 5) / (NEAR - 5)); n.X[r * n.nc + j] = c.rx + u * c.s + (u < 0 ? eL : eR) * w; } }
   fields.set(i, f); if (fields.size > 64) for (const [k, o] of fields) { if (!chunks.has(k) && abs(k - i) > 3) { fields.delete(k); if (fields.size < 48) break; } } return f;
@@ -168,9 +171,10 @@ const inFlat = (x, z, pad = 0) => { for (const f of flats.get(floor(z / CH)) || 
 
 const gapOf = (z, d, f) => { if (f?.t !== 'bridge') return 0; const q = f.hw - insetOf(f) - abs(z - f.z), w = lerp(.68, 9, sm(4.2, 15, d)); return q <= 0 ? 0 : f.D * clamp(q / w) * (1 - sm(38, 96, d)); };
 const holeAt = (u, z, hs) => { let m = 0; for (const h of hs) { const a = hypot((u - h.u) / h.w, z - h.z) / h.r; if (a < 1) m = max(m, h.d * sm(1, .35, a)); } return m; };
-function land(x, z, u, c, cell, useFlat) {                             // height next to the road
-  const d = abs(u), m = c.m; let rel = shapes[m.a](x, z, d, u); if (m.k > 0) rel = lerp(rel, shapes[m.b](x, z, d, u), c.k);
-  let y = lerp(c.yr, c.yf, sm(16, 105, d)) - .06 - .22 * sm(4.3, 6.2, d) * sm(11, 7, d) + rel + (d < 40 ? (vn(x / 2.7, z / 2.7, 20) - .5) * .2 * sm(4.2, 8, d) : 0) + sm(520, FAR, d) ** 2 * (34 + 40 * vn(x / 120, z / 120, 21)); y -= gapOf(z, d, c.f);
+function land(x, z, u, c, cell, useFlat) { const t = mixOf(abs(u)), o = u < 0 ? WRAP : -WRAP; return t > 0 ? lerp(strip(x, z, u, c, cell, useFlat), strip(x + o, z, u + o, c, cell, useFlat), t) : strip(x, z, u, c, cell, useFlat); }
+function strip(x, z, u, c, cell, useFlat) {                            // height next to the road
+  const d = abs(u), m = c.m; let rel = shapes[m.a](x, z, d, u); if (m.k > 0) rel = lerp(rel, shapes[m.b](x, z, d, u), c.k); rel *= 1 - .55 * sm(500, 860, d);
+  let y = lerp(c.yr, c.yf, sm(16, 105, d)) - .06 - .22 * sm(4.3, 6.2, d) * sm(11, 7, d) + rel + (d < 40 ? (vn(x / 2.7, z / 2.7, 20) - .5) * .2 * sm(4.2, 8, d) : 0) + sm(520, 900, d) * (4 + 42 * vn(x / 340, z / 340, 21)); y -= gapOf(z, d, c.f);
   if (useFlat && c.t) { const q = abs(x - c.tx) / c.ts, r = 3.6 + cell * .7, w = (1 - sm(r, r + 12 + cell, q)) * sm(4.4, 8, d) * (c.t.end ? 1 - sm(12, END, z - c.t.z1) : 1); if (w > 0) y = lerp(y, trailY(c.t, last(c.t, z) + clamp((x - c.tx) * c.sl / (c.ts * c.ts), -40, 40)), w); }      // level across the track, whichever way it runs
   let top = 1e9; if (useFlat) for (const f of flats.get(floor(z / CH)) || flats.get(floor(z / CH) - 1) || []) { const q = hypot(x - f.x, z - f.z), r = f.r + cell, w = (1 - sm(r, r + (f.soft ?? max(7, f.r * .7)), q)) * sm(4.4, 8, d); if (f.sink !== undefined && q < r) top = c.yr - f.sink; if (w > 0) y = lerp(y, f.sink === undefined ? f.y : c.yr - f.sink, w); }
   return min(y, top);
@@ -210,7 +214,7 @@ function find(a, n, v) { let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo
 const lookup = (x, z) => pit ? bare(x, z) + dig(x, z) : bare(x, z);
 function bare(x, z) {
   const i = floor(z / CH), f = field(i), lz = z - f.z0; let t = 0, q = f.z[0], r = find(q.zs, q.nr, lz), k = clamp((lz - q.zs[r]) / (q.zs[r + 1] - q.zs[r])); const X = (c, r0 = r) => lerp(q.X[r0 * q.nc + c], q.X[(r0 + 1) * q.nc + c], k);
-  if (x < X(0) || x > X(q.nc - 1)) { t = x < X(0) ? 1 : 2; q = f.z[t]; r = min(CH / 8 - 1, floor(lz / 8)); k = lz / 8 - r; }
+  if (x < X(0) || x > X(q.nc - 1)) { const far = x - f.z[2].c[min(CH / 8, floor(lz / 8))].rx; if (abs(far) > 1110) return bare(x - sign(far) * WRAP, z); t = x < X(0) ? 1 : 2; q = f.z[t]; r = min(CH / 8 - 1, floor(lz / 8)); k = lz / 8 - r; }
   x = clamp(x, X(0), X(q.nc - 1)); let lo = 0, hi = q.nc - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (X(m) <= x) lo = m; else hi = m - 1; }
   const xd = lerp(q.X[r * q.nc + lo], q.X[(r + 1) * q.nc + lo + 1], k), hd = lerp(vh(f, t, r, lo), vh(f, t, r + 1, lo + 1), k);      // the diagonal runs from (row, col) to (row + 1, col + 1), as in the triangles below
   if (x > xd) { const xr = X(lo + 1), hr = lerp(vh(f, t, r, lo + 1), vh(f, t, r + 1, lo + 1), k); return lerp(hd, hr, xr - xd < 1e-6 ? 0 : (x - xd) / (xr - xd)); } const xl = X(lo), hl = lerp(vh(f, t, r, lo), vh(f, t, r + 1, lo), k); return lerp(hl, hd, xd - xl < 1e-6 ? 1 : (x - xl) / (xd - xl));
@@ -244,7 +248,8 @@ const chunks = new Map(), idle = [], col = new T.Color(), e4 = new T.Euler(0, 0,
 export const stats = G.worldStats = { built: 0, ms: [], slice: 0, tris: 0 };
 const GROUND = layers(LAYER.GROUND, 0xffff), NET = [-14, -10, -7, -3.5, 0, 3.5, 7, 10, 14], netCol = u => { let i = 0; while (i < 7 && u > NET[i + 1]) i++; return i + (u - NET[i]) / (NET[i + 1] - NET[i]); };      // netCol: which string of the surveyor's net runs here
 // colour: the seam between two regions wanders, so nobody sees a line across the desert
-const TC = [0, 0, 0]; function tint(x, z, y, ny, m, wt, o) {
+const TC = [0, 0, 0]; function tint(x, z, y, ny, m, wt, o, u = 0) {
+  const t = mixOf(abs(u)); if (t > 0) { const k0 = tint(x, z, y, ny, m, wt, o), [r, g, b] = o, k1 = tint(x + (u < 0 ? WRAP : -WRAP), z, y, ny, m, wt, o); o[0] = lerp(r, o[0], t); o[1] = lerp(g, o[1], t); o[2] = lerp(b, o[2], t); return lerp(k0, k1, t); }
   const kk = m.k > 0 ? smooth(.12, .88, m.k + (vn(x / 70, z / 70, 30) - .5) * .5 + (vn(x / 11, z / 11, 31) - .5) * .22) : 0, a = B[m.a], b = B[m.b], n1 = clamp(vn(x / 26, z / 26, 32) * .75 + vn(x / 7, z / 7, 33) * .45 - .1), steep = sm(.9, .68, ny);
   col.copy(a.c1).lerp(a.c2, n1).lerp(a.c3, steep); let cr = col.r, cg = col.g, cb = col.b; if (kk > 0) { col.copy(b.c1).lerp(b.c2, n1).lerp(b.c3, steep); cr = lerp(cr, col.r, kk); cg = lerp(cg, col.g, kk); cb = lerp(cb, col.b, kk); }
   let low = 1; if (y < WATER + .35 && (a.id === 'marsh' || b.id === 'marsh')) low = .5 + .5 * sm(WATER - .5, WATER + .35, y); o[0] = cr * wt * low; o[1] = cg * wt * low; o[2] = cb * wt * low; if (pit) burn(x, z, o); return kk;
@@ -267,21 +272,21 @@ function* build(c) {
           const gx = (Rg[1] - L[1]) / max(.01, Rg[0] - L[0]), gz = (C[1] - A[1] - gx * (C[0] - A[0])) / max(.01, C[2] - A[2]), l = 1 / sqrt(1 + gx * gx + gz * gz); nx = -gx * l; ny = l; nz = -gz * l;
         }
         Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz;
-        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1, a = B[m.a], b = B[m.b], kk = tint(x, z, y, ny, m, wt, TC); Cc[k * 3] = TC[0]; Cc[k * 3 + 1] = TC[1]; Cc[k * 3 + 2] = TC[2];
+        const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1, a = B[m.a], b = B[m.b], kk = tint(x, z, y, ny, m, wt, TC, u); Cc[k * 3] = TC[0]; Cc[k * 3 + 1] = TC[1]; Cc[k * 3 + 2] = TC[2];
         Dd[k * 4] = idA; Dd[k * 4 + 1] = idB; Dd[k * 4 + 2] = m.a !== idA ? 1 : m.k; Dd[k * 4 + 3] = pit ? burnt(x, z) : 0; Ll[k * 4 + 1] = fl ? 1 : 0; Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
         if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; const under = d < 8 && gapOf(z, d, cx.f) > .3; /* the bed below a bridge: no asphalt, no lines, no gravel beside them, the road is up on the deck */ Rr[k * 4 + 1] = under ? 2.2 : cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (under ? 1 : 0); }
       }
       if ((n += q.nc * 2) > 300) { n = 0; yield; }
     }
-    for (let r = 0; r < q.nr - 1; r++) for (let j = 0; j < q.nc - 1; j++) { const a = off[t] + r * q.nc + j, b = a + 1, d = a + q.nc, e = d + 1; I[ii++] = e; I[ii++] = b; I[ii++] = a; I[ii++] = d; I[ii++] = e; I[ii++] = a; }
+    for (let r = 0; r < q.nr - 1; r++) for (let j = 0; j < q.nc - 1; j++) { if (abs(q.us[j] + q.us[j + 1]) > WRAP) continue; const a = off[t] + r * q.nc + j, b = a + 1, d = a + q.nc, e = d + 1; I[ii++] = e; I[ii++] = b; I[ii++] = a; I[ii++] = d; I[ii++] = e; I[ii++] = a; }
   }
+  const drawn = ii; for (const t of [1, 2]) { const q = f.z[t]; for (let r = 0; r < q.nr - 1; r++) for (let j = 0; j < q.nc - 1; j++) { if (abs(q.us[j] + q.us[j + 1]) <= WRAP) continue; const a = off[t] + r * q.nc + j, b = a + 1, d = a + q.nc, e = d + 1; I[ii++] = e; I[ii++] = b; I[ii++] = a; I[ii++] = d; I[ii++] = e; I[ii++] = a; } }      // the strip beyond the middle comes last, and is not drawn
   yield; const body = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(-G.origin.x, 0, z0 - G.origin.z)); body.userData = null;
   G.phys.createCollider(R.ColliderDesc.trimesh(P, I, R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.9).setCollisionGroups(GROUND), body);
-  for (const s of [-1, 1]) G.phys.createCollider(R.ColliderDesc.cuboid(1, 400, CH / 2 + 2).setTranslation(G.roadX(z0 + 64) + s * (FAR - 30), 0, 64).setCollisionGroups(GROUND), body);
   c.body = body; c.extra = []; if (c.stage < 2) { c.stage = 2; release(c.i); } if (old) { if (c.yields) { G.giveway.close(c.yields); c.yields = null; } G.phys.removeRigidBody(old.body); } yield;
-  const g = new T.BufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(a, s)); at('position', P, 3); at('normal', Nn, 3); at('color', Cc, 3); at('aRoad', Rr, 4); at('aDet', Dd, 4); at('aLine', Ll, 4); at('aGen', Ge, 2); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+  const g = new T.BufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(a, s)); at('position', P, 3); at('normal', Nn, 3); at('color', Cc, 3); at('aRoad', Rr, 4); at('aDet', Dd, 4); at('aLine', Ll, 4); at('aGen', Ge, 2); g.setIndex(new T.BufferAttribute(I.subarray(0, drawn), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
   const grp = new T.Group(); grp.position.set(-G.origin.x, 0, z0 - G.origin.z); const mesh = new T.Mesh(g, M.ground); mesh.receiveShadow = true; mesh.userData.ghost = true; grp.add(mesh); c.tris = nt;
-  const m0 = mixAt(z0, { a: 0, b: 0, k: 0 }), m1 = mixAt(z0 + CH - .1, { a: 0, b: 0, k: 0 }); if ([m0.a, m0.b, m1.a, m1.b].includes(N.marsh) && g.boundingBox.min.y < WATER) { const w = water(P, I); if (w) grp.add(w); }
+  const m0 = mixAt(z0, { a: 0, b: 0, k: 0 }), m1 = mixAt(z0 + CH - .1, { a: 0, b: 0, k: 0 }); if ([m0.a, m0.b, m1.a, m1.b].includes(N.marsh) && g.boundingBox.min.y < WATER) { const w = water(P, I.subarray(0, drawn)); if (w) grp.add(w); }
   const way = track(f); if (way) grp.add(way); if (old) { old.ground.removeFromParent(); drop(old); } c.ground = grp; G.scene.add(grp); yield; yield* dress(c, grp, body); c.stage = 3;
 }
 // the track itself is a strip laid on the ground: the lattice out there is far too coarse to paint wheel marks on
@@ -298,6 +303,12 @@ function water(P, I) {
   const at = new Map(), Q = [], D = [], K = []; for (let t = 0; t < I.length; t += 3) { if (min(P[I[t] * 3 + 1], P[I[t + 1] * 3 + 1], P[I[t + 2] * 3 + 1]) > WATER + .05) continue; for (let k = 0; k < 3; k++) { const v = I[t + k]; let n = at.get(v); if (n === undefined) { at.set(v, n = D.length); Q.push(P[v * 3], WATER, P[v * 3 + 2]); D.push(WATER - P[v * 3 + 1]); } K.push(n); } }
   if (!K.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(Q, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(Q.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aDeep', new T.Float32BufferAttribute(D, 1)); g.setIndex(K); g.computeBoundingSphere(); const w = new T.Mesh(g, M.water); w.userData.ghost = w.userData.land = w.userData.own = true; w.renderOrder = 1; return w;
 }
+// Far out the other side of the land comes into sight beyond the middle: the same stretches once more, WRAP further on. They share everything with the real ones but their place, so what is felled there is felled here
+let wayOut = false; function twins() {
+  const c = G.camera.position, off = c.x + G.origin.x - G.roadX(c.z + G.origin.z), s = abs(off) > 130 ? sign(off) : 0; wayOut = !!s; G.rim = abs(off) > 400;
+  for (const q of chunks.values()) { const g = q.ground; if (!g) continue; let t = g.userData.twin; if (!s) { if (t) t.visible = false; continue; } if (!t) { if (q.stage < 3 || q.gen) continue; t = g.userData.twin = new T.Group(); for (const o of g.children) { if (!o.isMesh || o.userData.near || o.userData.close) continue; let n; if (o.isInstancedMesh) { n = new T.InstancedMesh(o.geometry, o.material, 0); n.instanceMatrix = o.instanceMatrix; n.instanceColor = o.instanceColor; n.count = o.count; n.boundingSphere = o.boundingSphere; } else n = new T.Mesh(o.geometry, o.material); n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); n.receiveShadow = o.receiveShadow; n.renderOrder = o.renderOrder; n.userData.ghost = true; n.raycast = () => {}; t.add(n); } g.add(t); }
+    t.visible = true; t.position.x = s * WRAP; }
+}
 const drop = o => { for (const m of o.ground.children) { if (m.isInstancedMesh) m.dispose(); else if (m.material === M.ground || m.userData.own) m.geometry.dispose(); } };
 
 /* ---------- plants, stones, poles, wrecks ---------- */
@@ -308,6 +319,7 @@ const BREAKS = { fruit: ['steel', 1.1e5, 130, 'snap'], fruit2: ['steel', 1.1e5, 
   spruce: ['steel', 3.2e5, 230, 'snap'], snowfir: ['steel', 2.6e5, 190, 'snap'], oak: ['steel', 4.6e5, 320, 'snap'], birch: ['steel', 1.7e5, 120, 'snap'], chartree: ['steel', 1.5e5, 110, 'snap'], charpine: ['steel', 1.3e5, 100, 'snap'], mosstree: ['steel', 2.6e5, 190, 'snap'] };
 const BARE = new Set(['pebbles', 'panelfar', 'puddleglass', 'lily', 'smoke', 'grass', 'drygrass', 'fern', 'kelp', 'deadtwigs', 'mushrooms', 'shell', 'redchips', 'clinkers', 'ashheap', 'cattails', 'stub', 'foot', 'abut', 'trestle']);      // too small or too many to throw a shadow
 const LITTER = new Set(['puddleglass', 'shell', 'redchips', 'clinkers', 'ashheap', 'mushrooms', 'stub', 'foot']);      // nobody sees these beyond some 150 m
+const OUT = '|out';
 function* dress(c, grp, body) {
   c.lamps = null; const z0 = c.i * CH, r = rng(seedOf(c.i, 51)), sets = {}; let work = 0, solids = 0;
   const put = (name, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, tint = 1) => { const b = sets[name] ||= { m: [], c: [] }; m4.compose(p4.set(x, y, z - z0), q4.setFromEuler(e4.set(rx, ry, rz)), typeof s === 'number' ? s4.setScalar(s) : s4.set(...s)); b.m.push(...m4.elements); b.c.push(tint); };
@@ -332,18 +344,25 @@ function* dress(c, grp, body) {
       else if (o.solid && d < SOLID && solids < 600) { solids++; if (close && d < 9.5) (c.beside ||= []).push([x, z, o.solid[0] * s]); const [sr, sh] = o.solid, B = BREAKS[name], C = solid(sh / sr < 1.3 ? R.ColliderDesc.ball(sr * s * .92) : R.ColliderDesc.cylinder(sh * s / 2, sr * s), x, y + (sh / sr < 1.3 ? sr * s * .1 : sh * s / 2), z, ry); if (B) { const n = count(name); (name === 'flask' ? newest : last).push(() => weak(B[0], sr * s * 2, sh * s, sr * s * 2, C, name, { n, F: B[1] * s * s, kg: B[2] * s ** 3, snd: B[3], falls: B[0] === 'steel' })); } else own(C, name); }
     }
   }
+  // Far out, where nobody looks from the road, as far as the middle of the land: a third as much of the same, in sets of their own that are only drawn for whoever is out there. Last in every list, for the numbers of what is broken
+  const wide = [], r2 = rng(seedOf(c.i, 57)); let posts = 0; for (const id of ids) for (const [name, cnt, , , , s0, s1, o = {}] of B[id].grow) {
+    if (o.grid || o.edge || o.float || o.wet || o.smoke || LITTER.has(name)) continue; for (let q = floor(cnt * (o.solid && cnt < 40 ? .9 : .32) + r2()); q > 0; q--) {
+      if (++work % 26 === 0) yield; const S = r2() < .5 ? -1 : 1, u = S * (330 + 680 * r2()), z = z0 + r2() * CH, ry = r2() * TAU, s = lerp(s0, s1, r2() * r2()), tn = .82 + r2() * .32, rr = r2(), lx = (r2() - .5) * .25, lz = (r2() - .5) * .25; mixAt(z, m); if (rr > (m.a === id ? 1 - smooth(0, 1, m.k) : 0) + (m.b === id ? smooth(0, 1, m.k) : 0) || o.solid && ++posts > 110) continue;
+      const x = G.roadX(z) + out(u, sqrt(1 + slopeX(z) ** 2)); if (taken(x, z, o.pad || 2.5)) continue; const y = lookup(x, z), sl = abs(lookup(x + 1, z) - y) + abs(lookup(x, z + 1) - y); if (sl > 1.1 || id === N.marsh && y < WATER - .2) continue; const key = name + OUT, tall = o.solid?.[1] > 1.4; put(key, x, y - (o.solid ? sl * .3 * s : 0), z, ry, s, tall ? 0 : lx, tall ? 0 : lz, tn);
+      if (o.solid) { const [sr, sh] = o.solid, W = BREAKS[name], ball = sh / sr < 1.3, C = solid(ball ? R.ColliderDesc.ball(sr * s * .92) : R.ColliderDesc.cylinder(sh * s / 2, sr * s), x, y + (ball ? sr * s * .1 : sh * s / 2), z, ry), n = count(key); if (W) wide.push(() => weak(W[0], sr * s * 2, sh * s, sr * s * 2, C, key, { n, F: W[1] * s * s, kg: W[2] * s ** 3, snd: W[3], falls: W[0] === 'steel' })); else own(C, key, n); }
+    } }
   if (ids.has(N.lava)) { const q = HIGH.cone(z0 + 64), k = mixAt(q.z, m); if (q.z >= z0 && q.z < z0 + CH && B[k.k > .5 ? k.b : k.a].id === 'lava') { const x = G.roadX(q.z) + q.s * q.d; put('smoke', x, lookup(x, q.z) - 4, q.z, 0, 21); } }
   yield; yield* furnish(c, grp, { put, solid, box, r, weak, own, count }); for (const f of late) f(); yield; streetLights(c, grp, { put, solid, box, weak }); yield; const shown = {};
-  for (const name in sets) {
-    const { geo, mat } = shape(name), b = sets[name], n = b.c.length, im = new T.InstancedMesh(geo, mat, n); im.instanceMatrix.array.set(b.m); const cc = new Float32Array(n * 3); for (let q = 0; q < n; q++) cc.fill(b.c[q], q * 3, q * 3 + 3); im.instanceColor = new T.InstancedBufferAttribute(cc, 3);
+  for (const key in sets) {
+    const name = key.replace(OUT, ''), far0 = name !== key, { geo, mat } = shape(name), b = sets[key], n = b.c.length, im = new T.InstancedMesh(geo, mat, n); im.instanceMatrix.array.set(b.m); const cc = new Float32Array(n * 3); for (let q = 0; q < n; q++) cc.fill(b.c[q], q * 3, q * 3 + 3); im.instanceColor = new T.InstancedBufferAttribute(cc, 3);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let q = 0; q < n; q++) { const x = b.m[q * 16 + 12], y = b.m[q * 16 + 13]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } im.boundingSphere = new T.Sphere(V((x0 + x1) / 2, (y0 + y1) / 2, 64), hypot((x1 - x0) / 2, (y1 - y0) / 2, 64) + geo.boundingSphere.radius * 2.6);
-    im.castShadow = !BARE.has(name); im.receiveShadow = true; im.customDepthMaterial = mat === M.card ? leafDepth : popDepth; im.name = name; im.userData.ghost = true; if (mat === M.card || LITTER.has(name)) im.userData.close = true;
-    if (TREES.includes(name)) { const far = new T.InstancedMesh(shape(name + 'Far').geo, M.far, n); far.instanceMatrix = im.instanceMatrix; far.instanceColor = im.instanceColor; far.boundingSphere = im.boundingSphere; far.userData.ghost = true; grp.add(far); c.tris += n * 2; }      // the same places: what is felled is gone from both
-    im.userData.near = SHAPES[name][0] === 'small' || SHAPES[name][0] === 'leaf'; grp.add(im); shown[name] = [im, geo, b]; c.tris += n * (geo.index || geo.attributes.position).count / 3; yield;
+    im.castShadow = !BARE.has(name); im.receiveShadow = true; im.customDepthMaterial = mat === M.card ? leafDepth : popDepth; im.name = name; im.userData.ghost = true; if (far0) im.userData.out = true; else if (mat === M.card || LITTER.has(name)) im.userData.close = true;
+    if (TREES.includes(name)) { const far = new T.InstancedMesh(shape(name + 'Far').geo, M.far, n); far.instanceMatrix = im.instanceMatrix; far.instanceColor = im.instanceColor; far.boundingSphere = im.boundingSphere; far.userData.ghost = true; if (far0) { far.userData.out = true; far.visible = im.visible = false; } grp.add(far); c.tris += n * 2; }      // the same places: what is felled is gone from both
+    if (far0) { im.visible = false; im.castShadow &&= !!BREAKS[name]; } else im.userData.near = SHAPES[name][0] === 'small' || SHAPES[name][0] === 'leaf'; grp.add(im); shown[key] = [im, geo, b]; c.tris += n * (geo.index || geo.attributes.position).count / 3; yield;
   }
-  for (const f of last) f(); for (const f of newest) f();                                            // after all the others: what is broken is remembered by its place in the list
+  for (const f of [...last, ...newest, ...wide]) f();                                            // after all the others: what is broken is remembered by its place in the list
   c.owned = owned.map(([col, name, n]) => ({ col, im: shown[name]?.[0], n }));
-  if (frags.length && G.giveway) { for (const f of frags) { const [im, geo, b] = shown[f.set] || []; if (!im) continue; const mat = new T.Matrix4().fromArray(b.m, f.n * 16); f.home = grp; f.hide = () => { im.instanceMatrix.array.fill(0, f.n * 16, f.n * 16 + 16); im.instanceMatrix.needsUpdate = true; f.also?.(f.quiet); }; let g = null; f.geo = () => [[g ||= geo.attributes.aS ? felled(geo, mat, b.c[f.n]) : plain(geo).applyMatrix4(mat), downOf(f.set, geo), true], ...(f.extra?.() || [])]; } c.yields = G.giveway.site({ id: 'r' + c.i, body, frags: frags.filter(f => f.hide), ground: (x, z) => lookup(x, z + z0) }); }
+  if (frags.length && G.giveway) { for (const f of frags) { const [im, geo, b] = shown[f.set] || []; if (!im) continue; const mat = new T.Matrix4().fromArray(b.m, f.n * 16); f.home = grp; f.hide = () => { im.instanceMatrix.array.fill(0, f.n * 16, f.n * 16 + 16); im.instanceMatrix.needsUpdate = true; f.also?.(f.quiet); }; let g = null; f.geo = () => [[g ||= geo.attributes.aS ? felled(geo, mat, b.c[f.n]) : plain(geo).applyMatrix4(mat), downOf(f.set.replace(OUT, ''), geo), true], ...(f.extra?.() || [])]; } c.yields = G.giveway.site({ id: 'r' + c.i, body, frags: frags.filter(f => f.hide), ground: (x, z) => lookup(x, z + z0) }); }
 }
 const plain = g => { const o = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'aCard']) if (g.attributes[k]) o.setAttribute(k, g.attributes[k].clone()); if (g.index) o.setIndex(g.index.clone()); return g.index ? o.toNonIndexed() : o; }, box3 = (w, h, d) => R.ColliderDesc.cuboid(w / 2, h / 2, d / 2);
 const stand2 = (u, z) => { const s = slopeX(z), x = G.roadX(z) + u * sqrt(1 + s * s); return [x, lookup(x, z), z, atan(s)]; };
@@ -463,7 +482,7 @@ function stream(budget) {
   for (const c of todo) { if (near(c.i) < 150 && c.stage < 2) { finish(c); continue; } if (performance.now() - t0 > budget) break; if (!c.gen) { c.stale = false; c.ms = 0; c.gen = build(c); } const t = performance.now(); let d; do d = c.gen.next().done; while (!d && performance.now() - t0 < budget); c.ms += performance.now() - t; if (d) { c.gen = null; if (c.stage < 3) c.stage = 3; count(c); } if (budget > 1e6) continue; if (performance.now() - t0 > budget) break; }
   if (budget < 1e6 && !todo.length && idle.length && performance.now() - t0 < .5) idle.pop()(); stats.slice = performance.now() - t0;
 }
-on('rebase', (dx, dz) => { for (const c of chunks.values()) if (c.ground) { c.ground.position.x -= dx; c.ground.position.z -= dz; } for (const m of [front, bolt, hole?.mesh]) if (m) { m.position.x -= dx; m.position.z -= dz; } cam0.x -= dx; cam0.z -= dz; });
+on('rebase', (dx, dz, k) => { for (const c of chunks.values()) if (c.ground) { c.ground.position.x -= dx; c.ground.position.z -= dz; } for (const m of [front, bolt, hole?.mesh]) if (m) { m.position.x -= dx; m.position.z -= dz; } if (!k?.me) { cam0.x -= dx; cam0.z -= dz; } });
 // Jump up the road, for tests and for ?km=40. Whoever sits in something takes it along.
 G.warp = km => { const z = km * 1000, p = G.me, k = floor(z / 1024) * 1024 - G.origin.z; if (k) rebase(0, k); const x = G.roadX(z), e = p.seat && get(p.seat.to), y = G.height(x, z); if (e) { place(e, V(x - G.origin.x, y + 1, z - G.origin.z), q4.setFromEuler(e4.set(0, atan(slopeX(z)), 0))); e.body?.setLinvel({ x: 0, y: 0, z: 0 }, true); } p.pos.set(x - G.origin.x, y + 1, z - G.origin.z); p.vel.set(0, 0, 0); sweep = 0; stream(1e9); if (e && parked.has(e.id)) release(floor(z / CH)); };
 
@@ -525,7 +544,7 @@ function paintSky(dt) {
   wash(Q.greyD, Q.grey, over * .8); wash(Q.white, Q.white, sn * .55); wash(Q.fog, Q.fog, fg * .75); wash(Q.dustT, Q.dust, dst * .95); if (gloom > .001) wash(MURK[0], MURK[1], gloom * .18);
   const hz = clamp(1 - over * .75 - dst * .8 - fg * .6); U.uTop.value.copy(cT); U.uMid.value.copy(cM); U.uHor.value.copy(cH); U.uGlow.value.setRGB(.10 * day + .52 * dusk, .075 * day + .2 * dusk, .04 * day + .03 * dusk).multiplyScalar(hz * (1 - night)); U.uSun.value.copy(sunDir); U.uMoon.value.copy(moonDir); U.uDisc.value = hz * smooth(-.06, .02, e); U.uNight.value = night * clamp(1 - over * .9 - dst - fg); U.uTilt.value = -Math.atan2(sunDir.x, max(.18, sunDir.y)) * .9 * smooth(-.1, .1, e);
   { const s = eSky?.state, t = clock(), v = clamp(.66 + .75 * (vnoise(t / 340 + z / 9000, (s?.seed || 0) + 3.5, 12) - .5) * 1.6, .38, .95); const go = v * (1 - .6 * W.heat) * lerp(1, .6, night) * (W.front ? lerp(.45, 1, clamp(W.front.dist / 1500)) : lerp(1, .5, over)); fair = fair < 0 ? go : damp(fair, go, .25, dt || 0); U.uFair.value = fair * (1 - smooth(.1, .7, W.dust + W.fog)); U.uShade.value = .62 * smooth(.02, .2, e) * hz * (1 - over);      // how many clouds a fair day has: the same for everybody, another number every few minutes
-    U.uDrift.value.set(((G.origin.x + t * 9) / 900) % 6, ((G.origin.z + t * 4) / 900) % 6); }
+    U.uDrift.value.set(((G.origin.x - G.origin.turn + t * 9) / 900) % 6, ((G.origin.z + t * 4) / 900) % 6); }
   U.uCloud.value = W.cloud; U.uCloudLit.value.copy(cH).lerp(tmp.setRGB(1, .98, .95), .55 * day).multiplyScalar(lerp(1.05, .82, over)).lerp(Q.rose, dusk * .55 * (1 - over)); U.uCloudDark.value.copy(cM).multiplyScalar(lerp(.86, .55, over)); const fa = a.far, fb = b.far; U.uFar.value.set(lerp(fa[0], fb[0], k), lerp(fa[1], fb[1], k), lerp(fa[2], fb[2], k), 0); U.uFarCol.value.copy(a.farc).lerp(b.farc, k).multiplyScalar(lerp(.16, 1, day)); U.uGround.value.copy(a.c1).lerp(b.c1, k); tmp.setRGB(lum(U.uGround.value), lum(U.uGround.value), lum(U.uGround.value)); U.uGround.value.r = sqrt(U.uGround.value.r) * li; U.uGround.value.g = sqrt(U.uGround.value.g) * li; U.uGround.value.b = sqrt(U.uGround.value.b) * li;
   const near2 = G.fog.storm(z), thick = 1 + 2.2 * (W.front ? smooth(420, 55, W.front.dist) : 0) + 9 * W.dust + 1.7 * W.rain * (1 - .75 * near2) + 4.2 * max(0, W.snow - .1) + 2 * W.hail + W.pour * (5.6 * W.rain + 7 * W.dust + 3.2 * W.snow), soup = 8.5 * W.fog + 3 * murk() * (1 - near2); G.fog.clear = 870 / thick; G.scene.fog.far = G.fog.mode === 2 ? G.fog.clear : min(870 / (thick + soup), G.fog.sight); G.scene.fog.near = min(110, G.scene.fog.far * .1); cF.copy(cH); if (W.flash > .02) cF.lerp(Q.white, W.flash * .3); if (gloom > .001) cF.lerp(tmp.setRGB(cF.r * .84, cF.g * .81, cF.b * .77), gloom); U.uHaze.value.copy(cF); U.uMurk.value = gloom; U.uFogD.value.set(G.scene.fog.near, G.scene.fog.far); U.uLit.value = li; const out = outside(G.camera.position.z); if (out > 0) cF.lerp(U.uVoid.value, out); G.scene.fog.color.setRGB(cF.r, cF.g, cF.b, T.SRGBColorSpace);
   // one lamp for sun and moon, turned in small steps so the shadows do not crawl
@@ -551,7 +570,7 @@ function showWeather(dt) {
   if (W.bolt > .45 && nil > .5 && (nextBolt -= dt) < 0) { nextBolt = (3.5 + Math.random() * 11) * (1 - .55 * sea); const a = Math.random() * TAU, d = Math.random() < .12 ? 60 + Math.random() * 60 : 160 + Math.random() * 480, x = cp.x + sin(a) * d, z = cp.z + cos(a) * d, y = G.height(x + G.origin.x, z + G.origin.z); if (bolt) { bolt.removeFromParent(); bolt.geometry.dispose(); bolt.material.dispose(); } bolt = makeBolt(Math.random); bolt.position.set(x, y, z); G.scene.add(bolt); boltLife = .32; flashT = .5; thunder.push([d / 340, V(x, y + 20, z), clamp(1.3 - d / 700, .3, 1)]); }
   if (bolt) { boltLife -= dt; bolt.visible = boltLife > 0 && (boltLife > .24 || boltLife % .08 > .035); bolt.lookAt(cp.x, bolt.position.y, cp.z); } flashT = max(0, flashT - dt); W.flash = flashT > 0 ? flashT * 2 * (.45 + .55 * (floor(flashT * 24) % 2)) : 0; U.uFlash.value = W.flash;
   for (let i = thunder.length - 1; i >= 0; i--) if ((thunder[i][0] -= dt) < 0) { const [, p, l] = thunder.splice(i, 1)[0]; G.sfx.play('thunder', p, l, .8 + Math.random() * .35); if (G.host) emit('noise', p, l, null); }
-  for (const q of GL) q.power = 0; if (!G.glows?.includes(GL[0])) (G.glows ||= []).push(...GL); for (const q of chunks.values()) { const g = q.ground; if (!g) continue; const d = abs(g.position.z + 64 - cp.z); for (const o of g.children) if (o.userData.near) o.visible = d < 250; else if (o.userData.close) o.visible = d < NEARBY + 72; if (q.lamps) for (const l of q.lamps) if (l.userData.street) streetLight(l, g, t, dt, U.uBeat.value - g.position.z - l.position.z > 116); else l.visible = W.night > .3 && U.uBeat.value - g.position.z - l.position.z > 116 && (!l.userData.lamp || (t + q.i * 3.7) % 17 > .3); }
+  for (const q of GL) q.power = 0; if (!G.glows?.includes(GL[0])) (G.glows ||= []).push(...GL); for (const q of chunks.values()) { const g = q.ground; if (!g) continue; const d = abs(g.position.z + 64 - cp.z); for (const o of g.children) if (o.userData.near) o.visible = d < 250; else if (o.userData.close) o.visible = d < NEARBY + 72; else if (o.userData.out) o.visible = wayOut; if (q.lamps) for (const l of q.lamps) if (l.userData.street) streetLight(l, g, t, dt, U.uBeat.value - g.position.z - l.position.z > 116); else l.visible = W.night > .3 && U.uBeat.value - g.position.z - l.position.z > 116 && (!l.userData.lamp || (t + q.i * 3.7) % 17 > .3); }
   sounds(t, cp, dt);
 }
 /* ---------- what the wasteland sounds like ---------- */
@@ -584,7 +603,7 @@ system({ name: 'world', order: 1,
     sun = new T.DirectionalLight('#fff', 3); hemi = new T.HemisphereLight('#fff', '#a86', 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 420 }); G.scene.add(sun, sun.target, hemi); G.sun = sun;
     dressLands(IDS); loadLands(G.renderer); bakeFar(G.renderer, shape); G.height(0, 0); for (const n in SHAPES) idle.push(() => shape(n));
   },
-  fixed(dt) { if (live) { stream(1.7); weather(dt); } }, frame(dt) { if (!live) return; paintSky(dt); showWeather(dt); },
+  fixed(dt) { if (live) { stream(1.7); weather(dt); } }, frame(dt) { if (!live) return; paintSky(dt); showWeather(dt); twins(); },
 });
 on('ready', () => {
   if (G.host && !eSky) spawn('weather', { state: { seed: rnd(3, 90), az: rnd(4, 90) - .5, nx: ['dust', 'rain'][floor(rnd(5, 90) * 2)], len: 230 + rnd(6, 90) * 120 } }); live = true; const km = Number(new URLSearchParams(location.search).get('km')); if (km) G.warp(km); else stream(1e9); weather(STEP, true); G.renderer.compile(G.scene, G.camera);

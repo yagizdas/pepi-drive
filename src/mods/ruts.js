@@ -5,7 +5,7 @@
 //   further out the ground's picture alone shows the ruts, up to 40 m
 // How deep a land is: `soft` in LANDS (art/ground.js); how high and where: G.softAt (world.js). Skids on asphalt are another thing (skids.js): this one never marks a road that is bare.
 import * as T from 'three';
-import { G, system } from '../core.js';
+import { G, system, on } from '../core.js';
 import { clamp } from '../lib.js';
 import { M } from '../art/nature.js'; import { landU, PRESS } from '../art/ground.js';
 
@@ -43,6 +43,8 @@ function survey(all) {
   for (let j = -FIELD / 2; j < FIELD / 2; j++) for (let i = -FIELD / 2; i < FIELD / 2; i++) { const a = ci + i, b = cj + j, s = (mod(b, FIELD) * FIELD + mod(a, FIELD)) * 2; if (own2[s] === a && own2[s + 1] === b) continue; if (n-- > 0) one(a, b); else open++; }
   if (!open) for (let q = 0; q < 24; q++, sweep++) one(ci - FIELD / 2 + sweep % FIELD, cj - FIELD / 2 + floor(sweep / FIELD) % FIELD); return !open;
 }
+// the land has turned under whoever stands here (mods/round.js): the marks stay under their feet. The map wraps, and WRAP is a whole number of its pieces, so nothing has to be drawn again
+on('rebase', (dx, dz, k) => { if (!k?.me) return; const n = round(dx / BW), c = [...cells]; cells.clear(); for (const [a, l] of c) cells.set(a + n * 1048576, l); for (let i = 0; i < min(head, CAP); i++) { marks[i * 8] += dx; marks[i * 8 + 2] += dx; } for (let i = 0; i < owner.length; i += 2) if (owner[i] < 1e8) owner[i] += n; for (const t of last.values()) t.x += dx; trodden.clear(); });
 const here2 = { h: 0, u: 0, k: 0, a: 0, b: 0, soft: 0 };
 
 function makeQuilt() {

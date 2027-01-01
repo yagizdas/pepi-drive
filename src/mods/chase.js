@@ -10,7 +10,7 @@ const carOf = p => { const e = p?.seat && get(p.seat.to); return e?.def.parts ||
 system({ name: 'chase.keys', order: 4.5, frame() {
   const p = G.me, car = carOf(p); if (car && !p.dead && !input.owner && !G.view && input.pressed('KeyV')) { want = !want; head = null; }
   const S = car && car.def.seats(car)[p.seat.i], now = car ? car.id + '/' + p.seat.i : ''; if (p) p.back = !!S?.roof; if (now !== sat) { sat = now; if (S?.z === 'trunk') p.yaw = Math.PI; }      // in the boot you sit with your back to the car
-  const was = G.chase; G.chase = !!(want && car && !p.dead && !G.view && !input.owner && !G.guns?.aims(p)); if (was !== G.chase) document.body.classList.toggle('chase', G.chase);
+  const was = G.chase; G.chase = !!(want && car && !p.dead && !G.view && !input.owner && !G.guns?.aims(p)) || !!G.dancing /* dance.js moves the camera itself */; if (was !== G.chase) document.body.classList.toggle('chase', G.chase);
 } });
 system({ name: 'chase', order: 10.5, frame(dt) {
   if (!G.chase) { head = null; return; } const p = G.me, car = carOf(p), c = G.cars?.[car?.state.body]; if (!car) return; const L = c?.L || (car.def.ride ? 2.6 : 4.5), H = c?.H || (car.def.ride ? 1.35 : 1.6);

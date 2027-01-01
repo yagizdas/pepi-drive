@@ -360,7 +360,7 @@ system({ name: 'itemLooks', order: 60, frame(dt) {
   spotL.intensity = damp(spotL.intensity, spot ? 60 * (spot.state.charge < .12 ? .35 + Math.random() * .4 : 1) : 0, 20, dt); if (spot) { spot.mesh.getWorldPosition(spotL.position); spot.mesh.getWorldQuaternion(q2); v.set(0, 0, -1).applyQuaternion(q2); spotL.target.position.copy(spotL.position).addScaledVector(v, 5); spotL.position.addScaledVector(v, .1); }
   pointL.intensity = damp(pointL.intensity, point ? 9 * (point.def.dim || 1) * (.92 + Math.sin(G.time * 13) * .05) : 0, 12, dt); if (point) { point.mesh.getWorldPosition(pointL.position); pointL.position.y += .25; pointL.color.set(point.kind === 'tv' ? '#bcd6ff' : '#ffc27a'); }
 } });
-on('rebase', (dx, dz) => { for (const b of wet) { b.p.x -= dx; b.p.z -= dz; } for (const b of bits) { b.p.x -= dx; b.p.z -= dz; } for (const e of mine) if (e.stream) for (const k of ['from', 'to']) { e.stream[k].x -= dx; e.stream[k].z -= dz; } });
+on('rebase', (dx, dz, k) => { if (!k?.me) for (const l of [wet, bits]) for (const b of l) { b.p.x -= dx; b.p.z -= dz; } for (const e of mine) if (e.stream && !k?.has(e)) for (const n of ['from', 'to']) { e.stream[n].x -= dx; e.stream[n].z -= dz; } });
 
 /* ================================ loot ================================
    Tokens: a kind, 'can:fluid', 'battery', 'part', 'tyre', 'round', 'melee', 'food', 'drink', 'toy', 'tool' (never bodywork tools), 'boost', 'junk', 'spray', 'nothing'. Fuel, oil and batteries dry up with distance. */

@@ -60,7 +60,7 @@ function pull(p) {
   CV.copy(v).multiplyScalar(d > 1e-4 ? sp / d : 0); CV.x += bx - l.x; CV.y += by + 9.81 * STEP - l.y; CV.z += bz - l.z; if (full) CV.multiplyScalar(.35).clampLength(0, .3); else if (b.jointed) CV.multiplyScalar(.55).clampLength(0, Math.min(1100, 240 + m * 24) / m * STEP); b.setLinvel({ x: l.x + CV.x, y: l.y + CV.y, z: l.z + CV.z }, true);
   const I = b.principalInertia(), i = Math.max(.002, (I.x + I.y + I.z) / 3); CW.clampLength(0, full ? 3 : 11); CW.x -= a.x; CW.y -= a.y; CW.z -= a.z; CW.multiplyScalar(.7).clampLength(0, twist(m) / i * STEP); b.setAngvel({ x: a.x + CW.x, y: a.y + CW.y, z: a.z + CW.z }, true);
 }
-on('rebase', (dx, dz) => { for (const p of G.players.values()) if (p.was) { p.was.x -= dx; p.was.z -= dz; } });
+on('rebase', (dx, dz, k) => { for (const p of G.players.values()) if (p.was && !k?.has(p)) { p.was.x -= dx; p.was.z -= dz; } });
 
 /* ---------- tugging: whatever is too heavy, bolted on or hinged is pulled at the very point the hand took hold of ----------
    p.tug = { e, root, at (local to root), d, f }. Emits tug(e, p, force N, dir) every step, so owners can open, bend or tear what is pulled. */
@@ -129,7 +129,7 @@ function walk(p, i) {
 const HEADS = 'pepi-drive.heads', heads = (() => { try { return JSON.parse(localStorage.getItem(HEADS)) || {}; } catch { return {}; } })(), room = (e, s) => { const c = e?.def.parts && !s.turret && !s.flip && G.cars?.[e.state.body]; return c && c.H ? c : null; };
 export const headUp = (e, s) => { const c = room(e, s); if (!c) return 0; const h = heads[e.state.body]; return clamp(Number.isFinite(h) ? h : c.head || 0, -.14, Math.max(0, Math.min(.4, c.H - .125 - s.at[1]))); };
 let headT = 0; function headMove(p, dt) { const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i], d = input.axis('ArrowDown', 'ArrowUp'); if (headT && !d && (headT -= dt) <= 0) { headT = 0; try { localStorage.setItem(HEADS, JSON.stringify(heads)); } catch { /* private window */ } } if (!d || !s || G.chase || input.owner || !room(e, s)) return; const was = headUp(e, s); heads[e.state.body] = was + d * dt * .16; heads[e.state.body] = +headUp(e, s).toFixed(4); headT = .5; }
-const from = V(); system({ name: 'player.from', order: -900, fixed() { const p = G.me; if (!p) return; from.copy(p.pos); if (!p.seat) { p.eye.copy(p.pos); p.eye.y += EYE - (p.duck || 0); } } }); on('rebase', (dx, dz) => { from.x -= dx; from.z -= dz; });
+const from = V(); system({ name: 'player.from', order: -900, fixed() { const p = G.me; if (!p) return; from.copy(p.pos); if (!p.seat) { p.eye.copy(p.pos); p.eye.y += EYE - (p.duck || 0); } } }); on('rebase', (dx, dz, k) => { if (k?.me) return; from.x -= dx; from.z -= dz; });
 function eyes(p, crouch, a = 1) {
   const e = p.seat && get(p.seat.to), s = e?.def.seats(e)[p.seat.i]; p.camq ||= new T.Quaternion(); e3.set(-p.pitch, p.yaw + Math.PI, 0); p.camq.setFromEuler(e3);
   if (s) { v.set(...s.at); if (s.see) { v.x += s.see[0]; v.y += s.see[1]; v.z += s.see[2]; } v.y += headUp(e, s); v.x += p.lean * .62; v.y += Math.abs(p.lean) * .06; e.mesh.updateWorldMatrix(true, false); p.eye.copy(e.mesh.localToWorld(v)); e.mesh.getWorldQuaternion(q); if (s.flip) q.multiply(OVER); e.def.tame?.(q); p.camq.premultiply(q); p.pos.copy(p.eye); p.body.setNextKinematicTranslation(p.pos); }
@@ -161,7 +161,7 @@ system({ name: 'player', order: 10,
     const p = G.me; if (!p) return; const look = !input.owner && !G.adjust?.(p, input.dx, input.dy);      // adjust: the mouse is turning a mirror (mirrors.js)
     if (look) { if (input.held('KeyR') && p.held && !get(p.held)?.def.gun) { const a = new T.Quaternion().setFromEuler(new T.Euler(input.dy * .008, input.dx * .008, 0)); p.grip.q.premultiply(a); } else { const k = .0022 / (G.camera.zoom || 1) ** .85; p.yaw -= input.dx * k; p.pitch = clamp(p.pitch + input.dy * k, -1.5, 1.5); } if (p.seat) p.yaw = G.chase || p.back ? Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) : clamp(p.yaw, -2.7, 2.7); }
     if (p.held && input.wheel) p.grip.dist = clamp(p.grip.dist - input.wheel * .12, .6, 2.1); const in0 = p.seat && get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i]; p.lean = damp(p.lean, in0 && !in0.shut && !in0.turret ? G.guns?.out(p) || input.axis('KeyQ', 'KeyZ') * -Math.sign(get(p.seat.to)?.def.seats(get(p.seat.to))[p.seat.i].at[0] || 1) : 0, 9, dt);
-    headMove(p, dt); eyes(p, input.held('ControlLeft') || input.held('KeyC'), a); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead ? null : G.chase && p.seat ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
+    headMove(p, dt); eyes(p, input.held('ControlLeft') || input.held('KeyC'), a); G.camera.position.copy(p.eye); G.camera.quaternion.copy(p.camq); p.look = p.dead || G.dancing ? null : G.chase && p.seat ? { e: get(p.seat.to), d: 0, p: p.eye, n: null, mesh: null } : findLook(p); if (look && !p.dead) hands(p); else if (p.dead) G.hud.hint([], 0, false); input.clear();
   } });
 
 /* Which seat F means: the one you look at, also when you look at the seat itself or at the door in front of it. On the bodywork, where no seat is in line, the nearest free one. */

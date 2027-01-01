@@ -31,6 +31,7 @@ const warm = new WeakSet(); let warming = false, bodyT = 0;
 function prepare(p) { if (warming || !G.renderer || performance.now() < bodyT) return; bodyT = performance.now() + 700; if (!p.crew && G.whoOf) p.crew = makePerson(G.whoOf(p)); const own = p.crew?.root, l = []; if (!own) return; own.traverse(o => { if (o.material && [].concat(o.material).some(m => m && !warm.has(m))) l.push(o); }); if (!l.length) return; let r = null; warming = true; const end = () => { warming = false; for (const o of l) for (const m of [].concat(o.material)) if (m) warm.add(m); };
   asPicture(G.renderer, () => { r = G.renderer.compileAsync({ traverse: f => l.forEach(f), traverseVisible() {} }, G.camera, G.scene); }); if (r) Promise.race([r, new Promise(f => setTimeout(f, 30000))]).then(end, end); else warming = false; }      // (a surface thrown away while it is made is never ready: without an end to the waiting one stayed missing in mirrors)
 const dressed = own => { let ok = true; own.traverse(o => { if (ok && o.visible && o.material) for (const m of [].concat(o.material)) if (m && !warm.has(m)) ok = false; }); return ok; };
+G.dressed = p => !G.renderer?.compileAsync || !!p.crew && dressed(p.crew.root);      // can one's own body be shown yet (dance.js)
 const live = new Set(); let turn = 0, frame = 0;
 function draw(g, kind, c) {
   const s = g.userData.seen, K = KIND[kind], R = G.renderer, was = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, me = G.me, hands = G.ownHands || [], on1 = hands.map(h => h.visible), own = me.crew?.root;

@@ -13,7 +13,7 @@ const HITS = { [LAYER.GROUND]: 0xffff, [LAYER.CAR]: LAYER.GROUND | LAYER.CAR | L
 export const G = {
   T, R, scene: new T.Scene(), camera: new T.PerspectiveCamera(75, 1, .05, 2400), renderer: null, phys: null,
   defs: {}, ents: new Map(), players: new Map(), me: null, systems: [],
-  host: true, time: 0, seed: 1, origin: { x: 0, z: 0 }, paused: false,
+  host: true, time: 0, seed: 1, origin: { x: 0, z: 0, turn: 0 }, paused: false,
   // filled in by modules; these fallbacks keep every module testable alone
   height: () => 0, roadX: () => 0, sfx: { play() {}, loop: () => ({ set() {}, stop() {} }) }, hud: { hint() {}, flash() {} }, weather: { rain: 0, wind: new T.Vector3(), dust: 0, night: 0, temp: 20 },
 };
@@ -98,11 +98,16 @@ export function ray(from, dir, far, hits = 0xffff, skip) {
 /* ---------- the road is endless, floats are not: every kilometre the world slides back under the player ---------- */
 export const abs = p => ({ x: p.x + G.origin.x, z: p.z + G.origin.z });
 export const km = (p = G.me?.pos) => p ? Math.max(0, p.z + G.origin.z) / 1000 : 0;
-export function rebase(dx, dz) {
-  G.origin.x += dx; G.origin.z += dz; G.phys.forEachRigidBody(b => { const t = b.translation(); b.setTranslation({ x: t.x - dx, y: t.y, z: t.z - dz }, false); });
-  for (const e of G.ents.values()) if (!e.mount) for (const v of [e.p, e.p0, e.mesh.position]) { v.x -= dx; v.z -= dz; }
-  for (const p of G.players.values()) { p.pos.x -= dx; p.pos.z -= dz; } emit('rebase', dx, dz);
+// keep { me, ents, players, has() }: what stays where it is on the screen while the land below it turns (mods/round.js). Whoever keeps places in numbers of its own and is asked to slide looks at it first: keep.me for what is only ever near the eye (dust, marks), keep.has(thing) for what belongs to one
+export const WRAP = 2048;                                            // metres round the world, across the road. Whole kilometres of 1024: everything drawn on the ground is counted in them
+export function rebase(dx, dz, keep) {
+  G.origin.x += dx; G.origin.z += dz; if (keep?.me) G.origin.turn += dx; G.phys.forEachRigidBody(b => { if (keep && (b.player ? keep.has(b.player) : b.userData && keep.has(b.userData))) return; const t = b.translation(); b.setTranslation({ x: t.x - dx, y: t.y, z: t.z - dz }, false); });
+  for (const e of G.ents.values()) if (!e.mount && !keep?.has(e)) for (const v of [e.p, e.p0, e.mesh.position]) { v.x -= dx; v.z -= dz; }
+  for (const p of G.players.values()) if (!keep?.has(p)) { p.pos.x -= dx; p.pos.z -= dz; } emit('rebase', dx, dz, keep);
 }
+
+// Far out beside the road the shortest way to somebody may lead round the back: there they are drawn, or a friend beside you would be gone while only one of you has come round
+G.nearest = v => { if (G.rim) { const d = v.x - G.camera.position.x; if (Math.abs(d) > WRAP / 2) v.x -= Math.sign(d) * WRAP; } return v; };
 
 /* ---------- systems and the loop ----------
    system({ name, order, init(), fixed(dt), frame(dt, alpha) }); fixed runs at 60 Hz before physics, after() right behind it */
@@ -143,6 +148,7 @@ export function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(.1, (now - then) / 1000 || 0); then = now;
   if (!G.paused) { acc += dt; let n = 0; const t0 = performance.now(); while (acc >= STEP && n++ < 5) { tick(); acc -= STEP; if (performance.now() - t0 > 22) { n = 5; break; } } if (n >= 5) acc = Math.min(acc, STEP); }      // a slow computer gets slow motion for a moment, never a queue of steps that makes the next picture later still
   if (G.host && G.me && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE);
-  const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { e.mesh.position.lerpVectors(e.p0, e.p, a); e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
+  if (G.me && Math.abs(G.me.pos.x) > WRAP * .75) rebase(Math.sign(G.me.pos.x) * WRAP, 0);
+  const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { if (Math.abs(e.p.x - e.p0.x) > 1500) e.p0.x = e.p.x; e.mesh.position.lerpVectors(e.p0, e.p, a); if (e.id !== G.me?.seat?.to) G.nearest(e.mesh.position); /* the eyes follow what they sit in, not the other way round */ e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
   run('frame', dt, a); tickTextures(); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera, G);          // G.view = { scene, camera } shows another place to this player only
 }

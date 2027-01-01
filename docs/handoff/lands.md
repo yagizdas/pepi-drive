@@ -53,3 +53,13 @@ Road 6 (1 January 2027, PROTO 36): the same heights as road 5, but trees and bus
 - `G.weather.pour` 0..1 is what a heavy one has on top, because rain and dust end at 1 for everybody who reads them. A shower swells and drops by itself (`swell`), from the shared clock and seed.
 - `G.mire(x, z)` 0..1: how much mud the ground throws up now. Loose ground counts as soon as it is wet, also after the rain.
 - Tests: world/levels.js, net/rainmud.mjs.
+
+## The land is round (1 January 2027)
+- 1024 m left of the road and 1024 m right of it are one place (`WRAP` in core.js). Players are not to notice, so nothing tells them: keep it out of the news.
+- `src/mods/round.js`: whoever crosses stays exactly where they are (camera, car, load, dust, marks) and everything else slides once round: `rebase(dx, 0, keep)`. A new `on('rebase', (dx, dz, keep) => …)` has to leave alone what `keep.has(entity or player)` names, and everything near the camera if `keep.me`.
+- What is drawn from `G.origin.x` (sky, fog, noise) uses `G.origin.x - G.origin.turn`, or it jumps. Moving things are drawn in the image nearest the camera (`G.nearest`).
+- Far plants (`OUT` in world.js) are only drawn for somebody more than 130 m from the road. They come last in every list: the numbers of broken things in old trips stay right.
+- Tests: round/round.js, net/dance.mjs.
+
+## Dances (1 January 2027)
+- A dance is a function of the beat in `src/art/dances.js`; `pose` in people.js bends the limbs to it. A new one goes at the END of the list (the number travels), at most 15 (four bits in the flags, net.js), with a key in `KEYS` of `src/mods/dance.js`. Own steps only, nobody's choreography.

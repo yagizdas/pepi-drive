@@ -47,4 +47,4 @@ system({ name: 'rubble', order: 60.6, frame(dt) {
   small.tick(dt, (p, s, o, hit) => { if (hit) F.puff(p.x, p.y, p.z, 0, 1.4, 0, 1.6, .5, 2.4 * o.s, '#b99a72', .35); });
   if (shake > .01) { shake *= Math.exp(-2.6 * dt); if (!G.view) { const k = shake * .02; G.camera.rotateX((rnd() - .5) * k); G.camera.rotateZ((rnd() - .5) * k * 1.5); } }
 } });
-on('rebase', (dx, dz) => { small?.shift(dx, dz); smoke?.shift(dx, dz); });
+on('rebase', (dx, dz, k) => { if (k?.me) return; small?.shift(dx, dz); smoke?.shift(dx, dz); });

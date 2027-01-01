@@ -48,4 +48,4 @@ system({ name: 'escape', order: 60.7, fixed() {
   }
   small?.tick(dt, () => {});
 } });
-on('rebase', (dx, dz) => { small?.shift(dx, dz); for (const e of ours) if (e.was) { e.was.x -= dx; e.was.z -= dz; } });
+on('rebase', (dx, dz, k) => { if (!k?.me) small?.shift(dx, dz); for (const e of ours) if (e.was && !k?.has(e)) { e.was.x -= dx; e.was.z -= dz; } });

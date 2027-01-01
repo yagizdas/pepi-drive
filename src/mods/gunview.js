@@ -71,5 +71,5 @@ system({ name: 'gunview', order: 60.5,
   } });
 const u0 = e => e.mesh.userData.solid;
 function part(e, k) { const s = e.def?.gun?.slide, o = e.mesh?.userData.slide; if (!s || !o) return; o.userData.z ??= o.position.z; if (s[1] === 'break') o.rotation.x = -s[0] * k; else o.position.z = o.userData.z + s[0] * k; }
-on('rebase', (dx, dz) => { if (!light) return; for (const o of [light, flash, ...lines.map(l => l.m)]) { o.position.x -= dx; o.position.z -= dz; } for (const s of shells) { s.p.x -= dx; s.p.z -= dz; } spots.forEach((m, i) => { m.elements[12] -= dx; m.elements[14] -= dz; holes.setMatrixAt(i, m); }); holes.instanceMatrix.needsUpdate = true; });
+on('rebase', (dx, dz, k) => { if (!light || k?.me) return; for (const o of [light, flash, ...lines.map(l => l.m)]) { o.position.x -= dx; o.position.z -= dz; } for (const s of shells) { s.p.x -= dx; s.p.z -= dz; } spots.forEach((m, i) => { m.elements[12] -= dx; m.elements[14] -= dz; holes.setMatrixAt(i, m); }); holes.instanceMatrix.needsUpdate = true; });
 G.gunview = S;

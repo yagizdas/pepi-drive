@@ -28,4 +28,4 @@ system({ name: 'skids', order: 61,
     if (last.size > 60) for (const [k, t] of last) if (G.time - t.seen > 5) last.delete(k);
     marks.flush();
   } });
-on('rebase', (dx, dz) => { marks?.shift(dx, dz); for (const t of last.values()) { t.x -= dx; t.z -= dz; } });
+on('rebase', (dx, dz, k) => { if (k?.me) return; marks?.shift(dx, dz); for (const t of last.values()) { t.x -= dx; t.z -= dz; } });

@@ -148,7 +148,7 @@ function felt(e) {                                                     // right 
   const out = r.before || r.was, hard = r.hit; r.hit = 0; for (const p of on1) { emit('thrown', p, e, V(out.x * .45, 2 + hard * .08, out.z * .45)); if (!p.dead) emit('hurt', p, clamp((hard - 7) * 1.4, 6, 50), 'fall'); } if (on1.some(p => p.seat?.to === e.id)) return;      // nobody can be thrown: developer mode
   bent(e, hard); s.on = false; s.horn = false; s.down = Math.random() < .5 ? 1 : -1; v1.copy(Z).applyQuaternion(e.q).multiplyScalar(-s.down * 3.5); v1.y += (Math.random() - .5) * 3; b.setAngvel(v1, true); snd('engine_stall', e.p, .7, 1.3); emit('noise', e.p, .9, null); touch(e);
 }
-on('rebase', (dx, dz) => { for (const e of G.rides || []) if (e.r?.px) { e.r.px.x -= dx; e.r.px.z -= dz; } });      // or a friend sees it jump a kilometre
+on('rebase', (dx, dz, k) => { for (const e of G.rides || []) if (e.r?.px && !k?.has(e)) { e.r.px.x -= dx; e.r.px.z -= dz; } });      // or a friend sees it jump a kilometre
 on('impact', (e, f, other) => { if (e.kind !== 'motorbike') return; if (other?.kind) e.r.foe = { e: other, t: G.time }; if (other?.sag && G.host && e.r.vs > 3.5 && G.time > (e.r.ran || 0)) { e.r.ran = G.time + .25; emit('crash', e, e.r.vs, other.p.clone(), other); } });
 function brush(e) { const r = e.r; if (!(r.vs > 4)) return; for (const p of G.players.values()) if (!p.seat && !p.dead && !p.limp && !p.rung && (p.runT || 0) < G.time && p.pos.distanceToSquared(e.p) < 2.4) { v1.copy(p.pos).sub(e.p); if (v1.dot(r.was) < 0 || Math.abs(v1.y - .8) > 1) continue; p.runT = G.time + .8; emit('runOver', p, e, r.vs); } }
 

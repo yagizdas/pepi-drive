@@ -77,7 +77,7 @@ function harm(e, n, dir) { const s = e.state, m = e.ape; if (s.m === 'dead') ret
 on('hit', (e, n, dir) => { if (G.host && e?.ape && !e.gone) harm(e, n, dir); });
 on('impact', (e, f, o) => { if (!G.host || !e?.ape || !o?.def?.parts || e.state.on || e.state.m === 'dead') return; const m = e.ape, l = o.body?.linvel(); if (!l || G.time < (m.hitT || 0)) return; a.copy(e.p).sub(o.p).setY(0).normalize(); const sp = (m.cars?.get(o.id) ?? 0) || l.x * a.x + l.z * a.z; if (sp < 4) return; m.hitT = G.time + .8; snd('mob_run_over', e.p, 1, .55); const iron = G.weld?.toward(o, a) || 0; harm(e, (sp - 3) * 13 * (1 + iron * .3), a); if (e.state.m !== 'dead' && sp > 6) go(e, 'stagger'); });
 for (const ev of ['drop', 'throw']) on(ev, (p, o) => { if (p && o && is(o, 'food')) o.offer = 1; });          // it eats what it is given, not what lies about
-on('rebase', (dx, dz) => { for (const e of apes) for (const v of [e.ape.home, e.ape.last]) { v.x -= dx; v.z -= dz; } });
+on('rebase', (dx, dz, k) => { for (const e of apes) if (!k?.has(e)) for (const v of [e.ape.home, e.ape.last]) { v.x -= dx; v.z -= dz; } });
 
 const _h = V(), _d = V();
 system({ name: 'gorilla', order: 41,

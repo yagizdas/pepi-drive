@@ -32,7 +32,7 @@ function feel(e, dt) {
   iq.copy(e.q).invert(); r.up.set(0, 1, 0).applyQuaternion(iq); r.lv.copy(r.v).applyQuaternion(iq); r.kmh = r.v.length() * KMH; r.roll = Math.atan2(r.up.x, r.up.y);
   if (r.v0 && G.time - was < .1) { a.copy(r.v).sub(r.v0).divideScalar(dt).applyQuaternion(iq); if (a.lengthSq() > 9e4) a.setLength(300); r.raw.copy(a); r.acc.lerp(a, 1 - Math.exp(-14 * dt)); r.bump = Math.max(r.bump * Math.exp(-9 * dt), Math.abs(a.y) / GR > .25 ? Math.min(4, Math.abs(r.acc.y) / GR) : 0); } (r.v0 ||= V()).copy(r.v); return r;
 }
-on('remove', e => { cars.delete(e.id); }); on('rebase', (dx, dz) => { for (const f of flying) { f.at.x -= dx; f.at.z -= dz; } me.hand.x -= dx; me.hand.z -= dz; marks?.children.forEach(m => { m.position.x -= dx; m.position.z -= dz; }); });
+on('remove', e => { cars.delete(e.id); }); on('rebase', (dx, dz, k) => { if (k?.me) return; for (const f of flying) { f.at.x -= dx; f.at.z -= dz; } me.hand.x -= dx; me.hand.z -= dz; marks?.children.forEach(m => { m.position.x -= dx; m.position.z -= dz; }); });
 
 /* ---------- where things are in a car nobody told us about: feel for the dash, the glass, the roof ---------- */
 const fits = new Map(), baseSeats = e => (e.def.seats0 || e.def.seats)(e);

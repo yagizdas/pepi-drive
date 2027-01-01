@@ -280,7 +280,7 @@ system({ name: 'death-view', order: 11, frame(dt) {
   if (live) { G.camera.position.copy(cam.p); G.camera.quaternion.copy(cam.q); cam.back = .8; } else if (cam.back > 0) { if (hid) unhide(cam.p); cam.back -= dt; const k = smooth(0, 1, 1 - cam.back / .8); if (cam.p.distanceToSquared(p.eye) < 16) { cam.p.lerp(p.eye, k); cam.q.slerp(p.camq, k); G.camera.position.copy(cam.p); G.camera.quaternion.copy(cam.q); } else cam.back = 0; }
   cam.live = live; cam.lid = Math.max(0, cam.lid - dt * 1.4); const o = Math.max(cam.lid, veilT); if (o !== cam.shown) { cam.shown = o; lid.style.opacity = o; }
 } });
-on('rebase', (dx, dz) => { cam.p.x -= dx; cam.p.z -= dz; for (const o of [scene.at, scene.p]) { o.x -= dx; o.z -= dz; } });
+on('rebase', (dx, dz, k) => { if (k?.me) return; cam.p.x -= dx; cam.p.z -= dz; for (const o of [scene.at, scene.p]) { o.x -= dx; o.z -= dz; } });
 
 /* ================= the last page: nobody left, one post more beside the road ================= */
 const scene = { on: false, t: 0, at: V(), p: V(), q: new T.Quaternion(), post: null, side: 1 };

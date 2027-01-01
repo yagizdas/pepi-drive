@@ -154,7 +154,7 @@ function flies(dt) {
   let n = 0, best = 1e9; const t = G.time; for (const [x, y, z, id, r] of sources) { const l = (x - cam.x) ** 2 + (y - cam.y) ** 2 + (z - cam.z) ** 2; if (l < best) { best = l; buzzAt.set(x, y, z); } for (let i = 0; i < 5 && n < BUGS; i++) { const a = t * (2.4 + hash(id, i) * 3) * (i & 1 ? 1 : -1) + i * 1.3, b = t * (3.1 + hash(id, i, 2) * 2) + i, k = r * (.6 + .4 * Math.sin(t * 1.3 + i * 2)); v.set(x + Math.cos(a) * k, y + Math.sin(b) * r * .5, z + Math.sin(a) * k); if (v.distanceToSquared(cam) < .12) continue; q.setFromAxisAngle(UP, -a); const f = .7 + .5 * Math.abs(Math.sin(t * 60 + i)); bugs.setMatrixAt(n++, m4.compose(v, q, w.set(.006 * f * 1.6, .0045, .0075))); } }
   for (let i = n; i < (bugs.was || 0); i++) bugs.setMatrixAt(i, m4.makeScale(0, 0, 0)); if (n || bugs.was) bugs.instanceMatrix.needsUpdate = true; bugs.was = n; if (n && best < 200) { buzz ||= G.sfx.loop('flies', () => buzzAt); buzz.set({ vol: .8 }); } else if (buzz) { buzz.stop(); buzz = null; }
 }
-on('rebase', (dx, dz) => { for (const e of acts) { for (const s of e.hist || []) { s.o.x -= dx; s.o.z -= dz; s.to.x -= dx; s.to.z -= dz; } if (e.end) { e.end.to.x -= dx; e.end.to.z -= dz; } } });
+on('rebase', (dx, dz, k) => { if (!k?.me) for (const e of acts) { for (const s of e.hist || []) { s.o.x -= dx; s.o.z -= dz; s.to.x -= dx; s.to.z -= dz; } if (e.end) { e.end.to.x -= dx; e.end.to.z -= dz; } } });
 
 // the player's own system empties the mouse, so whatever reads it has to come first
 system({ name: 'needsHands', order: 6, frame(dt) {

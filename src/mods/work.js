@@ -356,7 +356,7 @@ function lens(dt) {                                                    // the ca
   if (!job) { if (lamp) lamp.intensity = 0; return; } const j = job, cam = G.camera; if (!fov0) fov0 = cam.fov; j.k = damp(j.k, j.out ? 0 : 1, j.out ? 11 : 8, dt); j.shake = damp(j.shake, 0, 7, dt); const k = smooth(0, 1, j.k); j.root.updateWorldMatrix(true, false); PP.set(j.h.x * .05 + rnd(j.shake, -j.shake) * .06, j.h.y * .04 + rnd(j.shake, -j.shake) * .06, DIST); j.root.localToWorld(PP); j.root.getWorldQuaternion(PQ); lamp.position.set(.7, 1.1, DIST * .8); j.root.localToWorld(lamp.position); const s = j.root.getWorldScale(LW).x; lamp.intensity = k * s * s * (3 + 5 * (G.weather.night || 0)); cam.position.lerp(PP, k); cam.quaternion.slerp(PQ, k); cam.fov = lerp(fov0, FOV, k); cam.updateProjectionMatrix(); j.fx.tick(dt); if (j.out && j.k < .02) { j.off(); job = null; cam.fov = fov0; fov0 = 0; cam.updateProjectionMatrix(); }
 }
 on('hurt', p => { if (p === G.me && job) { job.jolt(1); job.stun = .45; } }); on('death', p => { if (p === G.me) { leave(); finish(); } }); on('lock', l => { if (!l) leave(); });
-on('rebase', (dx, dz) => { air?.shift(dx, dz); for (const d of drops) { d.p.x -= dx; d.p.z -= dz; if (d.at) { d.at.x -= dx; d.at.z -= dz; } } if (rub?.p) { rub.p.x -= dx; rub.p.z -= dz; } });
+on('rebase', (dx, dz, k) => { if (k?.me) return; air?.shift(dx, dz); for (const d of drops) { d.p.x -= dx; d.p.z -= dz; if (d.at) { d.at.x -= dx; d.at.z -= dz; } } if (rub?.p) { rub.p.x -= dx; rub.p.z -= dz; } });
 
 /* ---------- small gestures the repairs are made of ---------- */
 const by = (h, x, y, r) => Math.hypot(h.x - x, h.y - y) < r;

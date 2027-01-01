@@ -78,7 +78,7 @@ define('longhalf', { fixed: true, layer: LAYER.CAR, far: 1500, mass: 3000, tags:
     } else { F.visible = false; end(e); }
   }, removed(e) { end(e); } });
 function end(e) { e.roar?.stop(); e.roar = null; if (e.bird) { e.bird.removeFromParent(); e.bird = null; } }
-on('rebase', (dx, dz) => { for (const e of G.ents.values()) if (e.kind === 'longhalf' && e.start) { e.start.x -= dx; e.start.z -= dz; } });
+on('rebase', (dx, dz, k) => { for (const e of G.ents.values()) if (e.kind === 'longhalf' && e.start && !k?.has(e)) { e.start.x -= dx; e.start.z -= dz; } });
 let beep = 0; system({ name: 'limo', order: 42.2,
   fixed() { if (!G.host) return; for (const c of [...G.vehicles.cars]) if (c.state.show && CARS[c.state.body]?.missile && !c.gone) { const t = G.time - c.state.show; if (t < -1 || t > 30) { delete c.state.show; touch(c); } else if (t > COUNT) apart(c); } },
   frame(dt) { for (const c of G.vehicles.cars) { if (!c.state.show || !CARS[c.state.body]?.missile) continue; if (!c.showing) { c.showing = 1; if (G.me?.pos.distanceTo(c.p) < 60) say('Three seconds. Stand back.', 4); } if ((beep -= dt) < 0) { beep = .12 + .35 * clamp(1 - (G.time - c.state.show) / COUNT); snd('alarm', c.p, 1); } } } });
