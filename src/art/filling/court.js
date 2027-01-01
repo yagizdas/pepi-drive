@@ -27,7 +27,22 @@ const KINDS = { filling: {
   vec2 kq=q-vec2(-2.2,-.55),e=abs(kq)-vec2(2.4,1.55);float sd=max(e.x,e.y),pa=max(smoothstep(px,-px,abs(sd)-.05),smoothstep(px,-px,sd+.05)*smoothstep(px,-px,abs(fract((kq.x+kq.y)/1.05)-.5)*.742-.055));
   vec2 pq=q-vec2(5.05,3.2);float wh=smoothstep(px,-px,max(abs(abs(abs(pq.x)-1.35)-1.35)-.045,abs(pq.y)-2.4));wh=max(wh,smoothstep(px,-px,max(abs(pq.y+2.4)-.045,abs(pq.x)-2.745)));`, last: `
   // where a pipe went in: a trench, filled with tar that has sunk a little
-  float tb=abs(q.x-1.62-.05*(M-.5))-.31,tr=smoothstep(px,-px,tb);c=mix(c,vec3(.074,.069,.063)*mix(vec3(1.),dt(vec3(F)),.9)*mix(.75,1.3,M)*mix(.8,1.25,B),tr*(.92-.35*smoothstep(.55,.85,ch*M+.2*B)));c*=1.-.55*(1.-smoothstep(.008,.02+px,abs(tb)))*min(1.,.03/px);ro=mix(ro,.84,tr);` } };
+  float tb=abs(q.x-1.62-.05*(M-.5))-.31,tr=smoothstep(px,-px,tb);c=mix(c,vec3(.074,.069,.063)*mix(vec3(1.),dt(vec3(F)),.9)*mix(.75,1.3,M)*mix(.8,1.25,B),tr*(.92-.35*smoothstep(.55,.85,ch*M+.2*B)));c*=1.-.55*(1.-smoothstep(.008,.02+px,abs(tb)))*min(1.,.03/px);ro=mix(ro,.84,tr);` }, motel: {
+  // old asphalt, laid in lanes along the road. Cars come in on the left and on the right, go along before the house and into the slanting places before the rooms
+  slab: `vec2(46.,4.4),g=(q-vec2(-23.,.9))`, drip: `+.30*smoothstep(.5,.1,abs(bay))*smoothstep(1.4,2.2,q.y)*smoothstep(5.6,4.4,q.y)*inn*smoothstep(.5,.8,M)`,
+  fn: `
+  float way(vec2 q,float z0,float h,float a,float b){float s=abs(q.x),t=clamp((s-a)/(b-a),0.,1.),k=h*6.*t*(1.-t)/(b-a);return (q.y-z0-h*t*t*(3.-2.*t))/sqrt(1.+k*k);}`, wheels: `
+  float bu=(q.x+(q.y-1.)*.34+5.6)/2.64,bay=(fract(bu)-.5)*2.5,inn=step(0.,bu)*step(bu,5.),w1=way(q,8.1,9.,2.5,12.5),t=min(abs(abs(w1)-.72),abs(abs(w1+1.5)-.70)+.05),t2=abs(abs(bay)-.68)+smoothstep(6.8,8.2,q.y)+smoothstep(2.1,1.3,q.y)+1.-inn;
+  float tyre=max(smoothstep(.20,.06,t)*smoothstep(.22,.55,M*.6+B*.5),.8*smoothstep(.17,.05,t2)*smoothstep(.40,.62,M*.7+B*.4));`, paint: `
+  // patches, younger than the rest: under the paint of one, over that of the others
+  vec2 p1=abs(q-vec2(-2.6,7.0))-vec2(1.9,.85),p2=abs(q-vec2(5.3,10.4))-vec2(1.0,1.6),p3=abs(q-vec2(-8.3,4.6))-vec2(.8,1.1);float pz=min(max(p1.x,p1.y),min(max(p2.x,p2.y),max(p3.x,p3.y)))+(M-.5)*.10+(F-.5)*.03,fresh=smoothstep(px,-px,pz);c=mix(c,vec3(.060,.056,.052)*mix(vec3(1.),dt(vec3(F)),.9)*mix(.8,1.2,M),fresh*.85);
+  // one place to park for a room and two more: lines that slant, a bar before the slab. An arrow where one turns in
+  float pa=0.,wh=smoothstep(px,-px,max(abs(fract(bu+.5)-.5)*2.5-.065,max(abs(q.y-3.45)-2.35,abs(bu-2.5)-2.55)));vec2 aq=vec2(-q.x-7.,q.y-11.3);aq=vec2(aq.x*.74+aq.y*.67,aq.y*.74-aq.x*.67);wh=max(wh,smoothstep(px,-px,min(max(abs(aq.y)-(.75-aq.x)*.5,.0-aq.x),max(abs(aq.y)-.09,abs(aq.x+.6)-.62))));
+  pa=smoothstep(px,-px,max(abs(q.y-.62)-.06,abs(q.x-1.)-6.5));`, last: `
+  // what the sun does to tar: a net of fine cracks, and long ones that somebody filled
+  float n0=SB(o+2.,.24,.10),n1=SB(o+6.,.62,.05),g0=length(vec2(dFdx(n0),dFdy(n0)))/px,g1=length(vec2(dFdx(n1),dFdy(n1)))/px,zone=smoothstep(.50,.68,SN(o+11.,.16)),net=max(1.-smoothstep(.004,.006+px*1.1,abs(n0)/max(.5,g0)),.8*(1.-smoothstep(.003,.004+px*1.1,abs(n1)/max(1.,g1))))*zone*min(1.,.016/px);c*=1.-.36*net;
+  float sn=1e3;for(float i=0.;i<4.;i++){float u=i<2.?q.y:q.x,v=i<2.?q.x:q.y,w=u*1.1+i*2.4+own;sn=min(sn,abs(v-(i<1.?-7.1:i<2.?3.2:i<3.?6.35:12.3)-.34*sin(w*.55)-.12*sin(w*1.7+1.)-.045*sin(w*4.3))+.05*step(.5,fract(u*.13+i*.37))*(M+.4));}
+  float snake=smoothstep(.040+px,.032-px*.5,sn+(M-.5)*.02)*min(1.,.05/px);c=mix(c,vec3(.026,.023,.021)*mix(.8,1.5,B),snake*.9);ro=mix(ro,.55,snake);` } };
 // the sand is that of a depot (depot/yard.js): it starts from the colour of the ground there
 const SANDY = k => `uniform vec3 uDust;uniform sampler2D t_ripple,t_pebble,t_stain,t_road,t_chips;varying vec3 vPl;varying vec4 vY;float gRo=.95;vec2 gH=vec2(0.);
   vec3 TG(sampler2D t,vec2 q,float s){return textureGrad(t,q*s,dFdx(vPl.xz)*s,dFdy(vPl.xz)*s).rgb;}

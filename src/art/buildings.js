@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SIZE, MOVES, DAY, put, load, framed } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
-import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js'; import * as WORKSHOP from './workshop/fittings.js';
+import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js'; import * as WORKSHOP from './workshop/fittings.js'; import * as MOTEL from './motel/fittings.js';
 
 export const F = .12;                                                  // floor height above the ground
 export const C = { cream: '#e9d9b6', white: '#e8e0cf', mustard: '#d59a2f', terra: '#bd5b39', teal: '#4b8d88', pink: '#d69787', mint: '#9dbd9f', sky: '#87adb8', wood: '#8d6440', dark: '#33302e', steel: '#8b8f90', concrete: '#a29b8e', rust: '#8b4a2c', asphalt: '#4a4746', red: '#b8382b', soil: '#5b4030' };
@@ -28,7 +28,7 @@ const OUT = Object.assign(dress(grimy(false), 'wall'), { shadowSide: T.DoubleSid
 export { PAVE, SAND };
 // walls with a `surf` and everything modelled in Blender: art/fabric.js. In rooms the same with the daylight of the room ('fabin', made in realise()), and once more for what moves about by itself (doors, shutters)
 const FAB = Object.assign(coat({ dust: DUST }), { shadowSide: T.DoubleSide }); wear({ fab: Object.assign(coat({ dust: DUST, thing: true }), { shadowSide: T.DoubleSide }) });
-const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP };      // whose doors and switches: state.look
+const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP, motel: MOTEL };      // whose doors and switches: state.look
 const mats = { fab: FAB, out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass, glow: MAT.glow };
 
 /* ---------- the builder ---------- */
@@ -184,7 +184,7 @@ function letter(g, s, w, h) {
 export function atlas(signs) {
   if (!signs.length) return null; const W = 1024; let den = 190, H, rects; const uniq = new Map(), key = s => typeof s.text === 'function' ? s.text : [s.text, s.w, s.h, s.fg, s.bg, s.font].join('|'); for (const s of signs) if (!uniq.has(key(s))) uniq.set(key(s), s); const list = [...uniq.entries()].sort((a, b) => b[1].h - a[1].h);
   for (; ; den *= .88) { let x = 2, y = 2, row = 0, ok = true; rects = new Map(); for (const [k, s] of list) { const e = s.w > 3 ? .6 : 1, w = Math.max(8, Math.round(s.w * den * e)), h = Math.max(8, Math.round(s.h * den * e)); if (w > W - 4) { ok = false; break; } if (x + w > W - 2) { x = 2; y += row + 3; row = 0; } rects.set(k, [x, y, w, h]); x += w + 3; row = Math.max(row, h); } H = y + row + 2; if (ok && H <= 1024) break; }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H <= 256 ? 256 : H <= 512 ? 512 : 1024; const g = cv.getContext('2d'); for (const [k, s] of list) { const [x, y, w, h] = rects.get(k); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); letter(g, s, w, h); g.restore(); }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H <= 256 ? 256 : H <= 512 ? 512 : 1024; const g = cv.getContext('2d', { willReadFrequently: true }); /* painted by the processor: left to the graphics chip, fifty signs held up one picture for 200 ms */ for (const [k, s] of list) { const [x, y, w, h] = rects.get(k); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); letter(g, s, w, h); g.restore(); }
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const by = { dull: [], lit: [] };
   for (const s of signs) { const [x, y, w, h] = rects.get(key(s)), q = new T.PlaneGeometry(s.w, s.h).translate(0, s.h / 2, .032), uv = q.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (x + uv.getX(i) * w) / W, 1 - (y + (1 - uv.getY(i)) * h) / cv.height); q.applyMatrix4(s.m); by[s.lit ? 'lit' : 'dull'].push(q); }
   return { tex, dull: by.dull.length && mergeGeometries(by.dull), lit: by.lit.length && mergeGeometries(by.lit) };
@@ -194,7 +194,7 @@ function belong(b) {
   if (b.owned) return; b.owned = true; const c = new T.Vector3(), l = new T.Vector3(), q = new T.Quaternion(), S = b.solids.map((s, i) => ({ s, i, q: new T.Quaternion(...s.q).invert(), v: s.w * s.h * s.d }));
   const near = (c, most = .32) => { let best = -1, bd = 1e9; for (const { s, i, q, v } of S) { l.set(c.x - s.p[0], c.y - s.p[1], c.z - s.p[2]); if (Math.abs(l.x) + Math.abs(l.z) > 14) continue; l.applyQuaternion(q); const d = Math.hypot(Math.max(0, Math.abs(l.x) - s.w / 2), Math.max(0, Math.abs(l.y) - s.h / 2), Math.max(0, Math.abs(l.z) - s.d / 2)); if (d > most) continue; const k = d + Math.min(.2, v * .02); if (k < bd) { bd = k; best = i; } } return best; };
   for (const k in b.kits) if (!FLAT[k]) for (const g of b.kits[k]) if (g.fr === undefined) { g.boundingBox || g.computeBoundingBox(); g.fr = near(g.boundingBox.getCenter(c)); }
-  if (b.near) for (const m of b.models) m.fr = near(c.set(0, SIZE[m.name][1] / 2, 0).applyMatrix4(m.m));
+  if (b.near) for (const m of b.models) m.fr = near(c.set(0, SIZE[m.name.split('#')[0]][1] / 2, 0).applyMatrix4(m.m));
   for (const s of b.signs) s.fr = near(c.set(0, s.h / 2, 0).applyMatrix4(s.m), .4);
 }
 // The slow parts of realise() ahead of time, a piece at a time.

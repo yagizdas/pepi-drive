@@ -6,7 +6,7 @@ import { input } from '../input.js';
 import * as P from '../player.js';
 import { clamp, lerp, damp, rng, hash, pick, weighted, PI, TAU } from '../lib.js';
 import * as A from '../art/buildings.js'; import { M, shape } from '../art/nature.js'; import { STANDING, hulk } from '../art/hulks.js';
-import { SERVICES, YARDS } from '../art/services.js'; import { STATION } from '../art/station.js'; import { sitOf } from '../sits.js'; import { ajar, flapsOf } from './cabinets.js'; import '../art/homes.js'; import '../art/filling.js'; import '../art/workshop.js'; import '../art/homes2.js'; import '../art/homes3.js'; import '../art/homes4.js'; import '../art/roadside.js';
+import { SERVICES, YARDS } from '../art/services.js'; import { STATION } from '../art/station.js'; import { sitOf } from '../sits.js'; import { ajar, flapsOf } from './cabinets.js'; import '../art/homes.js'; import '../art/motel.js'; import '../art/filling.js'; import '../art/workshop.js'; import '../art/homes2.js'; import '../art/homes3.js'; import '../art/homes4.js'; import '../art/roadside.js';
 
 /* ================= PACING: every number that decides how worried people get (km, litres in art/buildings.js) ================= */
 export const PACE = {

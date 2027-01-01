@@ -94,7 +94,7 @@ Bodies, doors, lids, bumpers, seats, lamps and mirrors of the cars: `car.py` (th
 
 ## Buildings
 
-Pieces of buildings (posts, sheets, doors, windows, tanks ...) are modelled with `site_.py`, which has the shapes of `car.py` and a few of its own (`ribs`, `hbeam`, `angle`, `channel`, `bar`, `brick`). First one: the cargo depot, `make/site_depotshell.py`, `site_depotdecor.py`, `site_depotfit.py`, `site_depotyard.py`, `site_depotprops.py`, `site_depotmach.py` and `site_depotmach2.py`. Second one: the filling station, `site_fillshell.py`, `site_filldecor.py`, `site_fillfit.py`. Third one: the garage, `site_workshell.py`, `site_workdecor.py`, `site_workfit.py`.
+Pieces of buildings (posts, sheets, doors, windows, tanks ...) are modelled with `site_.py`, which has the shapes of `car.py` and a few of its own (`ribs`, `hbeam`, `angle`, `channel`, `bar`, `brick`). First one: the cargo depot, `make/site_depotshell.py`, `site_depotdecor.py`, `site_depotfit.py`, `site_depotyard.py`, `site_depotprops.py`, `site_depotmach.py` and `site_depotmach2.py`. Second one: the filling station, `site_fillshell.py`, `site_filldecor.py`, `site_fillfit.py`. Third one: the garage, `site_workshell.py`, `site_workdecor.py`, `site_workfit.py`. Fourth one: the motel, `site_motelshell.py`, `site_moteldecor.py`, `site_motelfit.py`.
 
     node tools/forge/run.mjs tools/forge/make/site_depotfit.py          all parts of the file, some seconds, into src/art/moulds/depotfit.json
 

@@ -154,3 +154,10 @@
 - The shutter is not squeezed like the others: `userData.roll` there is an object whose setter pushes the slats up into the box. The office door is picked by its colour in `door()`.
 - The hook of the winch used to be born at the middle of the world and flew about on its cable (`local()` in places.js hands out a shared vector: never add another shared one to it). It lies in front of the winch now.
 - The first modelled house was invisible for 1.8 s on Windows: its surfaces had no program yet. `cloths()` in buildings.js, made ready while loading in `depotsand.js`: a new kind of surface for houses belongs in there.
+
+## Motel modelled in Blender (1 January 2027)
+- `src/art/motel.js` is the skeleton (taken out of homes.js, solids and dice in the same order; the ice machine, the plant box and the front of the desk are new solids at the end), `src/art/motel/` draws: `shell.js`, `decor.js`, `fittings.js`. Pieces: `tools/forge/make/site_motel*.py`. The ground is `court('motel')`. Every room has its own paper, panels and rug (`P.rooms`).
+- Side walls: the left one has the big advert, the right one a sign and a field of ornamental block. Look at both before hanging something there.
+- Signs of a house are one canvas (`atlas()` in buildings.js). It is painted by the processor (`willReadFrequently`): left to the graphics chip, the fifty signs of the motel held up one picture for 200 ms.
+- `thaw()` in moulds.js unpacks all modelled pieces while the game loads (about 0.1 s), so the first building of a kind does not have to.
+- Framed pictures are called `name#number`: whoever looks up a size by name cuts that off.
