@@ -40,7 +40,6 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [109355](https://freesound.org/s/109355/) | beer open!!.aiff | SoundCollectah | CC0 1.0 | lid_open |
 | [113173](https://freesound.org/s/113173/) | wind_howling_01.wav | Fasolt | CC0 1.0 | wind_whistle |
 | [113218](https://freesound.org/s/113218/) | click.wav | satrebor | CC0 1.0 | click |
-| [113517](https://freesound.org/s/113517/) | Lewes big bangs.aif | victormalloy | CC0 1.0 | explosion |
 | [114299](https://freesound.org/s/114299/) | Paper crumpling.wav | fcsimba | CC0 1.0 | paper |
 | [114585](https://freesound.org/s/114585/) | Burp.aif | soundclown | CC0 1.0 | burp |
 | [115916](https://freesound.org/s/115916/) | Glass Hits floor, breaks, shatters.wav | issalcake | CC0 1.0 | crash_big, glass_break |
@@ -124,7 +123,6 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [166141](https://freesound.org/s/166141/) | Laugh_male_quiet.wav | Adam_N | CC0 1.0 | mob_snicker |
 | [166315](https://freesound.org/s/166315/) | Water_drop_3.wav | Adam_N | CC0 1.0 | drip, plop |
 | [166316](https://freesound.org/s/166316/) | Water_drop_2.wav | Adam_N | CC0 1.0 | drip |
-| [166509](https://freesound.org/s/166509/) | concrete footstep 1 | Yoyodaman234 | CC0 1.0 | step_road |
 | [166510](https://freesound.org/s/166510/) | dirt/gravel footstep 2 | Yoyodaman234 | CC0 1.0 | step_mud |
 | [169188](https://freesound.org/s/169188/) | apple.wav | Gorky173 | CC0 1.0 | bite, eat |
 | [169931](https://freesound.org/s/169931/) | Gasp Inhale | u3190 | CC0 1.0 | breath_in |
@@ -177,7 +175,6 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [218893](https://freesound.org/s/218893/) | not quite human grunts 1 | Halgrimm | CC0 1.0 | mob_heave |
 | [218894](https://freesound.org/s/218894/) | human grunts 2 | Halgrimm | CC0 1.0 | grunt |
 | [218895](https://freesound.org/s/218895/) | human grunts 3 | Halgrimm | CC0 1.0 | grunt, oof |
-| [219673](https://freesound.org/s/219673/) | Footsteps on Concrete.mp3 | harrietniamh | CC0 1.0 | step_road |
 | [220283](https://freesound.org/s/220283/) | Liquid Fill Glass Long | junkfood2121 | CC0 1.0 | bubble |
 | [221496](https://freesound.org/s/221496/) | Dog Retreiver fast panting play grunt 15.wav | AGFX | CC0 1.0 | mob_huff |
 | [231852](https://freesound.org/s/231852/) | Walk Snow | alegemaate | CC0 1.0 | step_snow |
@@ -208,10 +205,7 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [267918](https://freesound.org/s/267918/) | bike_thumps_front.wav | ChemiCatz | CC0 1.0 | suspension |
 | [267919](https://freesound.org/s/267919/) | bike_thump.wav | ChemiCatz | CC0 1.0 | rubber |
 | [267921](https://freesound.org/s/267921/) | tire_thump.wav | ChemiCatz | CC0 1.0 | bounce |
-| [268557](https://freesound.org/s/268557/) | Explosion_001.mp3 | cydon | CC0 1.0 | explosion |
-| [272380](https://freesound.org/s/272380/) | Footsteps On Sidewalk.wav | danhelbling | CC0 1.0 | step_road |
 | [274679](https://freesound.org/s/274679/) | default_grass_footstep.3.ogg | Badkitty67044 | CC0 1.0 | step_grass |
-| [278186](https://freesound.org/s/278186/) | Rally Car Idle Loop 17.wav | debsound | CC0 1.0 | rotary.lo |
 | [280205](https://freesound.org/s/280205/) | flapping cloth.wav | memuse | CC0 1.0 | grab, jump |
 | [319104](https://freesound.org/s/319104/) | Grunts.wav | AbuNijmeh | CC0 1.0 | grunt, hurt, strain |
 | [320139](https://freesound.org/s/320139/) | Drink Sip and Swallow | OwlStorm | CC0 1.0 | gulp |
@@ -385,7 +379,6 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [425046](https://freesound.org/s/425046/) | Ironer Steam | BEDEEN | CC0 1.0 | steam_puff |
 | [429130](https://freesound.org/s/429130/) | Spring Loaded Metal Door Creak Open Close 02 | leonelmail | CC0 1.0 | car_groan |
 | [431893](https://freesound.org/s/431893/) | Walking on dust.wav | JanIsAGuy | CC0 1.0 | step_sand |
-| [431902](https://freesound.org/s/431902/) | Footsteps on concrete | callumgrgbrrgbrvb | CC0 1.0 | step_road |
 | [433584](https://freesound.org/s/433584/) | Car Starting and Accelerating | jacklmurr27 | CC0 1.0 | engine_catch |
 | [49513](https://freesound.org/s/49513/) | 405Win.wav | Jon285 | CC0 1.0 | gun_long |
 | [149177](https://freesound.org/s/149177/) | shot and reload | deathnsorrow | CC0 1.0 | gun_load |
@@ -396,6 +389,9 @@ The clips were cut, cleaned of hiss, sometimes slowed, sped up or laid over each
 | [346905](https://freesound.org/s/346905/) | Revolver calibre 38 - dois disparos | reishugo | CC0 1.0 | gun_snub |
 | [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus | CC0 1.0 | gun_rifle |
 | [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath | CC0 1.0 | gun_pistol |
+
+## Mixed for this game
+`step_road`, `explosion` and `@rotary.lo` were made anew on 1 January 2027, partly calculated, partly from tapes of the list above (`step_wood`, `step_gravel`, `gun_long`, `gun_rifle`, `thunder`, `crash_big`, `four.lo`). Before, they held three clips whose uploaders have since put another licence on their page (219673, 268557, 278186). On the same day all other clips were looked up: every page says CC0 1.0, except eight that are gone (154434, 154443, 154444, 154453, 154456, 154529, 405753, 405754); FSD50K recorded those as CC0 1.0.
 
 ## More metal and engine sounds (src/machine-tapes.json)
 From Freesound, cut out of the previews, slowed down and laid over each other. Every clip is CC0 1.0 on its own page.
