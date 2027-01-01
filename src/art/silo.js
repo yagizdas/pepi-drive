@@ -80,14 +80,14 @@ function draw(b, P) {
       for (let j = 0; j < 4; j++) for (let q = 0; q < 4; q++) { const y = -1.9 - j * 4, z = -S + 1.3 + q * 2.6; s.add([[X + .01, y - .05, z], [X + .01, y, z + .05], [X + .01, y + .05, z], [X + .01, y, z - .05]], n, col('#3d372f')); }      // where the ties of the boards went through
       for (let l = 1; l < 4; l++) for (const [y0, y1, k] of [[.10, .44, 1], [.52, .58, .9]]) { const c = mix(col(LEVEL[l - 1], k), CON, .2); s.add([[X + .012, y0 - l * 4, -S], [X + .012, y0 - l * 4, S], [X + .012, y1 - l * 4, S], [X + .012, y1 - l * 4, -S]], n, c); }      // a band of paint for every level, all the way round
       s.put(b, { surf: 'concrete', wear: .45, fr: w.fr }); b.group(-S, 0, 0, H2, () => piece(w, 'lip', 0, 0, 0, { s: [S * 2, 1, 1] }));
-      if (i) b.sign(NUMBER[i - 1], 1.1, 1.9, -S - .012, -i * 4 + .66, S - W / 2, { ry: H2, bg: null });
+      if (i) b.sign(NUMBER[i - 1], 1.1, .94, -S - .012, -i * 4 + .62, S - W / 2, { ry: H2, bg: null });      // low: who comes down the stairs sees it under the lamp
     });
   }
   // the floor: a skin of concrete, darker in the corners; gratings over the drain; the desk, the door
   function bottom() {
     const s = sheet(), n = 6, y = -D + .004, at = k => -S + 2 * S * k / n, c = (i, j) => col('#b9b0a0', (i % n && j % n ? .95 : .68) + .12 * rnd(i, j + 40)), up = [0, 1, 0]; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s.add([[at(i), y, at(j)], [at(i + 1), y, at(j)], [at(i + 1), y, at(j + 1)], [at(i), y, at(j + 1)]], up, [c(i, j), c(i + 1, j), c(i + 1, j + 1), c(i, j + 1)]);
     const q = N / 2 + .2; for (const [x0, z0, x1, z1] of [[-q - .12, -q - .12, q + .12, -q], [-q - .12, q, q + .12, q + .12], [-q - .12, -q, -q, q], [q, -q, q + .12, q]]) s.add([[x0, y + .008, z0], [x1, y + .008, z0], [x1, y + .008, z1], [x0, y + .008, z1]], up, mix(col(YELLOW), CON, .35)); s.put(b, { surf: 'concrete', wear: .6, fr: P.floor.fr });
-    for (const z of [-3.3, -1.1, 1.1, 3.3]) lie(FLOOR, 2.1, .34, 4.55, -D + .02, z, H2); b.sign(BOTTOM, 2.3, .62, -S - .012, -D + 2.55, .2, { ry: H2, bg: null });
+    for (const z of [-3.3, -1.1, 1.1, 3.3]) lie(FLOOR, 2.1, .34, 4.55, -D + .02, z, H2); b.sign(BOTTOM, 1.7, .5, -S - .012, -D + .9, S - .92, { ry: H2, bg: null });
     b.group(0, -D, -S, 0, () => { piece(P.door, 'portal', 0, 0, 0); iron(P.door, 'blast', 0, 0, 0); b.sign(HAZARD, 2.9, .24, 0, 2.89, .122); b.sign(SHUT, 2.0, .30, 0, 2.00, .092, { bg: null }); });
   }
   function stairs() {

@@ -109,9 +109,6 @@ def clamp_():                                                           # what h
 def socket():                                                           # where they come out of the wall: a cast block, y 0 its middle
     b = con(.9); prof([(0, -.24), (.20, -.17), (.27, -.10), (.27, .10), (.20, .17), (0, .24)], b, -.5, .45, ends=(-1, 1))
 @part
-def flanges():                                                          # a joint of the three
-    for x, r, n in ((-.27, .105, 10), (.03, .07, 8), (.24, .045, 6)): tub((x, -.03, .04 + r), (x, .03, .04 + r), r + .045, DARK, n, ends=(-1, 1))
-@part
 def tray():                                                             # a ladder for cables, two metres of it, what lies in it runs on
     for x in (-.22, .22): prof([(.03, x - .012), (.03, x + .012), (.10, x + .012), (.10, x - .012)][::-1], DARK, 0, 2, 'y')
     for j in range(3): blk(-.21, .21, .33 + .667 * j - .02, .33 + .667 * j + .02, .045, .065, BARE, 'yZ')
