@@ -9,7 +9,7 @@ import { CAST, PEPIS } from '../art/cast.js'; import { SMOOTH } from '../aa.js';
 import { MAT, clamp, damp, lerp, smooth, hash, pick, PI } from '../lib.js';
 
 const MID = 6, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, el = (tag, o = {}, ...c) => { const n = Object.assign(document.createElement(tag), o); n.append(...c); return n; };
-const UP = { controls: 'settings' }, M = () => G.menu.does, stops = {}, S = G.signs = { on: false, at: 'main', focus: [0, 0, 9], build, set, film, go, leave, stay, lift, settle, pass, get driving() { return !!trip; }, get black() { return dark.on; }, stops };
+const UP = { controls: 'settings' }, M = () => G.menu.does, stops = {}, S = G.signs = { on: false, at: 'main', focus: [0, 0, 9], build, set, film, go, leave, stay, lift, settle, pass, get driving() { return !!trip; }, get black() { return dark.on; }, stops, right: false, sides };
 let scene = null, W = null, trip = null, sel = null, over = null, keys = false, loaded = false, typed = '', copied = 0, sure = '', sureT = 0, beam = null, cam = null, look = { x: 0, y: 0, has: false }, beat = 0, pageOf = 0, byPad = false, mark = null, drag = null; const queue = [];
 
 /* ================= the signs ================= */
@@ -103,11 +103,19 @@ async function copy(t) { try { await navigator.clipboard.writeText(t); } catch {
 
 /* ================= putting them up ================= */
 const place = p => [((p.x + p.w / 2 - p.s.w / 2) / PX), p.s.cy + ((p.s.h / 2 - (p.ty ?? p.y) - p.h / 2) / PX)];
+const sheetOf = ({ shape, w, h, seed, rust, holes, rim, round, sharp }) => sheet(Object.fromEntries(Object.entries({ shape, w, h, seed, rust, holes, rim, round, sharp }).filter(([, v]) => v !== undefined)));
+/* J in the menu (menu.js): which side the first sign stands on, the others take turns from there. Everything that points to another sign turns round with them */
+const TURNS = { main: ['friends', 'who', 'past', 'more', 'settings', 'quit'], settings: ['controls'] };
+function sides(right) {
+  if (!scene || right === S.right) return; S.right = right; trip = null; junk.stop(); S.person.x = 2 * MID - S.person.x; S.person.r *= -1;
+  for (const s of Object.values(stops)) { s.side *= -1; s.group.position.x = MID - s.side * s.r; for (const p of s.planks) { if (!TURNS[s.k]?.includes(p.id)) continue; if (p.row || p.id === 'quit') p.x = 570 - p.x - p.w; p.shape = p.shape === 'left' ? 'right' : 'left'; p.rust = p.rust?.map(([x, ...o]) => [p.w - x, ...o]); p.group.remove(p.sheet.group); const was = p.sheet; p.sheet = p.other || sheetOf(p); p.other = was; p.sheet.face.userData.plank = p; p.group.add(p.sheet.group); p.sig = ''; p.px = undefined; p.flip = 0; } if (loaded && S.on) sync(s, true); }
+  if (S.on) { cam = rest(S.at); land(); }
+}
 function build(sc, w) {
   scene = sc; W = w; signs(); beam = new T.SpotLight('#ffe3b8', 0, 60, .5, .75, 1.15); junk.light = new T.SpotLight('#ffe0ad', 0, 46, .42, .7, 1.1); beam.visible = junk.light.visible = false; scene.add(beam, beam.target, junk.light, junk.light.target);
   for (const s of Object.values(stops)) {
     s.group.visible = false; if (s.k === 'settings') { mark = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#fff3d8', transparent: true, opacity: .16, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })); mark.position.z = .041; mark.renderOrder = 1; mark.visible = false; s.group.add(mark); } const top = y => s.cy + (s.h / 2 - y) / PX; if (s.posts) { const m = posts(s.posts.map(([x, lean, y]) => [(x - s.w / 2) / PX, -1, (top(y) - .05), lean])); s.group.add(m); }
-    for (const p of s.planks) { const { id, shape, w, h, seed, rust, holes, rim, round, sharp } = p, n = p.sheet = sheet(Object.fromEntries(Object.entries({ shape, w, h, seed, rust, holes, rim, round, sharp }).filter(([, v]) => v !== undefined))); p.group = new T.Group(); p.group.add(n.group); n.face.userData.plank = p; s.group.add(p.group); p.group.visible = false; if (p.act) { p.b = el('button', { type: 'button', onclick: () => { if (!trip) use(p); } }); p.b.dataset.id = id; p.b.onfocus = () => { if (sel !== p) choose(p, keys); }; } }
+    for (const p of s.planks) { const { id } = p, n = p.sheet = sheetOf(p); p.group = new T.Group(); p.group.add(n.group); n.face.userData.plank = p; s.group.add(p.group); p.group.visible = false; if (p.act) { p.b = el('button', { type: 'button', onclick: () => { if (!trip) use(p); } }); p.b.dataset.id = id; p.b.onfocus = () => { if (sel !== p) choose(p, keys); }; } }
     s.box = el('div', { hidden: true }, ...s.planks.filter(p => p.b).map(p => p.b)); s.box.setAttribute('role', 'group'); s.box.setAttribute('aria-label', s.k); list.append(s.box); scene.add(s.group);
   }
   stuff().then(() => { loaded = true; });
