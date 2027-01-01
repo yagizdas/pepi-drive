@@ -51,6 +51,8 @@ function jawed(d, [y, up, w, drawn]) {
   return { B, W };
 }
 const whole = [];
+// where a cigarette goes, seen from the head bone: the corner of the mouth, on the skin
+export const mouthOf = async who => { const d = await load(who), y = LIPS[who][0], J = jointsOf(who).head; let z = -9; for (let i = 0; i < d.P.length; i += 3) if (Math.abs(d.P[i] - .015) < .025 && Math.abs(d.P[i + 1] - y) < .02) z = Math.max(z, d.P[i + 2]); return [.015, y - J[1], (z > -9 ? z : .12) - J[2]]; };
 export function figure(who) {
   const J = jointsOf(who), root = new T.Group(), bones = BONES.map(n => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); return b; }), f = { root, bones, mesh: null, props: [] }, lip = LIPS[who], drawn = lip[3], jaw = new T.Bone(), hinge = [0, lip[0] + (drawn ? .05 : .03), drawn ? 0 : .03]; root.add(...bones); jaw.name = 'jaw'; jaw.position.fromArray(hinge).sub(bones[HEAD].position); bones[HEAD].add(jaw); f.say = k => { jaw.rotation.x = k * (drawn ? .16 : .17); };
   const inv = [...BONES.map(n => J[n]), hinge].map(a => new T.Matrix4().makeTranslation(...a.map(v => -v)));

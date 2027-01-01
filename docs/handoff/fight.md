@@ -22,6 +22,7 @@
 ## Your own hands and the kick (1 January 2027)
 `src/art/ownlimbs.js`: hands, sleeves, watch and the kicking leg are cut out of the figure you chose, in small steps, kept afterwards. Until that is ready the old pair is shown. Bones, grips and the timing of the kick are as before. Choosing a Pepi for the first time costs one frame of about 100 ms: loading the figure (cast.js, flesh.js), as it was.
 Marks on your own arms (`src/mods/bruises.js`, `MARKS` in ownlimbs.js): every loss of health leaves a bruise, teeth (the dead) or a burn, as much as was lost, and all together never more than what is missing to 100. Seen only by yourself. Hunger and thirst leave none.
+The kick you see yourself (`kick` in ownlimbs.js) swings up from below with a leg of 1.46 m, longer than the figure's (user: it looked too short). Keep the hip low and the knee nearly straight, else the thigh fills the picture. What the kick reaches is in combat.js and did not change.
 Zombies on the road: `populate` in mobs.js keeps groups 8 m from the middle, also those round a house close to the road. 7 in 100 walk there alone, on purpose.
 
 ## Punches and kicks others can see (2026-12-29)

@@ -37,6 +37,11 @@ NOT DONE: nobody has listened to the sounds (only levels and names are checked);
 - Check: `node test/peek.mjs out` (`sheets`: a picture of every single thing).
 - **Gas bottles** (user, 31 December 2026: "if it is not empty, it should just explode"): `bang` in breaks.js. A bullet, a heavy blow or a hard crash, loose or welded to a car; others close by follow. A 2 m drop is harmless, a knock on the top still makes a rocket of it, an empty one dents. The blast is `blow` in situations.js. Test: test/vehicles/gas.js.
 
+## Cigarettes (1 January 2027)
+- `cigpack` in items.js, `src/mods/smokes.js`. One packet lies by the first car of a new trip, others among the toys, in tills, offices, bedsides and luggage. What is burning is no entity: `state.cig` (1 to 0) on the satchel, so hands stay free and it is saved and sent. It helps a little against being tired.
+- `mouthOf(who)` in cast.js: the corner of the mouth, measured on the skin. Smoke of somebody in a car moves with the car.
+- Tests: test/items/smokes.js, test/net/smokes.mjs.
+
 ## Puddles and scuffs (2026-12-31)
 - `G.items.puddle(from, colour, dt, rate)`: `from` is where it drips, not where it lies. It looks for the floor itself (ground, buildings, fixed furniture; never cars or loose things), tilts with it, stops growing at an edge and goes when that floor goes. Do not work out a height with `G.height` for this: it knows nothing of the floors inside buildings.
 - Scuffs of thrown things and window swings: `mark` in passengers.js, picture `scuffTex` in art/passengers.js. Size and stretch come from how hard and how flat the blow was; under 0.12 nothing stays. Only on things that are fixed.
