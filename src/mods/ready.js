@@ -3,6 +3,7 @@
 // G.newcomer(object): call it for what is hung under something that was in the scene already. What is added to G.scene itself is noticed alone.
 // Whatever slips through all the same (pieces that come a moment later, a material swapped in a crash) never holds up a picture: see guard().
 // G.soon(object, camera, scene, then): everything the object needs to be drawn in that scene (other lights, other programs) is made on the side, then then() is called.
+// G.quiet(): milliseconds since the last new program was finished or used for the first time, 0 while one is being made. Right after the start they still come one by one, with quick pictures in between.
 // G.exact(f): draws in f wait for every surface. For a picture that is taken once and kept.
 import { G, system, on } from '../core.js';
 import * as T from 'three';
@@ -15,7 +16,8 @@ const PATIENCE = 4000, known = new WeakMap(), sent = new WeakSet(), used = new W
 const looks = o => (o.isInstancedMesh ? 1 : 0) + (o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0) + (o.geometry?.attributes.color?.itemSize === 4 ? 8 : 0) + (o.geometry?.morphAttributes.position ? 16 : 0) + (o.isPoints ? 32 : o.isLine ? 64 : o.isSprite ? 128 : 0);      // the same material needs another program for each of these
 const isNew = o => { let n = false; for (const m of [].concat(o.material)) { if (!m) continue; let s = known.get(m); if (!s) known.set(m, s = new Set()); const k = looks(o); if (!s.has(k)) { s.add(k); n = true; } } return n; };
 // Asking a finished program for its inputs still takes a few milliseconds the first time: one per picture.
-const done = o => { for (const m of [].concat(o.material)) { const l = m && G.renderer.properties.get(m).programs; if (l) for (const p of l.values()) { if (used.has(p)) continue; if (turn || !p.isReady()) return false; const t = performance.now(); p.getUniforms(); used.add(p); if (performance.now() - t > .3) turn = 1; } } return true; };
+let busy = 0; const making = new Set(), stir = () => { busy = performance.now(); }; G.quiet = () => { for (const p of making) if (p.isReady() || performance.now() - p.since > LONGEST) { making.delete(p); stir(); } return making.size || later.length || fresh.length || wait.length || pics.length || beat < 5 ? 0 : performance.now() - busy; };
+const done = o => { for (const m of [].concat(o.material)) { const l = m && G.renderer.properties.get(m).programs; if (l) for (const p of l.values()) { if (used.has(p)) continue; if (turn || !p.isReady()) return false; const t = performance.now(); p.getUniforms(); used.add(p); stir(); if (performance.now() - t > .3) turn = 1; } } return true; };
 G.newcomer = o => { fresh.push(o); };
 /* On Windows one new program takes one to three seconds, and three.js waits for it at a single place, before anything of the thing is drawn: getUniforms(). There it is told to come back later. Until then the thing gets a plain coat that is ready, or is left out.
    Programs are also kept for good: three.js throws one away with the last thing that used it, and the next car had to wait for the same one again. Not those of ShaderMaterial, they never fit twice (mirrors.js keeps one alive instead). */
@@ -24,8 +26,8 @@ const LATER = {}, LONGEST = 20000; let soft = false, exact = 0; G.exact = f => {
 let later = []; G.soon = (o, camera, scene, then) => { const l = []; for (const m of G.renderer.compile(o, camera, scene) || []) { const p = G.renderer.properties.get(m).currentProgram; if (p) l.push(p); } later.push({ l, then, t: performance.now() }); };
 function guard() {
   const R = G.renderer, L = R?.info?.programs, draw = R?.renderBufferDirect; if (!L || !draw) return; if (!__TEST__) R.debug.checkShaderErrors = false;      // asking for the messages of a program waits three more times
-  const hold = p => { const get = p.getUniforms, t0 = performance.now(); if (!p.type?.includes('Shader')) p.usedTimes++; p.getUniforms = function () { if (soft && !used.has(p)) { if (turn || !p.isReady() && performance.now() - t0 < LONGEST) throw LATER; const t = performance.now(); get.call(p); if (performance.now() - t > .3) turn = 1; } used.add(p); p.getUniforms = get; return get.call(p); }; };
-  const push = L.push; L.push = function (p) { hold(p); return push.call(this, p); }; L.forEach(hold);
+  const hold = p => { const get = p.getUniforms, t0 = performance.now(); if (!p.type?.includes('Shader')) p.usedTimes++; p.getUniforms = function () { if (soft && !used.has(p)) { if (turn || !p.isReady() && performance.now() - t0 < LONGEST) throw LATER; const t = performance.now(); get.call(p); if (performance.now() - t > .3) turn = 1; } used.add(p); stir(); p.getUniforms = get; return get.call(p); }; };
+  const push = L.push; L.push = function (p) { stir(); p.since = busy; making.add(p); hold(p); return push.call(this, p); }; L.forEach(hold);
   const plain = (m, o, g) => m.isMeshStandardMaterial && !m.transparent && !o.isInstancedMesh && !g.isInstancedBufferGeometry && g.attributes.color?.itemSize === 3 ? o.isSkinnedMesh ? MAT.skin : MAT.matte : null;
   R.renderBufferDirect = function (c, s, g, m, o, part) {
     soft = !exact && (G.lobby?.on && (!s || s === G.view?.scene) ? shown > 20 : beat > 1 && (!s || s === G.scene)); try { return draw.call(this, c, s, g, m, o, part); } catch (e) { if (e !== LATER) throw e; } finally { soft = false; }
