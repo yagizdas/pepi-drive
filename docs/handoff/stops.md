@@ -180,6 +180,7 @@
 - Checks: places/strewn.js, places/ovens.js.
 ## The editor for buildings (user, 2 January 2027: "not while on the game", "select the houses and edit them and save them")
 `npm run edit` (tools/edit.mjs), then "Edit buildings" on the main screen: src/mods/arrange.js, a page of its own (`?studio=motel&v=5`) without menu, trip or saves. List in `src/art/arranged.json`, rules in `src/art/arranged.js`.
+- In the published game the word `build` on the main screen shows the button (user). There the changes are kept in the browser (`draft`) and written into the project folder somebody chose; the Windows program can only save the file. Nobody's trip changes before the file is published. Check: `node test/places/arrangeweb.mjs <out>`.
 - Take out, move, turn, add: models on walls, signs, furniture, loose things, machines, seats, hanging lamps. Not walls, trim and other pieces merged into the building, doors and shop machines (`b.serves`).
 - Nothing leaves the lists of a place, it is only marked `cut`: saved trips know pieces by number. Whoever draws or spawns from a new list has to pass over `cut` (isOut() does it for everything with a key). New pieces go to the end.
 - Found again by kind and spot (half a metre), or by being the only one. If a building is laid out anew, old lines may find nothing: harmless.

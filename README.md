@@ -33,7 +33,7 @@ This writes `index.html`. Open it in Chrome.
 
 ## Change buildings without code
 
-Double-click `edit.cmd` (or `npm run edit`) and press "Edit buildings" on the main screen. Players do not have that button.
+Type `build` on the main screen of the game and press "Edit buildings". In Chrome, choose your copy of this repo once under "Choose the project folder"; the Windows program gives you the file to put into `src/art`. Or double-click `edit.cmd` (`npm run edit`), which saves by itself.
 
 1. Choose a building on the left. It stands there alone. "Another version" shows how else the game may build it.
 2. Hold the right mouse button to look around, fly with W A S D, Q and E.

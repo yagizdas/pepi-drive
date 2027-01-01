@@ -1,0 +1,7 @@
+// How src/art/arranged.json is written: in order, one change a line, so that two people's changes go together in git. Used by the game's editor (mods/arrange.js) and by tools/edit.mjs.
+//   idOf(c) => two entries with the same one are about the same thing      change(list, { add } | { drop }) => a new list      text(list) => the file
+const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), word = (s, n) => typeof s === 'string' && s.length > 0 && s.length <= n;
+export const idOf = c => [c.in, c.what, c.add ? 'new' : '', c.all ? 'all' : c.at.join()].join('|');
+export function clean(c) { if (!c || !word(c.in, 40) || !word(c.what, 90) || !c.all && !three(c.at) || c.by && !three(c.by) || c.turn !== undefined && !Number.isFinite(c.turn)) throw new Error('not an entry'); return c.all ? { in: c.in, what: c.what, all: 1 } : { in: c.in, what: c.what, at: c.at, ...(c.only && { only: 1 }), ...(c.by && { by: c.by }), ...(c.add && { add: 1 }), ...(c.turn && { turn: c.turn }), ...(c.room && { room: 1 }) }; }
+export function change(list, { add, drop }) { const m = new Map(list.map(c => [idOf(c), c])); if (drop) m.delete(idOf(clean(drop))); if (add) { const c = clean(add); m.set(idOf(c), c); } return [...m.values()]; }
+export const text = list => { const l = list.map(c => [idOf(c), c]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, c]) => JSON.stringify(c)); return `[\n${l.join(',\n')}${l.length ? '\n' : ''}]\n`; };
