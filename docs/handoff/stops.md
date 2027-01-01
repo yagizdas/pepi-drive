@@ -166,8 +166,8 @@
 
 ## The other houses modelled in Blender (2 January 2027)
 
-- One file each in `src/art/`, its set is `tools/forge/make/site_<name>.py`, baked to `src/art/moulds/<name>.json`: carparts, clinic, grinder (the machine: crusher), bank, silo, diner, museum, starhouse (observatory), testcentre (simulator), lighthouse, tankhouse (water tower), greenhouse, manuals (reading room), light (laundry, coach stop, tyre shop, rest home, bunker, upside down house, TV pit, ambulance). `scrapland` has the heaps and stacks of the scrap land. One line of each stays in homes*.js or services.js.
+- One file each in `src/art/`, its set is `tools/forge/make/site_<name>.py`, baked to `src/art/moulds/<name>.json`: carparts, clinic, grinder (the machine: crusher), bank, silo, diner, museum, starhouse (observatory), testcentre (simulator), lighthouse, tankhouse (water tower), greenhouse, manuals (reading room), radiohouse (radio station), drivein, light (laundry, coach stop, tyre shop, rest home, bunker, upside down house, TV pit, ambulance). `scrapland` has the heaps and stacks of the scrap land. One line of each stays in homes*.js or services.js.
 - **Order**: solids, dice and things come in the same order as before, or saved trips break. New ones only at the end; `b.late` in homes.js runs after everything saved trips count.
 - **Nothing that could be taken is painted in** (user). Chairs, tools, books are things of the game. Only what a house is about stays fixed: poker table, grinder, hospital bed, telescope, pumps.
-- Still the old look: radio, drive-in, park of doors, dugout, field of craters, lone garage, crushing ring.
+- Still the old look: park of doors, dugout, field of craters, lone garage, crushing ring.
 - Crash: `test/places/housecrash.js` drives into any house from every side; pieces should stay near the number from before.
