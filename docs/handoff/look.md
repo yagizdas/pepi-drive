@@ -104,3 +104,9 @@ User: "grainy with the headlights on, even with TAA". Not shadows: lamps shine a
 
 ## Rain stops at every roof (2027-01-01)
 Rooms and the machine were boxes that keep drops out, all other roofs let them through. Now `lids()` in world.js casts rays down around the camera, one per half metre, at most 72 in a picture, and keeps the height of what they hit in a 64x64 picture (`LID` in art/nature.js). The drop shader hides everything below. It knows one height per place: under a bridge it is dry, on it too if something hangs above. New ground is known within a second, until then it rains there. Only LAYER.GROUND counts: no dry place under a car.
+
+## The screen on the arm (1 January 2027)
+- How far the machine is stands on a little box taped to everybody's left forearm, not at the top of the screen (asked for). `src/art/wristbox.js` draws box, tape and picture (one canvas for everybody), `src/mods/watch.js` has the key (Tab) and the numbers.
+- The tape is the hull of box and arm, cut out of the real model (`slices`), so a new character needs nothing. Somebody who already wears a watch (`glow` on the left arm) gets the box above it.
+- Own view: mode `watch` in `handview.js`. Friends: `p.watch`, bit 1024 of the flags (net.js), the arm of the figure goes up in `people.js`. Outside view and dancing: the same canvas lies flat on the screen.
+- Check: gauges.js, net/dance.mjs.

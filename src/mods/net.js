@@ -11,7 +11,7 @@ import { clamp, damp } from '../lib.js';
 import { makePerson, seatRoot, SEATED, PERCH, SLOTS } from '../art/people.js';
 import { CAST, okWho } from '../art/cast.js';
 
-const PROTO = 38, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
+const PROTO = 39, SEATS = 6, BROKER = 'wss://0.peerjs.com/peerjs', PRE = 'pepi-drive-', RELAYS = ['wss://broker.hivemq.com:8884/mqtt'], DIRECT = 5000;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ', CHUNK = 15000, MAXBIG = 3e6, noop = () => {}, now = () => performance.now(), enc = new TextEncoder(), dec = new TextDecoder();
 const rand = n => crypto.getRandomValues(new Uint32Array(n)), newCode = () => [...rand(5)].map(n => LETTERS[n % LETTERS.length]).join(''), newToken = () => [...rand(5)].map(n => n.toString(36)).join('').slice(0, 26);
@@ -189,7 +189,7 @@ const reader = b => { let i = 1; const u = () => { let n = 0, s = 0, c; do { if 
 const putInts = (was, is, n, extra = 0) => { let m = extra; for (let i = 0; i < n; i++) if (was[i] !== is[i]) m |= 1 << i; uv(m); for (let i = 0; i < n; i++) if (m >> i & 1) { sv(is[i] - was[i]); was[i] = is[i]; } }, getInts = (r, a, n) => { const m = r.u(); for (let i = 0; i < n; i++) if (m >> i & 1) a[i] += r.s(); return m; };
 
 const PQ = 512, RQ = 4096, AQ = 1024, SLOW = 128, EVERY = 3, SNAP = EVERY * STEP;   // 2 mm, 0.03 degrees, 0.001 rad
-const I = { x: 0, y: 1, z: 2, yaw: 3, pitch: 4, lean: 5, duck: 6, flags: 7, on: 8, seat: 9, seatI: 10, held: 11, hp: 12, keys: 13, tug: 14 }, PN = 18, F = { air: 1, run: 2, seat: 4, threw: 8, dead: 16, limp: 32 }, STEPS = 6;      // the flags above STEPS: which dance (dance.js)
+const I = { x: 0, y: 1, z: 2, yaw: 3, pitch: 4, lean: 5, duck: 6, flags: 7, on: 8, seat: 9, seatI: 10, held: 11, hp: 12, keys: 13, tug: 14 }, PN = 18, F = { air: 1, run: 2, seat: 4, threw: 8, dead: 16, limp: 32, watch: 1024 }, STEPS = 6;      // the four flags from STEPS on: which dance (dance.js)
 const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyC', 'KeyQ', 'KeyZ', 'KeyE', 'KeyN', 'KeyB', 'KeyX', 'KeyR', 'Mouse0', 'Mouse2', 'KeyG', 'KeyH', 'KeyT'], BIT = Object.fromEntries(CODES.map((c, i) => [c, 1 << i]));
 const _t = new Int32Array(7), _p = V(), _v = V(), _w = V(), _u = V(), _q = new T.Quaternion(), _r = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _b = new T.Box3();
 function measure(e, was, out = _t) { const p = e.p, q = e.q, s = q.x * was[3] + q.y * was[4] + q.z * was[5] + q.w * was[6] < 0 ? -RQ : RQ; out[0] = Math.round((p.x + G.origin.x) * PQ); out[1] = Math.round(p.y * PQ); out[2] = Math.round((p.z + G.origin.z) * PQ); out[3] = Math.round(q.x * s); out[4] = Math.round(q.y * s); out[5] = Math.round(q.z * s); out[6] = Math.round(q.w * s); return out; }
@@ -329,7 +329,7 @@ function body(g, b) {
   p.lean = p.seat ? clamp(a[5] / 64, -1, 1) : 0; p.duck = clamp(a[6] / 64, 0, .6); p.crouch = p.duck > .2; p.grounded = !(a[7] & F.air); p.keys = a[9]; p.aim = !!(p.keys & BIT.Mouse2);
 }
 function guide(g) {                                                   // every step: move this guest's body to where they say they are
-  const p = g.p, a = g.ints; p.dance = a[7] >> STEPS & 15; if (p.dead || p.limp) { p.put.copy(p.pos); p.keys = 0; p.pad = null; g.away = true; p.body.setNextKinematicTranslation(p.pos); return; } if (g.away) { g.away = false; if (!p.seat) push(g); }      // a ragdoll leads the way, not the guest
+  const p = g.p, a = g.ints; p.dance = a[7] >> STEPS & 15; p.watch = !!(a[7] & F.watch); if (p.dead || p.limp) { p.put.copy(p.pos); p.keys = 0; p.pad = null; g.away = true; p.body.setNextKinematicTranslation(p.pos); return; } if (g.away) { g.away = false; if (!p.seat) push(g); }      // a ragdoll leads the way, not the guest
   if (p.seat && !get(p.seat.to)) { p.seat = null; p.col.setEnabled(true); push(g); } if (!p.seat && p.put.distanceToSquared(p.pos) > .09) push(g);
   if (!p.seat && !(a[7] & F.seat) && a[10] === g.tp) {
     let on = a[8]; const e = on && get(on); if (!e || e.mount || !e.body) on = 0; const x = a[0] / PQ, y = a[1] / PQ, z = a[2] / PQ; toWorld(on ? e : null, _u.set(x, y, z), _w); if (Math.abs(_w.x - p.pos.x) > WRAP / 2) { p.pos.x += Math.sign(_w.x - p.pos.x) * WRAP; p.trail = null; } /* a guest on foot has come round (round.js) */ const off = _w.distanceTo(p.pos);
@@ -355,7 +355,7 @@ function heard(g, m) {
 }
 
 const birth = e => { const d = diff(copy(e.def.state || {}), e.n.st), m = e.mount; return [e.id, e.kind, d || 0, m ? [m.to, m.slot, m.pos.map(num), m.rot.map(num)] : 0, ...e.n.a]; };
-const wire = p => { const a = base.next ||= new Int32Array(PN), on = rideOf(p); if (p.seat) a[0] = a[1] = a[2] = 0; else { toLocal(get(on), p.pos, _p); a[0] = Math.round(_p.x * PQ); a[1] = Math.round(_p.y * PQ); a[2] = Math.round(_p.z * PQ); } a[3] = Math.round(p.yaw * AQ); a[4] = Math.round(p.pitch * AQ); a[5] = Math.round(p.lean * 64); a[6] = Math.round((p.duck || 0) * 64); a[7] = (p.grounded || p.seat ? 0 : F.air) | (p.seat ? F.seat : 0) | (p.threw ? F.threw : 0) | (p.dead ? F.dead : 0) | (p.limp ? F.limp : 0) | (p.dance || 0) << STEPS; a[8] = on; a[9] = p.seat?.to || 0; a[10] = p.seat?.i || 0; a[11] = p.held || 0; a[12] = Math.ceil(p.hp); a[13] = keysOf(p); const g = p.tug; a[14] = g && !g.e.gone ? g.e.id : 0; for (let i = 0; i < 3; i++) a[15 + i] = a[14] ? Math.round(g.at[i] * 100) : 0; return a; };
+const wire = p => { const a = base.next ||= new Int32Array(PN), on = rideOf(p); if (p.seat) a[0] = a[1] = a[2] = 0; else { toLocal(get(on), p.pos, _p); a[0] = Math.round(_p.x * PQ); a[1] = Math.round(_p.y * PQ); a[2] = Math.round(_p.z * PQ); } a[3] = Math.round(p.yaw * AQ); a[4] = Math.round(p.pitch * AQ); a[5] = Math.round(p.lean * 64); a[6] = Math.round((p.duck || 0) * 64); a[7] = (p.grounded || p.seat ? 0 : F.air) | (p.seat ? F.seat : 0) | (p.threw ? F.threw : 0) | (p.dead ? F.dead : 0) | (p.limp ? F.limp : 0) | (p.watch ? F.watch : 0) | (p.dance || 0) << STEPS; a[8] = on; a[9] = p.seat?.to || 0; a[10] = p.seat?.i || 0; a[11] = p.held || 0; a[12] = Math.ceil(p.hp); a[13] = keysOf(p); const g = p.tug; a[14] = g && !g.e.gone ? g.e.id : 0; for (let i = 0; i < 3; i++) a[15 + i] = a[14] ? Math.round(g.at[i] * 100) : 0; return a; };
 function snapshot() {
   n++; const T0 = Math.round(G.time / STEP), out = { t: 'w' }, born = [], left = [], mnt = [], pat = [], act = [], crowd = [...G.players.values()]; underfoot(G.me);
   // 1. what matters: near anybody, together with everything fixed to it
@@ -417,7 +417,7 @@ function skyNow(dt) { const s = me?.glob?.sky, o = G.weather; if (!plain(s) || !
 const slideTo = o => { if (Array.isArray(o) && N(o[0]) && N(o[1]) && (o[0] !== G.origin.x || o[1] !== G.origin.z)) rebase(o[0] - G.origin.x, o[1] - G.origin.z); };
 function crew(s, a) {                                                  // one player as the host sees them
   if (!(s >= 0 && s < SEATS)) return; const mine = s === S.slot; let p = playerOf(s); if (!p) { if (mine) return; p = fresh(P.makePlayer('p' + s)); p.slot = s; p.tr = new Track(); p.pos.set(a[0] / PQ - G.origin.x, a[1] / PQ, a[2] / PQ - G.origin.z); } p.here = me.n;
-  const e = a[I.seat] && get(a[I.seat]), h = a[I.held] && get(a[I.held]); if (p.hpWas !== a[I.hp]) p.hp = p.hpWas = a[I.hp]; if (!mine) { p.keys = a[I.keys]; p.dance = a[I.flags] >> STEPS & 15; }
+  const e = a[I.seat] && get(a[I.seat]), h = a[I.held] && get(a[I.held]); if (p.hpWas !== a[I.hp]) p.hp = p.hpWas = a[I.hp]; if (!mine) { p.keys = a[I.keys]; p.dance = a[I.flags] >> STEPS & 15; p.watch = !!(a[I.flags] & F.watch); }
   const f = a[I.flags], lim = !!(f & F.limp); if (f & F.dead) { if (!p.dead) { p.limp = null; P.die(p, ''); } } else if (p.dead) P.revive(p, null, a[I.hp]); if (lim !== !!p.limp) { p.limp = lim ? { t: 0 } : null; p.col.setEnabled(!lim && !p.dead); emit(lim ? 'limp' : 'getup', p); }
   const te = a[I.tug] && get(a[I.tug]); if (p.tug && p.tug.e !== te) P.letGo(p); if (te && !te.gone) { if (!p.tug) { p.tug = { e: te, root: root(te), at: [0, 0, 0], d: 1.3, f: 0, p: [0, 0, 0] }; emit('tugged', p, te); } for (let i = 0; i < 3; i++) p.tug.at[i] = a[I.tug + 1 + i] / 100; }
   if (p.held && p.held !== a[I.held]) { const o = get(p.held); P.drop(p, a[I.flags] & F.threw ? 14 : 0); if (o && !o.gone && !o.mount) { track(o).from(G.time, o); wake(o); } }
@@ -476,7 +476,7 @@ const mine = new Int32Array(11), next = new Int32Array(11);
 function tell() {                                                     // my body, 30 times a second
   const p = G.me, L = me.link; if (!L?.open || !me.full) return; underfoot(p); const on = rideOf(p); if (p.seat) next[0] = next[1] = next[2] = 0; else { toLocal(get(on), p.pos, _p); next[0] = Math.round(_p.x * PQ); next[1] = Math.round(_p.y * PQ); next[2] = Math.round(_p.z * PQ); }
   { const a = input.owner ? null : G.pad?.car, k = a ? { t: 'pad', s: Math.round(a.s * 64) / 64, g: Math.round(a.g * 16) / 16, b: Math.round(a.b * 16) / 16 } : null, is = k ? `${k.s} ${k.g} ${k.b}` : ''; if (is !== me.pad) { me.pad = is; L.send(k || { t: 'pad' }); } }      // only whoever drives with a controller ever sends this
-  next[3] = Math.round(p.yaw * AQ); next[4] = Math.round(p.pitch * AQ); next[5] = Math.round(p.lean * 64); next[6] = Math.round((p.duck || 0) * 64); next[7] = (p.grounded || p.seat ? 0 : F.air) | (p.seat ? F.seat : 0) | (p.dance || 0) << STEPS; next[8] = on; next[9] = local(); next[10] = me.tp; if (next.every((v, i) => v === mine[i])) return; w = 0; W[w++] = 2; putInts(mine, next, 11); L.bin(W.subarray(0, w));
+  next[3] = Math.round(p.yaw * AQ); next[4] = Math.round(p.pitch * AQ); next[5] = Math.round(p.lean * 64); next[6] = Math.round((p.duck || 0) * 64); next[7] = (p.grounded || p.seat ? 0 : F.air) | (p.seat ? F.seat : 0) | (p.watch ? F.watch : 0) | (p.dance || 0) << STEPS; next[8] = on; next[9] = local(); next[10] = me.tp; if (next.every((v, i) => v === mine[i])) return; w = 0; W[w++] = 2; putInts(mine, next, 11); L.bin(W.subarray(0, w));
   if (p.held) { const g = gripKey(p); if (g !== me.grip) { me.grip = g; L.send({ t: 'grip', d: p.grip.dist, q: p.grip.q.toArray().map(num) }); } }
 }
 on('ask', a => { if (G.host || !me?.link?.open || !me.full) return; tell(); const k = G.me.look, o = { t: 'ask', ...a, o: G.origin.z, ox: G.origin.x }; if (k?.e && k.p) { o.k = { e: k.e.id, z: k.zone, p: shut(k.p, 'p') }; if (k.n) o.k.n = shut(k.n, 'd'); if (k.uv) o.k.uv = [num(k.uv.x), num(k.uv.y)]; } try { me.link.send(o); } catch {} });
@@ -533,7 +533,7 @@ function show(p, dt, a) {
   o.pitch = p.pitch + (p.voice > .02 ? Math.sin(G.time * 13) * Math.min(1, p.voice) * .05 : 0) /* who is talking nods a little */; o.talk = p === G.me ? G.voice?.sending ? G.voice.level : 0 : p.voice || 0; const h = p.held && get(p.held); hands[0] = hands[1] = null; if (h) { root.updateMatrixWorld(); mat.copy(root.matrixWorld).invert(); ghost.copy(h.mesh.position).applyMatrix4(mat); const two = h.def.mass > 6 || h.def.twohand, wide = two ? .16 : 0; hands[1] = hv[1].copy(ghost); hands[1].x -= wide; if (two) { hands[0] = hv[0].copy(ghost); hands[0].x += wide; } } else if (p.tug?.p && !p.tug.root.gone) { root.updateMatrixWorld(); mat.copy(root.matrixWorld).invert(); p.tug.root.mesh.localToWorld(ghost.set(...p.tug.at)).applyMatrix4(mat); hands[1] = hv[1].copy(ghost); hands[0] = hv[0].copy(ghost); hands[1].x -= .08; hands[0].x += .08; }
   if (p.load) { hands[1] = hv[1].set(-.2, c.eyes * .62, .3); hands[0] = null; }                              // one arm over the legs of whoever lies on the shoulder
   const H = p.handPose; if (H && !p.load) { let ready = false; for (let i = 0; i < 2; i++) { const k = i ? H.r : H.l; if (k.mode !== 'hold' && k.mode !== 'tug' && k.mode !== 'push') continue; if (!ready) { root.updateMatrixWorld(); mat.copy(root.matrixWorld).invert(); ready = true; } hands[i] = hv[i].copy(k.p).applyMatrix4(mat); } }      // handview.js knows the exact grip
-  o.dance = p.dance || 0; o.time = G.time; c.pose(o, dt);
+  o.dance = p.dance || 0; o.watch = !!p.watch; o.time = G.time; c.pose(o, dt);
 }
 
 /* ================= the door: alone, open a room, or a code. No words. ================= */

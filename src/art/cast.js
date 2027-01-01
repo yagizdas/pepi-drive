@@ -4,7 +4,7 @@
 //   chunk(who, names, c)                     => Group with only the triangles of those bones, seen from the point c of the rest pose: a loose piece for the doll
 // Both are there at once and fill themselves in a moment later.
 import * as T from 'three';
-import { MAT, lerp } from '../lib.js';
+import { slices } from './wristbox.js'; import { MAT, lerp } from '../lib.js';
 import data from './cast.json';
 import { PEOPLE, SEES, read } from './crowd.js';
 import { kinds, real, hairs, talks } from './flesh.js';
@@ -53,6 +53,12 @@ function jawed(d, [y, up, w, drawn]) {
 const whole = [];
 // where a cigarette goes, seen from the head bone: the corner of the mouth, on the skin
 export const mouthOf = async who => { const d = await load(who), y = LIPS[who][0], J = jointsOf(who).head; let z = -9; for (let i = 0; i < d.P.length; i += 3) if (Math.abs(d.P[i] - .015) < .025 && Math.abs(d.P[i + 1] - y) < .02) z = Math.max(z, d.P[i + 2]); return [.015, y - J[1], (z > -9 ? z : .12) - J[2]]; };
+// the left forearm, for what is taped to it (wristbox.js): up, how high above the hand's joint, and its outline there, [to the back, outwards] from the line between the joints. A watch somebody already wears stays free
+export const armOf = async who => {
+  const d = await load(who), J = jointsOf(who), h = J.handL, f = J.foreL, mine = [BONES.indexOf('handL'), BONES.indexOf('foreL')], on = (i, k) => mine.includes(d.B[i * 4 + k]) && d.W[i * 4 + k] > 90, ok = i => on(i, 0) || on(i, 1); let up = CAST[who].joint ? .05 : .075; const I = [];
+  for (const [cls, start, n] of d.parts) { if (cls === 'glow') for (let i = start; i < start + n; i++) if (ok(d.X[i])) up = Math.max(up, d.P[d.X[i] * 3 + 1] - h[1] + .05); if (!(cls === 'metal' || cls === 'glow' || cls === 'glass' || cls.startsWith('prop'))) for (let i = start; i < start + n; i++) I.push(d.X[i]); }
+  return { up, slice: to => { const y = h[1] + up - to, t = (y - h[1]) / (f[1] - h[1]), x0 = lerp(h[0], f[0], t), z0 = lerp(h[2], f[2], t); return slices(d.P, I, ok, 1, y).map(p => [z0 - p[2], p[0] - x0]); } };
+};
 export function figure(who) {
   const J = jointsOf(who), root = new T.Group(), bones = BONES.map(n => { const b = new T.Bone(); b.name = n; b.position.fromArray(J[n]); return b; }), f = { root, bones, mesh: null, props: [] }, lip = LIPS[who], drawn = lip[3], jaw = new T.Bone(), hinge = [0, lip[0] + (drawn ? .05 : .03), drawn ? 0 : .03]; root.add(...bones); jaw.name = 'jaw'; jaw.position.fromArray(hinge).sub(bones[HEAD].position); bones[HEAD].add(jaw); f.say = k => { jaw.rotation.x = k * (drawn ? .16 : .17); };
   const inv = [...BONES.map(n => J[n]), hinge].map(a => new T.Matrix4().makeTranslation(...a.map(v => -v)));

@@ -7,8 +7,8 @@ import { canGrab, canTug, MIGHT } from '../player.js';
 import { input } from '../input.js';
 import { PI, TAU, clamp, lerp, smooth, damp } from '../lib.js';
 import { PROPS, shaped } from '../art/props.js';
-import { glove, wrap, TONE } from '../art/hands.js';
-import { CAST } from '../art/cast.js'; import { ownArms, coatsToTry } from '../art/ownlimbs.js';
+import { glove, wrap, TONE, WRIST } from '../art/hands.js';
+import { wristbox, slices } from '../art/wristbox.js'; import { CAST } from '../art/cast.js'; import { ownArms, coatsToTry } from '../art/ownlimbs.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), HALFTURN = Q().setFromAxisAngle(V(0, 1, 0), PI), ONE = V(1, 1, 1);
 const a = V(), b = V(), c = V(), d = V(), n = V(), x = V(), y = V(), z = V(), q = Q(), q2 = Q(), m4 = new T.Matrix4(), inv4 = new T.Matrix4(), caster = new T.Raycaster(); caster.layers.enableAll();
@@ -69,6 +69,8 @@ const rest = (s, p, W) => {                                           // s = -1 
   const run = Math.hypot(p.vel.x, p.vel.z), low = p.seat ? .1 : input.owner && p === G.me ? .2 : 0, sw = Math.sin(W.bob + (s > 0 ? PI : 0)), k = clamp(run / 6) * (p.grounded ? 1 : .3); goal.world = false; goal.key = 'rest'; goal.mode = 'rest'; goal.T = .3; goal.f = 0; goal.bend.set(RELAX);
   goal.p.set(s * (.245 - k * .03), -.3 - low - (p.duck || 0) * .04 + Math.abs(sw) * .012 * k + Math.sin(G.time * 1.4 + s) * .003 + (p.grounded ? 0 : .06), .4 + sw * .05 * k); q.setFromAxisAngle(x.set(0, 0, 1), s * -.75); goal.q.setFromAxisAngle(y.set(1, 0, 0), -.42 + sw * .16 * k).premultiply(q2.setFromAxisAngle(z.set(0, 1, 0), s * -.28)).multiply(q);
 };
+// the arm lies across the chest: fingers to the right (-x), the back of the hand up and to the face
+const WATCH = { p: V(-.06, -.125, .285), q: (() => { const f = V(-1, .06, .12).normalize(), up = V(0, .62, -.78), r = V().crossVectors(up, f).normalize(); up.crossVectors(f, r); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(r, up, f)); })() };
 const stick = (e, S) => { goal.world = true; e.mesh.updateWorldMatrix(true, false); goal.p.copy(S.p).applyMatrix4(e.mesh.matrixWorld); e.mesh.getWorldQuaternion(q); goal.q.copy(q).multiply(S.q); goal.bend.set(S.bend); };
 const away = V(), rootOf = e => { let o = e; while (o?.mount) o = get(o.mount.to); return o; };
 // A glove holds on to one spot of the rim and goes all the way round with it. Where the wheel turns further than an arm can (a bus), it lets go and takes hold again further back, one hand at a time.
@@ -89,6 +91,7 @@ function aim(p, W, s) {                                               // what th
   const R = s < 0, me = p === G.me, held = get(p.held) || G.gunseat?.of(p), g = p.tug, L = me ? p.look : null; rest(s, p, W); away.copy(p.dir);
   const seat = p.seat && get(p.seat.to), helm = seat?.ui?.steer && p.seat.i === 0;
   if (p.seat && G.beyond?.bound?.(p)) { G.beyond.rest(s, goal.p, goal.q); goal.bend.set(CUFFED); goal.world = true; goal.key = goal.mode = 'cuff'; goal.T = 1.1; return; }      // the last machine has them
+  if (!R && p.watch && !p.dead) { goal.p.copy(WATCH.p); goal.q.copy(WATCH.q); goal.bend.set(RELAX); goal.key = goal.mode = 'watch'; goal.T = .32; return; }      // watch.js: the back of the left hand before the eyes
   const Z = me && !p.dead && G.reach; if (Z && Z.s === s && Math.abs(G.time - Z.t) < .12 && (!held || !R)) { if (Z.in?.mesh) { Z.in.mesh.updateWorldMatrix(true, false); if (Z.l) Z.in.mesh.localToWorld(Z.p.copy(Z.l)); else Z.l = Z.in.mesh.worldToLocal(Z.p.clone()); } flatOn(a.copy(Z.p).clone(), Z.n.clone().normalize(), d.set(0, 1, 0).addScaledVector(p.dir, .3).clone(), goal, .05); goal.bend.set(HOOK); goal.world = true; goal.key = Z.key; goal.T = .16; goal.mode = 'reach'; return; }      // a mirror, a crank, the belt: whoever moves it says where the hand is
   const Y = me && !p.dead && G.torch; if (Y && Math.abs(G.time - Y.t) < .12) { if (!R) return; around(Y.at, Y.ax, Y.r, n.set(1, .1, .35).applyQuaternion(p.camq).clone(), away, goal); goal.world = true; goal.key = 'torch'; goal.T = .2; goal.mode = 'hold'; goal.f = 0; return; }      // welding.js: the torch in the right hand, the other one stays down
   if (p.dead) return; const J = W.jab, jt = J ? (G.time - J.t) / .3 : 9; if (jt < 1.6 && !held) {          // fists: one goes out, the other stays up by the chin
@@ -140,15 +143,20 @@ function outline(e, light, dt, only) {                                  // only:
 }
 
 let R0, L0, worn = -1, plain = null; const el = V(), SKIN = new T.Color(TONE), CLOTH = .12;
+// the little screen (art/wristbox.js) sits where this arm is free: above a watch somebody wears already
+function strapOn(who, g) {
+  const P = g.attributes.hpos.array, L = g.attributes.limb.array, I = g.index.array, arm = i => L[i * 4 + 2] < 2.5; let z = -.086; for (let i = 0; i < L.length / 4; i++) if (L[i * 4 + 2] > 5.5) z = Math.min(z, P[i * 3 + 2] - .034);
+  const o = wristbox('o' + who, to => slices(P, I, arm, 2, z + to).map(p => [p[0], p[1]]), 1.06); o.quaternion.setFromRotationMatrix(m4.makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0))); o.position.set(o.userData.mid, 0, z + .052); L0.box?.removeFromParent(); L0.bones[WRIST].add(L0.box = o);
+}
 function wear() {                                                      // your own hands have the skin, the build and the sleeve of the character you chose. Until those are cut out (ownlimbs.js) the old pair has to do, in the right colours
-  const who = CAST[G.who] ? G.who : 0; if (who === worn || !R0) return; worn = who; ownArms(who).then(o => { if (worn !== who) return; o.use(); for (const [H, g] of [[R0, o.r], [L0, o.l]]) { H.mesh.geometry = g; H.mesh.material = o.mat; H.long = o.len; } }, e => { if (!ownArms.said) console.warn('own arms', e?.message || e); ownArms.said = true; });
+  const who = CAST[G.who] ? G.who : 0; if (who === worn || !R0) return; worn = who; ownArms(who).then(o => { if (worn !== who) return; o.use(); for (const [H, g] of [[R0, o.r], [L0, o.l]]) { H.mesh.geometry = g; H.mesh.material = o.mat; H.long = o.len; } strapOn(who, o.l); }, e => { if (!ownArms.said) console.warn('own arms', e?.message || e); ownArms.said = true; });
   if (R0.mesh.geometry !== plain[0]) return; const { tone, shirt } = CAST[who]; for (const { mesh } of [R0, L0]) { const a = mesh.geometry.attributes.color, b = mesh.userData.base ||= a.array.slice(); for (let i = 0; i < b.length; i += 3) { const cloth = b[i] < .2, c = cloth ? shirt : tone; for (let k = 0; k < 3; k++) { const l = 'rgb'[k]; a.array[i + k] = cloth ? .012 + c[l] * b[i] / CLOTH : b[i + k] * c[l] / SKIN[l] * .68; } } a.needsUpdate = true; }
 }
 system({ name: 'handview', order: 72,
   init() { R0 = glove(1); L0 = glove(-1); plain = [R0.mesh.geometry, L0.mesh.geometry]; G.scene.add(R0.mesh, L0.mesh); (G.ownHands ||= []).push(R0.mesh, L0.mesh); wear(); },
   frame(dt) {
     const p = G.me; if (!p?.camq) return; if (G.chase) update(p, dt); for (const o of G.players.values()) if (o !== p && !o.dead && o.camq && o.eye) update(o, dt); const show = !p.dead && !G.view && !G.noHands && !G.chase && !G.scoped; R0.mesh.visible = L0.mesh.visible = show; if (G.who !== worn) wear(); if (!show) { outline(null, 0, dt); return; }
-    const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { s > 0 && W.grips?.gun && H.mode === 'hold' ? el.set(.2, H.p.y - .3, H.p.z - .3) : el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06); el.applyQuaternion(FQ).add(FP); if (H.mode === 'cuff') el.lerp(d.set(s * .03, -.02, -.8).applyQuaternion(H.wq).add(H.wp), smooth(0, .8, H.k)); M.set(H.wp, H.wq, H.bend, el, 1.08); }
+    const W = update(p, dt); for (const [H, M, s] of [[W.r, R0, -1], [W.l, L0, 1]]) { s > 0 && W.grips?.gun && H.mode === 'hold' ? el.set(.2, H.p.y - .3, H.p.z - .3) : el.set(s * (.3 + Math.max(0, H.p.x * s - .3) * .5), -.56 - Math.max(0, H.p.z - .6) * .12, H.p.z * .32 - .06); el.applyQuaternion(FQ).add(FP); if (s > 0) { H.wk = damp(H.wk || 0, H.mode === 'watch' ? 1 : 0, 11, dt); if (H.wk > .002) el.lerp(d.set(0, -.05, -.42).applyQuaternion(H.wq).add(H.wp), H.wk); if (M.box) M.box.visible = H.mode !== 'cuff'; } if (H.mode === 'cuff') el.lerp(d.set(s * .03, -.02, -.8).applyQuaternion(H.wq).add(H.wp), smooth(0, .8, H.k)); M.set(H.wp, H.wq, H.bend, el, 1.08); }
     const L = p.look?.e, free = L && !p.held && !p.tug && !input.owner && p.look.d < 2.8, light = free && canGrab(L), bit = L && !input.owner && !p.held && p.look.d < 2.8 && (G.wound?.(L, p.look, p) ? L.mesh.getObjectByName('winder') : p.look.zone === 'gearcover' ? L.ui?.cover : null); if (bit) return outline(L, true, dt, bit); outline(light || (free && canTug(L) && !L.def.parts) ? L : null, light, dt);
   } });
 on('ready', () => { if (R0) for (const m of coatsToTry()) { const o = new T.SkinnedMesh(R0.mesh.geometry, m); o.bind(R0.mesh.skeleton, new T.Matrix4()); G.rehearse?.(o); } });
