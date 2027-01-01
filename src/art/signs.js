@@ -1,6 +1,6 @@
 // What the sign menu (mods/signs.js) is made of: sheets of enamelled steel. Every sheet is a real thing in the scene, and its face is drawn onto a canvas in the same pixels the draft was drawn in (PX to a metre).
 //   sheet({ shape, w, h, seed, rust, holes }) → { group, face, paint(look, draw) }   look: { fill, rim }, draw(x, w, h) puts the words on
-//   shapes: 'left' 'right' an arrow, 'plate', 'disc', 'eight', 'tri', 'dia'
+//   shapes: 'left' 'right' an arrow, 'plate', 'disc', 'eight', 'tri', 'dia'; 'ink': no sheet of its own, only words and knobs that lie on the board behind it (a row of the settings)
 import * as T from 'three';
 import { kit, hash, vnoise, clamp, PI } from '../lib.js';
 import rusty from '../tex/rusty.jpg'; import stain from '../tex/stain.jpg';
@@ -43,12 +43,20 @@ function wear(x, w, h, seed, holes) {                                // over the
 
 /* ---------- a sheet ---------- */
 const outline = (o, k) => OUT[o.shape](o.w, o.h, k, o.round), shapeOf = (o, k) => { const s = new T.Shape(); outline(o, k).forEach(([x, y], i) => i ? s.lineTo((x - o.w / 2) / PX, (o.h / 2 - y) / PX) : s.moveTo((x - o.w / 2) / PX, (o.h / 2 - y) / PX)); s.closePath(); return s; };
+/* the sheet behind a face has no front of its own: 2 mm behind the face it flickered through, grey, as soon as the sign was some way off */
+const body = s => { const g = new T.ExtrudeGeometry(s, { depth: THICK, bevelEnabled: false }), P = g.attributes.position, N = g.attributes.normal, keep = []; for (let i = 0; i < P.count; i += 3) if (N.getZ(i) < .5) keep.push(i, i + 1, i + 2); const r = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k], n = a.itemSize, l = new Float32Array(keep.length * n); keep.forEach((v, j) => { for (let c = 0; c < n; c++) l[j * n + c] = a.array[v * n + c]; }); r.setAttribute(k, new T.BufferAttribute(l, n)); } return r; };
+function ink(o) {
+  const c = document.createElement('canvas'); c.width = Math.round(o.w * o.sharp); c.height = Math.round(o.h * o.sharp); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  const mat = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#fff', emissiveIntensity: .1, roughness: .62, metalness: .05, toneMapped: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), face = new T.Mesh(new T.PlaneGeometry(o.w / PX, o.h / PX), mat), group = new T.Group(); face.position.z = THICK + .01; face.receiveShadow = true; face.renderOrder = 2; group.add(face);
+  return { group, face, mat, o, map, paint(look, draw) { const x = c.getContext('2d'); x.setTransform(o.sharp, 0, 0, o.sharp, 0, 0); x.clearRect(0, 0, o.w, o.h); x.fillStyle = '#1f5c5e08'; x.fillRect(0, 0, o.w, o.h); x.save(); draw?.(x, o.w, o.h); x.restore(); map.needsUpdate = true; } };      // a breath of the colour of the board, or the letters get dark edges
+}
 export function sheet(o) {
+  if (o.shape === 'ink') return ink({ sharp: 2.6, ...o });
   o = { rim: 4, seed: 1, rust: [], holes: [], sharp: SHARP, ...o }; const group = new T.Group(), g = new T.ShapeGeometry(shapeOf(o, 0)), P = g.attributes.position, U = g.attributes.uv, W = o.w / PX, H = o.h / PX; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / W + .5, P.getY(i) / H + .5);
   const c = document.createElement('canvas'); c.width = Math.round(o.w * o.sharp); c.height = Math.round(o.h * o.sharp); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   const mat = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#fff', emissiveIntensity: .1, roughness: .62, metalness: .05, toneMapped: false }), face = new T.Mesh(g, mat); face.position.z = THICK + .002; face.receiveShadow = true;
-  const back = kit().add(new T.ExtrudeGeometry(shapeOf(o, .6), { depth: THICK, bevelEnabled: false }), '#77726b').mesh('metal'); group.add(back, face);
-  return { group, face, mat, o, paint(look, draw) {
+  const back = kit().add(body(shapeOf(o, .6)), '#77726b').mesh('metal'); group.add(back, face);
+  return { group, face, mat, o, map, paint(look, draw) {
     const x = c.getContext('2d'); x.setTransform(o.sharp, 0, 0, o.sharp, 0, 0); x.clearRect(0, 0, o.w, o.h); x.fillStyle = look.rim; x.fillRect(0, 0, o.w, o.h); x.save(); trace(x, outline(o, look.edge ?? o.rim)); x.clip(); x.fillStyle = look.fill; x.fillRect(0, 0, o.w, o.h); const light = look.fill === C.cream || look.fill === C.amber || look.fill === C.old; if (pics.stain) age(x, o.w, o.h, o.seed, o.rust, light); x.restore(); x.save(); draw?.(x, o.w, o.h); x.restore(); wear(x, o.w, o.h, o.seed, o.holes); map.needsUpdate = true;
   } };
 }

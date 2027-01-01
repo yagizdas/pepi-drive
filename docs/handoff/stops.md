@@ -146,3 +146,4 @@
 - `lay(name, material, order)` in buildings.js: a surface of its own for `b.raw(g, ..., { m: name })`.
 - The box with the spare cans (`b.furnish.cans`) is modelled and shared with the garage and the museum.
 - Check: `test/places/fillingcrash.js` (`?house=7` another one). A crash is chaotic: count the pieces of several houses together, never one alone.
+- **Doors**: a door somebody on foot pushes (`e.shoved`) opens, however fast they run, and never breaks out of its frame. Cars and thrown heavy things still tear it off.

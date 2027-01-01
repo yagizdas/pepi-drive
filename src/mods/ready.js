@@ -28,14 +28,14 @@ function guard() {
   const push = L.push; L.push = function (p) { hold(p); return push.call(this, p); }; L.forEach(hold);
   const plain = (m, o, g) => m.isMeshStandardMaterial && !m.transparent && !o.isInstancedMesh && !g.isInstancedBufferGeometry && g.attributes.color?.itemSize === 3 ? o.isSkinnedMesh ? MAT.skin : MAT.matte : null;
   R.renderBufferDirect = function (c, s, g, m, o, part) {
-    soft = beat > 1 && !exact && (!s || s === G.scene); try { return draw.call(this, c, s, g, m, o, part); } catch (e) { if (e !== LATER) throw e; } finally { soft = false; }
+    soft = !exact && (G.lobby?.on && (!s || s === G.view?.scene) ? shown > 20 : beat > 1 && (!s || s === G.scene)); try { return draw.call(this, c, s, g, m, o, part); } catch (e) { if (e !== LATER) throw e; } finally { soft = false; }
     const p = s && plain(m, o, g); if (!p || p === m) return; soft = true; try { draw.call(this, c, s, g, p, o, part); } catch (e) { if (e !== LATER) throw e; } finally { soft = false; }
   };
 }
 on('ready', () => { guard(); G.scene.addEventListener('childadded', e => G.newcomer(e.child)); });
 /* The start. Drawn for the first time, a world asks for its programs one after the other and waits for each: twenty seconds. Asked for all at once they are made side by side, while the main menu is there to look at.
    With them comes a wardrobe, scaled down to nothing: whatever is in it has been drawn once before anybody drives. G.rehearse(object) puts something else into it. */
-const show = new T.Group(), seen = new WeakSet(), all = (scene, camera) => { const go = () => G.renderer.compile(scene, camera); if (!asPicture(G.renderer, go)) go(); }; let warm = 0; show.scale.setScalar(0); show.name = 'wardrobe';
+const show = new T.Group(), seen = new WeakSet(), all = (scene, camera) => { const go = () => G.renderer.compile(scene, camera); if (!asPicture(G.renderer, go)) go(); }; let warm = 0, shown = 0; show.scale.setScalar(0); show.name = 'wardrobe';
 G.rehearse = o => { o.traverse(k => { k.frustumCulled = false; if (k.isLight) k.visible = false; }); show.add(o); G.newcomer(o); };
 function dress() {
   for (const o of [...specks(), ...wardrobe()]) G.rehearse(o); for (const k of ['wcseat', 'glassbottle', 'paperplane', 'book']) try { if (G.defs[k] && G.peek) G.rehearse(G.peek.build(k)); } catch { /* then it is made ready when it is there */ }
@@ -45,6 +45,7 @@ function dress() {
 system({ name: 'ready', order: 98.5, frame() {                               // before the mirrors (99), they draw the same scene
   if (later.length) { const t = performance.now(), l = later; later = []; for (const w of l) if (t - w.t < LONGEST && !w.l.every(p => p.isReady())) later.push(w); else w.then(); }
   if (!G.renderer?.compile) return; if (G.view && !seen.has(G.view.scene)) { seen.add(G.view.scene); all(G.view.scene, G.view.camera); }
+  if (G.view) shown++; else shown = 0;      // the menu waits for nothing either, once its first pictures are there: the character by the road took the driver seconds on a first start
   if (warm < 9 && (++warm === 9 || !G.view)) { warm = 9; dress(); }                            // the menu first, then the world behind it
   turn = 0; if (G.view) return; if (beat === 400) show.removeFromParent(); if (++beat === 4) fresh.push(G.scene); if (beat < 4) return;      // the first pictures are made behind the loading screen, whatever they need
   if (fresh.length) {

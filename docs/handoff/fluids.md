@@ -8,3 +8,4 @@ The user wants plain names for everything a player has to understand; odd effect
 - **How often** per 100 finds: spray cans 2-3 in garages, workshops and depots, under 1 elsewhere; brush 1-2; rare liquids 1-3, 9 in rare places.
 - Checks: `node test/shot.mjs test/vehicles/fluids.js <out>`, `node test/shot.mjs test/work/body.js <out>`.
 - **Loose engines and radiators are vessels** (2026-12-25): `holdsWhat`, `tankOf`, `looseVessel`, `spoutOf` in vehicles.js. Hold one and tip it, or pour into one that lies on the ground. Check: test/vehicles/vessels.js.
+- **Sponge**: dry it cleans too, only slower, and however brown it is it never makes anything dirtier (bug report: the car was dirtier after washing). Mud is drawn by the shader until a hand touches the panel, then `bake()` writes it into the mask: both must use the same grain (`specks` and `mu`), or splashes turn into one brown sheet.
