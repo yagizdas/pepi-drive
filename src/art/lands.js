@@ -3,6 +3,7 @@
 //   every point of a card model: aCard = place on the sheet of leaves; x below zero: plain wood, no picture
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { carstack, clothed, drums, tyres, sheets } from './scrapland.js';
 import { PI, TAU, clamp, lerp, rng, kit as kit0 } from '../lib.js'; import { weld } from '../quick.js';
 
 const { sin, cos, abs, hypot, floor, max, min, atan2 } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -83,10 +84,7 @@ export function addLands(SHAPES, H) {
   bare('smokestump', k => { k.cyl(.3, .42, .8, (p, n) => n.y > .8 ? mixc('#5a1c08', '#0d0b0a', hypot(p.x, p.z) * 4) : mixc('#0b0a09', '#3b3632', p.y + .3), 0, .3, 0, 0, 0, 0, 9); for (let i = 0; i < 4; i++) { const a = i * 1.6; limb(k, [[sin(a) * .25, .15, cos(a) * .25], [sin(a) * .7, .02, cos(a) * .7], [sin(a) * 1.1, -.12, cos(a) * 1.1]], .1, .03, 2, 4, '#1a1716'); } });
   bare('ashheap', k => k.add(new T.SphereGeometry(1, 9, 5, 0, TAU, 0, PI / 2), (p, n) => mixc('#4c4946', '#7c7873', p.y * 2 + sin(p.x * 7 + p.z * 5) * .2), 0, -.06, 0, 0, 0, 0, [1.2, .32, 1]));
   /* ---------- scrap, wire ---------- */
-  bare('carstack', k => { const r = rng(14), P = ['#7c3b2a', '#4f6467', '#94805a', '#5d6b4a', '#8d8a80', '#36495c']; for (let i = 0; i < 4; i++) { const c = P[(i * 5 + 2) % 6], h = i === 3 ? .95 : .62, y = .1 + i * .64, a = (r() - .5) * .26, x = (r() - .5) * .3, w = 1.7, l = 4 + r() * .4, rust = (p, n) => mixc('#4a2a1a', c, .35 + n.y * .3 + sin(p.x * 5 + p.z * 3 + i) * .35), z = r() * .3; k.box(w, h * .52, l, rust, x, y + h * .28, z, 0, a, (r() - .5) * .05); k.box(w * .84, h * .42, l * .5, (p, n) => abs(n.y) > .5 ? rust(p, n) : mixc('#16181a', '#4a2f20', p.y), x, y + h * .72, z - .2, 0, a, (r() - .5) * .08); for (const s of [-1, 1]) for (const e of [-1, 1]) if (r() < .6) k.cyl(.29, .29, .18, '#1b1a19', x + s * .82, y + .14, z + e * l * .31, 0, a, PI / 2, 9); } });
-  bare('drums', k => { const r = rng(5), P = ['#8a3b22', '#3f5f66', '#a5873c', '#6d5a48']; for (const [x, z, t] of [[0, 0, 0], [.62, .12, 0], [.25, -.6, 0], [-.75, .35, 1.57]]) { const c = P[r() * 4 | 0], f = (p, n) => mixc('#3a2116', c, .4 + sin(p.y * 9 + p.x * 6) * .3 + n.y * .2); k.cyl(.29, .29, .86, f, x, t ? .28 : .42, z, t, r(), 0, 11); if (!t) for (const y of [.28, .56]) k.torus(.295, .014, '#4a2a1c', x, y, z, PI / 2, 0, 0, 11); } });
-  bare('tyres', k => { const r = rng(16); for (let i = 0; i < 5; i++) k.add(new T.TorusGeometry(.27, .105, 5, 11), '#1d1c1b', (r() - .5) * .1, .1 + i * .19, (r() - .5) * .1, PI / 2 + (r() - .5) * .1); k.add(new T.TorusGeometry(.27, .105, 5, 11), '#232120', .62, .28, .1, 0, .5, .2); });
-  bare('sheets', k => { const r = rng(26), P = ['#7f3d22', '#5d6b6c', '#93734a', '#3a3532']; for (let i = 0; i < 4; i++) k.box(.5 + r() * .9, .015, .4 + r() * .6, P[i], (r() - .5) * 1.1, .05 + r() * .1, (r() - .5) * 1.1, (r() - .5) * .5, r() * 3, (r() - .5) * .5); k.cyl(.04, .04, 1.5, '#6b3a22', .1, .09, .2, 1.5, r() * 3, 0, 6); });
+  SHAPES.carstack = clothed(carstack); SHAPES.drums = clothed(drums); bare('tyres', tyres); SHAPES.sheets = clothed(sheets);
   bare('wirefence', k => { k.box(.07, 1.75, .07, rise('#6d6a62', '#aaa69a', 1.7), 0, .75, 0); for (const y of [.35, .8, 1.25, 1.58]) k.box(.012, .012, 4, '#8b8a84', 0, y, 2); });
   bare('transformer', k => { const c = (p, n) => mixc('#6a7568', '#a7b09d', .45 + p.y * .25 + n.y * .2); k.box(1.7, .16, 1.3, '#8d897e', 0, .06, 0); k.box(1.4, 1.3, 1, c, 0, .8, 0); for (let i = 0; i < 7; i++) k.box(.05, .95, .26, '#7c877a', -.54 + i * .18, .8, .62); for (const x of [-.42, 0, .42]) { k.cyl(.07, .1, .34, '#8c5a3f', x, 1.62, 0, 0, 0, 0, 7); k.cyl(.02, .02, .2, '#c9c4b4', x, 1.86, 0, 0, 0, 0, 5); } k.box(.3, .3, .02, '#e0b030', -.35, 1, -.51); });
   /* ---------- rock, glass, fire ---------- */
