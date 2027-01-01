@@ -163,3 +163,11 @@
 - Signs of a house are one canvas (`atlas()` in buildings.js). It is painted by the processor (`willReadFrequently`): left to the graphics chip, the fifty signs of the motel held up one picture for 200 ms.
 - `thaw()` in moulds.js unpacks all modelled pieces while the game loads (about 0.1 s), so the first building of a kind does not have to.
 - Framed pictures are called `name#number`: whoever looks up a size by name cuts that off.
+
+## The other houses modelled in Blender (2 January 2027)
+
+- One file each in `src/art/`, its set is `tools/forge/make/site_<name>.py`, baked to `src/art/moulds/<name>.json`: carparts, clinic, grinder (the machine: crusher), bank, silo, diner, museum, starhouse (observatory), testcentre (simulator), lighthouse, tankhouse (water tower), greenhouse, manuals (reading room), light (laundry, coach stop, tyre shop, rest home, bunker, upside down house, TV pit, ambulance). `scrapland` has the heaps and stacks of the scrap land. One line of each stays in homes*.js or services.js.
+- **Order**: solids, dice and things come in the same order as before, or saved trips break. New ones only at the end; `b.late` in homes.js runs after everything saved trips count.
+- **Nothing that could be taken is painted in** (user). Chairs, tools, books are things of the game. Only what a house is about stays fixed: poker table, grinder, hospital bed, telescope, pumps.
+- Still the old look: radio, drive-in, park of doors, dugout, field of craters, lone garage, crushing ring.
+- Crash: `test/places/housecrash.js` drives into any house from every side; pieces should stay near the number from before.

@@ -27,6 +27,7 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 35 (2026-12-31): battery, radiator and water cap of one car sit elsewhere (cars.md).
 - PROTO 36 (2027-01-01): road 6 with plants up to the road (lands.md), rails at crossings, battery and radiator of pip and shiv in the back, strength of the weather.
 - PROTO 40 (2027-01-01): a bigger casino with blackjack, things that hang in garage, motel and filling station are real (stops.md).
+- PROTO 41 (2027-01-02): twenty more houses modelled anew (stops.md); solids were added at the end and some furniture stands elsewhere.
 - PROTO 15 (2026-12-27): the ending has another shape (the damper in the cold exhaust, a chamber behind it, motorbikes one rides instead of the bomb one carries).
 - PROTO 19 (2026-12-28): two endings side by side, the host's choice for everybody ("Two endings" in colossus.md).
 - PROTO 22 (2026-12-28): one ending again; two fans, the reactor round the corner, the Foreman instead of the motorbikes in there (colossus.md).
