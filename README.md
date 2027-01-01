@@ -31,6 +31,16 @@ This writes `index.html`. Open it in Chrome.
 
 `index.html` is not in git. It is one 13 MB file made from the source, so two people changing it would conflict every time. Edit `src/`, never the built page.
 
+## Change buildings without code
+
+Double-click `edit.cmd` (or `npm run edit`) and press "Edit buildings" on the main screen. Players do not have that button.
+
+1. Choose a building on the left. It stands there alone. "Another version" shows how else the game may build it.
+2. Hold the right mouse button to look around, fly with W A S D, Q and E.
+3. Click something to select it. Drag moves it, arrow keys nudge it, R turns it, Delete removes it. "Add something" puts a new piece where you look. Ctrl+Z undoes.
+
+Every change counts for every building of that kind and is saved in `src/art/arranged.json` at once. Commit and push that file, and a few minutes later everybody has it.
+
 ## Bug reports
 
 Press 9 in the game, write what went wrong, and put the zip into a folder named `bugs` in your copy of this repo. Claude Code solves what lies there with its next task and removes the zip. Git ignores the folder.

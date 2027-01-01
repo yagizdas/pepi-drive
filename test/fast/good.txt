@@ -165,3 +165,11 @@ vehicles/headup.js
 vehicles/afloat.js
 net/rainmud.mjs
 vehicles/tornoff.js
+places/arranged.js KINDS=1/8
+places/arranged.js KINDS=2/8
+places/arranged.js KINDS=3/8
+places/arranged.js KINDS=4/8
+places/arranged.js KINDS=5/8
+places/arranged.js KINDS=6/8
+places/arranged.js KINDS=7/8
+places/arranged.js KINDS=8/8

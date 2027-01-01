@@ -20,7 +20,7 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, li
 const apply = () => { G.lines = LINES[set.picture]; G.aa = set.aa; input.sens = clamp(set.mouse, .2, 3); G.sfx?.volume?.(clamp(set.sound)); G.sfx?.mix?.({ music: set.music, engine: set.engine, weather: set.weather, other: set.other, voice: set.voices }); if (G.hud) G.hud.words = !!set.help; G.gauges = !!set.gauges; if (G.fog) G.fog.mode = set.fog; G.storm = !!set.storm; setTextures({ mip: set.mip, filter: set.filter, aniso: set.aniso, bias: set.bias }); G.pad?.set(set.pad); G.voice?.set(set.voice); };
 const el = (tag, o = {}, ...c) => { const n = Object.assign(document.createElement(tag), o); n.append(...c); return n; };
 const hosted = () => window.top !== window.self || typeof window.claude?.use === 'function';           // shown inside a claude.ai page: no way out to other computers from there
-const auto = !__TEST__ || new URLSearchParams(location.search).has('menu');      // the test scripts never hold the mouse, and must not be paused for it
+const auto = (!__TEST__ || new URLSearchParams(location.search).has('menu')) && !(globalThis.PEPI_ARRANGE && /[?&]studio=/.test(location.search)) /* the editor for buildings has no menu: mods/arrange.js */;      // the test scripts never hold the mouse, and must not be paused for it
 
 document.head.append(el('style', { textContent: `
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(18px,4vh,40px);padding:6vh 6vw;pointer-events:none;background:linear-gradient(90deg,#1d1714f2,#1d1714c4 36%,#1d171400 74%);transition:opacity .25s;z-index:5}

@@ -178,3 +178,12 @@
 - Ovens: a flap hangs far off its own middle, so its motor has to be ForceBased, or it is too weak to close (cabinets.js). They never start ajar.
 - The wheel machine is gone (asked for). Its place in the list of machines stays empty (`b.serves.push(null)`), because trips remember machines by number. Wheels are still on the shop wall of the garage.
 - Checks: places/strewn.js, places/ovens.js.
+## The editor for buildings (user, 2 January 2027: "not while on the game", "select the houses and edit them and save them")
+`npm run edit` (tools/edit.mjs), then "Edit buildings" on the main screen: src/mods/arrange.js, a page of its own (`?studio=motel&v=5`) without menu, trip or saves. List in `src/art/arranged.json`, rules in `src/art/arranged.js`.
+- Take out, move, turn, add: models on walls, signs, furniture, loose things, machines, seats, hanging lamps. Not walls, trim and other pieces merged into the building, doors and shop machines (`b.serves`).
+- Nothing leaves the lists of a place, it is only marked `cut`: saved trips know pieces by number. Whoever draws or spawns from a new list has to pass over `cut` (isOut() does it for everything with a key). New pieces go to the end.
+- Found again by kind and spot (half a metre), or by being the only one. If a building is laid out anew, old lines may find nothing: harmless.
+- What stands on a moved piece of furniture comes along. What was promised (fuel, meal) and things put there on purpose (keys) are never lost.
+- Furniture already standing in a saved trip stays as it is until that place is unloaded.
+- The depot's building is not in the editor: it needs its crane.
+- Checks: `test/places/arranged.js` (everything out, every kind of place), `node test/places/arrange.mjs <out>` (the editor in Chrome).

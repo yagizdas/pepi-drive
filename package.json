@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs index.html",
+    "edit": "node tools/edit.mjs",
     "test": "node test/fast.mjs",
     "cloud": "node tools/cloud.mjs"
   },
