@@ -12,14 +12,8 @@ export function cube(v, seed = 1) {
   for (let i = 0; i < 3; i++) k.cyl(s * .02, s * .02, s * .5, '#3a3734', (h(i + 40) - .5) * s * .6, s * .42, (h(i + 50) - .5) * s * .6, 1.2 + h(i) * .6, h(i + 9) * 3, 0, 6);
   return k.mesh('metal');
 }
-const roller = (r, L, n, m, c) => { const k = kit(), g = group(); k.cyl(r * .72, r * .72, L, c, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < n; i++) { const z = -L / 2 + L * (i + .5) / n; k.cyl(r * .84, r * .84, L / n * .52, worn('#6b665e', .9, 9), 0, 0, z, PI / 2, 0, 0, 14); for (let j = 0; j < m; j++) { const a = j / m * TAU + i * .55; k.box(r * .34, r * .3, L / n * .5, '#8b877e', Math.cos(a) * r * .9, Math.sin(a) * r * .9, z, 0, 0, a + .5); } } g.add(k.mesh('metal')); return g; };
-// what the depots and the garage have: a funnel with two toothed rollers in it, and a counter
-export function box() {
-  const k = kit(), g = group(), c = worn('#6f6a3e', .8, 2.2), d = worn('#4b4a46', .8, 2); k.box(1.4, .14, 1, C.dark, 0, .07, 0).box(1.2, .46, .86, d, 0, .37, 0); for (const s of [-1, 1]) { k.box(1.44, .05, .56, c, 0, .84, s * .5, s * -.82).box(.05, .52, 1.14, c, s * .72, .83, 0, 0, 0, s * -.22).box(1.62, .07, .07, hazard(), 0, 1.06, s * .69).box(.07, .07, 1.4, hazard(), s * .79, 1.08, 0); for (const z of [-1, 1]) k.box(.08, .62, .08, d, s * .62, .4, z * .44); }
-  k.box(.34, .4, .5, c, .82, .42, 0).cyl(.17, .17, .1, d, 1.02, .46, 0, 0, 0, PI / 2, 16); for (const s of [-1, 1]) k.box(.07, 2.1, .07, C.steel, s * .64, 1.05, -.76); k.box(1.5, .74, .05, C.dark, 0, 1.86, -.76); k.tube([[.82, .62, -.1], [.86, 1, -.5], [.66, 1.5, -.72]], .018, C.black, 16, 6);
-  const A = roller(.16, 1.02, 6, 4, C.dark), B = roller(.16, 1.02, 6, 4, C.dark); for (const [r, z] of [[A, -.15], [B, .15]]) { r.rotation.set(0, PI / 2, 0); const h = group(r); h.position.set(0, .66, z); g.add(h); r.userData.turn = 1; }
-  const n = drums(BANK.c, 0, 1.68, -.728); g.add(k.mesh('enamel'), sheetMesh([quad(text('SCRAP ONLY\nTHROW IT IN, GET PAID', C.cream, '#7d3a24', 384, 128), 1.36, .4, 0, 1.98, -.73)]), n); g.userData = { A, B }; return g;
-}
+export const roller = (r, L, n, m, c) => { const k = kit(), g = group(); k.cyl(r * .72, r * .72, L, c, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < n; i++) { const z = -L / 2 + L * (i + .5) / n; k.cyl(r * .84, r * .84, L / n * .52, worn('#6b665e', .9, 9), 0, 0, z, PI / 2, 0, 0, 14); for (let j = 0; j < m; j++) { const a = j / m * TAU + i * .55; k.box(r * .34, r * .3, L / n * .5, '#8b877e', Math.cos(a) * r * .9, Math.sin(a) * r * .9, z, 0, 0, a + .5); } } g.add(k.mesh('metal')); return g; };
+export { box } from './depot/scrapbox.js';
 /* The big one. Origin on the ground in the middle of the trough, +z is where the ramp comes up. TROUGH: what is inside */
 export const TROUGH = { w: 1.75, d: 3.3, edge: 1.5, floor: .55, out: [2.6, .95, -.9], lever: [2.55, 0, 4.3] };
 export function crusher() {

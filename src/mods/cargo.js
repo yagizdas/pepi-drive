@@ -6,7 +6,7 @@ import { grab, drop } from '../player.js';
 import { unhang } from '../bonds.js';
 import { rng, hash, pick, clamp, lerp, damp, PI, TAU } from '../lib.js';
 import { wc, flush } from './utilities.js';
-import * as A from '../art/robots.js';
+import * as A from '../art/robots.js'; import * as BAND from '../art/depot/belt.js';
 import * as PU from '../art/pumps.js';
 import * as SC from '../art/scrap.js';
 import { BOX, WILD, boxed, closed, fits as boxFits, pack, unpack } from './crates.js';
@@ -259,7 +259,7 @@ function* lift(d, g) { const s = d.shuffle.s; s.ht = sizeNow(g)[1] / 2; s.hy = 0
 
 /* ==================== THE DEPOT ==================== */
 define('depot', { fixed: true, layer: LAYER.GROUND, tags: ['nograb'], shape: e => A.depotShapes(e.state.apron, e.state.n, e.state.lay, e.state.rim), model: e => A.depot(e.state.n, e.state.n * 77 + 5, e.state.apron, e.state.lay, e.state.rim), state: { n: 0, apron: 6, hoop: -6.2, scan: 0, belt: 0 },
-    view(e, dt) { const u = e.mesh.userData, s = e.state, d = depots.get(s.n); e.hv = damp(e.hv ?? s.hoop, G.host && d ? d.hoop : s.hoop, 18, dt); u.hoop.position.z = e.hv; u.beam.visible = u.sheetL.visible = !!s.scan; if (s.scan) u.sheetL.material.opacity = .1 + Math.random() * .06; if (s.belt) { u.belt.position.x = (u.belt.position.x + dt * .9) % .6; } const pushed = s.belt === 2; u.strips.forEach((q, i) => { q.rotation.z = damp(q.rotation.z, pushed ? .95 + Math.sin(i * 2 + G.time * 9) * .12 : Math.sin(G.time * 1.3 + i) * .04, 9, dt); }); hum(e, 'beltRun', !!s.belt, .4); hum(e, 'scanHum', !!s.scan, .5, 1); } });
+    view(e, dt) { const u = e.mesh.userData, s = e.state, d = depots.get(s.n); e.hv = damp(e.hv ?? s.hoop, G.host && d ? d.hoop : s.hoop, 18, dt); u.hoop.position.z = e.hv; u.beam.visible = u.sheetL.visible = !!s.scan; if (s.scan) u.sheetL.material.opacity = .1 + Math.random() * .06; BAND.run(u, s, dt, G.time); hum(e, 'beltRun', !!s.belt, .4); hum(e, 'scanHum', !!s.scan, .5, 1); } });
 const parked = d => { for (const c of cars) { if (c.gone || c.mount) continue; L(d, c.p, v1); if (Math.abs(v1.x) < 1.7 && Math.abs(v1.z) < 3.4 && speedOf(c) < .35) { d.pt = d.pc === c ? d.pt + 1 : 0; d.pc = c; if (d.pt > 45) return c; return null; } } d.pc = null; return null; };
 const left = (d, c) => { if (!c || c.gone) return true; L(d, c.p, v1); return Math.abs(v1.x) > 2.6 || Math.abs(v1.z) > 4.6 || speedOf(c) > 1.6; };
 const offers = d => [...goods].filter(g => g.state.offer && g.state.from === d.state.n && !g.holder && !tiedOn(g)), absZ = e => e.p.z + G.origin.z, spotW = (d, i, h, out = V()) => W(d, A.SHELF[i][0], A.SHELF_Y + h / 2 + .02, A.SHELF[i][1], out);

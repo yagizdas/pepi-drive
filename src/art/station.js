@@ -6,7 +6,7 @@
 import * as T from 'three';
 import { C, F } from './buildings.js';
 import { real, aj, rich, bed, books, washroom, current, light, lightswitch, wallLamp, litter, board, part, cable, dim, tiles, wain } from './homes.js';
-import { layoutOf, ROOMS, HALL, WING, BACK, BELT } from './robots.js'; import * as SHELL from './depot/shell.js'; import * as DECOR from './depot/decor.js'; import * as FIT from './depot/fittings.js';
+import { layoutOf, ROOMS, HALL, WING, BACK, BELT } from './robots.js'; import * as SHELL from './depot/shell.js'; import * as DECOR from './depot/decor.js'; import * as FIT from './depot/fittings.js'; import * as PROPS from './depot/props.js';
 import { rampart } from './haven.js';
 import { lerp, PI } from '../lib.js';
 
@@ -108,7 +108,7 @@ export function build(b) {
   /* ---------- on the roofs ---------- */
   P.roofAt = Y.roof.map((t, i) => ({ t, x: [-19, -12, 12, 19][i], y: F + 5.9, z: -14 })); for (const { t, x, y, z } of P.roofAt) b.group(x, y, z, 0, () => { if (t === 'cooler') for (const e of [-1.1, 1]) b.model('exterior_aircon_unit', e, .12, 0, { solid: false, s: 1 }); else if (t === 'mast') b.lamp(0, 5.25, 0, { mode: 'blink', color: '#ff5a3a', bulb: .07, power: 6, far: 8 }); });
   for (const d of b.doors) d.look = 'depot'; for (const t of b.things) if (t.t === 'switch') t.state.look = 'depot'; for (const r of b.rigs) if (r.t === 'shutter' || r.t === 'valve') r.state.look = 'depot';
-  SHELL.draw(b, q, P); DECOR.draw(b, q, P); FIT.draw(b, q, P); b.surf = null;
+  SHELL.draw(b, q, P); DECOR.draw(b, q, P); FIT.draw(b, q, P); PROPS.draw(b, q, P); b.surf = null;
   rampart(b); return b;
 }
 export const STATION = { id: 'station', r: 20, off: 0, w: 0, fuel: 0, build };
