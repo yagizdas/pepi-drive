@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SIZE, MOVES, DAY, put, load, framed } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
-import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js'; import * as WORKSHOP from './workshop/fittings.js'; import * as MOTEL from './motel/fittings.js';
+import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js'; import * as WORKSHOP from './workshop/fittings.js'; import * as MOTEL from './motel/fittings.js'; import * as CASINO from './casino/fittings.js';
 
 export const F = .12;                                                  // floor height above the ground
 export const C = { cream: '#e9d9b6', white: '#e8e0cf', mustard: '#d59a2f', terra: '#bd5b39', teal: '#4b8d88', pink: '#d69787', mint: '#9dbd9f', sky: '#87adb8', wood: '#8d6440', dark: '#33302e', steel: '#8b8f90', concrete: '#a29b8e', rust: '#8b4a2c', asphalt: '#4a4746', red: '#b8382b', soil: '#5b4030' };
@@ -28,7 +28,7 @@ const OUT = Object.assign(dress(grimy(false), 'wall'), { shadowSide: T.DoubleSid
 export { PAVE, SAND };
 // walls with a `surf` and everything modelled in Blender: art/fabric.js. In rooms the same with the daylight of the room ('fabin', made in realise()), and once more for what moves about by itself (doors, shutters)
 const FAB = Object.assign(coat({ dust: DUST }), { shadowSide: T.DoubleSide }); wear({ fab: Object.assign(coat({ dust: DUST, thing: true }), { shadowSide: T.DoubleSide }) });
-const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP, motel: MOTEL };      // whose doors and switches: state.look
+const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP, motel: MOTEL, casino: CASINO };      // whose doors and switches: state.look
 const mats = { fab: FAB, out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass, glow: MAT.glow };
 
 /* ---------- the builder ---------- */
@@ -49,7 +49,7 @@ export function plot(seed, ctx = {}) {
   const made = o => { const m = o.m || b.mat; return o.surf && (m === 'in' || m === 'out' || m === 'metal') ? m === 'in' ? 'fabin' : 'fab' : m; }, far = g => { const q = g.index ? g.toNonIndexed() : g.clone(); for (const k of ['aM', 'aG']) q.deleteAttribute(k); return q; };
   b.raw = (g, x = 0, y = 0, z = 0, o = {}) => { const m = made(o); if (m[0] === 'f' && !g.attributes.aM) weave(g, o.surf, o.wear, o.grain); g.applyMatrix4(at(x, y, z, o)); if (o.fr !== undefined) g.fr = o.fr; if (FLAT[m]) alpha(g); (b.kits[m] ||= []).push(g); if (o.big) b.big.push(g.attributes.aM ? far(g) : g); return b; };
   // a piece modelled in Blender (art/moulds.js). fr: number of the solid it breaks with (b.solids.length just before that solid is made); left out, it stays whatever breaks, or, in a place with b.near, leaves with the solid that its middle is next to (-1: stays). far: a plain box seen only from far away, where pieces are not drawn
-  b.mould = (name, x = 0, y = 0, z = 0, o = {}) => { const c = cast(name, o); for (const k in c) { const g = c[k]; if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); b.raw(g, x, y, z, { rx: o.rx, ry: o.ry, rz: o.rz, fr: o.fr ?? (b.near ? undefined : -1), m: k === 'fab' ? o.m || b.mat : k, surf: k === 'fab' ? 'plain' : undefined }); } return b; };
+  b.mould = (name, x = 0, y = 0, z = 0, o = {}) => { const c = cast(name, o); for (const k in c) { const g = c[k]; g.name = name; if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); b.raw(g, x, y, z, { rx: o.rx, ry: o.ry, rz: o.rz, fr: o.fr ?? (b.near ? undefined : -1), m: k === 'fab' ? o.m || b.mat : k, surf: k === 'fab' ? 'plain' : undefined }); } return b; };
   b.far = (w, h, d, c, x, y, z, o = {}) => { const g = dye(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), c); g.applyMatrix4(at(x, y, z, o)); b.big.push(g); return b; };
   b.add = (g, c, x, y, z, o = {}) => { if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); return b.raw(dye(g, c), x, y, z, o); };
   b.group = (x, y, z, ry, f, o = {}) => { S.push(at(x, y, z, { ry, ...o }).clone()); const r = f(); S.pop(); return r; };

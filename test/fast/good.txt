@@ -148,6 +148,8 @@ net/every.mjs KINDS=41/60
 places/every.js ONLY=depot
 places/every.js ONLY=garage
 places/every.js ONLY=casino
+places/blackjack.js
+places/hanging.js
 places/every.js ONLY=clinic
 places/newcar.js
 vehicles/anycar.mjs SEED=1517 CARS=1

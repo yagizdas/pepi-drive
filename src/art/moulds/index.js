@@ -1,4 +1,8 @@
 // written by tools/forge/site.py: one file per set of pieces
+import casinodecor from './casinodecor.json';
+import casinofit from './casinofit.json';
+import casinomach from './casinomach.json';
+import casinoshell from './casinoshell.json';
 import depotdecor from './depotdecor.json';
 import depotfit from './depotfit.json';
 import depotmach from './depotmach.json';
@@ -15,4 +19,4 @@ import motelshell from './motelshell.json';
 import workdecor from './workdecor.json';
 import workfit from './workfit.json';
 import workshell from './workshell.json';
-export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard, filldecor, fillfit, fillshell, moteldecor, motelfit, motelshell, workdecor, workfit, workshell };
+export default { casinodecor, casinofit, casinomach, casinoshell, depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard, filldecor, fillfit, fillshell, moteldecor, motelfit, motelshell, workdecor, workfit, workshell };

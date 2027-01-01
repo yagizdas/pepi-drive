@@ -1,7 +1,7 @@
 // The grinder by the road, the box in the depots that takes what comes out of it, and the cube itself (mods/scrap.js)
 import * as T from 'three';
 import { kit, group as grouped, hash, PI, TAU } from '../lib.js';
-import { C, worn, hazard, text, quad, sheetMesh, zone, counter, drums, BANK } from './robots.js';
+import { C, worn, hazard, text, quad, sheetMesh, zone, counter, drums, BANK } from './robots.js'; import { still } from './depot/belt.js';
 const group = (...l) => l.length ? grouped(...l) : new T.Group(), hub = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 export const side = v => .16 * Math.cbrt(Math.max(1, v)) + .02;       // how big a pressed cube is that is worth v
 const PAINTS = ['#8a4034', '#4f6a78', '#a8893f', '#6d7468', '#9a968a', '#5f4a3c'];
@@ -34,9 +34,8 @@ export function crusher() {
 }
 const m2 = f => { const q = kit(); f(q); return q.mesh('metal'); };
 // The casino takes parts as well: a brass mouth in the wall, a red hood over it, and a cup where the money lands
-export function mouth() {
-  const k = kit(), b = kit(), g = group(), red = worn('#6f2a26', .5, 3), gold = '#b58a43'; k.box(1.3, 2.1, .62, red, 0, 1.05, 0).box(1.42, .12, .74, '#2a1a1c', 0, .06, 0).box(1.42, .1, .74, '#2a1a1c', 0, 2.12, 0); for (const s of [-1, 1]) b.box(.05, 1.96, .05, gold, s * .63, 1.06, .31); b.box(1.24, .05, .05, gold, 0, 1.58, .31).box(1.24, .05, .05, gold, 0, .46, .31);
-  b.lathe([[.4, -.02], [.48, 0], [.5, .06], [.44, .1], [.38, .06], [.36, -.02]], gold, 0, 1.06, .3, PI / 2, 0, 0, 36); k.cyl(.39, .39, .03, '#0c0909', 0, 1.06, .305, PI / 2, 0, 0, 32); k.box(.5, .16, .16, '#2a1a1c', 0, .33, .36).box(.44, .02, .13, gold, 0, .41, .36);
-  const teeth = [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * TAU, q = kit(); q.box(.2, .3, .02, '#8f6a34', 0, .2, 0); const t = q.mesh('metal'), h = group(t); h.position.set(0, 1.06, .33); h.rotation.z = a; t.position.y = 0; g.add(h); return t; }), pay = counter(2, .1), lamps = kit(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; lamps.ball(.022, i % 2 ? '#ffce73' : '#ff8a5c', Math.cos(a) * .56, 1.06 + Math.sin(a) * .56 * .96, .32, 1, 6); }
-  g.add(k.mesh('enamel'), b.mesh('metal'), lamps.mesh('glow', false), drums(pay, .3, 1.7, .33), sheetMesh([quad(text('CASH FOR PARTS\nFAST MONEY, BAD PRICE', '#e9b95c', '#2a1a1c', 384, 110), 1.16, .33, 0, 1.87, .318), quad(text('LAST PAID', '#2a1a1c', '#e9b95c', 160, 48), .4, .11, -.16, 1.68, .318)])); g.userData = { teeth, pay }; return g;
+export function mouth() {      // modelled in tools/forge/make/site_casinomach.py
+  const S = 'casinomach/', g = group(), lamps = kit(), pay = counter(2, .1); for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * TAU; lamps.add(new T.ConeGeometry(.021, .020, 8, 1, true), p => p.y > 0 ? '#fff0c4' : i % 2 ? '#ffb84e' : '#ff6a3c', Math.cos(a) * .455, 1.06 + Math.sin(a) * .455, .367, PI / 2); }
+  const teeth = [0, 1, 2, 3, 4, 5].map(i => { const t = still([[S + 'blade', 0, 0, 0, { wear: { steel: .4, bare: .2 } }]]), h = group(t); h.position.set(0, 1.06, .2665); h.rotation.z = i / 6 * TAU; g.add(h); return t; });      // six leaves behind the plate: they move outwards
+  g.add(still([[S + 'mouth', 0, 0, 0, { wear: { wood: .2, bare: .16, steel: .3 } }]]), lamps.mesh('glow', false), drums(pay, .3, 1.663, .310), sheetMesh([quad(text('CASH FOR PARTS\nFAST MONEY, BAD PRICE', '#e9b95c', '#2a1a1c', 384, 110), .98, .262, 0, 1.875, .3085), quad(text('LAST PAID', '#2a1a1c', '#e9b95c', 160, 48), .32, .096, -.06, 1.663, .3035)])); g.userData = { teeth, pay }; return g;
 }

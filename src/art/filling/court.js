@@ -42,7 +42,65 @@ const KINDS = { filling: {
   // what the sun does to tar: a net of fine cracks, and long ones that somebody filled
   float n0=SB(o+2.,.24,.10),n1=SB(o+6.,.62,.05),g0=length(vec2(dFdx(n0),dFdy(n0)))/px,g1=length(vec2(dFdx(n1),dFdy(n1)))/px,zone=smoothstep(.50,.68,SN(o+11.,.16)),net=max(1.-smoothstep(.004,.006+px*1.1,abs(n0)/max(.5,g0)),.8*(1.-smoothstep(.003,.004+px*1.1,abs(n1)/max(1.,g1))))*zone*min(1.,.016/px);c*=1.-.36*net;
   float sn=1e3;for(float i=0.;i<4.;i++){float u=i<2.?q.y:q.x,v=i<2.?q.x:q.y,w=u*1.1+i*2.4+own;sn=min(sn,abs(v-(i<1.?-7.1:i<2.?3.2:i<3.?6.35:12.3)-.34*sin(w*.55)-.12*sin(w*1.7+1.)-.045*sin(w*4.3))+.05*step(.5,fract(u*.13+i*.37))*(M+.4));}
-  float snake=smoothstep(.040+px,.032-px*.5,sn+(M-.5)*.02)*min(1.,.05/px);c=mix(c,vec3(.026,.023,.021)*mix(.8,1.5,B),snake*.9);ro=mix(ro,.55,snake);` } };
+  float snake=smoothstep(.040+px,.032-px*.5,sn+(M-.5)*.02)*min(1.,.05/px);c=mix(c,vec3(.026,.023,.021)*mix(.8,1.5,B),snake*.9);ro=mix(ro,.55,snake);` }, casino: {
+  // Two things in one surface. Before the house: old asphalt in lanes, places to park left and right of the porch, a lane past the door, terrazzo under the porch and a red strip from the door to a round sign of the house. In the hall: its carpet (the corners say so with aY.x = -3), which is lit like a room
+  slab: `vec2(46.,4.7),g=(q-vec2(-23.,1.35))`, drip: `+.28*smoothstep(.5,.1,abs(bay))*inn*smoothstep(3.0,2.2,q.y)*smoothstep(-.9,.2,q.y)*smoothstep(.5,.8,M)`,
+  fn: `
+  float way(vec2 q,float z0,float h,float a,float b){float s=abs(q.x),t=clamp((s-a)/(b-a),0.,1.),k=h*6.*t*(1.-t)/(b-a);return (q.y-z0-h*t*t*(3.-2.*t))/sqrt(1.+k*k);}
+  float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
+  vec2 turned(vec2 q,float a){float s=sin(a),c=cos(a);return vec2(q.x*c-q.y*s,q.x*s+q.y*c);}
+  // the signs of the cards, 2 high: how far from the edge. 0 heart, 1 spade, 2 diamond, 3 club
+  float heart(vec2 p){p.x=abs(p.x);return min(length(p-vec2(.42,.36))-.45,max(.8*p.x-.6*(p.y+.95),p.y-.36));}
+  float stem(vec2 p){return max(abs(p.x)-.07-.28*clamp(-p.y-.35,0.,1.),abs(p.y+.55)-.40);}
+  float card(vec2 p,float k){return k<.5?heart(p):k<1.5?min(heart(vec2(p.x,.14-p.y)),stem(p)):k<2.5?(abs(p.x)/.66+abs(p.y)/.95-1.)*.54:min(min(length(p-vec2(0.,.46))-.40,length(vec2(abs(p.x),p.y)-vec2(.44,-.20))-.40),stem(p));}
+  // where daylight comes into the hall: middle and how much (as buildings.js works it out for the walls: b.opens, the eight biggest)
+  const vec4 DOOR[8]=vec4[8](vec4(-4.7,1.82,-2.7,3.57),vec4(4.7,1.82,-2.7,3.57),vec4(-8.4,1.82,-2.7,2.55),vec4(8.4,1.82,-2.7,2.55),vec4(-.62,1.295,-2.7,1.5),vec4(.62,1.295,-2.7,1.5),vec4(-7.6,1.17,-15.5,1.13),vec4(10.4,1.17,-10.2,1.13));`, wheels: `
+  float bu=(abs(q.x)-4.65)/2.5,bay=(fract(bu)-.5)*2.5,inn=step(0.,bu)*step(bu,4.),w1=way(q,4.4,8.,3.5,12.5),t=min(abs(abs(w1)-.72),abs(abs(w1+.9)-.70)+.06),t2=abs(abs(bay)-.68)+smoothstep(3.6,5.2,q.y)+smoothstep(.3,-.5,q.y)+1.-inn;
+  float tyre=max(smoothstep(.20,.06,t)*smoothstep(.22,.55,M*.6+B*.5),.8*smoothstep(.17,.05,t2)*smoothstep(.40,.62,M*.7+B*.4));`, paint: `
+  vec2 p1=abs(q-vec2(-7.4,6.9))-vec2(1.7,.95),p2=abs(q-vec2(5.9,8.6))-vec2(1.1,1.5);float pz=min(max(p1.x,p1.y),max(p2.x,p2.y))+(M-.5)*.10+(F-.5)*.03,fresh=smoothstep(px,-px,pz);c=mix(c,vec3(.058,.052,.046)*mix(vec3(1.),dt(vec3(F)),.9)*mix(.8,1.2,M),fresh*.85);
+  float pa=0.,wh=smoothstep(px,-px,max(abs(fract(bu+.5)-.5)*2.5-.055,max(abs(q.y-.95)-2.15,abs(bu-2.)-2.03)));vec2 aq=vec2(-q.x-9.2,q.y-9.6);aq=vec2(aq.x*.70+aq.y*.71,aq.y*.70-aq.x*.71);wh=max(wh,smoothstep(px,-px,min(max(abs(aq.y)-(.75-aq.x)*.5,.0-aq.x),max(abs(aq.y)-.09,abs(aq.x+.6)-.62))));
+  pa=smoothstep(px,-px,max(abs(q.y+1.22)-.07,abs(bu-2.)-1.96));`, last: `
+  if(vY.x<-1.){
+    // the carpet. Knots a finger's breadth apart near the eye, a lattice of gold with a card sign in every field, a border along the walls
+    vec2 kq=px<.0042?(floor(q/.0095)+.5)*.0095:q;float e=max(px,.003),thin=min(1.,.012/px),n0=SN(turned(q,.7)+o,.083),n1=SN(turned(q,2.1)+o,.21),n2=SN(turned(q,1.3)+o,.47);
+    vec2 r=vec2(10.3,6.3)-abs(kq-vec2(0.,-9.1));float wall=min(r.x,r.y);
+    vec3 red=vec3(.245,.029,.021),deep=vec3(.178,.019,.017),gold=vec3(.385,.235,.072),ink=vec3(.060,.030,.022);const float S=.60;
+    vec2 k=vec2(kq.x+kq.y,kq.x-kq.y)*.70711/S,i=floor(k),f2=fract(k)-.5,m=vec2(i.x+i.y+1.,i.x-i.y)*.70711*S,l=(kq-m)*vec2(1.,-1.)/.118;float kind=mod(i.x+2.*i.y,4.),near1=.5-max(abs(f2.x),abs(f2.y)),line=near1*S,cs=card(l,kind)*.118;
+    vec3 w=mix(red,deep,step(.5,mod(i.x+i.y,2.)));w=mix(w,deep*.7,smoothstep(e,-e,cs-.022));w=mix(w,mix(gold,kind<.5?vec3(.40,.062,.036):gold,1.),smoothstep(e,-e,cs)*(kind<.5||kind>1.5&&kind<2.5?1.:0.));w=mix(w,ink,smoothstep(e,-e,cs)*(kind<.5||kind>1.5&&kind<2.5?0.:1.));w=mix(w,gold,smoothstep(e,-e,abs(cs-.016)-.0035)*thin*.8);
+    w=mix(w,gold,smoothstep(e,-e,abs(line-.024)-.008)*max(thin,.6));w=mix(w,ink,smoothstep(e,-e,line-.010)*.7);vec2 kn=abs(fract(k+.5)-.5)*S;float knot=kn.x+kn.y-.070;w=mix(w,gold,smoothstep(e,-e,knot));w=mix(w,deep,smoothstep(e,-e,knot+.034));
+    // the border: gold lines, dark green between them with lozenges, red to the wall
+    float u=r.x<r.y?kq.y:kq.x,lz=abs(fract(u/.42)-.5)*.42*.62+abs(wall-.36)-.085;vec3 bo=mix(red,vec3(.036,.060,.040),smoothstep(-e,e,.145-abs(wall-.36)));bo=mix(bo,gold,smoothstep(e,-e,lz));bo=mix(bo,red,smoothstep(e,-e,lz+.040));bo=mix(bo,gold,smoothstep(e,-e,min(abs(wall-.52),abs(wall-.20))-.014));w=mix(w,bo,smoothstep(e,-e,wall-.56));
+    // worn to the threads where people walk: door to bar, along the bar and the machines, to the doors at the back, where one stands at the tables
+    float d0=min(seg(q,vec2(0.,-2.6),vec2(0.,-12.4)),min(seg(q,vec2(-4.,-12.55),vec2(4.2,-12.55)),seg(q,vec2(-8.15,-4.2),vec2(-8.15,-13.)))),d1=min(min(seg(q,vec2(-8.15,-13.),vec2(-7.6,-15.5)),seg(q,vec2(4.2,-12.5),vec2(10.4,-10.3))),min(seg(q,vec2(-8.15,-4.4),vec2(0.,-3.6)),min(seg(q,vec2(1.4,-9.4),vec2(8.9,-7.9)),seg(q,vec2(8.3,-10.9),vec2(10.4,-13.9))))),d2=min(seg(q,vec2(-4.6,-5.55),vec2(-2.3,-5.55)),seg(q,vec2(2.,-5.5),vec2(5.,-5.5)));
+    float wo=max(max(smoothstep(1.15,.1,d0),.80*smoothstep(.95,.1,d1)),.74*smoothstep(.8,.1,d2))*.86+(n1-.5)*.44+(n2-.5)*.26+(n0-.5)*.24,bald=smoothstep(.66,.92,wo+(F-.5)*.10),pale=smoothstep(.10,.80,wo);
+    vec2 th=q/vec2(.0095,.019);float rib=px<.006?.5+.5*sin(th.x*6.2832)*sin(th.y*3.1416):.5,nr=smoothstep(.006,.002,px);
+    w*=mix(.80,1.14,n0)*mix(.90,1.08,n2)*mix(vec3(1.),dt(vec3(F)),.45);w=mix(w,mix(vec3(lm(w)),w,.72)*1.10+vec3(.030,.019,.010),.16+pale*.55);vec3 warp=vec3(.285,.190,.108)*mix(.80,1.12,n1)*mix(1.,mix(.66,1.22,rib),nr);w=mix(w,mix(w,warp,.86),bald);w*=mix(1.,mix(.74,1.18,rib),nr*(1.-bald));
+    float spill=smoothstep(.70,.80,SN(turned(q,.3)+o*1.7+4.,.17)*.72+.28*n2);w*=1.-.30*spill;w=mix(w,uDust*.55,.34*smoothstep(1.6,.0,length((q-vec2(0.,-2.6))*vec2(.8,1.)))*(.5+.5*n1));
+    // behind the bar: small black and white squares
+    float bb=max(abs(q.x)-3.72,q.y+13.5);if(bb<0.){vec2 c2=q/.24;float ch2=mod(floor(c2.x)+floor(c2.y),2.);vec2 j2=(.5-abs(fract(c2)-.5))*.24;w=mix(vec3(.46,.40,.29),vec3(.040,.034,.030),ch2)*mix(.74,1.10,n1)*mix(.85,1.08,n2)*mix(vec3(1.),dt(vec3(F)),.35);w*=1.-.45*smoothstep(.004+px,.001,min(j2.x,j2.y))*min(1.,.01/px);ro=.55;}else ro=.97;w=mix(w,gold*.85,smoothstep(e,-e,abs(bb)-.012));
+    c=w;j=0.;crack=0.;seam=0.;gRo=ro;
+    // the light of a room instead of that of the sky
+    float day=.08;for(int n=0;n<8;n++){vec3 v=vPl-DOOR[n].xyz;day+=DOOR[n].w/(2.4+dot(v,v)*1.5);}day=min(day,1.);vec3 nv=normalize(vNormal),sky=ambientLightColor;
+#if NUM_HEMI_LIGHTS > 0
+    sky+=getHemisphereLightIrradiance(hemisphereLights[0],nv);
+#endif
+#ifdef USE_ENVMAP
+    sky+=getIBLIrradiance(nv);
+#endif
+    reflectedLight.indirectDiffuse+=c*(sky*.3183*.94*(day-1.)+vec3(1.,.86,.68)*.0405);reflectedLight.indirectSpecular-=sky*.3183*.038*(1.-day);
+  }else{
+    // terrazzo under the porch: pale squares with chips in them, strips of brass between, a dark red edge
+    float tm=max(abs(q.x)-3.95,q.y-1.38),tz=smoothstep(px,-px,tm);vec2 tq=abs(fract(vec2(q.x,q.y-1.13)/1.2333+vec2(.5,0.))-.5)*1.2333,tb=vec2(.61665)-tq;float chip=dt(vec3(lm(TG(t_pebble,q,1.9)))).x,sq=mod(floor(q.x/1.2333+.5)+floor((q.y-1.13)/1.2333),2.);
+    vec3 te=mix(vec3(.40,.325,.235),vec3(.30,.215,.150),sq)*mix(1.,chip,.55)*mix(.78,1.12,M)*mix(.90,1.08,B);te=mix(te,vec3(.155,.040,.030)*mix(1.,chip,.5),smoothstep(px,-px,-tm-.25));te=mix(te,vec3(.30,.20,.075),smoothstep(px,-px,min(min(tb.x,tb.y),abs(tm+.25))-.006)*min(1.,.012/px));te*=1.-.55*crack;c=mix(c,te,tz);c*=1.-.7*(1.-smoothstep(.012,.022+px,abs(tm)))*min(1.,.03/px);ro=mix(ro,.62,tz);
+    // the red strip with its gold lines, out to a round sign with rays and a spade. Wheels have taken most of it where they cross it
+    vec2 rq=q-vec2(0.,6.15);float rr=length(rq),st=max(abs(q.x)-1.15,q.y-5.),rd=rr-1.75,an=atan(rq.y,rq.x),ray=abs(fract(an*2.5465)-.5)/2.5465*rr,body=min(st,rd),in2=-body;
+    vec3 rc=vec3(.235,.026,.019)*mix(vec3(1.),dt(vec3(F)),.55)*mix(.80,1.15,B),gc=vec3(.44,.29,.085)*mix(.85,1.1,M);rc=mix(rc,gc,smoothstep(px,-px,abs(in2-.13)-.030));float inside=smoothstep(px,-px,rd+.30);rc=mix(rc,gc,inside*smoothstep(px,-px,ray-.16*(1.-rr/1.6))*smoothstep(px,-px,.74-rr));rc=mix(rc,gc,smoothstep(px,-px,abs(rr-.66)-.03));rc=mix(rc,vec3(.45,.40,.30),smoothstep(px,-px,card(rq*vec2(1.,-1.)/.46,1.)*.46));
+    float off2=smoothstep(.40,.66,ch*.42+M*.46+F*.34-.10+.34*tyre+.10*smoothstep(.9,.2,abs(q.x))-.16*tz);c=mix(c,rc,smoothstep(px,-px,body)*(1.-off2)*mix(.94,.88,tz)*(1.-oil*.6));
+    // what the sun does to tar
+    float n0=SB(o+2.,.24,.10),g0=length(vec2(dFdx(n0),dFdy(n0)))/px,zone=smoothstep(.50,.68,SN(o+11.,.16)),net=(1.-smoothstep(.004,.006+px*1.1,abs(n0)/max(.5,g0)))*zone*min(1.,.016/px)*(1.-tz);c*=1.-.36*net;
+    float sn=1e3;for(float i=0.;i<3.;i++){float u=i<1.?q.y:q.x,v=i<1.?q.x:q.y,w=u*1.1+i*2.4+own;sn=min(sn,abs(v-(i<1.?-6.6:i<2.?4.1:10.8)-.34*sin(w*.55)-.12*sin(w*1.7+1.)-.045*sin(w*4.3))+.05*step(.5,fract(u*.13+i*.37))*(M+.4));}
+    float snake=smoothstep(.040+px,.032-px*.5,sn+(M-.5)*.02)*min(1.,.05/px)*(1.-tz);c=mix(c,vec3(.026,.023,.021)*mix(.8,1.5,B),snake*.9);ro=mix(ro,.55,snake);
+  }` } };
 // the sand is that of a depot (depot/yard.js): it starts from the colour of the ground there
 const SANDY = k => `uniform vec3 uDust;uniform sampler2D t_ripple,t_pebble,t_stain,t_road,t_chips;varying vec3 vPl;varying vec4 vY;float gRo=.95;vec2 gH=vec2(0.);
   vec3 TG(sampler2D t,vec2 q,float s){return textureGrad(t,q*s,dFdx(vPl.xz)*s,dFdy(vPl.xz)*s).rgb;}
