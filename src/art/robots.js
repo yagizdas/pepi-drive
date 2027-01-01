@@ -2,7 +2,7 @@
 // No faces and no eyes anywhere: a machine shows its mood with the needle of a pressure gauge and with the part it works with.
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { notices, noticeShapes } from './notice.js';
+import { notices, noticeShapes } from './notice.js'; import { model } from './moulds.js';
 import * as Th from './things.js'; import { kit, MAT, group as grouped, rng, hash, clamp, lerp, PI, TAU, vnoise } from '../lib.js';
 const group = (...l) => l.length ? grouped(...l) : new T.Group();          // three complains about adding nothing
 
@@ -153,23 +153,10 @@ function* raise(n, seed, apron = 6, lay, rim) {
 export const VAN = { w: 1.08, t: .06, z0: -2.35, z1: 1.02, floor: .5, top: 2.62, bed: [-.68, -.72], stand: [.12, -.7] };
 const vanWalls = () => { const { w: X, t, z0, z1, floor: F, top: H } = VAN, D = z1 - z0, zc = (z0 + z1) / 2; return [[X * 2, F - .1, D, 0, (F + .1) / 2, zc], [X * 2, .08, D, 0, H + .04, zc], [X * 2, H - F, t, 0, (H + F) / 2, z1 - t / 2], ...[-1, 1].flatMap(s => [[t, H - F, D, s * (X - t / 2), (H + F) / 2, zc], [.06, 1.9, .98, s * (X + .05), F + 1.02, z0 + .5]]), [1.5, .26, .46, 0, .13, z0 - .2], [.38, .47, 1.94, X - t - .19, F + .235, -.45], [.28, .5, 1.5, X - t - .15, 1.95, -.3], [1.86, .95, 1.4, 0, .9, 1.7]]; };
 export const vanShape = () => vanWalls().map(([w, h, d, x, y, z]) => ({ t: 'box', w, h, d, at: [x, y, z] }));
-export function ambulance() {
-  const { w: X, t, z0, z1, floor: F, top: H } = VAN, k = kit(), m = kit(), L = kit(), gl = kit(), mk = kit(), c = worn('#ddd5c0', .5, 2), dk = worn('#8f897c', .5, 2), W = 1.9, D = z1 - z0, zc = (z0 + z1) / 2;
-  k.box(X * 2, .12, D, dk, 0, F - .06, zc).box(X * 2, .08, D, c, 0, H + .04, zc).box(X * 2 - t * 2, H - F, t, c, 0, (H + F) / 2, z1 - t / 2); for (const s of [-1, 1]) k.box(t, H - F, D, c, s * (X - t / 2), (H + F) / 2, zc);
-  k.slab([[1, .48], [2.28, .48], [2.36, .62], [2.34, 1.02], [2.18, 1.16], [1.62, 1.24], [1.12, 1.98], [1, 2.02]], W - .08, c, 0, 0, 0, .05).box(1.1, .14, 4.2, C.dark, 0, .31, 0);
-  for (const s of [-1, 1]) { const o = s * (X + .008); mk.box(.02, .2, 2.2, C.green, o, 1.02, -.18).box(.024, .62, .2, C.green, o, 1.86, -.1).box(.024, .2, .62, C.green, o, 1.86, -.1); k.box(.05, .04, .14, C.steel, s * (W / 2 - .02), 1.12, 1.16); gl.slab([[1.14, 1.24], [1.56, 1.24], [1.16, 1.86], [1.14, 1.86]], .03, '#3f4e50', s * (W / 2 - .03), 0, 0, .005);
-    k.box(.2, .3, .1, C.dark, s * 1.08, 1.42, 1.5); for (const z of [-1.35, 1.62]) { const flat = s < 0 && z > 0; if (s > 0 && z < 0) { for (let i = 0; i < 2; i++) k.box(.42 - i * .04, .16, .3, i % 2 ? C.conc : '#8c5a44', s * .74, .09 + i * .165, z, 0, i * .3); continue; } m.cyl(.34, .34, .22, '#262322', s * .8, flat ? .27 : .34, z, 0, 0, PI / 2, 20).cyl(.17, .17, .24, C.steel, s * .8, flat ? .27 : .34, z, 0, 0, PI / 2, 14); if (z > 0) k.box(.05, .1, .86, dk, s * (W / 2 - .01), .74, z); } }
-  gl.box(W - .34, .72, .03, '#3f4e50', 0, 1.6, 1.42, -.6); k.box(W - .02, .16, .14, C.steel, 0, .52, 2.36).box(1.1, .3, .05, C.dark, 0, .84, 2.35); for (const s of [-1, 1]) k.cyl(.12, .12, .06, '#d9d2ba', s * .72, .86, 2.35, PI / 2, 0, 0, 14);
-  // the doors are folded back flat against the sides, out of everybody's way, and there is a step
-  for (const s of [-1, 1]) { k.box(.05, 1.9, .98, c, s * (X + .05), F + 1.02, z0 + .5).box(.05, .05, .1, C.steel, s * (X + .1), 1.3, z0 + .86); gl.box(.02, .46, .5, '#3f4e50', s * (X + .07), 2, z0 + .5); } k.box(.36, .24, .78, dk, -.83, F + .12, -1.35).box(1.5, .05, .46, C.steel, 0, .235, z0 - .2).box(.06, .26, .3, C.dark, -.6, .12, z0 - .14).box(.06, .26, .3, C.dark, .6, .12, z0 - .14);
-  // inside: a floor that can be hosed down, a bench on the right with a cupboard over it, a rail and two lamps
-  mk.box(X * 2 - t * 2 - .02, .012, D - t - .02, '#5f7a70', 0, F + .006, zc - t / 2); k.box(.36, .42, 1.9, '#7d9a8e', X - t - .19, F + .21, -.45).box(.38, .05, 1.94, C.dark, X - t - .19, F + .445, -.45).box(.28, .5, 1.5, '#cfc7b1', X - t - .15, 1.95, -.3); for (let i = 0; i < 3; i++) mk.box(.012, .42, .44, '#e9e2cf', X - t - .296, 1.95, -.8 + i * .5).box(.02, .1, .03, C.steel, X - t - .305, 1.95, -.64 + i * .5); mk.box(.012, .2, .07, C.red, X - t - .304, 1.95, -.3).box(.013, .07, .2, C.red, X - t - .304, 1.95, -.3);
-  k.cyl(.014, .014, 2.4, C.steel, -.1, H - .09, -.7, PI / 2, 0, 0, 8); L.box(.12, .03, 1, '#dff5df', .1, H - .025, -1.4).box(.12, .03, .7, '#dff5df', .1, H - .025, .2).cyl(.1, .12, .16, '#8df0a0', 0, H + .19, .6, 0, 0, 0, 14); k.cyl(.15, .16, .05, C.dark, 0, H + .1, .6, 0, 0, 0, 14);
-  for (const [w, h] of [[.12, .4], [.4, .12]]) L.box(w, h, .03, '#7fe693', 0, H + .38, z0 + .13); mk.box(.5, .5, .04, '#e9e2cf', 0, H + .38, z0 + .16).box(.05, .1, .05, C.dark, 0, H + .12, z0 + .17);
-  return group(k.mesh('enamel'), mk.mesh('matte'), m.mesh('rubber'), gl.mesh('metal'), L.mesh('glow', false));
-}
 // The stretcher with the machine that brings people round, and the serum machine
 export { medbed, dose } from './medic.js';
+// Modelled in tools/forge/make/site_light.py, inside the walls above
+export const ambulance = () => model('light/van', { wear: { steel: .32, sheet: .12, bare: .25, plastic: .2, tile: .2, plain: .25 } });
 export const depotShapes = (apron, n, lay, rim) => { const b = (w, h, d, x, y, z, o = {}) => ({ t: 'box', w, h, d, at: [x, y, z], ...o }), { x0, x1, z: Z } = PAD, G = GANTRY, out = [b(x1 - x0, .4, Z * 2, (x0 + x1) / 2, -.14, 0, { friction: 1 }), b(3.2, .3, 5.4, 5.1, SHELF_Y / 2, -3.85, { friction: 1 }), { t: 'cyl', r: .78, h: PLATE[1], at: [PLATE[0], PLATE[1] / 2, PLATE[2]], friction: 1 }, b(BELT.x1 - BELT.x0, BELT.y, 1.1, (BELT.x0 + BELT.x1) / 2, BELT.y / 2, BELT.z, { friction: .1 }), b(BELT.x1 - BELT.x0, .16, .08, (BELT.x0 + BELT.x1) / 2, .54, BELT.z - .56), b(BELT.x1 - BELT.x0, .16, .08, (BELT.x0 + BELT.x1) / 2, .54, BELT.z + .56),
   ...noticeShapes()]; for (const pts of driveways(apron, rim)) out.push({ t: 'hull', pts, friction: 1 }); for (const x of [G.x0, G.x1]) for (const z of [-G.z, G.z]) out.push(b(.5, G.y, 1.1, x, G.y / 2, z)); for (const [x, z] of LEVER) out.push(b(.3, 1.2, .18, x, .6, z)); for (const z of [-Z + .4, Z - .4]) for (const x of [.1, 1.7]) out.push(b(.14, 3.2, .14, x0 + x, 1.6, z)); return out; };
 
