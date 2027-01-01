@@ -145,5 +145,12 @@
 - `b.near = true`: pieces without `fr` belong to the nearest solid, up to 32 cm away, otherwise they stay for ever. Models of `b.model` (lamps, clock) then leave with their wall as well, also when they load after the crash (`tell` in `put()`, `L.late` in places.js). Other buildings do not set it and keep the old way.
 - `lay(name, material, order)` in buildings.js: a surface of its own for `b.raw(g, ..., { m: name })`.
 - The box with the spare cans (`b.furnish.cans`) is modelled and shared with the garage and the museum.
-- Check: `test/places/fillingcrash.js` (`?house=7` another one). A crash is chaotic: count the pieces of several houses together, never one alone.
+- Check: `test/places/housecrash.js` (`QUERY='?seed=7&type=workshop&house=2'`: which building, which one of them). A crash is chaotic: count the pieces of several houses together, never one alone.
 - **Doors**: a door somebody on foot pushes (`e.shoved`) opens, however fast they run, and never breaks out of its frame. Cars and thrown heavy things still tear it off.
+
+## Garage modelled in Blender (1 January 2027)
+- `src/art/workshop.js` is the skeleton (taken out of homes2.js, solids and dice in the same order; new solids at the end, before `unlit(P)`), `src/art/workshop/` draws: `shell.js`, `decor.js`, `fittings.js`. Pieces: `tools/forge/make/site_work*.py`. The ground is `court('garage')` in `filling/court.js`: one shader text per `KINDS`, the sand and the concrete are shared.
+- `src/art/bones.js`: what such skeletons share. `quiet(f)` keeps solids and dice of f and throws away what it draws, `put`, `walls`, a roof of plates that can fall in, `unlit`.
+- The shutter is not squeezed like the others: `userData.roll` there is an object whose setter pushes the slats up into the box. The office door is picked by its colour in `door()`.
+- The hook of the winch used to be born at the middle of the world and flew about on its cable (`local()` in places.js hands out a shared vector: never add another shared one to it). It lies in front of the winch now.
+- The first modelled house was invisible for 1.8 s on Windows: its surfaces had no program yet. `cloths()` in buildings.js, made ready while loading in `depotsand.js`: a new kind of surface for houses belongs in there.

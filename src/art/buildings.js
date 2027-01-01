@@ -3,7 +3,7 @@
 import * as T from 'three'; import { dress } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SIZE, MOVES, DAY, put, load, framed } from './models.js'; import { REAL, thingOf, sizeOf } from './real.js'; import * as R3 from './real.js';
-import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js';
+import { dye, kit, rng, clamp, lerp, pick, PI, TAU, MAT } from '../lib.js'; import { coat, weave } from './fabric.js'; import { cast, model, wear } from './moulds.js'; import * as DEPOT from './depot/fittings.js'; import * as FILLING from './filling/fittings.js'; import * as WORKSHOP from './workshop/fittings.js';
 
 export const F = .12;                                                  // floor height above the ground
 export const C = { cream: '#e9d9b6', white: '#e8e0cf', mustard: '#d59a2f', terra: '#bd5b39', teal: '#4b8d88', pink: '#d69787', mint: '#9dbd9f', sky: '#87adb8', wood: '#8d6440', dark: '#33302e', steel: '#8b8f90', concrete: '#a29b8e', rust: '#8b4a2c', asphalt: '#4a4746', red: '#b8382b', soil: '#5b4030' };
@@ -28,7 +28,7 @@ const OUT = Object.assign(dress(grimy(false), 'wall'), { shadowSide: T.DoubleSid
 export { PAVE, SAND };
 // walls with a `surf` and everything modelled in Blender: art/fabric.js. In rooms the same with the daylight of the room ('fabin', made in realise()), and once more for what moves about by itself (doors, shutters)
 const FAB = Object.assign(coat({ dust: DUST }), { shadowSide: T.DoubleSide }); wear({ fab: Object.assign(coat({ dust: DUST, thing: true }), { shadowSide: T.DoubleSide }) });
-const FIT = { depot: DEPOT, filling: FILLING };      // whose doors and switches: state.look
+const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP };      // whose doors and switches: state.look
 const mats = { fab: FAB, out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass, glow: MAT.glow };
 
 /* ---------- the builder ---------- */
@@ -141,7 +141,7 @@ export function plot(seed, ctx = {}) {
   // a chest whose drawers run, with things in them. h: of the whole, n: drawers one above the other
   f.dresser = (x, z, ry, o = {}) => b.group(x, o.y ?? F, z, ry, () => { const { w = .62, h = .74, d = .44, n = 3, c = C.wood, table = 'junk', k = .45, dc } = o, H = (h - .08) / n; for (const s of [-1, 1]) b.block(.025, h, d, c, s * (w / 2 - .0125), 0, 0, { k: 'board' }); b.block(w, .025, d + .02, c, 0, h - .025, .01, { k: 'board' }); b.block(w - .06, h - .03, .02, dim(c, .7), 0, 0, -d / 2 + .01, { k: 'board' }); b.block(w - .05, .04, d - .02, dim(c, .7), 0, 0, 0, { k: 'board' }); for (let i = 0; i < n; i++) { const y = .045 + (i + .5) * H; b.rig('drawer', 0, y, .01, { w: w - .06, h: H - .02, d: d - .05, c: '#' + new T.Color(dc || c).multiplyScalar(1.12).getHexString() }); b.loot(table, b.jit(.08), y - H * .3, .02, k); } o.on?.(h); });
   // drum, crank and a hook on ten metres and more of cable. Faces +z
-  f.winch = (x, y, z, ry, c = C.rust) => b.group(x, y, z, ry, () => { b.block(.5, .1, .5, C.dark, 0, 0, 0, { k: 'steel' }); for (const s of [-1, 1]) b.block(.05, .62, .3, c, s * .19, .1, 0, { k: 'steel' }); b.cyl(.09, .09, .34, '#4a4540', -.17, .55, 0, { rz: -PI / 2, m: 'metal' }); for (let i = 0; i < 7; i++) b.torus(.095, .01, C.steel, -.12 + i * .04, .55, 0, { ry: PI / 2, seg: 12, m: 'metal' }); b.rig('crank', .25, .55, 0, { hook: 0 }); });
+  f.winch = (x, y, z, ry, c = C.rust) => b.group(x, y, z, ry, () => { const n = b.solids.length; b.solid(.5, .1, .5, 0, 0, 0, { c: C.dark, k: 'steel' }); for (const s of [-1, 1]) b.solid(.05, .62, .3, s * .19, .1, 0, { c, k: 'steel' }); WORKSHOP.winch(b, n, c); b.rig('crank', .25, .55, 0, { hook: 0 }); });
   f.poster = (text, x, y, z, ry = 0, o = {}) => b.sign(text, o.w || .5, o.h || .7, x, y, z, { bg: '#e6d8b4', font: 'bold', ry, rz: b.jit(.04), ...o });
   f.cone = (x, z, y = 0) => b.prop('cone', x, y + .01, z, { ry: r() * 6 });
   f.reel = (x, y, z, c = C.dark) => { b.torus(.13, .02, c, x, y, z); b.cyl(.03, .03, .03, C.steel, x, y, z - .01, { rx: PI / 2 }); for (let i = 0; i < 3; i++) b.box(.02, .13, .012, c, x, y, z, { rz: i * TAU / 3 }); };
@@ -171,6 +171,8 @@ export function furniture(d, inside, m4) {
   if (d.f === 'real') { const name = d.a[0], D = REAL[name], g = thingOf(name, inside?.userData, m4), e = new T.Euler(), q = new T.Quaternion(); return { group: g, real: D, forget: g.userData.forget, inside: d.in, solids: D.solid.map(([w, h, l, x, y, z, ry = 0]) => ({ w, h, d: l, p: [x, y + h / 2, z], q: q.setFromEuler(e.set(0, ry, 0)).toArray(), c: D.c })) }; }
   const b = plot(7); if (d.in) b.mat = 'in'; b.furnish.raw[d.f](...d.a); const g = new T.Group(); for (const k in b.kits) { const m = new T.Mesh(mergeGeometries(b.kits[k]), k === 'in' ? inside || OUT : mats[k]); m.castShadow = k !== 'glass' && k !== 'glow'; m.receiveShadow = true; g.add(m); } return { group: g, solids: b.solids, inside: d.in }; }
 export { OUT, METAL }; export const roomCoat = () => dress(grimy(true), 'room');
+// one of each of the modelled surfaces (outside, rooms, doors), to be made ready while the game loads (depotsand.js): the first house would be there for a second and a half before one sees it
+export const cloths = () => { const r = roomCoat(); return [FAB, coat({ dust: DUST, day: DAY, open: r.userData.open, base: r.userData.base }), coat({ dust: DUST, thing: true })]; };
 
 /* ---------- from a plan to meshes ---------- */
 const FONT = { bold: '900 {}px "Arial Narrow",Impact,"Helvetica Neue",sans-serif', hand: '700 {}px "Marker Felt","Comic Sans MS","Bradley Hand",cursive', mono: '700 {}px "Courier New",monospace', script: 'italic 700 {}px Georgia,"Times New Roman",serif' };

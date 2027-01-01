@@ -4,7 +4,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, system, on } from '../core.js';
 import { clamp, vnoise } from '../lib.js';
-import { drifts } from '../art/buildings.js';
+import { cloths, drifts } from '../art/buildings.js';
 import { PAD, HALL, BACK, WING } from '../art/robots.js';
 import { dune, floor, lane } from '../art/depot/yard.js'; import { court } from '../art/filling/court.js';
 
@@ -24,7 +24,7 @@ function settle(e) {
     p.setXYZ(i, x, Math.max(h + .035, by < 4 && t > .1 ? Math.min(up, h + (up - h) * t) - .02 + .03 * on : -9), z); c.setXYZW(i, clamp((1 - lie) * .8 + (n - .5) * .5) * (1 - t * .5), 0, 0, on * end * (t < .1 ? .15 + .55 * n : t > .95 ? .9 : .62 + .4 * n)); }
   g.computeVertexNormals(); const k = new T.Mesh(mergeGeometries(l.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a); return g.index ? g.toNonIndexed() : g; })), dune()); k.receiveShadow = true; k.renderOrder = -1; k.userData.ghost = true; k.raycast = () => {}; e.mesh.add(k); G.newcomer?.(k);
 }
-// its two surfaces and the ground of a filling station are made ready behind the loading screen, not when the first of them comes into view
-on('ready', () => { if (!G.renderer || !G.rehearse) return; const o = new T.Group(); for (const m of [floor(), dune(), court()]) { const g = new T.PlaneGeometry(1, 1), n = g.attributes.position.count, k = m.transparent ? 4 : 3; g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * k).fill(.5), k)); g.setAttribute('aY', new T.BufferAttribute(new Float32Array(n * 4).fill(1), 4)); const q = new T.Mesh(g, m); q.receiveShadow = true; o.add(q); } G.rehearse(o); });
+// its two surfaces, the grounds of a filling station and of a garage and what houses are made of are made ready behind the loading screen, not when the first of them comes into view
+on('ready', () => { if (!G.renderer || !G.rehearse) return; const o = new T.Group(); for (const m of [floor(), dune(), court(), court('garage'), ...cloths()]) { const g = new T.PlaneGeometry(1, 1), n = g.attributes.position.count, k = m.transparent ? 4 : 3; g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * k).fill(.5), k)); g.setAttribute('aY', new T.BufferAttribute(new Float32Array(n * 4).fill(1), 4)); const q = new T.Mesh(g, m); q.receiveShadow = true; o.add(q); } G.rehearse(o); });
 on('spawn', e => { if (e.kind === 'depot') todo.push([e, G.time + .3]); });
 system({ name: 'depotsand', order: 90, frame() { if (!todo.length) return; const i = todo.findIndex(([e, t]) => e.gone || e.mesh && G.time > t); if (i < 0) return; const [[e]] = todo.splice(i, 1); if (!e.gone) settle(e); } });

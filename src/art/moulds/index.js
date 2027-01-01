@@ -9,4 +9,7 @@ import depotyard from './depotyard.json';
 import filldecor from './filldecor.json';
 import fillfit from './fillfit.json';
 import fillshell from './fillshell.json';
-export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard, filldecor, fillfit, fillshell };
+import workdecor from './workdecor.json';
+import workfit from './workfit.json';
+import workshell from './workshell.json';
+export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard, filldecor, fillfit, fillshell, workdecor, workfit, workshell };
