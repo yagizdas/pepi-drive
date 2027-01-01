@@ -1,7 +1,7 @@
 // The grinder by the road, the box in the depots that takes what comes out of it, and the cube itself (mods/scrap.js)
 import * as T from 'three';
 import { kit, group as grouped, hash, PI, TAU } from '../lib.js';
-import { C, worn, hazard, text, quad, sheetMesh, zone, counter, drums, BANK } from './robots.js'; import { still } from './depot/belt.js';
+import { worn, text, quad, sheetMesh, counter, drums } from './robots.js'; import { still } from './depot/belt.js';
 const group = (...l) => l.length ? grouped(...l) : new T.Group(), hub = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 export const side = v => .16 * Math.cbrt(Math.max(1, v)) + .02;       // how big a pressed cube is that is worth v
 const PAINTS = ['#8a4034', '#4f6a78', '#a8893f', '#6d7468', '#9a968a', '#5f4a3c'];
@@ -12,27 +12,8 @@ export function cube(v, seed = 1) {
   for (let i = 0; i < 3; i++) k.cyl(s * .02, s * .02, s * .5, '#3a3734', (h(i + 40) - .5) * s * .6, s * .42, (h(i + 50) - .5) * s * .6, 1.2 + h(i) * .6, h(i + 9) * 3, 0, 6);
   return k.mesh('metal');
 }
-export const roller = (r, L, n, m, c) => { const k = kit(), g = group(); k.cyl(r * .72, r * .72, L, c, 0, 0, 0, PI / 2, 0, 0, 14); for (let i = 0; i < n; i++) { const z = -L / 2 + L * (i + .5) / n; k.cyl(r * .84, r * .84, L / n * .52, worn('#6b665e', .9, 9), 0, 0, z, PI / 2, 0, 0, 14); for (let j = 0; j < m; j++) { const a = j / m * TAU + i * .55; k.box(r * .34, r * .3, L / n * .5, '#8b877e', Math.cos(a) * r * .9, Math.sin(a) * r * .9, z, 0, 0, a + .5); } } g.add(k.mesh('metal')); return g; };
 export { box } from './depot/scrapbox.js';
-/* The big one. Origin on the ground in the middle of the trough, +z is where the ramp comes up. TROUGH: what is inside */
-export const TROUGH = { w: 1.75, d: 3.3, edge: 1.5, floor: .55, out: [2.6, .95, -.9], lever: [2.55, 0, 4.3] };
-export function crusher() {
-  const k = kit(), m = kit(), g = group(), { w, d, edge, lever: [lx, , lz] } = TROUGH, c = worn('#a5772c', .9, 3.4), dk = worn('#4a4844', .9, 3), rust = worn('#74482c', .9, 3);
-  for (const s of [-1, 1]) { k.box(.14, 2.5, d * 2 + .3, c, s * (w + .1), 1.25, 0).box(.24, .12, d * 2 + .4, hazard(), s * (w + .1), 2.55, 0); for (let i = 0; i < 6; i++) k.box(.16, 2.44, .12, dk, s * (w + .23), 1.22, -d + .15 + i * (d * 2 - .3) / 5); k.box(1.42, .08, d * 2, dk, s * (w - .62), .93, 0, 0, 0, s * .42); for (let i = 0; i < 4; i++) k.box(1.3, .03, .1, '#8b877e', s * (w - .62), .985, -2.4 + i * 1.6, 0, 0, s * .42); }
-  k.box(w * 2 + .3, edge - .06, .14, c, 0, (edge - .06) / 2, d + .02).box(w * 2 + .3, 2.8, .14, c, 0, 1.4, -d - .02).box(w * 2 + .5, .12, .24, hazard(), 0, 2.85, -d - .02);
-  // the drive at the back: a gearbox, a motor, a flywheel with a belt
-  k.box(2.6, 1.3, .7, dk, 0, .65, -d - .5).cyl(.42, .42, 1.1, rust, -.9, 1.72, -d - .55, 0, 0, PI / 2, 18); for (let i = 0; i < 7; i++) k.cyl(.46, .46, .03, dk, -1.3 + i * .13, 1.72, -d - .55, 0, 0, PI / 2, 18); k.box(.5, .34, .5, rust, .6, 1.47, -d - .5).cyl(.07, .09, 2.4, dk, 1.05, 2.4, -d - .6).cyl(.1, .07, .16, rust, 1.05, 3.66, -d - .6);
-  const wheel = kit(); wheel.lathe([[.62, -.07], [.78, -.07], [.78, .07], [.62, .07], [.62, -.07]], rust, 0, 0, 0, PI / 2, 0, 0, 28).cyl(.12, .12, .2, dk, 0, 0, 0, PI / 2, 0, 0, 12); for (let i = 0; i < 5; i++) wheel.box(.09, .6, .06, rust, Math.sin(i / 5 * TAU) * .36, Math.cos(i / 5 * TAU) * .36, 0, 0, 0, -i / 5 * TAU); const fly = hub(wheel.mesh('metal'), .55, 1.0, -d - .98); m.box(.02, .75, .1, '#26221f', -.2, 1.42, -d - .98, 0, 0, -1.05);
-  // where it comes out: a door in the right side and a slide
-  k.box(.9, .06, 1.1, dk, w + .72, .62, -.9, 0, 0, -.5); for (const s of [-1, 1]) k.box(1, .3, .05, c, w + .7, .76, -.9 + s * .55, 0, 0, -.5); k.box(.3, .8, 1.2, '#1c1a18', w + .1, 1.12, -.9).box(.12, .1, 1.3, hazard(), w + .24, 1.56, -.9); for (let i = 0; i < 6; i++) k.box(.02, .62, .16, '#2b2724', w + .28, 1.2, -1.36 + i * .185, 0, 0, .06);
-  // the post with the lever, its lamp, and how much is in the machine
-  k.box(.3, .06, .3, C.dark, lx, .03, lz).box(.12, 1.1, .12, rust, lx, .55, lz).box(.44, .56, .26, c, lx, 1.28, lz).box(.4, .13, .03, C.black, lx, 1.42, lz + .13).box(.16, .16, .03, C.black, lx + .1, 1.17, lz + .13); const pot = counter(3, .09), show = drums(pot, lx, 1.42, lz + .148);
-  const lever = zone(group(m2(q => q.cyl(.02, .024, .34, '#b9b5aa', 0, .17, 0, 0, 0, 0, 10).ball(.05, '#b8322a', 0, .36, 0))), 'lever'), hit = zone(new T.Mesh(new T.BoxGeometry(.6, .9, .5), new T.MeshBasicMaterial({ visible: false })), 'lever'); lever.position.set(lx + .27, 1.22, lz); hit.position.set(lx, 1.32, lz);
-  const lamp = hub(kit().ball(.07, '#ff5a3c', 0, 0, 0).mesh('glow', false), lx, 1.64, lz); k.cyl(.075, .085, .05, C.dark, lx, 1.585, lz);
-  const A = roller(.42, d * 2 - .2, 13, 5, C.dark), B = roller(.42, d * 2 - .2, 13, 5, C.dark); A.position.set(-.44, .46, 0); B.position.set(.44, .46, 0);
-  g.add(k.mesh('enamel'), m.mesh('matte'), fly, A, B, lever, hit, lamp, show, sheetMesh([quad(text('GRINDER\nKEEP OUT WHEN IT RUNS', '#d9a63a', C.black, 384, 128), 1.5, .5, 0, 2.2, -d + .07), quad(text('PULL', C.cream, C.dark, 128, 64), .16, .08, lx - .1, 1.17, lz + .135)])); g.userData = { A, B, fly, lever, lamp, pot }; return g;
-}
-const m2 = f => { const q = kit(); f(q); return q.mesh('metal'); };
+export { crusher, TROUGH } from './crusher.js';      // the big one
 // The casino takes parts as well: a brass mouth in the wall, a red hood over it, and a cup where the money lands
 export function mouth() {      // modelled in tools/forge/make/site_casinomach.py
   const S = 'casinomach/', g = group(), lamps = kit(), pay = counter(2, .1); for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * TAU; lamps.add(new T.ConeGeometry(.021, .020, 8, 1, true), p => p.y > 0 ? '#fff0c4' : i % 2 ? '#ffb84e' : '#ff6a3c', Math.cos(a) * .455, 1.06 + Math.sin(a) * .455, .367, PI / 2); }

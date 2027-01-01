@@ -10,6 +10,7 @@ import { PIT } from './limo.js';
 import { casino } from './casino.js';
 import { carparts } from './carparts.js';
 import { clinic } from './clinic.js';
+import { grinder } from './grinder.js';
 
 export const SERVICES = {}, YARDS = {};      // YARDS: places with a list of their own in places.js, for the four services take turns
 const place = (id, o, build) => { (o.yard ? YARDS : SERVICES)[id] = { id, r: 16, off: 18, w: 1, ...o, build: b => { if (o.skin) b.skin = o.skin; build(b); hail(b, id); settleIn(b); return b; } }; };
@@ -42,25 +43,8 @@ place('garage', { skin: 'tin', r: 20, off: 21 }, b => carparts(b));      // art/
 place('clinic', { r: 16, off: 18 }, b => clinic(b));      // art/clinic.js
 
 /* ---------- an ambulance that was on its way to somebody. Its back is open, its lights still turn ---------- */
-/* ---------- the grinder: a ramp up from the road, a trough one can drop a car into, a tin roof over it, a hut nobody sits in any more, and pressed cubes everywhere ---------- */
-place('grinder', { yard: 1, skin: 'tin', r: 19, off: 21 }, b => {
-  const mx = -3, mz = -3.4, H = 6.2, dk = '#33393a', o = '#a5772c', rust = '#74482c', tin = b.pick(['#7a7466', '#6d7870', '#80705c']); apron(b, 22, -1, '#57524a'); b.pave(19, 13, '#4b463f', 0, -4.6); stains(b, 0, -2, 7, 16);
-  // the ramp: a concrete wedge with worn edges
-  const L = 9.6, rise = 1.46, a = Math.atan2(rise, L), len = Math.hypot(rise, L); b.block(3.5, .24, len, '#8a8377', mx, rise / 2 - .26, L / 2 - .02, { rx: a, big: true }); for (let i = 0; i < 9; i++) { const y = rise * (1 - (i + .5) / 9) - .22; if (y > .1) b.box(3.46, y, L / 9 + .01, '#7d766a', mx, 0, L * (i + .5) / 9); b.box(3.3, .012, .1, '#6a6459', mx, rise * (1 - (i + .4) / 9) - .008, L * (i + .4) / 9, { rx: a }); } for (const s of [-1, 1]) { b.beam([mx + s * 1.78, .02, L], [mx + s * 1.78, rise + .1, 0], .12, o, { m: 'metal' }); b.furnish.cone(mx + s * 2.2, L + .5, 0); }
-  b.serve('crusher', mx, 0, mz, {});
-  // the roof on six posts, sheets at the back and on the left
-  for (const x of [mx - 2.9, mx + 2.9]) for (const z of [.2, mz, -8.6]) { b.block(.2, H, .2, rust, x, 0, z, { m: 'metal', k: 'steel' }); b.block(.5, .12, .5, '#7d766a', x, 0, z); } for (const z of [.2, mz, -8.6]) b.box(6.2, .24, .16, rust, mx, H - .1, z, { m: 'metal' }); b.group(mx, H + .16, -4.2, 0, () => { b.block(7.6, .08, 10.6, dim(tin, .8), 0, 0, 0, { rz: .05, m: 'metal', big: true }); for (let i = 0; i < 25; i++) b.box(.07, .05, 10.6, dim(tin, i % 3 ? .95 : .7), -3.7 + i * .308, .19 - i * .0154 * 1, 0, { rz: .05, m: 'metal' }); });
-  for (let i = 0; i < 18; i++) if (!b.chance(.08)) b.box(.3, 3.3 + b.r() * .15, .05, dim(tin, .8 + b.r() * .3), mx - 2.75 + i * .325, .15, -8.75, { m: 'metal', rz: b.jit(.01) }); b.solid(5.9, 3.4, .1, mx, .1, -8.75, { k: 'tin', c: tin });
-  b.sign('GRINDER', 5.2, 1.15, mx, H + .5, .5, { bg: dk, fg: '#e0a050', lit: true, board: o }); b.sign('ANYTHING BECOMES SCRAP. DEPOTS BUY IT.', 5.2, .3, mx, H + .08, .5, { bg: o, fg: dk }); mast(b, 8.6, 9.2, 5.4, 'GRINDER', 2.8, 1, { box: o, bg: dk, fg: '#e0a050', lit: true });
-  for (const z of [-1.2, -6]) { b.model('hanging_industrial_lamp', mx, H - 1.45, z, { solid: false }); b.lamp(mx, H - 1.4, z, { mode: 'dusk', color: '#ffcf86', power: 34, far: 14, bulb: .05 }); } b.lamp(8.6, 5, 9.8, { mode: 'dusk', color: '#ffc98a', power: 22, far: 14 });
-  // the hut
-  const hx = 5.6, hz = -7, W = 4, D = 3.2, holes = { f: [{ x: -.9, door: 'metal', c: '#6b5a48' }, { x: .85, w: 1.4, h: 1, y: 1, glass: true, nx: 2 }], l: [{ x: 0, w: 1.3, h: .9, y: 1.1, glass: true, nx: 2 }] }; b.room({ x: hx, z: hz, w: W, d: D, h: 2.6, c: tin, ci: '#a39d8a', fl: '#77706a', cl: '#a3967e', top: dk, base: '#77726a', holes }); skin(b, hx, hz, W, D, holes, { tin, lowH: .1, H: 2.65 });
-  b.in(() => { real(b, 'metal_office_desk', hx + 1.3, hz - .4, -PI / 2, { loot: ['office', 'tools', 'coins', 'electric'], k: .5, ajar: aj(b) }); real(b, 'SchoolChair_01', hx + .5, hz - .3, PI / 2 + .4, {}); real(b, 'steel_locker', hx - 1.5, hz - 1.1, 0, { loot: ['tools', 'clothes', 'weapon'], k: .5, ajar: aj(b) }); real(b, 'worn_metal_rack', hx + .1, hz - 1.15, 0, { loot: ['tools', 'parts', 'fluids'], k: .45 }); b.loot('food', hx + 1.2, F + .82, hz - .9, .6); light(b, hx, hz, 'hut', { h: 2.58, tube: 1, flip: true }); lightswitch(b, hx - .2, hz + D / 2 - .21, PI, 'hut', true); board(b, hx + W / 2 - .22, 1.5, hz + .7, -PI / 2); });
-  // cubes nobody came back for, tyres, and what is waiting for its turn
-  const paints = ['#7d3f34', '#4f6a78', '#97803e', '#6d7468', '#8e897e', '#5f4a3c'], stack = (x, z, n, ry) => { for (let i = 0; i < n; i++) b.group(x + b.jit(.08), i * .94, z + b.jit(.08), ry + b.jit(.1), () => { const c = b.pick(paints), w = 1.5 + b.r() * .3; b.block(w, .92, 1.15, dim(c, .8), 0, 0, 0, { m: 'metal', k: 'steel' }); for (let j = 0; j < 9; j++) { const s = b.r() < .5 ? 1 : -1, y = .1 + b.r() * .6; b.box(.3 + b.r() * .7, .1 + b.r() * .16, .03, dim(b.chance(.6) ? c : '#6b665e', .7 + b.r() * .6), b.jit(w * .28), y, s * .585, { m: 'metal', rz: b.jit(.5) }); } for (let j = 0; j < 4; j++) b.box(.25 + b.r() * .5, .03, .15 + b.r() * .4, dim(c, .7 + b.r() * .5), b.jit(w * .3), .91, b.jit(.35), { m: 'metal', ry: b.jit(1) }); }); };
-  stack(8.6, -3.4, 3, .1); stack(8.7, -2, 2, -.05); stack(-9.3, -4.8, 3, 1.5); stack(-9.4, -6.9, 4, 1.55); stack(-9.2, -2.9, 1, 1.4); for (const [x, z, n] of [[2.4, -8.2, 5], [3, -8.6, 3], [2.1, -7.4, 2]]) for (let i = 0; i < n; i++) b.furnish.tyre(x + b.jit(.03), .03 + i * .2, z + b.jit(.03)); real(b, 'Barrel_01', -6.7, -8.2, 0, { y: .03 }); real(b, 'Barrel_01', -7.3, -7.9, 0, { y: .03 }); for (const [x, z] of [[1.6, -5.6], [2.6, .6], [6.4, -3.4], [-7.2, -1.2]]) b.loot('junk', x, .03, z, .75); b.loot('parts', 4.2, .03, -4.4, .8); b.loot('parts', -7.4, .03, 1.2, .6);
-  b.put('scrap', 1.9, .03, -3.2, { v: 3 }); b.car(6.6, 2.6, .5 + b.jit(.3), .95); if (b.chance(.5)) b.car(-9, 3.4, PI - .3, .95);
-});
+/* ---------- the grinder: a ramp, a machine that eats cars, a hut, a crane and pressed cubes. Its plan and its looks: grinder.js ---------- */
+place('grinder', { yard: 1, skin: 'tin', r: 19, off: 21 }, b => grinder(b));
 
 /* ---------- the old silo: a hole of sixteen metres with stairs along its walls, two concrete lids that never closed again, a platform with an engine on it, and a button at the very bottom. deep: the ground is taken away here (mods/places.js); the slab around it covers what is taken away too much ---------- */
 place('silo', { yard: 1, r: 30, off: 37, deep: { r: 6.4, sink: SILO.d + 2.6 } }, b => {
