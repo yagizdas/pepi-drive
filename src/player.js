@@ -100,6 +100,8 @@ function glide(p, x, z) {
   const low = hop(.05); if (low.got > .6) return low; const high = hop(.42); return high.on && high.got > low.got + .2 ? high : low;
 }
 const hard = c => !c.parent()?.userData?.yields;                       // what hangs on a rope is no wall: one walks into it and it swings away
+// How level is what the feet stand on? 1 flat, 0 a wall. Steeper than .5 one slides down, and is meant to
+const footing = p => { slim ||= new G.R.Capsule(HALF, RAD - .01); const c = G.phys.castShape(p.pos, level, { x: 0, y: -1, z: 0 }, slim, .002, .3, false, undefined, layers(0xffff, LAYER.GROUND | LAYER.CAR), p.col); return c ? c.normal1.y : 1; };
 function walk(p, i) {
   if (G.climb?.(p, i)) return;                                         // on a ladder of the big machine: mods/colossus.js moves you
   const run = i.run && !i.crouch && p.needs.rest > 3, sp = (i.crouch ? 1.6 : run ? 6.2 : 3.6) / (1 + (p.held ? (get(p.held)?.def.burden ?? get(p.held)?.def.mass ?? 0) / 70 : 0) + (p.tug ? .35 : 0) + (p.load ? .3 : 0)), s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = Math.max(1, Math.hypot(i.f, i.s)) /* keys: 1 or more; a stick can be halfway */, tx = (s * i.f - c * i.s) / n * sp, tz = (c * i.f + s * i.s) / n * sp; let gx = 0, gz = 0;
@@ -112,7 +114,9 @@ function walk(p, i) {
     // pressed down onto a perfectly flat floor the controller now and then runs in circles and answers "not a step": then the same step again without the pressing. A wall stays a wall, that gives nothing either
     if (was && fall <= 0 && wish > 1e-6) { const got = () => (m.x * wx + m.z * wz) / wish; for (const y of [0, .003]) if (got() < .5) { const old = m, g = got(), stood = p.grounded; m = move(y); if (got() < g + .05) { m = old; p.grounded = stood; } } }
   }
-  if (rail && !i.f && !i.s && p.grounded && Math.hypot(p.vel.x - gx, p.vel.z - gz) < .3) { const t = car.translation(), o = car.rotation(); q.set(o.x, o.y, o.z, o.w); if (p.stand?.e !== under.e) p.stand = { e: under.e, l: p.pos.clone().sub(t).applyQuaternion(q.clone().invert()) }; else { w.copy(p.stand.l).applyQuaternion(q).add(t); m.x = w.x + gx * STEP - p.pos.x; m.z = w.z + gz * STEP - p.pos.z; } } else p.stand = null;      // whoever stands still on it keeps their place on it
+  // Whoever stands still stays where they are. The controller presses them down every step, and on anything that is not flat that pressing turned into a slow, trembling slide (user, 1 January 2027)
+  let still = !i.f && !i.s && !i.jump && p.grounded && !p.tug && Math.hypot(p.vel.x - gx, p.vel.z - gz) < .3; if (still && !rail) { const sx = m.x - gx * STEP, sz = m.z - gz * STEP, slip = Math.hypot(sx, sz); still = was && !deck && slip < .03 && (slip < 1e-5 || footing(p) > .5); if (still) { m.x = gx * STEP; m.z = gz * STEP; if (Math.abs(m.y) < .003) m.y *= .2; } }
+  if (car && still) { const t = car.translation(), o = car.rotation(); q.set(o.x, o.y, o.z, o.w); if (p.stand?.e !== under.e) p.stand = { e: under.e, l: p.pos.clone().sub(t).applyQuaternion(q.clone().invert()) }; else { w.copy(p.stand.l).applyQuaternion(q).add(t); m.x = w.x + gx * STEP - p.pos.x; m.z = w.z + gz * STEP - p.pos.z; } } else p.stand = null;      // whoever stands still on it keeps their place on it
   // held up in the air by something is not falling: else the speed of a fall that never happened kills whoever comes loose
   if (!p.grounded && fall < -1 && m.y > fall * STEP * .6) { if ((p.hung = (p.hung || 0) + 1) > 3) p.vel.y = Math.min(-1, m.y / STEP); if (p.hung > 12 && Math.hypot(m.x, m.y, m.z) < 1e-4) { p.hung = 4; loosen(p); } } else p.hung = 0;
   p.pos.x += m.x; p.pos.y += m.y; p.pos.z += m.z; const gy = G.height(p.pos.x + G.origin.x, p.pos.z + G.origin.z) + HALF + RAD; if (p.pos.y < gy - .6) { p.pos.y = gy; p.vel.y = 0; p.grounded = true; }

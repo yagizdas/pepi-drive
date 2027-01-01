@@ -148,7 +148,8 @@ function paintAlbum() {
   const have = new Map([...sheet.children].map(b => [b.k, b])); sheet.replaceChildren(...l.map((p, i) => { let b = have.get(p.k); if (!b) { b = el('button', { type: 'button', onclick: () => { big = p.k; paintAlbum(); one.querySelector('button').focus({ preventScroll: true }); } }, el('img', { src: G.photos.src(p.k), loading: 'lazy', alt: '' })); b.k = p.k; } b.style.setProperty('--a', [-1.6, 1.1, -.5, 1.9, -1.1, .6, 1.4][i % 7] + 'deg'); b.setAttribute('aria-label', `Photo ${i + 1}`); return b; }));
 }
 /* What's new: the newest update on top, each thing with its name and one short line. When the next one comes, its things go into NEWEST and the best of the old ones move down into OLDER, under their subject. No details, ever, about what waits at the end */
-const NEWEST = [['Cigarettes', 'One lies next to your first car. It stays in your mouth, so you can drive'],
+const NEWEST = [['Steady feet', 'You no longer tremble and slide while you stand on a slope or a car'],
+  ['Cigarettes', 'One lies next to your first car. It stays in your mouth, so you can drive'],
   ['Longer kick', 'You see the whole leg now'],
   ['New menu', 'A road with signs. H brings back the old one'],
   ['Calmer picture', 'TAA is on for everybody. Settings, Edge smoothing, turns it off'],

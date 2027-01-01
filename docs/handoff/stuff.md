@@ -37,6 +37,10 @@ NOT DONE: nobody has listened to the sounds (only levels and names are checked);
 - Check: `node test/peek.mjs out` (`sheets`: a picture of every single thing).
 - **Gas bottles** (user, 31 December 2026: "if it is not empty, it should just explode"): `bang` in breaks.js. A bullet, a heavy blow or a hard crash, loose or welded to a car; others close by follow. A 2 m drop is harmless, a knock on the top still makes a rocket of it, an empty one dents. The blast is `blow` in situations.js. Test: test/vehicles/gas.js.
 
+## Standing still (1 January 2027)
+- `walk` in player.js: without a key nobody moves against what is under them (`still`), on a car they keep their place on it (`p.stand`). Before, the pressing down of the controller turned sideways on a slope: 25 mm a second on a car roof. Steeper than `footing` .5 (60 degrees) one slides, as before; so does a car that brakes hard under you.
+- Known: whoever jumps onto a motorbike pushes it about for a second, it is so light. Test: test/items/stand.js.
+
 ## Cigarettes (1 January 2027)
 - `cigpack` in items.js, `src/mods/smokes.js`. One packet lies by the first car of a new trip, others among the toys, in tills, offices, bedsides and luggage. What is burning is no entity: `state.cig` (1 to 0) on the satchel, so hands stay free and it is saved and sent. It helps a little against being tired.
 - `mouthOf(who)` in cast.js: the corner of the mouth, measured on the skin. Smoke of somebody in a car moves with the car.
