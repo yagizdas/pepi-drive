@@ -150,5 +150,5 @@ export function loop(now) {
   if (G.host && G.me && Math.abs(G.me.pos.z) > REBASE) rebase(0, Math.sign(G.me.pos.z) * REBASE);
   if (G.me && Math.abs(G.me.pos.x) > WRAP * .75) rebase(Math.sign(G.me.pos.x) * WRAP, 0);
   const a = clamp(acc / STEP); for (const e of G.ents.values()) if (e.body && !e.mount && !e.def.fixed) { if (Math.abs(e.p.x - e.p0.x) > 1500) e.p0.x = e.p.x; e.mesh.position.lerpVectors(e.p0, e.p, a); if (e.id !== G.me?.seat?.to) G.nearest(e.mesh.position); /* the eyes follow what they sit in, not the other way round */ e.mesh.quaternion.slerpQuaternions(e.q0, e.q, a); }
-  run('frame', dt, a); tickTextures(); const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera, G);          // G.view = { scene, camera } shows another place to this player only
+  run('frame', dt, a); tickTextures(); if (globalThis.pepiLoading?.blind) return; const w = G.view; present(G.renderer, w ? w.scene : G.scene, w ? w.camera : G.camera, G);          // G.view = { scene, camera } shows another place to this player only
 }
