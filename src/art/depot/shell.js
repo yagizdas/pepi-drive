@@ -30,6 +30,7 @@ export function draw(b, q, P) {
   /* ---------- the high hall ---------- */
   for (const x of P.posts) { put('post', x, 0, 4.9, steel); put('truss', x, 0, 0, steel); put('trussback', x, 0, -7, steel); }
   for (let i = 1; i < 12; i++) put('purlin', 0, 7.425, 4.9 - i * 1.325, S([17.5, 1, 1], i < 6 ? 0 : PI));
+  put('gunarm', 3.5, 0, 0, steel);      // carries the gun that looks over the road: SPOTS in mods/haven.js
   put('girt', 0, 6.5, f1, S([w0 * 2, 1, 1]));
   // sheets in pieces of a metre, ribs along z (high) or x (low), some of them patched half way
   const roof = (x0, x1, z0, z1, y, c, id, turn) => { const A = turn ? z0 : x0, B = turn ? z1 : x1, l0 = turn ? x0 : z0, l1 = turn ? x1 : z1, n = Math.max(1, Math.round((B - A) / 1.06)), w = (B - A) / n; for (let i = 0; i < n; i++) { const cut = hash(i, id, P.n + 9) < .22 ? .3 + .4 * hash(i, id, 3) : 0; for (const [a, e, j] of cut ? [[0, cut, 1], [cut, 1, 2]] : [[0, 1, 0]]) { const t = A + (i + .5) * w, l = (l1 - l0) * (e - a), m = l0 + (l1 - l0) * (a + e) / 2; put('roof', turn ? m : t, y + (j === 2 ? .003 : 0), turn ? t : m, { ry: turn ? H2 : 0, s: [w, 1, l], tint: { sheet: dim(c, shade(i * 3 + j, id) * 1.1) }, wear: .2 + .34 * hash(i, id, j + 20) }); } } };
@@ -50,7 +51,7 @@ export function draw(b, q, P) {
     put('lip', a, 5.46, -3.75, E([14.5, 1, 1], -c.s * H2)); put('cornerlow', c.s * (w1 + .06), 5.2, 3.57, edge); put('cornerlow', a, 5.2, 3.57, edge);
   }
   /* ---------- under the ceiling of the hall ---------- */
-  b.in(() => { const o = { tint: { steel: dim(q.steel, .8) }, wear: .5 }; for (const x of [-5.4, 5.4]) put('beam', x, F + 7.0, zm, { ...o, s: [5.5, 1, 1], ry: H2 }); for (let i = 0; i < 4; i++) put('purlin', 0, F + 7.305, -11.9 - i * 1.3, { ...o, s: [16.9, 1, 1] }); });
+  b.in(() => { const o = { tint: { steel: dim(q.steel, .8) }, wear: .5 }; for (const x of [-5.4, 5.4]) put('beam', x, F + 7.0, zm, { ...o, s: [5.5, 1, 1], ry: H2 }); for (let i = 0; i < 4; i++) put('purlin', 0, F + 7.305, -11.9 - i * 1.3, { ...o, s: [16.9, 1, 1] }); for (const [z, ry] of [[f1 - .2, PI], [zb + .2, 0]]) put('band', 0, F + 4.5, z, { s: [w0 * 2 - .4, 1, 1], ry, tint: { band: dim(q.steel, .8) }, wear: .5 }); });      // the last two: a rail where the upper wall stands on the lower one
   /* ---------- hundreds of metres away ---------- */
   b.far(17.6, .06, 16, '#8a8b84', 0, 7.54, -2.95); for (const o of P.boards) b.far(o.L, o.h, .06, q.band, o.x, o.y, o.z, { ry: o.ry }); for (const x of P.posts) b.far(.28, 6.9, .28, q.steel, x, .5, 4.9);
   for (const c of P.canopies) { b.far(c.L, .06, 14.5, '#a19c8e', c.cx, 5.46, -3.75); for (const [x, z] of c.posts) b.far(.22, 4.6, .22, q.steel, x, .5, z); }

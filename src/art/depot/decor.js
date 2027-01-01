@@ -29,7 +29,7 @@ export function draw(b, q, P) {
   /* ---------- the walls ---------- */
   const drain = (k, x, z, ry = 0) => b.mould(S + k, x, 0, z, { ry, tint: PIPE, wear: .5 }), gutter = (L, x, y) => b.mould(S + 'gutter', x, y, zb, { ry: PI, s: [L, 1, 1], tint: PIPE, wear: .55 });
   for (const w of P.wings) { drain('rain', w.s * (w1 - .25), f1); drain('rain', w.s * (w1 - .4), zb, PI); gutter(w.L + .1, w.cx, F + 5.62); for (const x of [13.05, 17.35]) b.mould(S + 'lampwire', w.s * x, F, f1); w.list.forEach((k, i) => b.group(w.X[i], 0, f1, 0, () => ROOM[k](b, q, F))); }
-  drain('rainhall', 7.9, f1); drain('rainhall', -7.9 * m, zb, PI); gutter(w0 * 2 + .1, 0, F + 7.3); b.mould(S + 'climb', m * w1, 0, -13.9 - 2.45, { ry: m * PI / 2, tint: { steel: q.steel }, wear: .5 });
+  drain('rainfront', 8.46, f1); drain('rainhall', -7.9 * m, zb, PI); gutter(w0 * 2 + .1, 0, F + 7.3); b.mould(S + 'climb', m * w1, 0, -13.9 - 2.45, { ry: m * PI / 2, tint: { steel: q.steel }, wear: .5 });
   for (const k of ['wires', 'wires2']) b.mould(S + k, 0, F, f1, { wear: .2 }); b.mould(S + 'warn', 6.2, F + 1.75, f1); b.mould(S + 'fire', 4.6, F + 1.42, f1, { tint: { red: '#8f3026' }, wear: .4 });
   /* ---------- the yard ---------- */
   for (const x of [-5.55, 5.55]) b.mould(S + 'barrier', x, 0, 5.2, { tint: { yellow: q.yellow }, wear: .55 });

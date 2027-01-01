@@ -4,7 +4,7 @@ import { C, F } from './buildings.js';
 import { real, dim } from './homes.js';
 import { bags, hedgehog } from './services.js';
 import { worn, quad, text, sheetMesh } from './robots.js';
-import { kit, group, lerp, PI, TAU } from '../lib.js';
+import { model } from './moulds.js'; import { kit, group, lerp, PI, TAU } from '../lib.js';
 
 /* ---------- the wall. Drawn with the station (art/station.js), so in its measures: x along the road, z towards it. Open to the road, wide enough for a trailer ---------- */
 export const WALL = { x: 30, back: -22.5, front: 1.5, mast: [30.2, 8.6, 3.2] };
@@ -45,13 +45,13 @@ export function rampart(b) {
 /* ---------- a gun that looks after itself. Local -z is where it points at rest. `under`: below a beam instead of on a roof. userData: turn (yaw), tip (pitch), muzzles, lens ---------- */
 export const GUN = { up: 1.12, muzzle: [[-.075, .03, -1.3], [.075, .03, -1.3]] };
 export function sentry(under) {
-  const s = under ? -1 : 1, base = kit(), dk = '#34352f', ol = worn('#5b5f46', .5, 1.2), st = '#6a6c66';
-  base.cyl(.42, .46, .07, dk, 0, s * .035, 0, 0, 0, 0, 20).cyl(.1, .13, .62, st, 0, s * .36, 0, 0, 0, 0, 14).cyl(.25, .25, .1, dk, 0, s * .7, 0, 0, 0, 0, 20); for (let i = 0; i < 4; i++) base.box(.05, .34, .2, st, Math.sin(i * PI / 2) * .2, s * .2, Math.cos(i * PI / 2) * .2, 0, i * PI / 2, 0); base.cyl(.028, .028, .7, '#23211f', .13, s * .36, .1, 0, 0, 0, 8);
+  const s = under ? -1 : 1, dk = '#34352f', ol = worn('#5b5f46', .5, 1.2);
+  const foot = model(`depotyard/${under ? 'gunhang' : 'gunfoot'}`, { wear: { steel: .42, bare: .5, plastic: .4 } }); if (under) { foot.rotation.x = PI; }      // on a roof: two channels across its ribs. Under a beam: a plate with four bolts (tools/forge/make/site_depotyard.py)
   const turn = new T.Group(), tip = new T.Group(), y = kit(), g = kit(), m = kit(); turn.position.y = s * .75; tip.position.y = GUN.up - .75; if (under) tip.position.y = -(GUN.up - .75);
   y.cyl(.24, .24, .1, ol, 0, s * .04, 0, 0, 0, 0, 20); for (const e of [-1, 1]) y.box(.05, .46, .24, ol, e * .27, s * .27, 0).cyl(.07, .07, .05, dk, e * .3, s * .37, 0, 0, 0, PI / 2, 14); turn.add(y.mesh('metal'));
   g.box(.3, .24, .66, ol, 0, .02, .06).box(.24, .18, .2, dk, 0, .02, -.36).box(.2, .3, .4, worn('#4c5038', .5, 1), .42, -.06, .06).box(.14, .1, .16, dk, .28, .06, 0).box(.32, .05, .5, dk, 0, .17, .08); for (const e of [-1, 1]) { m.cyl(.021, .021, .98, '#2e2f2d', e * .075, .03, -.82, PI / 2, 0, 0, 12).cyl(.042, .042, .5, '#3c3e3a', e * .075, .03, -.62, PI / 2, 0, 0, 14).cyl(.033, .028, .1, '#242523', e * .075, .03, -1.27, PI / 2, 0, 0, 12); for (let i = 0; i < 6; i++) m.torus(.043, .006, '#1d1e1c', e * .075, .03, -.42 - i * .08, 0, 0, 0, 14); }
   g.box(.16, .15, .24, dk, -.02, .28, -.14).cyl(.05, .055, .08, '#1a1a19', -.02, .28, -.29, PI / 2, 0, 0, 16); for (const e of [-1, 1]) g.box(.27, .44, .025, ol, e * .29, .05, -.42, 0, e * -.25, 0);      // a plate on both sides of the barrels
   const lens = kit().cyl(.034, .034, .012, '#ffffff', -.02, .28, -.335, PI / 2, 0, 0, 14).mesh('glow', false); lens.material = new T.MeshBasicMaterial({ color: '#7dff9a', toneMapped: false }); tip.add(g.mesh('metal'), m.mesh('metal'), lens); turn.add(tip);
-  const o = group(base.mesh('metal'), turn); o.scale.setScalar(1.3); o.userData = { turn, tip, lens }; return o;
+  const o = group(foot, turn); o.scale.setScalar(1.3); o.userData = { turn, tip, lens }; return o;
 }
 export { CELL, starter } from './depot/starter.js';

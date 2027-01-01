@@ -98,6 +98,15 @@ def tbar(): prof([(-.03, 0), (.03, 0), (.03, .02)], STEEL); prof([(-.03, .02), (
 def girt(): prof([(0, 0), (.11, 0), (.11, .02), (.02, .02), (.02, .2), (.11, .2), (.11, .22), (0, .22)], STEEL)      # on the wall, the trusses end on it
 
 
+@part
+def gunarm():                                                           # in its real place. A beam between the two posts in the middle, and across under it an arm that reaches out over the kerb: the gun hangs at z 5.85, y 6.56. Its other end hangs on the first purlin
+    prof(I(.12, .20, .016, .012), STEEL, -2.885, 2.885, at_=(0, 6.842, 4.9), close=True); prof(I(.15, .16, .016, .014), STEEL, 3.45, 6.14, 'z', (0, 6.66, 0), True, (-1, 1))
+    for s in (-1, 1): blk(s * 2.745 - .008, s * 2.745 + .008, 6.70, 6.985, 4.78, 5.02, STEEL, 'xXyYzZ'); blk(s * .068 - .006, s * .068 + .006, 6.76, 7.50, 3.545, 3.605, STEEL, 'xXzZ'); stick((s * .07, 6.66, 5.0), (s * 1.15, 6.84, 4.9), (0, 0, 1), .05, .05, STEEL)
+    blk(-.27, .27, 6.56, 6.58, 5.58, 6.12, STEEL, 'xXyYzZ'); blk(-.14, .14, 6.738, 6.748, 4.80, 5.0, STEEL, 'xXyYzZ')
+    for z in (5.66, 6.04):
+        for s in (-1, 1): quads([([(s * .008, 6.596, z), (s * .07, 6.596, z), (s * .07, 6.724, z), (s * .008, 6.724, z)], (0, 0, e)) for e in (-1, 1)], STEEL)
+
+
 # ---------------------------------------------------------------- sheet metal round the edges of the roofs
 def fascia_(h):                                                         # like the solid of a board: y 0 to h, .03 to both sides of its plane. Its middle stays flat, signs hang .04 in front
     prof([(-.05, 0), (-.05, -.035), (.010, -.035), (.026, -.012), (.026, h - .05)], BAND); prof([(-.03, h - .05), (-.03, 0), (-.05, 0)], BAND); prof([(.026, h - .055), (.05, h - .055), (.05, h + .012), (-.07, h + .03), (-.07, h - .05), (-.03, h - .05)], TRIM)

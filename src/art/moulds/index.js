@@ -1,5 +1,9 @@
 // written by tools/forge/site.py: one file per set of pieces
 import depotdecor from './depotdecor.json';
 import depotfit from './depotfit.json';
+import depotmach from './depotmach.json';
+import depotmach2 from './depotmach2.json';
+import depotprops from './depotprops.json';
 import depotshell from './depotshell.json';
-export default { depotdecor, depotfit, depotshell };
+import depotyard from './depotyard.json';
+export default { depotdecor, depotfit, depotmach, depotmach2, depotprops, depotshell, depotyard };

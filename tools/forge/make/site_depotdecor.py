@@ -185,6 +185,11 @@ def rain(): fallpipe(5.3)                                                # a win
 @part
 def rainhall(): fallpipe(6.95, rad=.055)
 @part
+def rainfront():                                                        # of the hall, in front: up on the buttress at the end of the row of windows (0), lower down beside it
+    m = M('sheet', '#ffffff', 'pipe'); x, w, o = -.3, .068, .18; pipe([(x, .14, .2), (x, .26, w), (x, 4.1, w), (0, 4.42, o), (0, 6.95, o)], .055, m, 6)
+    for a, y, z in ((x, .62, w), (x, 1.95, w), (x, 3.9, w), (0, 5.75, o)): drum([(.067, y), (.067, y + .06)], 6, m, (a, 0, z)); case((.13, .03, z), (a, y + .03, z / 2), m, 'kf')
+    case((.24, .2, .2), (0, 7.01, o - .02), m, 'k'); case((.18, .07, .13), (0, 6.88, o - .01), m, 'kt')
+@part
 def soil(): fallpipe(5.28, .0, .052, hopper=False, shoe=False)
 
 
@@ -201,7 +206,7 @@ def climb():                                                            # up to 
 
 
 def _wires(s, l, clamps):                                               # the front of the hall: from the power box to lamps, sign and trusses. In two halves: one step between two corners of a piece may not be longer than 9.8 m
-    m = lambda: ZINC('#9a9c94'); w = .05; end = l[0][0]; pipe([(end, 3.2, w), (0, 3.2, w)], .02, m()); [pipe([(x, 3.2, w), (x, y, w)], .014, m()) for x, y in l if y]
+    m = lambda: ZINC('#9a9c94'); w = .05; end = l[0][0]; pipe([(end, 3.2, w)] + [(p + s * d, 3.2, z) for p in ((6, 3.6) if s > 0 else (-1.2,)) for d, z in ((.23, w), (.17, .094), (-.17, .094), (-.23, w))] + [(0, 3.2, w)], .02, m()); [pipe([(x, 3.2, w), (x, y, w)], .014, m()) for x, y in l if y]
     pipe([(s * 3.6, 3.2, .1), (s * 3.6, 6.76, .1), (s * 3, 6.76, .1), (s * 3, 6.76, .9)], .02, m(), 6, .1); case((.2, .26, .12), (s * 3.6, 3.2, .06), M('steel', '#7f837b'), 'k'); [case((.1, .03, .11), (s * 3.6, y, .055), m(), 'k') for y in (3.9, 5.6)]
     for x, y in l: case((.14, .14, .09), (x, 3.2, .045), M('steel', '#7f837b'), 'k')
     for x in clamps: case((.03, .09, .075), (x, 3.2, .0375), m(), 'k')
