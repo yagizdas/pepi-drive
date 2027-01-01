@@ -17,9 +17,9 @@ define('airdrop', { mass: 60, tags: ['nograb'], nosave: true, drag: 1.1, spin: 3
 
 /* ---------- what can happen. from: earliest km (spread out like the creatures in mobs.js, so new things keep coming), w: how often ---------- */
 const KIND = {
-  gorilla: { from: 18, w: 1.1, run(L) { const z = L.z + 235, s = rand() < .5 ? -1 : 1; G.ape.place(road(z, s * (15 + rand() * 5))); return true; } },
-  rival: { from: 11, w: 1.6, ok: L => L.car && Math.abs(L.car.rt?.v || 0) > 6, run(L) { const e = G.rivals.come({ near: L.p }); if (e && L.z > 30000 && rand() < .45) G.rivals.come({ near: L.p, back: 215 }); return !!e; } },
-  horde: { from: 8, w: 1, run(L) {                                       // a whole crowd on its way across the road
+  gorilla: { from: 18, w: 1.1, foe: 1, run(L) { const z = L.z + 235, s = rand() < .5 ? -1 : 1; G.ape.place(road(z, s * (15 + rand() * 5))); return true; } },
+  rival: { from: 11, w: 1.6, foe: 1, ok: L => L.car && Math.abs(L.car.rt?.v || 0) > 6, run(L) { const e = G.rivals.come({ near: L.p }); if (e && L.z > 30000 && rand() < .45) G.rivals.come({ near: L.p, back: 215 }); return !!e; } },
+  horde: { from: 8, w: 1, foe: 1, run(L) {                                       // a whole crowd on its way across the road
     const s = rand() < .5 ? -1 : 1, n = Math.min(G.mobs.some(Math.round(clamp(9 + L.z / 4000, 9, 22))), Math.max(2, G.mobs.room())), z = L.z + 185; for (let i = 0; i < n; i++) { const at = road(z + (rand() - .5) * 16, s * (15 + rand() * 13)), e = G.mobs.spawn(z < LEGS || rand() < .86 ? 'dawdler' : 'skitter', at, { armour: null }); if (e?.sag) live.push({ t: 26, e, to: road(e.p.z + G.origin.z, -s * (28 + rand() * 12)), step: herd }); } snd('zombie_groan', road(z, s * 12), 1, .8); return true; } },
   drop: { from: 3, w: 1, run(L) { const z = L.z + 170, at = road(z, (rand() < .5 ? -1 : 1) * (6 + rand() * 7), 46), e = spawn('airdrop', { pos: at.toArray() }); e.body.setGravityScale(.16, true); live.push({ t: 200, e, step: sink }); snd('rotor', at, .6); if (G.mobs?.auto) for (let i = 0; i < G.mobs.some(2 + L.z / 12000); i++) live.push({ t: 14 + i, e, step: smell }); return true; } },
   wheels: { from: 6, w: .8, ok: L => L.car, run(L) {                 // somebody's load of tyres comes down the side
@@ -36,7 +36,7 @@ const calm = z => { if (G.edge?.past && G.edge.past(z + 420) > 0) return false; 
 function start(kind, L = lead()) { const K = KIND[kind]; if (!K || !L || K.ok && !K.ok(L)) return false; let ok = false; try { ok = K.run(L); } catch (e) { console.error('surprise', kind, e); } return ok; }
 system({ name: 'surprises', order: 46, fixed() {
   if (!G.host) return; for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; o.t -= STEP; if (o.step(o)) live.splice(i, 1); } if (++wait % 60 || G.surprises.off || !G.save) return;
-  const L = lead(), s = G.save.surprise ||= { next: Math.max(FIRST, (L?.z || 0) + 900), last: '' }; if (!L || L.z < s.next || L.z > 98000 && L.z < 103000 || !calm(L.z)) return; const km = L.z / 1000, pool = Object.entries(KIND).filter(([k, K]) => km >= K.from && k !== s.last && (!K.ok || K.ok(L))); if (!pool.length) return;
+  const L = lead(), s = G.save.surprise ||= { next: Math.max(FIRST, (L?.z || 0) + 900), last: '' }; if (!L || L.z < s.next || L.z > 98000 && L.z < 103000 || !calm(L.z)) return; const km = L.z / 1000, pool = Object.entries(KIND).filter(([k, K]) => km >= K.from && k !== s.last && !(K.foe && G.dev?.peace) && (!K.ok || K.ok(L))); if (!pool.length) return;
   let n = rand() * pool.reduce((a, [, K]) => a + K.w, 0), pick = pool[0][0]; for (const [k, K] of pool) if ((n -= K.w) <= 0) { pick = k; break; } if (!start(pick, L)) return void (s.next = L.z + 300); s.last = pick; s.next = L.z + lerp(GAP[0], GAP[1], rand());
 }, frame(dt) { for (const e of G.ents.values()) if (e.kind === 'airdrop') { const c = e.mesh.userData.chute; if (e.state.down) collapse(c, e.mesh, dt, (x, z) => G.height(x + G.origin.x, z + G.origin.z), G.weather.wind, G.origin, !e.hung); else { e.hung = 1; c.rotation.z = Math.sin(G.time * 1.1 + e.id) * .06; } } } });
 G.surprises = { start, kinds: Object.keys(KIND), live, off: false };

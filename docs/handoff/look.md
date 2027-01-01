@@ -111,3 +111,6 @@ Rooms and the machine were boxes that keep drops out, all other roofs let them t
 - A held key repeats: every repeat of Tab needs `preventDefault` too (input.js), or the browser takes the focus and `blur` lets go of all keys.
 - Own view: mode `watch` in `handview.js`. Friends: `p.watch`, bit 1024 of the flags (net.js), the arm of the figure goes up in `people.js`. Outside view and dancing: the same canvas lies flat on the screen.
 - Check: gauges.js, net/dance.mjs.
+
+## Hands under TAA (2 January 2027)
+- "The arms twitch and bounce after running or jumping": bones and palms were smooth, the picture was not. TAA took everything nearer than .95 m as glued to the eye, but the hands lag, swing and land on their own, so their old picture was fetched from the wrong place. `G.steady()` now also says how each hand, or the thing held, moved as seen from the eye (`mine`, two entries), and the shader takes the nearer one (`uMine`, `uGrip` in aa.js). After stopping: .37 px of shaking before, .14 now, without TAA .11.

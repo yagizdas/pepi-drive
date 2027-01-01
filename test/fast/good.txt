@@ -87,6 +87,9 @@ places/look1.js
 places/lookdepot.js
 places/newcars.js
 places/open.js
+places/ovens.js
+places/peace.js
+places/strewn.js
 places/saveload.mjs
 places/standing.js
 places/tidyup.js

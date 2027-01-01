@@ -58,4 +58,6 @@ on('ready', () => { const was = G.driver; G.driver = e => drv(e) || was?.(e); })
 system({ name: 'rivals', order: 11.5, fixed() { if (G.host) for (const r of [...gang.values()]) brain(r); } });
 // a crate on their roof from the start
 const loaded = (r, o) => { const C = CARS[r.e.state.body], h = (o.def.shape?.[0]?.h || .5) / 2; mount(o, r.e, 'booty', [0, C.H + h * .9, C.bed ? (C.bed.z0 + C.bed.z1) / 2 : -.2]); o.nosave = true; r.loot = o; };
-G.rivals = { come, gang, swag, load: loaded };
+// all of them off the road (peaceful mode): a parked car stays as a car, what they took lies on the road
+function clear() { for (const r of [...gang.values()]) { const { e, d } = r; drop(r); gang.delete(e.id); if (!d.gone) remove(d); if (e.gone) continue; if (r.md === 'wait') { e.crew = null; e.nosave = false; touch(e); } else remove(e); } }
+G.rivals = { clear, come, gang, swag, load: loaded };

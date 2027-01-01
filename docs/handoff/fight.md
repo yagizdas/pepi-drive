@@ -31,3 +31,5 @@ Zombies on the road: `populate` in mobs.js keeps groups 8 m from the middle, als
 ## Punches and kicks others can see (2026-12-29)
 - Event `strike` (player, 1 left fist, -1 right fist, 0 foot), sent to everybody (PROTO 26). `strike()` and the poses are in art/people.js. The own body shows them too, so mirrors do; the leg in the first person view is in `G.ownHands`, which mirrors leave out.
 - Checks: `test/mobs/blows.js` (strips of pictures), `test/net/strike.mjs` (two players).
+- The double barrel has a real hinge since 2 January 2027: round shoulders behind the barrels, a bar below them, solid between the barrels. Hinge in `guns.py` at y .092, z .026; the numbers of its pieces in reloads.js are counted from there, so change both together.
+- **Peaceful** on the developer screen (`G.dev.peace`, friends too: `devpeace`): all sags, gorillas and raiders go, nobody new comes (`G.mobs.auto` is false then, `foe` in surprises.js). Creatures brought by hand stay (`e.keep`). The machine still comes. Something new that attacks has to be added to `calm` in dev.js. Check: places/peace.js.

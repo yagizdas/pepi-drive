@@ -171,3 +171,10 @@
 - **Nothing that could be taken is painted in** (user). Chairs, tools, books are things of the game. Only what a house is about stays fixed: poker table, grinder, hospital bed, telescope, pumps.
 - Still the old look: park of doors, dugout, field of craters, lone garage, crushing ring.
 - Crash: `test/places/housecrash.js` drives into any house from every side; pieces should stay near the number from before.
+
+## Things in the rooms (2 January 2027)
+- How a thing lies: `G.items.lying(kind, yaw, q)` in items.js, by its size: flat ones on their face, long thin ones on their side, the rest stands. `UPRIGHT` and `LIES` are the exceptions.
+- Where: `strewn` in places.js puts it somewhere within 34 cm of its spot where all its corners stand on the same board and nothing else is; what was placed on purpose (`b.put`) moves 7 cm at most, pots on stoves (`SET`) not at all. A spot beside the board finds the nearest bit of it. A house filled in one go is not in the lists of the physics yet, so `close` asks the colliders nearby one by one; a plain `ray` finds nothing there.
+- Ovens: a flap hangs far off its own middle, so its motor has to be ForceBased, or it is too weak to close (cabinets.js). They never start ajar.
+- The wheel machine is gone (asked for). Its place in the list of machines stays empty (`b.serves.push(null)`), because trips remember machines by number. Wheels are still on the shop wall of the garage.
+- Checks: places/strewn.js, places/ovens.js.

@@ -150,6 +150,9 @@ function paintAlbum() {
 /* What's new: the newest update on top, each thing with its name and one short line. When the next one comes, its things go into NEWEST and the best of the old ones move down into OLDER, under their subject. No details, ever, about what waits at the end */
 const NEWEST = [['On your arm', 'How far the machine is no longer stands at the top of the screen. Everybody has a little road computer on the arm: hold Tab. It also shows how far you have come'], ['Dances', 'Twelve of them. Press B on foot, then a number. Friends who pick the same are in step with you'],
   ['Loading a gun', 'Magazines, shells, clips and belts really change now, and every gun does it its own way'],
+  ['Double barrel', 'Rebuilt: it opens on a real hinge and nobody sees through it any more'],
+  ['Rooms look lived in', 'Things lie flat where they should and not in the exact middle. Ovens are shut, and open and close properly'],
+  ['Steady arms', 'They no longer twitch after running or jumping'],
   ['Settings on a sign', 'All of them on one big board by the road'],
   ['Poles fall', 'They are heavy, slow you down and fold the front of the car'],
   ['A car parks while it loads', 'Any key skips it, and then you drive'],
