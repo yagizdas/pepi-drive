@@ -148,7 +148,7 @@ function paintAlbum() {
   const have = new Map([...sheet.children].map(b => [b.k, b])); sheet.replaceChildren(...l.map((p, i) => { let b = have.get(p.k); if (!b) { b = el('button', { type: 'button', onclick: () => { big = p.k; paintAlbum(); one.querySelector('button').focus({ preventScroll: true }); } }, el('img', { src: G.photos.src(p.k), loading: 'lazy', alt: '' })); b.k = p.k; } b.style.setProperty('--a', [-1.6, 1.1, -.5, 1.9, -1.1, .6, 1.4][i % 7] + 'deg'); b.setAttribute('aria-label', `Photo ${i + 1}`); return b; }));
 }
 /* What's new: the newest update on top, each thing with its name and one short line. When the next one comes, its things go into NEWEST and the best of the old ones move down into OLDER, under their subject. No details, ever, about what waits at the end */
-const NEWEST = [['On your arm', 'How far the machine is no longer stands at the top of the screen. Everybody has a little road computer taped to the arm: hold Tab. It also shows how far you have come'], ['Dances', 'Twelve of them. Press B on foot, then a number. Friends who pick the same are in step with you'],
+const NEWEST = [['On your arm', 'How far the machine is no longer stands at the top of the screen. Everybody has a little road computer on the arm: hold Tab. It also shows how far you have come'], ['Dances', 'Twelve of them. Press B on foot, then a number. Friends who pick the same are in step with you'],
   ['Settings on a sign', 'All of them on one big board by the road'],
   ['Poles fall', 'They are heavy, slow you down and fold the front of the car'],
   ['A car parks while it loads', 'Any key skips it, and then you drive'],

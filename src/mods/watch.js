@@ -1,4 +1,4 @@
-// How far the machine is and how far we have come: no words at the top of the screen, but a little box everybody has taped to the left arm (art/wristbox.js). It is up as long as Tab is held, and goes down when it is let go (user).
+// How far the machine is and how far we have come: no words at the top of the screen, but a watch everybody wears on the left arm (art/wristbox.js). It is up as long as Tab is held, and goes down when it is let go (user).
 // G.wrist = { on }: handview.js brings the own arm up, p.watch travels in the flags of net.js so that friends see it, people.js lifts the arm of a whole figure. From outside (chase, dancing) one has no arm to look at: then the same picture is shown flat.
 import { G, system } from '../core.js';
 import { input } from '../input.js'; import { clamp, damp } from '../lib.js'; import { LCD } from '../art/wristbox.js';

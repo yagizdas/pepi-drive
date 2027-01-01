@@ -1,6 +1,6 @@
-// The little screen everybody has taped to the left forearm. wristbox(key, slice) => Group: x runs along the arm to the fingers (the way one reads), y across it, z out of the back of the hand; 0 is the middle of the arm.
-// slice(d): the outline of the arm d metres from the middle of the box (towards the fingers: +), as points [y, z]; slices() cuts them out of a model. Everybody's screen is one and the same picture.
-// The box is modelled in Blender (tools/forge/make/wrist.py); the face with its print, the screen and the tape are made here.
+// The little road computer everybody wears on the left forearm. wristbox(key, slice) => Group: x runs along the arm to the fingers (the way one reads), y across it, z out of the back of the hand; 0 is the middle of the arm.
+// slice(d): the outline of the arm d metres from the place asked for (towards the fingers: +), as points [y, z]; slices() cuts them out of a model. It moves to where it lies well: userData.at, as far from that place. Everybody's screen is one and the same picture.
+// The box is modelled in Blender (tools/forge/make/wrist.py); the face with its print, the screen and the strap are made here.
 import * as T from 'three';
 import { clamp, lerp, vnoise, PI } from '../lib.js'; import { geo, skin } from './things.js';
 
@@ -37,37 +37,47 @@ function paint(s) {
 }
 paint({ num: '----', unit: 'KM', way: 0, top: 'MACHINE', trip: '0.0', k: 0 });
 
-/* ---------- cloth tape: a weave of threads under a dull skin, creases across ---------- */
-function weave() {
-  const n = 128, c = document.createElement('canvas'), b = document.createElement('canvas'); c.width = c.height = b.width = b.height = n; const x = c.getContext('2d'), z = b.getContext('2d'), p = x.createImageData(n, n), q = z.createImageData(n, n), wrap = (i, j, k, s) => { const f = i / n, g = j / n, a = (u, v) => vnoise(u * k, v * k, s); return lerp(lerp(a(f, g), a(f - 1, g), f), lerp(a(f, g - 1), a(f - 1, g - 1), f), g); };
-  const H = (i, j) => { i = (i + n) % n; j = (j + n) % n; const u = Math.abs(Math.sin(i / n * PI * 16)), v = Math.abs(Math.sin(j / n * PI * 16)); return Math.max(u ** .6 * .5, v ** .6 * .5) + wrap(i, j, 6, 4) * 1.5; };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = (j * n + i) * 4, h = H(i, j), dx = (H(i + 1, j) - H(i - 1, j)) * 1.1, dy = (H(i, j + 1) - H(i, j - 1)) * 1.1, l = Math.hypot(dx, dy, 1), old = wrap(i, j, 3, 8), v = 56 + h * 20 + old * 16; p.data.set([v * 1.02, v, v * .93, 255], o); q.data.set([127.5 - dx / l * 127, 127.5 - dy / l * 127, 127.5 + 127 / l, 255], o); }
-  x.putImageData(p, 0, 0); z.putImageData(q, 0, 0); return [c, b].map((c, i) => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (!i) t.colorSpace = T.SRGBColorSpace; return t; });
+/* ---------- the strap: black resin. Ribs beside the case, a groove along both edges, holes in the longer half. u: metres from the case / FAR; lower half of the picture: the side with the holes ---------- */
+const FAR = .08;
+function resin() {
+  const w = 512, h = 256, c = document.createElement('canvas'), b = document.createElement('canvas'); c.width = b.width = w; c.height = b.height = h; const x = c.getContext('2d'), z = b.getContext('2d'), p = x.createImageData(w, h), q = z.createImageData(w, h), pit = (d, r) => clamp(1 - Math.abs(d) / r);
+  const H = (i, j) => { const d = clamp(i, 0, w - 1) / w * FAR, k = Math.floor(j / 128), v = (j - k * 128) / 128; let g = -pit(v - .15, .035) - pit(v - .85, .035); if (v > .2 && v < .8 && d > .004 && d < .019) g -= pit((d - .004) % .003 - .0015, .0006); if (k && d > .032) { const a = Math.hypot((d - .032) % .0065 - .00325, (v - .5) * .0185); g -= 2.6 * clamp((.00125 - a) / .0003); } return g; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, e = H(i, j), dx = (H(i + 1, j) - H(i - 1, j)) * .9, dy = (H(i, j + 1) - H(i, j - 1)) * .9, l = Math.hypot(dx, dy, 1), v = j % 128 / 128, old = vnoise(i / 46, j / 30, 5), rim = clamp(1 - Math.min(v, 1 - v) / .07) * old, g = 43 + old * 9 + rim * 34 + vnoise(i / 2, j / 2, 3) * 5 + e * 9; p.data.set([g * 1.01, g, g * .96, 255], o); q.data.set([127.5 - dx / l * 127, 127.5 - dy / l * 127, 127.5 + 127 / l, 255], o); }
+  x.putImageData(p, 0, 0); z.putImageData(q, 0, 0); return [c, b].map((c, i) => { const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; if (!i) t.colorSpace = T.SRGBColorSpace; return t; });
 }
-const [cm, nm] = weave(), cloth = new T.MeshStandardMaterial({ map: cm, normalMap: nm, normalScale: new T.Vector2(.7, .7), roughness: .68, metalness: .05, side: T.DoubleSide });
+const [cm, nm] = resin(), black = new T.MeshStandardMaterial({ map: cm, normalMap: nm, roughness: .56, metalness: 0, side: T.DoubleSide });
 
 /* ---------- the thing ---------- */
-const WIDE = .030, FLAT = .0016, END = .0302;            // the strip of steel the tape goes over; where its ends are
-// tape goes the shortest way round arm and box: the hull of both, [y, z] the whole way round
+const PIN = .0268, UP = .0036;                                         // where the strap leaves the case: this far from its middle, this high
+// the shortest way round arm and case: the hull of both, [y, z] the whole way round
 function hull(ring, mid, top, size) {
-  const l = ring.map(([y, z]) => [(y - mid) / size, z / size]); l.push([-WIDE / 2, top - .0008], [-WIDE / 2 + .0008, top], [WIDE / 2 - .0008, top], [WIDE / 2, top - .0008]);
+  const l = ring.map(([y, z]) => [(y - mid) / size, z / size]); l.push([-PIN, top], [PIN, top]);
   l.sort((p, q) => p[0] - q[0] || p[1] - q[1]); const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), half = L => { const h = []; for (const p of L) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 1e-9) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(l), ...half(l.slice().reverse())].reverse();
 }
-function band(x, w, H, seed) {                                          // one strip, a little more than once round: its end, torn off, lies on its beginning under the edge of the box
-  let ring = []; for (let i = 0; i < H.length; i++) { const p = H[i], q = H[(i + 1) % H.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .0025)); for (let j = 0; j < n; j++) ring.push([lerp(p[0], q[0], j / n), lerp(p[1], q[1], j / n)]); }
-  let s0 = 0, far = -9; ring.forEach(([y, z], i) => { const k = -y * .8 + z * .55; if (k > far) { far = k; s0 = i; } }); ring = [...ring.slice(s0), ...ring.slice(0, s0)];      // it begins on the side one sees: below the screen
-  const N = ring.length, lap = Math.min(5, N >> 2), n = N + lap, P = [], U = [], I = [], ACROSS = [-.5, -.5, -.25, 0, .25, .5, .5], m = ACROSS.length, at = (i, s) => vnoise(Math.cos(i / N * 2 * PI) * 5 + 9, Math.sin(i / N * 2 * PI) * 5 + 9 + s, seed); let run = 0;
-  for (let i = 0; i < n; i++) { const [y, z] = ring[i % N], o = ring[(i + N - 1) % N], l = Math.hypot(y, z), up = i >= N - 1 ? .0006 : 0; if (i) run += Math.hypot(y - o[0], z - o[1]); ACROSS.forEach((u, j) => { const edge = (at(i, u < 0 ? 0 : 20) - .5) * .0018, skin = j === 0 || j === m - 1, torn = i === n - 1 ? (vnoise(j * 1.7, seed, 3) - .5) * .0024 : 0, k = 1 + (up + (skin ? .0001 : .0007 + at(i * 1.7, j * 1.3 + 40) * .0010)) / l, T1 = ring[(i + 1) % N]; P.push(x + u * w + edge + y * .05, y * k + (T1[0] - y) * torn * 400, z * k + (T1[1] - z) * torn * 400); U.push(run / .012, (u * w + edge) / .012); }); }
-  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const p = i * m + j, q = p + m; I.push(p, p + 1, q, p + 1, q + 1, q); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+const even = (l, step) => { const at = [0]; for (let i = 1; i < l.length; i++) at.push(at[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); const n = Math.ceil(at.at(-1) / step), o = []; let j = 0; for (let i = 0; i <= n; i++) { const d = at.at(-1) * i / n; while (j < l.length - 2 && at[j + 1] < d) j++; const k = clamp((d - at[j]) / (at[j + 1] - at[j] || 1)); o.push([lerp(l[j][0], l[j + 1][0], k), lerp(l[j][1], l[j + 1][1], k)]); } return [o, at.at(-1)]; };
+// from the upper side of the case under the arm to the lower one, narrower on the way. Returns it with the places of buckle and loop
+function strap(H, top) {
+  let i0 = 0, best = 9; H.forEach(([y, z], i) => { const d = Math.hypot(y - PIN, z - top); if (d < best) { best = d; i0 = i; } }); let l = [...H.slice(i0), ...H.slice(0, i0)]; l = l.filter(([y, z], i) => !i || z < top + 1e-6); const In = [[.0215, top - .0004]]; l = [...In, ...l, ...In.map(([y, z]) => [-y, z])]; let [o] = even(l, .002);
+  for (let k = 0; k < 6; k++) o = o.map((p, i) => i && i < o.length - 1 ? [0, 1].map(a => (o[i - 1][a] + 2 * p[a] + o[i + 1][a]) / 4) : p); const [R, long] = even(o, .0035), n = R.length, P = [], U = [], I = [], T2 = R.map((_, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(n - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; });
+  const ACROSS = [[0, -.0004], [0, .0013], [.06, .0021], [.15, .0019], [.5, .0021], [.85, .0019], [.94, .0021], [1, .0013], [1, -.0004]], m = ACROSS.length, half = .56;      // the buckle sits a little past the middle
+  for (let i = 0; i < n; i++) { const d = long * i / (n - 1), far = Math.min(d, long - d), k = clamp(far / .05), w = lerp(.0216, .0168, k * k * (3 - 2 * k)), thick = 1 + .35 * clamp(1 - far / .012), [ty, tz] = T2[i], holes = d > long * half; for (const [v, h] of ACROSS) { const u = h * thick + .0004; P.push((v - .5) * w, R[i][0] - tz * u, R[i][1] + ty * u); U.push(Math.min(far, FAR) / FAR * .996, (v * .96 + .02 + (holes ? 1 : 0)) / 2); } }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const p = i * m + j, q = p + m; I.push(p, p + 1, q, p + 1, q + 1, q); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const place = d => { const i = clamp(Math.round(d / long * (n - 1)), 0, n - 1), [ty, tz] = T2[i]; return new T.Matrix4().makeBasis(new T.Vector3(1, 0, 0), new T.Vector3(0, ty, tz), new T.Vector3(0, -tz, ty)).setPosition(0, R[i][0] - tz * .0004, R[i][1] + ty * .0004); }; return { g, ring: R, buckle: place(long * half), loop: place(long - .027) };
 }
-const join = l => { const o = new T.BufferGeometry(), I = []; let n = 0; for (const g of l) { for (const i of g.index.array) I.push(i + n); n += g.attributes.position.count; } for (const k of ['position', 'normal', 'uv']) { const s = l[0].attributes[k].itemSize, a = new Float32Array(n * s); let i = 0; for (const g of l) { a.set(g.attributes[k].array, i); i += g.attributes[k].array.length; } o.setAttribute(k, new T.BufferAttribute(a, s)); } o.setIndex(I); return o; };
 const made = new Map();
 // where a surface at one height is cut: P its corners, I its triangles, ok(corner) whether it counts, ax the axis of the height
 export function slices(P, I, ok, ax, at) { const l = []; for (let i = 0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const u = I[i + j], v = I[i + (j + 1) % 3], p = P[u * 3 + ax] - at, q = P[v * 3 + ax] - at; if (p < 0 === q < 0 || !ok(u) || !ok(v)) continue; const t = p / (p - q); l.push([0, 1, 2].map(k => lerp(P[u * 3 + k], P[v * 3 + k], t))); } return l; }
-export function wristbox(key, slice, most = 1.3) {
+// where it sits well: on skin or on a sleeve, not half on the edge of one, and beside what somebody wears there already. Up to 5 cm up the arm, near: so far towards the hand. slice(d, true): with jewellery
+const LIES = [-.0265, -.0215, -.016, -.0105, -.005, 0, .005, .0105, .016, .0215, .0265];
+function seat(slice, size, near) {
+  const seen = new Map(), look = d => { const k = Math.round(d * 2000); if (!seen.has(k)) { const C = slice(k / 2000, true), ys = C.map(p => p[0]), lo = Math.min(...ys), hi = Math.max(...ys), mid = (lo + hi) / 2, wide = (hi - lo) / 2; seen.set(k, C.length ? { mid, wide, top: Math.max(...C.filter(p => Math.abs(p[0] - mid) < Math.min(wide, .024 * size)).map(p => p[1])), low: Math.min(...C.map(p => p[1])) } : null); } return seen.get(k); }; let best = null;
+  for (let at = -.05; at <= near + 1e-6; at += .0025) { const l = LIES.map(x => look(at + x * size)); if (l.some(q => !q)) continue; for (let a = -.12; a < .13; a += .03) { const c = Math.max(...l.map((q, i) => q.top - a * LIES[i] * size)), gap = l.reduce((n, q, i) => n + c + a * LIES[i] * size - q.top, 0) / 11, in3 = l.slice(3, 8), step = g => Math.max(...in3.map(g)) - Math.min(...in3.map(g)), cost = gap + .5 * (step(q => q.wide) + step(q => q.low)) + .12 * Math.abs(at) + .004 * Math.abs(a); if (!best || cost < best.cost) best = { cost, at, a, c, mid: l[5].mid }; } }
+  return best;
+}
+export function wristbox(key, slice, { most = 1.3, near = .016 } = {}) {
   let g = made.get(key); if (!g) {
-    const C = slice(0), ys = C.map(p => p[0]), mid = (Math.min(...ys) + Math.max(...ys)) / 2, wide = (Math.max(...ys) - Math.min(...ys)) / 2, size = clamp(wide / .0285, .95, most), E = END, [A, B] = [slice(E * size), slice(-E * size)], high = l => Math.max(...l.filter(p => Math.abs(p[0] - mid) < wide * .6).map(p => p[1])), b = Math.max(high(C), high(A), high(B) - .004) / size;
-    const low = b - .0006, top = low + FLAT + .0003; made.set(key, g = { mid, size, low, tape: join([band(E, .0112, hull(A, mid, top - .0003, size), 2), band(-E, .0120, hull(B, mid, top - .0003, size), 5)]), pane: new T.PlaneGeometry(.0396, .0320).translate(0, .0005, low + .0108) });
+    const C = slice(0).map(p => p[0]), size = clamp((Math.max(...C) - Math.min(...C)) / 2 / .0285, .95, most), { at, a, c, mid } = seat(slice, size, near), low = c / size + .0004, top = low + UP, k = strap(hull([-.0105, -.005, 0, .005, .0105].flatMap(d => slice(at + d * size, true)), mid, top, size), top);
+    made.set(key, g = { mid, size, low, at, tilt: -Math.atan(a), ...k, pane: new T.PlaneGeometry(.0396, .0320).translate(0, .0005, .0108) });
   }
-  const o = new T.Group(); for (const [q, m, z] of [[geo('wristbox'), skin('wristbox'), g.low], [g.tape, cloth, 0], [g.pane, glass, 0]]) { const n = new T.Mesh(q, m); n.position.z = z; n.userData.ghost = true; n.raycast = () => {}; n.receiveShadow = true; o.add(n); } o.scale.setScalar(g.size); o.userData.mid = g.mid; o.name = 'wristbox'; return o;
+  const o = new T.Group(); for (const [q, m, z] of [[geo('wristbox'), skin('wristbox')], [g.g, black, 0], [g.pane, glass], [geo('wristbox', 'buckle'), skin('wristbox'), g.buckle], [geo('wristbox', 'loop'), skin('wristbox'), g.loop]]) { const n = new T.Mesh(q, m); if (z?.isMatrix4) n.applyMatrix4(z); else if (z === undefined) { n.position.z = g.low; n.rotation.y = g.tilt; } n.userData.ghost = true; n.raycast = () => {}; n.receiveShadow = true; o.add(n); } o.scale.setScalar(g.size); Object.assign(o.userData, { mid: g.mid, at: g.at, ring: g.ring }); o.name = 'wristbox'; return o;
 }

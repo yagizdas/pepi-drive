@@ -33,7 +33,7 @@ function keepOpen() {
 export function listen(canvas) {
   keepOpen();
   const typing = e => /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '');
-  addEventListener('keydown', e => { if (typing(e)) return; if (input.locked && e.ctrlKey && !e.shiftKey) e.preventDefault(); if (e.repeat) return; if (['Tab', 'Space', 'AltLeft', 'F1'].includes(e.code)) e.preventDefault(); input.fake(e.code, true); });
+  addEventListener('keydown', e => { if (typing(e)) return; if (input.locked && e.ctrlKey && !e.shiftKey) e.preventDefault(); if (['Tab', 'Space', 'AltLeft', 'F1'].includes(e.code)) e.preventDefault(); if (!e.repeat) input.fake(e.code, true); });      // the repeats of a held key too: one Tab let through moves the focus out of the page, and blur lets go of everything
   addEventListener('keyup', e => input.fake(e.code, false)); addEventListener('blur', () => { for (const c of [...down]) input.fake(c, false); });
   let clicked = -1e9; canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); if (!input.locked) { if (!G.menu?.open) input.take(canvas).catch(() => emit('refused')); return; } clicked = performance.now(); input.fake('Mouse' + e.button, true); });
   addEventListener('mouseup', e => input.fake('Mouse' + e.button, false)); addEventListener('contextmenu', e => e.preventDefault());
