@@ -24,7 +24,7 @@ export const LANDS = {
   glass: { soft: [0.05, 0.8, 0], a: ['dune', '#cfa25e', '#c0914e'], b: ['dune', '#c4965a', '#b58648'], bw: .4, d: ['grit', '#b89458'], dw: .10, c: ['dune', '#d9b06a'], s: [.7, .5], n: .4 },
   lava: { soft: [0.04, 0.66, 0], a: ['clinker', '#4a423d', '#352f2c'], b: ['burnt', '#6e6761', '#5a534e'], bw: .46, d: ['mud', '#453d39'], dw: .22, c: ['rock', '#443c38'], s: [.90, .74], n: .16 },
   seabed: { soft: [0.028, 0.8, 0], a: ['cracked', '#a2967f', '#8c806a'], b: ['dune', '#b1a48d', '#a0937c'], bw: .40, d: ['mud', '#85775c'], dw: .20, c: ['rock', '#988a6f'], s: [.92, .78], n: .4 },
-  burnt: { soft: [0.045, 0.62, 0], a: ['burnt', '#55504b', '#433e3a'], b: ['mud', '#726d69', '#625d59'], bw: .40, d: ['leaves', '#2d2825'], dw: .26, c: ['rock', '#4b4541'], s: [.90, .76], n: .35 },
+  burnt: { soft: [0.045, 0.62, 0], a: ['burnt', '#55504b', '#433e3a'], b: ['mud', '#726d69', '#625d59'], bw: .40, d: ['leaves', '#2d2825'], dw: .26, blot: [.60, .84], c: ['rock', '#4b4541'], s: [.90, .76], n: .35 },
   forest: { a: ['leaves', '#54432b', '#423521'], b: ['moss', '#414c22', '#343f1b'], bw: .50, d: ['dirt', '#57442e'], dw: .22, c: ['rock', '#565a48'], s: [.88, .74], n: .85 },
 };
 export const PRESS = 1024 / 12;                                        // metres the map of footprints spans before it begins again: 12 of them are 1024 m, the step in which the world slides back
@@ -34,7 +34,7 @@ export const landU = { t_land: val(stack), uLA: val(V4()), uLA2: val(V4()), uLB:
   t_press: val(null), t_soil: val(null), uPress: val(new T.Vector4()), uSoilAt: val(new T.Vector4()), uSoft: val(V4()) };      // uPress: middle of the map, how far it reaches (0: nothing is soft here), depth here
 // ids: the lands in the order the ground names them by number
 export function dressLands(ids) {
-  ids.forEach((id, i) => { const L = LANDS[id], n = k => LN.indexOf(L[k][0]); put(landU.uLA.value[i], lin(L.a[1]), n('a')); put(landU.uLA2.value[i], lin(L.a[2]), L.n); put(landU.uLB.value[i], lin(L.b[1]), n('b')); put(landU.uLB2.value[i], lin(L.b[2]), L.s[0]); put(landU.uLC.value[i], lin(L.c[1]), n('c')); put(landU.uLD.value[i], lin(L.d[1]), n('d')); landU.uLP.value[i].set(1 - L.bw, 1 - L.dw, L.s[1], 0); landU.uSoft.value[i].set(...(L.soft || [0, 1, 0]), 0); });
+  ids.forEach((id, i) => { const L = LANDS[id], n = k => LN.indexOf(L[k][0]); put(landU.uLA.value[i], lin(L.a[1]), n('a')); put(landU.uLA2.value[i], lin(L.a[2]), L.n); put(landU.uLB.value[i], lin(L.b[1]), n('b')); put(landU.uLB2.value[i], lin(L.b[2]), L.s[0]); put(landU.uLC.value[i], lin(L.c[1]), n('c')); put(landU.uLD.value[i], lin(L.d[1]), n('d')); landU.uLP.value[i].set(1 - L.bw, L.blot ? L.blot[0] : 1 - L.dw, L.s[1], L.blot ? L.blot[1] : 0); landU.uSoft.value[i].set(...(L.soft || [0, 1, 0]), 0); });
   LN.forEach((n, i) => { const [, k, deep, con, lo, hi, turn] = LAYERS[n], t = turn || [Math.round(k * .62), Math.round(k * .70)]; landU.uLay.value[i].set(k, deep, t[0], t[1]); const mid = lo.map((v, q) => (v + hi[q]) / 2); landU.uLo.value[i].set(...lo.map((v, q) => v / mid[q]), con); landU.uHi.value[i].set(...hi.map((v, q) => v / mid[q]), 0); });
 }
 // the pictures go up to the graphics chip one by one, each in a moment of its own
@@ -65,9 +65,10 @@ export const landDecl = `precision highp sampler2DArray;uniform sampler2DArray t
   vec4 lay(vec4 t,float own,float s,float side,float near,inout vec2 g){int l=int(t.w+.5);vec4 a=uLay[l],lo=uLo[l];vec2 p=vWp.xz+wp*.35,x=pX.xz,y=pY.xz;if(side>.5){bool q=abs(vWn.x)>abs(vWn.z);p=q?vWp.zy:vWp.xy;x=q?pX.zy:pX.xy;y=q?pY.zy:pY.xy;near=0.;}
     float n=floor(gV),f=gV-n;vec2 g1,g2;vec4 c;if(f<.30)c=lay1(l,n,a,p,x,y,s,side,near,g1);else if(f>.70)c=lay1(l,n+1.,a,p,x,y,s,side,near,g1);else{c=lay1(l,n,a,p,x,y,s,side,near,g1);vec4 d=lay1(l,n+1.,a,p,x,y,s,side,near,g2);float v=smoothstep(0.,1.,clamp((f-.5)*2.5+.5+(d.g-c.g)*4.*(f-.3)*(.7-f)*5.,0.,1.));c=mix(c,d,v);g1=mix(g1,g2,v);}g+=g1;
     return vec4(t.rgb*pow(max(c.r*2.,.02),lo.w*(1.25-.65*smoothstep(20.,150.,distance(vWp,cameraPosition))))*mix(vec3(1.),mix(lo.rgb,uHi[l].rgb,c.b),own),c.g);}
+  float gBl=0.;     // how much of the third kind lies here, in a land with blot: [from where in the noise a large patch begins, a small one]. Such a land has few large patches and a small one now and then, the others many of some metres
   // which two kinds lie here, and how much of the second. Never more than two: every one is read from pictures. z: 1 for a cliff
   void pick(int b,float big,float mid,float fin,float up,out vec4 t1,out vec4 t2,out float w,out vec2 z){vec4 K=uLP[b],A2=uLA2[b],B2=uLB2[b];float v=clamp(mid*1.4-.2,0.,1.);z=vec2(0.);t1=vec4(mix(uLA[b].rgb,A2.rgb,v),uLA[b].w);t2=vec4(mix(uLB[b].rgb,B2.rgb,v),uLB[b].w);
-    w=clamp((big+(mid-.5)*.30+(fin-.5)*.16-K.x*.62-.16)*5.+.5,0.,1.);float d=clamp((mid*.7+big*.3+(fin-.5)*.2-K.y*.55-.22)*6.+.5,0.,1.);if(d>0.){if(w>.5)t1=t2;t2=uLD[b];w=d;}
+    w=clamp((big+(mid-.5)*.30+(fin-.5)*.16-K.x*.62-.16)*5.+.5,0.,1.);float d;if(K.w>0.){vec2 P=vWp.xz;float bl=both(cell4(P+wp,vec2(15.,-8.)).r,cell4(P-wp.yx,vec2(13.,5.)).r);d=gBl=clamp(max((bl+(mid-.5)*.20+(fin-.5)*.10-K.y)*9.,(mid+(fin-.5)*.16-K.w)*9.)+.5,0.,1.);}else d=clamp((mid*.7+big*.3+(fin-.5)*.2-K.y*.55-.22)*6.+.5,0.,1.);if(d>0.){if(w>.5)t1=t2;t2=uLD[b];w=d;}
     float st=smoothstep(B2.w,K.z,up+(fin-.5)*.07+(mid-.5)*.05);if(st>0.){if(w>.5)t1=t2;t2=uLC[b];w=st;z.y=1.;}}
 `;
 
@@ -97,7 +98,7 @@ export const groundColor = pud => `
   {float w=ON(LAVA);if(w>.001){float wd=${LAVA.w}*smoothstep(${LAVA.near}.,${LAVA.full}.,au)*w*(1.-smoothstep(0.,.35,vLine.y)),d0=abs(lavaN(P)-${LAVA.mid});if(wd>.0005&&d0<wd*3.2){vec4 a=cell4(P+vec2(uTime*.05,uTime*.03),vec2(41.,-18.)),b=cell4(P,vec2(29.,51.));float core=1.-smoothstep(wd*.62,wd,d0+(n2.r-.5)*.006),slow=.5+.5*sin(uTime*.6+n1.r*9.),pl=smoothstep(.06,.34,a.a+(n2.g-.5)*.10),hot=core*(1.-pl*.93),out1=smoothstep(wd*3.2,wd,d0)*(1.-core)*(1.-smoothstep(.015,.09,b.a));float h=max(hot,out1*.6);
       c=mix(c,vec3(.020,.016,.015)*(1.+n2.g),core);gGlow+=(vec3(1.25,.11,.012)*h+vec3(1.7,1.1,.24)*h*h*h)*(1.1+.35*slow)*w;gE*=1.-.5*core;gE+=core*(vec2(n2.r,n1.g)-.5)*.5*pl;}
     float cr=1.-smoothstep(.0,.035,cell4(P,vec2(17.,-29.)).a);c*=1.-.45*cr*w*nr;}}
-  {float w=ON(BURNT);if(w>.001){float e=smoothstep(.72,.90,cell4(P,vec2(512.,0.)).b)*smoothstep(.62,.80,n1.r)*wild*w;c=mix(c,vec3(.02),e*.7);gGlow+=e*vec3(1.4,.26,.03)*(.35+.65*uNight)*(.55+.45*sin(uTime*2.1+n1.r*40.))*.8;}}
+  {float w=ON(BURNT);if(w>.001){float e=smoothstep(.72,.90,cell4(P,vec2(512.,0.)).b)*smoothstep(.55,1.,gBl)*smoothstep(.35,.60,n1.r)*wild*w;c=mix(c,vec3(.02),e*.7);gGlow+=e*vec3(1.4,.26,.03)*(.35+.65*uNight)*(.55+.45*sin(uTime*2.1+n1.r*40.))*.8;}}
   {float w=ON(SNOW);if(w>.001)c*=mix(vec3(1.),mix(vec3(.90,.95,1.03),vec3(1.03),smoothstep(.3,.62,m.a)),.7*w);}
   // trodden: only where the ground is soft at all
   float pr=0.;if(uPress.z>0.){vec2 pd=abs(P-uPress.xy);float pf=smoothstep(uPress.z,uPress.z-3.,max(pd.x,pd.y))*(1.-vLine.y);if(pf>0.){vec2 pq=P/${PRESS};const float pe=.045;vec2 p0=textureLod(t_press,pq,0.).rg*pf;vec4 so=mix(uSoft[ia],uSoft[ib],ks);pr=p0.r*smoothstep(4.1,5.2,au);if(so.x>.001){vec2 px=textureLod(t_press,pq+vec2(pe/${PRESS},0.),0.).rg*pf,pz=textureLod(t_press,pq+vec2(0.,pe/${PRESS}),0.).rg*pf;vec2 gp=(vec2(px.g,pz.g)-p0.g)*.45-(vec2(px.r,pz.r)-p0.r);
