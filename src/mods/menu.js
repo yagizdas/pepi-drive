@@ -12,11 +12,11 @@ import './dev.js';
 import { TEX0, FILTERS, setTextures, maxAniso } from '../texset.js'; import { SMOOTH } from '../aa.js';
 
 const KEY = 'pepi-drive.menu', LINES = [900, 1200, 1440], NAMES = ['Fast', 'Balanced', 'Sharp'], $ = s => document.querySelector(s), kids = document.body.classList;
-const set = { sound: .85, music: 1, engine: 1, weather: 1, other: 1, mouse: 1, picture: 1, help: 1, gauges: 1, fog: 0, storm: 1, pad: 0, voice: 0, voices: 1, classic: 0, aa: 0, mip: TEX0.mip, filter: TEX0.filter, aniso: TEX0.aniso, bias: TEX0.bias }; try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; if (!o.lines) delete o.picture; for (const k in set) if (Number.isFinite(o[k])) set[k] = o[k]; } catch { /* private window */ } set.picture = clamp(Math.round(set.picture), 0, 2); set.fog = clamp(Math.round(set.fog), 0, 2); set.aa = clamp(Math.round(set.aa), 0, 3); set.filter = clamp(Math.round(set.filter), 0, 2); set.mip = set.mip ? 1 : 0; set.bias = clamp(set.bias, -2, 2); set.aniso = clamp(set.aniso, 1, 16); set.voice = clamp(Math.round(set.voice), 0, 2);
+const set = { sound: .85, music: 1, engine: 1, weather: 1, other: 1, mouse: 1, picture: 1, help: 1, gauges: 1, fog: 0, storm: 1, pad: 0, voice: 0, voices: 1, classic: 0, aa: 3, mip: TEX0.mip, filter: TEX0.filter, aniso: TEX0.aniso, bias: TEX0.bias }; try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; if (!o.lines) delete o.picture; if (!o.taa && o.aa === 0) delete o.aa; /* before v0.3.2 everybody had Off without choosing it */ for (const k in set) if (Number.isFinite(o[k])) set[k] = o[k]; } catch { /* private window */ } set.picture = clamp(Math.round(set.picture), 0, 2); set.fog = clamp(Math.round(set.fog), 0, 2); set.aa = clamp(Math.round(set.aa), 0, 3); set.filter = clamp(Math.round(set.filter), 0, 2); set.mip = set.mip ? 1 : 0; set.bias = clamp(set.bias, -2, 2); set.aniso = clamp(set.aniso, 1, 16); set.voice = clamp(Math.round(set.voice), 0, 2);
 
 set.who = null; try { const w = JSON.parse(localStorage.getItem(KEY))?.who; if (CAST[w]) set.who = w; } catch { /* private window */ } let again = false, trip = false; try { const a = sessionStorage.getItem('pepi-drive.again'); if (a !== null) { again = true; trip = !!sessionStorage.getItem('pepi-drive.trip'); sessionStorage.removeItem('pepi-drive.trip'); sessionStorage.removeItem('pepi-drive.again'); if (CAST[a]) set.who = +a; } } catch { /* private window */ }
 set.who ??= __TEST__ ? 0 : Math.floor(Math.random() * CAST.length); G.who = set.who;
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, lines: 1 })); } catch { /* private window */ } };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, lines: 1, taa: 1 })); } catch { /* private window */ } };
 const apply = () => { G.lines = LINES[set.picture]; G.aa = set.aa; input.sens = clamp(set.mouse, .2, 3); G.sfx?.volume?.(clamp(set.sound)); G.sfx?.mix?.({ music: set.music, engine: set.engine, weather: set.weather, other: set.other, voice: set.voices }); if (G.hud) G.hud.words = !!set.help; G.gauges = !!set.gauges; if (G.fog) G.fog.mode = set.fog; G.storm = !!set.storm; setTextures({ mip: set.mip, filter: set.filter, aniso: set.aniso, bias: set.bias }); G.pad?.set(set.pad); G.voice?.set(set.voice); };
 const el = (tag, o = {}, ...c) => { const n = Object.assign(document.createElement(tag), o); n.append(...c); return n; };
 const hosted = () => window.top !== window.self || typeof window.claude?.use === 'function';           // shown inside a claude.ai page: no way out to other computers from there
@@ -149,6 +149,8 @@ function paintAlbum() {
 }
 /* What's new: the newest update on top, each thing with its name and one short line. When the next one comes, its things go into NEWEST and the best of the old ones move down into OLDER, under their subject. No details, ever, about what waits at the end */
 const NEWEST = [['New menu', 'A road with signs. H brings back the old one'],
+  ['Calmer picture', 'TAA is on for everybody. Settings, Edge smoothing, turns it off'],
+  ['Bruises', 'Crashes, bites and fire leave marks on your arms until you are well again'],
   ['Brakes', 'Five kinds to fit, a pair for each axle. Hot brakes get weaker'],
   ['Glass', 'Windows crack and break like glass, and the pieces lie about'],
   ['New bridges', 'Smooth to drive on, and nicer to look at'],

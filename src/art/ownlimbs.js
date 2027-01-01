@@ -49,12 +49,14 @@ function unroll(d, who, side) {
 
 /* ---------- the surface ---------- */
 const TRI = 'vec3 lw;vec3 lt(sampler2D t,float s){return texture2D(t,vHp.zy*s).rgb*lw.x+texture2D(t,vHp.xz*s+.37).rgb*lw.y+texture2D(t,vHp.xy*s+.71).rgb*lw.z;}\n', tone0 = new T.Color(TONE), skinTone = new T.Color(TONE), picture = { value: null };
-// limb: place in the picture of the arms, kind (0 skin, 1 cloth, 2 leather, 3 metal, 4 strap, 5 nail, 6 light), metres from the hem. hpos: where it is on the hand at rest
+// what mods/bruises.js puts on the skin. at: across the back of the hand, round the arm, along it, how big; how: 0 bruise 1 teeth 2 burn, how strong, turned how far, which arm (1 right, -1 left)
+export const MARKS = { at: Array.from({ length: 8 }, () => new T.Vector4()), how: Array.from({ length: 8 }, () => new T.Vector4()) }, sleeved = who => !!arms[who]?.long;
+// limb (on skin the first number is the arm, 1 or -1): place in the picture of the arms, kind (0 skin, 1 cloth, 2 leather, 3 metal, 4 strap, 5 nail, 6 light), metres from the hem. hpos: where it is on the hand at rest
 function surface(pepi) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, texU('skin', 'weave', 'stain')); s.uniforms.uArm = picture; s.vertexShader = 'attribute vec4 limb;attribute vec3 hpos;varying vec4 vLm;varying vec3 vHp,vHn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=limb;vHp=hpos;vHn=normal;');
-    s.fragmentShader = 'varying vec4 vLm;varying vec3 vHp,vHn;uniform sampler2D uArm,t_skin,t_weave,t_stain;float lRough=-1.,lMetal=0.,lBump=0.;vec3 lGlow=vec3(0.);\n' + GL + TRI + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vLm.z>.5&&vLm.z<2.5)diffuseColor.rgb*=texture2D(uArm,vLm.xy).rgb;').replace('#include <color_fragment>', `#include <color_fragment>
+    Object.assign(s.uniforms, texU('skin', 'weave', 'stain')); s.uniforms.uArm = picture; s.uniforms.uMa = { value: MARKS.at }; s.uniforms.uMh = { value: MARKS.how }; s.vertexShader = 'attribute vec4 limb;attribute vec3 hpos;varying vec4 vLm;varying vec3 vHp,vHn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=limb;vHp=hpos;vHn=normal;');
+    s.fragmentShader = 'varying vec4 vLm;varying vec3 vHp,vHn;uniform vec4 uMa[8],uMh[8];uniform sampler2D uArm,t_skin,t_weave,t_stain;float lRough=-1.,lMetal=0.,lBump=0.;vec3 lGlow=vec3(0.);\n' + GL + TRI + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vLm.z>.5&&vLm.z<2.5)diffuseColor.rgb*=texture2D(uArm,vLm.xy).rgb;').replace('#include <color_fragment>', `#include <color_fragment>
 { lw=pow(abs(normalize(vHn)),vec3(5.));lw/=lw.x+lw.y+lw.z;vec3 b=diffuseColor.rgb;float k=vLm.z,g=lm(lt(t_stain,4.3)),g2=lm(lt(t_stain,11.)),e=vLm.w;
  if(k<.5||k>4.5&&k<5.5){
   ${pepi ? 'b*=mix(vec3(1.),dt(lt(t_stain,2.3)),.5)*vec3(.62,.54,.47);' : `float w=lm(lt(t_skin,5.)),w2=lm(lt(t_skin,13.));b*=mix(vec3(1.),dt(vec3(w)),.62)*mix(1.,lm(dt(vec3(w2))),.28);float dirt=smoothstep(.50,.64,g+(g2-.5)*.6);b=mix(b,b*vec3(.52,.43,.35),dirt*(k>4.5?.25:.45));
@@ -63,6 +65,10 @@ function surface(pepi) {
   float bm=g*.62+g2*.38,bz=abs(sz)+(bm-.5)*.022,b0=smoothstep(.026,.008,bz)*smoothstep(.30,.55,bm+.08),b1=smoothstep(.0175,.003,bz)*smoothstep(.40,.60,bm+.02);
   float hx=abs(vHp.x+.013),k1=length(vec2(hx,(vHp.z-.030)*.8))+(bm-.5)*.016,k2=length(vec2(vHp.x-.021,(vHp.z+.030)*1.1))+(g2-.5)*.012,up=smoothstep(.1,.6,vHn.y);b0=max(b0,up*max(smoothstep(.026,.008,k1),smoothstep(.021,.006,k2))*.9);b1=max(b1,up*max(smoothstep(.0165,.003,k1),smoothstep(.012,.001,k2))*.9);
   b=mix(b,vec3(lm(b))*vec3(1.16,1.04,.60),b0*.5);b=mix(b,vec3(lm(b))*vec3(.98,.60,.80),b1*.68);b*=1.-b1*(.24+.14*smoothstep(.45,.65,g2));
+  for(int i=0;i<8;i++){vec4 h=uMh[i],m=uMa[i];if(h.y<.01||h.w*vLm.x<0.)continue;vec2 nr=vec2(sin(m.y),cos(m.y)),o=vHp.xy-vec2(m.x,0.);if(dot(vHp.xy,nr)<.002)continue;vec2 p=vec2(dot(o,vec2(nr.y,-nr.x)),vHp.z-m.z)/m.w;if(dot(p,p)>6.)continue;float cs=cos(h.z),sn=sin(h.z);p=mat2(cs,sn,-sn,cs)*p;float l=length(p*vec2(1.,.86)),q=l+(bm-.5)*1.5;
+   if(h.x<.5){float a=smoothstep(1.15,.45,q)*h.y,c=smoothstep(.80,.05,q)*h.y;b=mix(b,vec3(lm(b))*vec3(1.16,1.02,.52),a*.6);b=mix(b,vec3(lm(b))*vec3(.92,.50,.78),c*.8);b*=1.-c*(.34+.2*smoothstep(.45,.65,g2));}
+   else if(h.x<1.5){float an=atan(p.y,p.x),rg=abs(l-.72),jaw=smoothstep(.97,.80,abs(cos(an))),th=abs(fract(an*2.55)-.5)*2.,t=smoothstep(.135,.075,length(vec2(rg*.8,th*.14))+(g2-.5)*.07)*jaw*h.y,sw=smoothstep(1.35,.5,q)*h.y;b=mix(b,vec3(lm(b))*vec3(1.42,.72,.66),sw*.55);b=mix(b,vec3(lm(b))*vec3(.95,.55,.78),smoothstep(.34,.0,rg+(bm-.5)*.4)*h.y*.55);b=mix(b,vec3(.085,.010,.010),t*.88);}
+   else{float a=smoothstep(1.2,.5,q)*h.y;b=mix(b,vec3(lm(b))*vec3(1.55,.62,.52),a*.72);b=mix(b,vec3(lm(b))*vec3(1.30,.95,.72),smoothstep(.55,.2,q)*h.y*.4);}}
  } else if(k<2.5){ float seam=smoothstep(.0022,.0008,abs(e-.013))*step(.0,e),st=seam*smoothstep(.25,.5,abs(fract(vLm.x*110.)-.5));
   ${pepi ? 'b*=mix(vec3(1.),dt(lt(t_stain,1.7)),.5)*.84;b*=1.-seam*.35;b+=st*.05;' : 'float wv=lm(dt(lt(t_weave,10.))),f=lm(dt(lt(t_weave,2.7)));b*=mix(1.,wv,.55)*mix(1.,f,.3)*mix(vec3(1.),dt(lt(t_stain,1.7)),.38);b*=1.-seam*.38;b+=st*.05;lRough=.95;lBump=(wv-1.)*.28+(f-1.)*.5-seam*.9;'}
   b*=mix(.62,1.,smoothstep(-.002,.004,e));
@@ -72,7 +78,7 @@ function surface(pepi) {
 { float h=lBump*.0006;vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 a=cross(dy,normal),b=cross(normal,dx);float det=dot(dx,a);vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b);normal=normalize(max(abs(det),1e-9)*normal-g*float(abs(det)>1e-12)); }`);
   }; m.customProgramCacheKey = () => pepi ? 'ownlimbP' : 'ownlimb'; return pepi ? real(m, { S, tone: skinTone, calm: true }) : m;
 }
-const coats = [], coat = pepi => coats[+pepi] ||= surface(pepi);
+const arms = [], coats = [], coat = pepi => coats[+pepi] ||= surface(pepi);
 
 /* ---------- one arm, in the space of hands.js ---------- */
 // up to 9 cm behind the palm it stays thin enough for the cuffs of the last machine (sleeper.js: 33.5 mm)
@@ -86,7 +92,7 @@ async function arm(s, A, who, part) {                                    // in s
   const edge = [0, 0, 0, 0], belly = [0, 0, 0, 0], limb = [], hpos = [], pos = [], nor = [], col = [], si = [], sw = [], idx = []; const T0 = tone0.toArray(), T1 = tone.toArray(), soft = B === PEPI ? .6 : 1; for (let v = 0; v < n0; v++) {
     if (v % 4000 === 3999) await pause(); let x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], nail = v >= skinN, f = 0; let nx = N[v * 3], ny = N[v * 3 + 1], nz = N[v * 3 + 2], side = 1, grip = 0; for (let q = 0; q < 4; q++) { const w = Q[v * 4 + q]; if (!w) continue; const b = I[v * 4 + q]; f += w * B.fat[b === 0 ? 0 : b >= 16 ? 5 : b > 12 ? 4 : 1 + (b - 1) % 3]; if (b > 0 && b < 13) side -= w * .45; if (b === 0) grip += w; }
     if (ny < 0) f *= 1 - grip * .65 * -ny; if (nail) y += f; else { x += nx * f * side; y += ny * f; z += nz * f; } if (z < -.072 && !nail) { const i = ring(x, y + .001), m = skinAt(i, z) / (round(i, z) + B.fat[5]); x *= m; y = (y + .001) * m - .001; const t = smooth(-.066, -.085, z), l = Math.hypot(nx, ny) || 1, up = (skinAt(i, z - .004) - skinAt(i, z + .004)) / .008; nx = lerp(nx, nx / l, t); ny = lerp(ny, ny / l, t); nz = lerp(nz, up, t); const e = Math.hypot(nx, ny, nz); nx /= e; ny /= e; nz /= e; } if (z < -.149) { x *= .97; y *= .97; }
-    const e = nail || z > -.07 ? 1 : shade(z); pos.push(x, y, z); nor.push(nx, ny, nz); hpos.push(x, y, z); limb.push(0, 0, nail ? 5 : 0, 1); const E = z > -.135 || nail ? null : N[v * 3 + 1] > .1 ? edge : N[v * 3 + 1] < -.7 ? belly : null; if (E) E[3]++; for (let j = 0; j < 3; j++) { const r = C[v * 3 + j] / T0[j]; if (E) E[j] += r; col.push(T1[j] * (nail ? lerp(1, r, .55) * 1.02 : 1 + (r - 1) * soft) * e); }
+    const e = nail || z > -.07 ? 1 : shade(z); pos.push(x, y, z); nor.push(nx, ny, nz); hpos.push(x, y, z); limb.push(s, 0, nail ? 5 : 0, 1); const E = z > -.135 || nail ? null : N[v * 3 + 1] > .1 ? edge : N[v * 3 + 1] < -.7 ? belly : null; if (E) E[3]++; for (let j = 0; j < 3; j++) { const r = C[v * 3 + j] / T0[j]; if (E) E[j] += r; col.push(T1[j] * (nail ? lerp(1, r, .55) * 1.02 : 1 + (r - 1) * soft) * e); }
   }
   for (const i of I) si.push(i); for (const i of Q) sw.push(i); await pause(); for (const i of g.index.array) idx.push(i); if (B.nails === false) { let n = 0; for (let i = 0; i < idx.length; i += 3) if (idx[i] < skinN) { idx[n++] = idx[i]; idx[n++] = idx[i + 1]; idx[n++] = idx[i + 2]; } idx.length = n; }
   const put = (x, y, z, n, c, l) => { const far = z < -JOIN; pos.push(x, y, far ? z + JOIN - WR : z); nor.push(...n); col.push(...c); limb.push(...l); hpos.push(x, y, z); si.push(far ? ARMB : WRIST, 0, 0, 0); sw.push(1, 0, 0, 0); return pos.length / 3 - 1; };
@@ -95,7 +101,7 @@ async function arm(s, A, who, part) {                                    // in s
     rows.forEach(([z, , c, l], j) => { for (let i = 0; i <= SEG; i++) { const m = i % SEG, p = at[j][m], q = at[j][(m + 1) % SEG], o = at[j][(m + SEG - 1) % SEG], u = at[Math.min(rows.length - 1, j + 1)][m], d = at[Math.max(0, j - 1)][m]; a.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]); b.set(u[0] - d[0], u[1] - d[1], u[2] - d[2]); a.cross(b).normalize(); if (s < 0) a.negate(); put(...p, a.toArray(), typeof c === 'function' ? c(m) : c, l(i)); } });
     for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < SEG; i++) { const a = first + j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d = c + 1; s > 0 ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } };
   const end = .47, skinC = z => i => { const t = smooth(.1, -.7, Math.cos(i / SEG * 2 * PI - PI)); return T1.map((v, j) => v * shade(z) * (1 + (lerp(edge[j] / (edge[3] || 1), belly[j] / (belly[3] || 1), t) - 1) * soft)); }, kind = A.leather ? 2 : 1, uv = t => i => [((i / SEG) * .96 + .02 + (s > 0 ? 0 : 1)) / 2, (src + .012 + t / L - A0) / (A1 - A0), kind, t];
-  if (!long) { const rows = [], stop = Math.min(hem + .025, end); for (let z = .1475; z < stop + .012; z += .0125) rows.push([-z, i => skinAt(i, -z), skinC(-z), () => [0, 0, 0, 1]]); tube(rows); }
+  if (!long) { const rows = [], stop = Math.min(hem + .025, end); for (let z = .1475; z < stop + .012; z += .0125) rows.push([-z, i => skinAt(i, -z), skinC(-z), () => [s, 0, 0, 1]]); tube(rows); }
   if (hem < end - .04 && A.cloth) { const w = [1, 1, 1], dark = [.16, .15, .14], lip = A.leather ? .0035 : .0026, r0 = i => clothAt(i, 0), rows = [[-hem - .030, i => r0(i) - lip - .003, dark, uv(.03)], [-hem - .004, i => r0(i) - lip, [.45, .44, .43], uv(0)], [-hem, i => r0(i) - lip * .45, [.8, .8, .8], uv(0)], [-hem - .0012, i => r0(i) + lip * .35, w, uv(.0012)]]; for (let t = .0045; t < end - hem; t += t < .016 ? .0058 : .0115) rows.push([-hem - t, i => clothAt(i, t) * crease(i, t) + lip * .5 * smooth(.016, .006, t), w, uv(t)]); tube(rows); }
   // a thin chain comes as loose splinters in the small figure: here it is two bangles of the same gold, as wide as it was
   const chain = long || A.extras.some(e => e[0] !== 'metal') ? [] : A.extras; if (chain.length > 30) { const q = chain[0][1][0].v, c = [0, 1, 2].map(i => part.C[q * 3 + i]), lo = Math.min(...chain.map(e => e[1][0].a)), hi = Math.max(...chain.map(e => e[1][0].a));
@@ -106,11 +112,11 @@ async function arm(s, A, who, part) {                                    // in s
   if (B === PEPI) { const n = pos.length / 3, r = new Float32Array(n * 4); for (let v = 0; v < n; v++) { const K = limb[v * 4 + 2]; r[v * 4] = hpos[v * 3]; r[v * 4 + 1] = hpos[v * 3 + 2] + .6; r[v * 4 + 2] = hpos[v * 3 + 1]; r[v * 4 + 3] = K === 0 || K === 5 ? 1 : K === 1 ? 0 : K === 2 ? 4 : 6; } o.setAttribute('rest', new T.BufferAttribute(r, 4)); }      // as the arm hangs on the body: up is along the arm
   return o;
 }
-const arms = [];
-export const ownArms = who => arms[who] ||= (async () => {
+const made = [];
+export const ownArms = who => made[who] ||= (async () => {
   const d = await load(who), R = unroll(d, who, 'R'); await pause(); const Lf = unroll(d, who, 'L'); await pause(); const px = new Uint8Array(W * H * 8); for (let y = 0; y < H; y++) { px.set(R.px.subarray(y * W * 4, (y + 1) * W * 4), y * W * 8); px.set(Lf.px.subarray(y * W * 4, (y + 1) * W * 4), y * W * 8 + W * 4); }
   const map = new T.DataTexture(px, W * 2, H, T.RGBAFormat); map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter; map.anisotropy = 4; map.needsUpdate = true;
-  if (Lf.tone && R.tone) Lf.tone = R.tone.lerp(Lf.tone, .5); rawHand(1); await pause(); rawHand(-1); await pause(); const r = await arm(1, R, who, d); await pause(); const l = await arm(-1, Lf, who, d); await pause(); return { r, l, len: .47 - JOIN, map, tone: CAST[who].tone, mat: coat(who < PEPIS), use() { picture.value = map; skinTone.copy(CAST[who].tone); } };
+  if (Lf.tone && R.tone) Lf.tone = R.tone.lerp(Lf.tone, .5); rawHand(1); await pause(); rawHand(-1); await pause(); const r = await arm(1, R, who, d); await pause(); const l = await arm(-1, Lf, who, d); await pause(); return { r, l, len: .47 - JOIN, map, long: R.start < .1, tone: CAST[who].tone, mat: coat(who < PEPIS), use() { arms[who] = this; picture.value = map; skinTone.copy(CAST[who].tone); } };
 })();
 export const coatsToTry = () => [coat(true), coat(false)];
 
