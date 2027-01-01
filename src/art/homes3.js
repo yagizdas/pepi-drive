@@ -5,6 +5,7 @@ import { C, F, apron, mast } from './buildings.js';
 import { home, dim, shuffle, curtain, roof, tiles, wain, real, open, aj, rich, bed, bedside, books, cans, washroom, current, light, lightswitch, wallLamp, litter, board, part, lit } from './homes.js'; import * as L from './light.js'; import { hang as nail } from './loose.js';
 import { museum } from './museum.js';
 import { starhouse } from './starhouse.js';
+import { manuals } from './manuals.js';
 
 /* ================= THE OBSERVATORY ================= */
 home('observatory', { r: 14, off: 18 }, ['quiet', 'dark', 'locked', 'robbed', 'light', 'phone', 'nest', 'alarm', 'stand', 'raiders', 'bait', 'barred'], starhouse);      // starhouse.js
@@ -47,25 +48,7 @@ home('doorpark', { r: 17, off: 19 }, ['quiet', 'light', 'nest', 'raiders', 'robb
 });
 
 /* ================= THE READING ROOM ================= */
-home('manuals', { skin: 'wood', r: 14, off: 17 }, ['quiet', 'dark', 'locked', 'robbed', 'light', 'phone', 'nest', 'alarm', 'stand', 'raiders', 'burning', 'fallen'], b => {
-  const W = 11, D = 8.4, H = 3.1, zf = -2, zc = zf - D / 2, zb = zf - D, xs = 2.6, X = 4.03, c = b.pick(['#96614c', '#7d8a78', '#9a8a68']), trim = '#cfc5ad'; apron(b, 4, zf, '#8d8272');
-  b.room({ z: zc, w: W, d: D, h: H, c, ci: '#a18a6a', base: '#77726a', fl: '#75543c', roof: false, holes: { f: [{ x: -1.4, w: 1.9, h: 2.4, open: true, trim }, { x: -4, w: 1.2, h: 1.6, y: .9, glass: true, trim, nx: 2 }, { x: 1.2, w: 1.2, h: 1.6, y: .9, glass: true, trim, nx: 2 }, { x: 4, w: 1, h: 1, y: 1.2, glass: true, trim, nx: 1 }], l: [{ x: 0, w: 1.6, h: 1.1, y: 1.5, glass: true, trim }], b: [{ x: -4.2, door: 'metal', c: '#6b6f68' }] } }); roof(b, 0, zc, W, D, H, '#5d5048', { gone: b.pick([[.05, .4], [.3, .6]]) });
-  const lock = b.ctx.sit === 'locked' ? 'k' + b.seed : 0; b.door(-1.85, F, zf - .1, { w: .9, h: 2.34, c: '#4b5d45', lock }); b.door(-.95, F, zf - .1, { w: .9, h: 2.34, c: '#4b5d45', side: -1, lock }); b.sign('READING ROOM', 3.4, .36, -1.4, F + 2.62, zf + .03, { bg: '#cfc5ad', fg: '#3a3028', font: 'script', board: '#cfc5ad' }); wallLamp(b, -2.75, F + 1.9, zf + .02); wallLamp(b, .05, F + 1.9, zf + .02);
-  b.in(() => {
-    part(b, D - .4, H, xs, zc, PI / 2, [{ x: -2.4, door: 'wood', c: '#7d6a50', dark: true }], '#a18a6a', '#a18a6a'); part(b, 2.64, H, X, zf - 3.4, 0, [{ x: .5, door: 'wood', c: '#9b8d74', dark: true }], '#a18a6a', '#a9b0a2'); part(b, 2.64, H, X, zf - 5.6, 0, [], '#a9b0a2', '#a39a86'); b.box(1.5, .012, 5.4, dim(b.pick(['#5a3230', '#36485a', '#46503c']), 1), -1.4, F + .013, zf - 3.2);
-    // the shelves: some have gone over
-    const fell = b.chance(b.ctx.sit === 'robbed' ? 1 : .25) ? Math.floor(b.r() * 6) : -1; for (let j = 0; j < 3; j++) for (const s of [0, 1]) { const x = s ? 1.05 : -4, z = zf - 2.5 - j * 1.65, i = j * 2 + s; if (i === fell) real(b, 'wooden_bookshelf_worn', x, z + .9, 0, { rx: PI / 2 - .02, y: F + .32 }); else books(b, x, z, 0, ['book', 'book', 'office', 'book'], .3, 5); if (i === fell) for (let n = 0; n < 6; n++) b.put('book', x + b.jit(.9), F, z + 1.4 + b.jit(.4), {}, { ry: b.r() * 6 }); }
-    real(b, 'ArmChair_01', -4.5, zf - .85, 2.4, {}); real(b, 'side_table_01', -3.6, zf - .55, PI, { loot: ['book', 'drink'], k: .7 }); real(b, 'ArmChair_01', 1.9, zf - .85, -2.4, {}); real(b, 'round_wooden_table_02', .3, zf - 1, 0, {}); real(b, 'desk_lamp_arm_01', .2, zf - 1, .6, { y: F + .76 }); b.put('book', .5, F + .76, zf - .85, {}, { ry: .4 }); b.loot('light', .4, F + .76, zf - 1.2, rich(b)); b.table = [.3, zf - 1, F + .78];
-    b.thing('toaster', -1.4, F, zb + 1.05); b.lamp(-1.4, F + 2.5, zb + 1.1, { mode: 'on', power: 10, far: 6, color: '#ffe6b0', bulb: .03 }); b.model('modern_ceiling_lamp_01', -1.4, F + 2.45, zb + 1.1, { solid: false, s: .65 }); for (const s of [-1, 1]) real(b, 'SchoolChair_01', -1.4 + s * 1.05, zb + 1.4, -s * .9, {});
-    light(b, -1.4, zf - 1.8, 'hall', { h: 3.08, flip: lit(b) || b.chance(.4) }); light(b, -1.4, zf - 4.6, 'hall', { h: 3.08, flip: lit(b), mode: 'flicker' }); lightswitch(b, -.25, zf - .21, PI, 'hall', lit(b)); real(b, 'standing_chalkboard_01', 1.9, zb + .8, -.5, {}); b.loot('tools', 1.6, F, zb + .6, .6); b.loot('junk', -4.8, F, zb + .6, .7);
-    // the librarian
-    real(b, 'metal_office_desk', 4.75, zf - 1.7, -PI / 2, { loot: ['till', 'office', 'office', 'bedside', 'electric', 'medical'], k: rich(b) * .85, ajar: aj(b) }); real(b, 'painted_wooden_chair_01', 3.9, zf - 1.7, PI / 2, {}); real(b, 'alarm_clock_01', 4.9, zf - 2.4, -PI / 2, { y: F + .8 }); b.put('typewriter', 4.7, F + .8, zf - 1.6, {}, { ry: -PI / 2 }); real(b, 'drawer_cabinet', 3.2, zf - .5, PI, {}); board(b, 2.67, 1.5, zf - 2.9, PI / 2); light(b, X, zf - 1.8, 'office', { h: 3.08, flip: lit(b) }); lightswitch(b, 2.69, zf - 1.1, PI / 2, 'office', lit(b));
-    b.group(X, 0, zf - 4.5, 0, () => washroom(b, 2.6, 2.06, { flip: b.chance(.5) })); light(b, X, zf - 4.4, 'wc', { h: 3.08, tube: 1 }); lightswitch(b, 3.85, zf - 3.33, 0, 'wc');
-    current(b, 3.2, zb + .72, 0); real(b, 'worn_metal_rack', 5, zf - 6.3, -PI / 2, { loot: ['tools', 'soap', 'fluids'], k: rich(b) * .85 }); for (let i = 0; i < 3; i++) real(b, 'cardboard_box_01', 3.1 + (i % 2) * .5, zf - 6.05, b.jit(.2), i === 2 ? { y: F + .36 } : {}); light(b, X, zf - 7, 'store', { h: 3.08, tube: 1 }); });
-  // the way into the store is from outside, or through the wall
-  b.group(3, F + 1.05, zf + .02, 0, () => b.thing('phone', 0, 0, .1, { calls: 2 })); b.seat('bench', -4, .02, zf + .6); real(b, 'metal_trash_can', 2.2, zf + .5, 1, { y: .02, loot: ['junk', 'food'], k: .6 }); b.prop('newspaper', -.4, .1, zf + .8, { ry: 1 });
-  b.inn = [[-1.4, zf - 2], [-1.4, zf - 4.4], [3.8, zf - 2.3], [3.9, zf - 6.8], [1, zf - 7]]; b.hide = [[6, zf - 1], [-6, zf - 2], [3.4, zf + 1.2]]; b.back = [-10.5, zb, 0]; b.siren0 = [xs - .08, F + 2.1, zf - .9, -PI / 2]; b.front = [2.4, 3.2]; if (b.ctx.sit !== 'raiders' && b.chance(.35)) b.car(6, 2.8, b.jit(.4), .5 + b.r() * .4);
-});
+home('manuals', { skin: 'wood', r: 14, off: 17 }, ['quiet', 'dark', 'locked', 'robbed', 'light', 'phone', 'nest', 'alarm', 'stand', 'raiders', 'burning', 'fallen'], manuals);
 
 /* ================= THE SHOP FOR ROUND THINGS ================= */
 home('roundshop', { skin: 'wood', r: 14, off: 16 }, ['quiet', 'dark', 'locked', 'robbed', 'light', 'phone', 'nest', 'alarm', 'stand', 'raiders', 'bait', 'barred', 'burning', 'fallen'], b => {
