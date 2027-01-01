@@ -269,7 +269,7 @@ function* build(c) {
         Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz;
         const fl = t || d > 8 ? inFlat(x, z, 3) : null, wt = fl ? .8 : 1, a = B[m.a], b = B[m.b], kk = tint(x, z, y, ny, m, wt, TC); Cc[k * 3] = TC[0]; Cc[k * 3 + 1] = TC[1]; Cc[k * 3 + 2] = TC[2];
         Dd[k * 4] = idA; Dd[k * 4 + 1] = idB; Dd[k * 4 + 2] = m.a !== idA ? 1 : m.k; Dd[k * 4 + 3] = pit ? burnt(x, z) : 0; Ll[k * 4 + 1] = fl ? 1 : 0; Rr[k * 4] = u; Rr[k * 4 + 3] = lerp(a.glint, b.glint, kk);
-        if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; const under = d < 5 && gapOf(z, d, cx.f) > .3; /* the bed below a bridge: no asphalt, no lines, the road is up on the deck */ Rr[k * 4 + 1] = under ? 2.2 : cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (under ? 1 : 0); }
+        if (t === 0) { const cv = d < 4.7 ? max(coverOf(u, z, m), pit?.r ? 2.2 * sm(1.12, .8, pitR(x, z) / pit.r + (vn(x / 3, z / 3, 93) - .5) * .25) : 0) : 1, hd = d < 3.9 ? holeAt(u, z, f.holes) : 0; const under = d < 8 && gapOf(z, d, cx.f) > .3; /* the bed below a bridge: no asphalt, no lines, no gravel beside them, the road is up on the deck */ Rr[k * 4 + 1] = under ? 2.2 : cv; Rr[k * 4 + 2] = cx.wear; Ll[k * 4] = op; Ll[k * 4 + 2] = fr; Ll[k * 4 + 3] = hd / .1 + (under ? 1 : 0); }
       }
       if ((n += q.nc * 2) > 300) { n = 0; yield; }
     }

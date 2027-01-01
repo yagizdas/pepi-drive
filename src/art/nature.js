@@ -41,6 +41,12 @@ const PUD = [[23, 11, .32], [15, -29, .32], [89, -67, .18], [7, 3, .18]], PUDK =
 export const puddle = (x, z) => { let s = PUD0; for (const [a, b, w] of PUD) s += tile((a * x + b * z) / 1024, (a * z - b * x) / 1024, 0) * w * PUDK; return s; };
 const pudGLSL = PUD.map(([a, b, w]) => `cell4(P+vec2(0.,uOz),vec2(${a}.,${b}.)).r*${(w * PUDK).toFixed(5)}`).join('+') + `-${(-PUD0).toFixed(3)}`;
 
+// Rain on standing water: which way it leans where drops have just struck. Four nets of drops lie over each other, each turned and with meshes of its own size; in every mesh one drop after the other,
+// each at a new place, of a new size and in its own time, and some stay away. p: metres, k: how much it rains
+const RINGS = `vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+vec2 rings(vec2 p,float k){vec2 o=vec2(0.);for(int i=0;i<4;i++){float f=float(i),a=f*2.1+.5,ca=cos(a),sa=sin(a);vec2 q=vec2(ca*p.x-sa*p.y,sa*p.x+ca*p.y)*(2.3+f*.87)+f*7.3,c=floor(q);q-=c;c=mod(c,701.);vec3 h=h33(vec3(c,f+3.));float t=uTime*(.95+.9*h.x)+h.y*17.,n=floor(t),b=t-n;vec3 g=h33(vec3(c+f*53.,mod(n,997.)));if(h33(g*91.7+f).x>.25+k*.75)continue;
+  float R=.13+.30*g.z*g.z,rr=length(q-=mix(vec2(R),vec2(1.-R),g.xy)),r0=R*(1.-(1.-b)*(1.-b)),x=(rr-r0)/(R*.17+.012);o+=mat2(ca,-sa,sa,ca)*(q/(rr+.004))*cos(x*2.4)*exp(-x*x*.42)*(1.-b)*(1.-b)*smoothstep(R*1.15,R*.8,rr)*(.55+.45*g.z);}return o;}
+`;
 /* ---------- materials ---------- */
 /* ---------- the world while it is being made. s = metres the work is past a spot (negative: not there yet). Bands, in metres of s:
    ground   ..-160 nothing, survey points   -160 flat lattice   -112 heaves, one octave per 9.5 m   -52 flat colour blocks   LAG-62 the real ground without its colour   LAG-52 done, long before it comes out behind the machine
@@ -91,10 +97,10 @@ const groundMat = () => patch(new T.MeshPhongMaterial({ vertexColors: true, spec
       transformed.y=h.x+mix(-.05,h.w*lo*(1.-.88*pr.r)+h.w*.30*pr.g*(1.-pr.r),e*smoothstep(.0,.012,h.w));objectNormal=normalize(vec3(-sl.x,1.,-sl.y));vNormal=normalize(normalMatrix*objectNormal);vRoad=vec4(h.y,1.,0.,0.);vDet=vec4(uSoilAt.zw,h.z,0.);vBio=uSoilAt.zw;vLine=vec4(0.);}
     else if(uOn>.5){vec3 wg=(modelMatrix*vec4(position,1.)).xyz;float s=uBeat-wg.z;if(s<-35.){vec2 id=vec2(aGen.y*3.1+40.,floor(mod(wg.z,1024.)/8.+.5));float L=clamp((s-h21(id)*8.+112.)/9.5,0.,6.),i=floor(L),f=1.-L+i;f=1.-f*f*f;float dy=position.y-aGen.x,a=min(max(abs(aRoad.x)-9.,0.)*.3,44.);transformed.y=mix(aGen.x+mix(level(i,dy,a,id),level(i+1.,dy,a,id),f),position.y,nearWho(wg));}}
     {vec3 w0=(modelMatrix*vec4(position,1.)).xyz;float hd=distance(w0.xz,cameraPosition.xz);transformed.y+=uHeat*smoothstep(150.,600.,hd)*(sin(uTime*6.+w0.z*.13+w0.x*.05)+sin(uTime*9.7-w0.z*.21))*.22;}`,
-  decl: groundHead,
+  decl: groundHead + RINGS,
   color: groundColor(pudGLSL),
   spec: 'clamp(gSpec*.8+gPud*1.2+gMir*1.1+uWet*(.035*gFy+.465*gRd)*(1.-uFreeze),0.,1.6)',
-  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),(1.-smoothstep(8.,34.,ds))*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 rq=P*3.;vec2 ic=floor(rq),fc2=fract(rq)-.5;float hs=fract(sin(dot(ic,vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.3+hs),rr=length(fc2);normal=normalize(normal+vec3(fc2.x,0.,fc2.y)/(rr+.01)*sin(rr*60.-rt*26.)*smoothstep(rt*.5+.05,rt*.5,rr)*(1.-rt)*.25*uRain);}}`,
+  norm: `{float k=(1.-smoothstep(12.,70.,ds));normal=bump(normal,-vViewPosition,gH*(1.-gPud),(1.-smoothstep(8.,34.,ds))*(1.-gRd*.93*uWet));normal=normalize(normal-(viewMatrix*vec4(gE.x,0.,gE.y,0.)).xyz*k*(1.-gPud)*(1.-gRd*.8*uWet));if(uRain>.02&&gPud>.1&&ds<40.){vec2 ro=rings(P,min(uRain,1.))*.24*smoothstep(40.,16.,ds)*gPud;normal=normalize(normal+(viewMatrix*vec4(ro.x,0.,ro.y,0.)).xyz);}}`,
   emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=pow(1.-clamp(dot(vd,nW),0.,1.),4.);vec3 sk=mix(uHor,uMid,.35);sk*=sk;totalEmissiveRadiance+=sk*fr*(gPud*.8+gSpec*.5+uWet*gRd*.32*(1.-uFreeze))+sk*(.10+.90*fr)*gMir+gGlow;
     if(vRoad.w>.01&&ds<60.){float tw=fract(texture2D(uN,P*1.7).g*9.+dot(vd,vec3(3.1,2.3,4.7)));float gl=smoothstep(.93,1.,tw)*smoothstep(.62,.8,texture2D(uN,P*2.3+.2).g)*vRoad.w*(1.-ds/60.);totalEmissiveRadiance+=gl*(1.-uNight*.8)*vec3(1.,.96,.85)*(1.-gRd)*.9;}}`,
   mirage: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fc*1.03,uHeat*smoothstep(70.,190.,fl)*smoothstep(.075,.02,abs(fd.y))*smoothstep(.42,.55,texture2D(uN,vec2(vWp.x/90.,vWp.z/210.+sin(uTime*1.7+vWp.z*.05)*.004)).r+gRd*.12)*.85*flt);',
@@ -127,14 +133,14 @@ export const M = {
   // Water of the marsh: dark and brown like tea, clear at the edge. aDeep is how deep it is (world.js cuts it out of the ground), so it thins out towards the shore instead of ending where two surfaces cut each other: that flickered.
   // Duckweed in patches that gather at the shore, small leaves from near by; the sky lies in it, darker low down where the far bank would be
   water: patch(new T.MeshPhongMaterial({ color: '#ffffff', specular: '#ffffff', shininess: 160, transparent: true, depthWrite: false }), { key: 'water', inst: false, stage: 'if(uBeat-vWp.z<-10.)gl_FragColor.a=0.;', vs: 'attribute float aDeep;varying float vDeep;', vbegin: 'vDeep=aDeep;',
-    decl: 'varying float vDeep;uniform vec3 uGust;vec4 turn(vec2 p,vec2 k,vec2 t){return texture2D(uN,vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.+t);}',      // layers turned against each other, or their tiles make a grid
+    decl: 'varying float vDeep;uniform vec3 uGust;vec4 turn(vec2 p,vec2 k,vec2 t){return texture2D(uN,vec2(dot(p,k),dot(p,vec2(-k.y,k.x)))/1024.+t);}' + RINGS,      // layers turned against each other, or their tiles make a grid
     color: `vec2 P=vWp.xz;float wd=distance(vWp,cameraPosition),dp=vDeep+(turn(P,vec2(211.,97.),vec2(0.)).r-.5)*.09,sh=smoothstep(.0,.10,dp),mu=turn(P,vec2(47.,-22.),vec2(0.)).r;if(sh<=0.)discard;
       float pat=turn(P,vec2(13.,19.),vec2(0.)).r*.55+turn(P,vec2(41.,-29.),vec2(0.)).r*.35+turn(P,vec2(301.,173.),vec2(0.)).r*.30+.10*smoothstep(.55,.12,dp),weed=smoothstep(.70,.86,pat),leaf=turn(P,vec2(1013.,441.),vec2(0.)).b;
       weed=mix(smoothstep(.86-weed*.80,.92-weed*.80,leaf)*step(.02,weed),weed*.92,smoothstep(7.,26.,wd));
       float murk=1.-exp(-max(dp,0.)*2.6);diffuseColor.rgb=mix(vec3(.115,.082,.036),mix(vec3(.012,.017,.011),vec3(.026,.026,.012),mu),murk);
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.050,.085,.014),vec3(.150,.185,.036),leaf*.7+mu*.5)*(1.-.3*uWet),weed);diffuseColor.a=max(mix(.30,.965,1.-exp(-max(dp,0.)*4.2)),weed)*sh;`,
     norm: `vec2 sl=vec2(turn(P,vec2(310.,140.),vec2(.017,.006)*uTime).r+turn(P,vec2(-97.,151.),vec2(-.007,.011)*uTime).r,turn(P,vec2(-150.,290.),vec2(-.008,.015)*uTime).r+turn(P,vec2(163.,71.),vec2(.010,-.005)*uTime).r)-1.;sl*=(.05+.13*min(uGust.y,1.)+.08*uRain)*(1.-weed*.8)/(1.+wd*.02);
-      if(uRain>.02&&wd<34.){vec2 rq=P*2.2,ic=floor(rq),fq=fract(rq)-.5;float hs=fract(sin(dot(mod(ic,512.),vec2(41.3,289.1)))*43758.5),rt=fract(uTime*1.2+hs),rr=length(fq);sl+=fq/(rr+.01)*sin(rr*55.-rt*26.)*smoothstep(rt*.5+.06,rt*.5,rr)*(1.-rt)*.20*min(uRain,1.)*smoothstep(34.,14.,wd);}
+      if(uRain>.02&&wd<34.)sl+=rings(P,min(uRain,1.))*.24*smoothstep(34.,14.,wd);
       vec3 wn=normalize(vec3(sl.x,1.,sl.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`, spec: '(1.-weed)*sh*(.5+.5*murk)',
     emis: `{vec3 vd=normalize(cameraPosition-vWp);float fr=.025+.975*pow(1.-clamp(dot(vd,wn),0.,1.),5.);vec3 r=reflect(-vd,wn);float up=clamp(r.y,0.,1.);vec3 sk=mix(uHor,uMid,smoothstep(.03,.55,up));sk*=sk;sk*=mix(.42,1.,smoothstep(.015,.17,up+(mu-.5)*.05));totalEmissiveRadiance+=sk*fr*.92*(1.-weed*.88);diffuseColor.a=max(diffuseColor.a,fr*.9*sh);}` }),
   lamp: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),

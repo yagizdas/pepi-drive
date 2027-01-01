@@ -6,7 +6,7 @@ import { G, STEP, LAYER, layers, system, define, spawn, remove, get, act, on, em
 import { input } from '../input.js';
 import { seated, sit, stand, grab, drop } from '../player.js';
 import { PI, TAU, clamp, damp, lerp, smooth, hash, vnoise, MAT } from '../lib.js';
-import * as A from '../art/passengers.js'; import { makeFilm, fans, blade } from '../art/screenfilm.js';
+import * as A from '../art/passengers.js'; import { makeFilm, fans, blade } from '../art/screenfilm.js'; import { lens } from '../look.js';
 import { shut } from '../words.js';
 import { anchor } from '../art/bodies.js';
 
@@ -408,7 +408,7 @@ function wiping(v, c, r, dt) {                                         // two bl
     const up = (r.grime || 0) * dt, rain = r.roofed ? 0 : clamp(G.weather?.rain || 0); if (on) { const lo = Math.min(k, k0) * (n - 1) - 1, hi = Math.max(k, k0) * (n - 1) + 1; for (let i = 0; i < n; i++) F.dirt[i] = i >= lo && i <= hi ? 0 : clamp(F.dirt[i] + up); F.rest = clamp(F.rest + up - (w.k !== 'rain' ? rain * .1 * dt : 0)); } else { for (let i = 0; i < n; i++) F.dirt[i] = damp(F.dirt[i], w.d, 3, dt); F.rest = Math.max(w.d, F.rest + Math.min(0, w.d - (F.last ?? w.d)) - (w.k === 'rain' && !rain ? .12 : 0) * dt); } F.last = w.d;
     KINDS.forEach((q, i) => U.uKind.value.setComponent(i, F.seen ? damp(U.uKind.value.getComponent(i), w.k === q ? 1 : 0, 2.5, dt) : w.k === q ? 1 : 0)); if (w.k !== 'mud' && (w.m || 0) > .02) U.uKind.value.z = Math.max(U.uKind.value.z, Math.min(1, w.m * 25)); U.uSplat.value = damp(U.uSplat.value, w.k === 'mud' ? 1 : clamp((w.m || 0) * 1.15), 3, dt); const v0 = r.kmh / 3.6; U.uRun.value += dt * rain * (v0 > 14 ? -Math.min(1.6, (v0 - 14) * .07) : .35);      // drops run down, and up when the wind takes them
   }
-  let top = F.rest; for (let i = 0; i < n; i += 3) top = Math.max(top, F.dirt[i]); F.visible = F.seen = top > .02; if (F.visible) { U.uRest.value = F.rest; let diff = false; for (let i = 0; i < n; i++) { const q = Math.round(F.dirt[i] * 255); if (q !== F.bytes[i]) { F.bytes[i] = q; diff = true; } } if (diff) F.tex.needsUpdate = true;
+  let top = F.rest; for (let i = 0; i < n; i += 3) top = Math.max(top, F.dirt[i]); F.visible = F.seen = top > .02; F.turn = Math.floor(v.sweep) + (F.turns = (F.turns || 0) + (v.sweep < was ? 2 : 0)) & 255; if (F.visible) { if (U.uKind.value.x > .01) lens.want = 2; U.uRest.value = F.rest; let diff = false; for (let i = 0; i < n; i++) { const q = Math.round(F.dirt[i] * 255); if (q !== F.bytes[i * 2]) { F.bytes[i * 2] = q; diff = true; } if (!q && F.bytes[i * 2 + 1] !== F.turn) { F.bytes[i * 2 + 1] = F.turn; diff = true; } } if (diff) F.tex.needsUpdate = true;
     const f = G.scene.fog?.color; if (f) { const l = Math.max(f.r, f.g, f.b, .02); hue.setRGB(f.r / l, f.g / l, f.b / l).multiply(DUSTY).multiplyScalar(1.12); U.uDust.value.copy(DUSTY).lerp(hue, .5); } }      // dust has something of the air it came with
   if (v.rows && v.fan && (on || fresh || was !== v.sweep)) layBlades(v, k);
 }

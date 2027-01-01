@@ -3,7 +3,7 @@
 //   makeFilm()          a mesh; it borrows the geometry of the pane. m.dirt: how much there is at every angle of the fans, u: the numbers of the shader
 //   fans(W, H, right)   where the blades of a pane of that size sit and how far they reach. right: the driver sits at the end where u is 1
 //   blade()             a blade that lies on bent glass: lay(points, normals)
-import * as T from 'three'; import { clamp, hash } from '../lib.js';
+import * as T from 'three'; import { clamp, hash, rng } from '../lib.js'; import { lens } from '../look.js';
 
 export const ANGLES = 64; const NS = 128; let noise = null;
 // four kinds of unevenness, all without a seam: clouds, blotches, grain, flecks
@@ -13,42 +13,57 @@ function noisy() {
   noise = new T.DataTexture(D, NS, NS); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.magFilter = T.LinearFilter; noise.minFilter = T.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.anisotropy = 4; noise.needsUpdate = true; return noise;
 }
 
-const HEAD = `varying vec2 vG;uniform sampler2D tN,tD;uniform vec2 uSize;uniform vec4 uFan,uArc;uniform float uRest,uRun,uOdd,uSplat;uniform vec3 uDust,uMud,uKind;
+// Drops at rest: half a metre of glass with some thousand of them, no two alike. Big ones first and what is small in the gaps, many a big one run together out of two or three, heavy ones sagging. rg: which way the water leans, b: how thick, a: from how much rain on it is there.
+// Without a seam, so that it can lie anywhere and turned.
+const NB = 1024, TILE = .5; let beads = null;
+function beaded() {
+  if (beads) return beads; const r = rng(4711), H = new Float32Array(NB * NB), A = new Uint8Array(NB * NB), px = NB / TILE, list = [], CELL = 32, G = NB / CELL, grid = Array.from({ length: G * G }, () => []), near = (d, w) => d - Math.round(d / w) * w;
+  const put = (x, y, R, sag, t) => { const w = Array.from({ length: 3 }, (_, i) => [(.10 - i * .034) * (.4 + r()) * (R > 4 ? 1 : .55), r() * 6.28]), n = Math.ceil(R * 1.75 + 2); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const u = i / R, v = j / R / (1 + sag * (j < 0 ? .55 : .1)), a = Math.atan2(v, u), l = Math.hypot(u, v) / (1 + w[0][0] * Math.sin(a * 2 + w[0][1]) + w[1][0] * Math.sin(a * 3 + w[1][1]) + w[2][0] * Math.sin(a * 5 + w[2][1])); if (l > 1.3) continue; const k = ((Math.round(y) + j + NB) % NB) * NB + (Math.round(x) + i + NB) % NB, h = l < 1 ? Math.min(R, 9) * Math.sqrt(1 - l * l) * (1 - .22 * (1 - l)) : 0; if (h > H[k] || !A[k]) A[k] = t; H[k] = Math.sqrt(H[k] * H[k] + h * h); } };
+  for (const [n, lo, hi, gap] of [[70, 8, 17, 1.1], [260, 4.5, 8, 1.15], [1100, 2.4, 4.5, 1.2], [3600, 1.1, 2.4, 1.35]]) for (let q = 0; q < n; q++) { const x = r() * NB, y = r() * NB, R = lo + (hi - lo) * r() ** 2; let ok = true; const c0 = Math.floor((x - R - 26) / CELL), c1 = Math.floor((x + R + 26) / CELL), d0 = Math.floor((y - R - 26) / CELL), d1 = Math.floor((y + R + 26) / CELL); for (let d = d0; ok && d <= d1; d++) for (let c = c0; ok && c <= c1; c++) for (const o of grid[((d + G) % G) * G + (c + G) % G]) if (Math.hypot(near(o[0] - x, NB), near(o[1] - y, NB)) < (o[2] + R) * gap) { ok = false; break; } if (!ok) continue;
+    grid[Math.floor(y / CELL) % G * G + Math.floor(x / CELL) % G].push([x, y, R]); const t = 1 + Math.floor(200 * (R > 8 ? .30 + .70 * r() : r() ** 1.3)), sag = R > 7 ? r() : 0; put(x, y, R, sag, t); if (R > 4 && r() < .55) { const a = r() * 6.28, f = .45 + .35 * r(); put(x + Math.cos(a) * R * .95, y + Math.sin(a) * R * .95, R * f, 0, t); if (r() < .4) put(x + Math.cos(a + 1.7) * R, y + Math.sin(a + 1.7) * R, R * f * .8, 0, t); } }
+  const D = new Uint8Array(NB * NB * 4), at = (i, j) => H[((j + NB) % NB) * NB + (i + NB) % NB]; for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) { const k = j * NB + i, gx = (at(i + 1, j) - at(i - 1, j)) * .5, gy = (at(i, j + 1) - at(i, j - 1)) * .5, q = 1 / Math.sqrt(1 + gx * gx + gy * gy); D[k * 4] = 127.5 - gx * q * 127; D[k * 4 + 1] = 127.5 - gy * q * 127; D[k * 4 + 2] = Math.min(255, H[k] * 28); D[k * 4 + 3] = A[k]; }
+  beads = new T.DataTexture(D, NB, NB); beads.wrapS = beads.wrapT = T.RepeatWrapping; beads.magFilter = T.LinearFilter; beads.minFilter = T.LinearMipmapLinearFilter; beads.generateMipmaps = true; beads.anisotropy = 4; beads.needsUpdate = true; return beads;
+}
+
+const HEAD = `varying vec2 vG;uniform sampler2D tN,tD,tB,tL;uniform vec2 uSize;uniform float uLens;uniform vec2 uView;uniform vec4 uFan,uArc;uniform float uRest,uRun,uOdd,uSplat;uniform vec3 uDust,uMud,uKind;
 vec3 rnd(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 // how deep a point lies inside a fan (metres, below 0: outside), at which angle (0..1), how far from the pivot
 vec3 fan(vec2 p,float x){vec2 d=vec2(p.x-x,p.y-uFan.z);float r=length(d),a=atan(d.y,d.x);return vec3(min(min(a-uArc.x,uArc.y-a)*r,min(r-uArc.z,uFan.w-r)),(a-uArc.x)/(uArc.y-uArc.x),r);}
-float left(float s){return texture2D(tD,vec2(.5/${ANGLES}.+clamp(s,0.,1.)*${ANGLES - 1}./${ANGLES}.,.5)).r;}
-// beads: xy leans, z how much of one covers this point
-vec3 beads(vec2 m,float c,float d,float s){vec2 g=m/c,i=floor(g),f=g-i;vec3 h=rnd(i+s),k=rnd(i*1.7+s+9.);float r=(.13+.30*h.z*h.z)*smoothstep(k.x*.85,k.x*.85+.2,d);if(r<.02)return vec3(0.);
-  vec2 q=f-.5-(h.xy-.5)*(1.-2.*r);q.y*=.80+.2*k.y;q.x+=(q.y*q.y)*(k.z-.5)*1.6;q/=r;float l=length(q);return vec3(q*step(l,1.),smoothstep(1.,.86,l));}
+vec2 left(float s){s=.5+clamp(s,0.,1.)*${ANGLES - 1}.;return vec2(texture2D(tD,vec2(s/${ANGLES}.,.5)).r,texture2D(tD,vec2((floor(s)+.5)/${ANGLES}.,.5)).g);}
+// drops at rest: xy leans, z how much of one covers this point. g: which drops, new ones after every wipe. They grow from their middle
+vec3 still(vec2 m,vec2 mx,vec2 my,float d,float g){vec4 t=textureGrad(tB,m/${TILE.toFixed(1)}+vec2(fract(g*.618),fract(g*.383+.2)),mx/${TILE.toFixed(1)},my/${TILE.toFixed(1)});float grown=clamp((d*1.08-t.a*1.25)/.16,0.,1.),h=t.b*4.6;return vec3(t.rg*2.-1.,smoothstep(0.,.8,h-(1.-grown)*5.)*step(.004,grown));}
 // drops that run, each in a lane of its own, with a wet trail that breaks into beads
 vec3 runs(vec2 m,float d){float w=.042,x=m.x/w,i=floor(x);vec3 h=rnd(vec2(i,uOdd+3.));float wig=(texture2D(tN,vec2(i*.37,m.y*.9)).g-.5)*.9,y=m.y/.34+uRun*(.6+.8*h.x)+h.y*7.,j=floor(y),fy=y-j;vec3 k=rnd(vec2(i,j)+21.);if(k.x>d*.75)return vec3(0.);
-  vec2 q=vec2((x-i-.5-wig*.5-(k.y-.5)*.2)*w,(fy-.16)*.34);float r=.0045+.004*k.z;vec2 b=q/vec2(r,r*1.35);float l=length(b);if(l<1.)return vec3(b,smoothstep(1.,.86,l));
+  vec2 q=vec2((x-i-.5-wig*.5-(k.y-.5)*.2)*w,(fy-.16)*.34);float r=.0032+.003*k.z;vec2 b=q/vec2(r*(1.-.28*clamp(q.y/r*.6,-.3,1.)),r*(q.y>0.?2.1:1.25));float l=length(b);if(l<1.)return vec3(b*l,smoothstep(1.,.86,l));
   float t=(fy-.16)/.7;if(t<0.||t>1.)return vec3(0.);float n=texture2D(tN,vec2(i*.21,m.y*7.)).b,u=r*.55*(1.-t)*smoothstep(.36,.6,n);float s=q.x/max(u,1e-5);return abs(s)<1.?vec3(s,0.,.8*(1.-s*s)):vec3(0.);}
 float splat(vec2 m,float c,float d,float s,float n){vec2 g=m/c,i=floor(g);float o=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 e=vec2(float(x),float(y));vec3 h=rnd(i+e+s);float k=rnd(i+e+s+5.).x;if(k>d)continue;vec2 q=g-i-e-h.xy;q.y*=q.y<0.?.62:1.;float r=(.14+.44*h.z*h.z)*(.75+.7*n)*smoothstep(0.,.18,d-k);o=max(o,smoothstep(r,r*.72,length(q)));}return o;}
 `, BODY = `
-  vec2 m=vG*uSize,p=vec2(uArc.w>0.?m.x:uSize.x-m.x,m.y),o=m+uOdd;float c1=texture2D(tN,o*.8).r,c2=texture2D(tN,o*2.7).g,c3=texture2D(tN,o*9.).b,c4=texture2D(tN,o*vec2(17.,1.3)).g;
-  vec3 A=fan(p,uFan.x),B=fan(p,uFan.y);float ragged=(c2-.5)*.012,inA=smoothstep(-.002,.004,A.x+ragged),inB=smoothstep(-.002,.004,B.x+ragged),dA=left(A.y),dB=left(B.y),d=mix(uRest,dA,inA);d=mix(d,min(d,dB),inB);
+  vec2 m=vG*uSize,mx=dFdx(m),my=dFdy(m);vec3 ax=dFdx(vViewPosition),ay=dFdy(vViewPosition);      // slopes are measured out here: inside an if they are nonsense at its edge, single white dots at night
+  vec2 p=vec2(uArc.w>0.?m.x:uSize.x-m.x,m.y),o=m+uOdd;float c1=texture2D(tN,o*.8).r,c2=texture2D(tN,o*2.7).g,c3=texture2D(tN,o*9.).b,c4=texture2D(tN,o*vec2(17.,1.3)).g;
+  vec3 A=fan(p,uFan.x),B=fan(p,uFan.y);float ragged=(c2-.5)*.012,inA=smoothstep(-.002,.004,A.x+ragged),inB=smoothstep(-.002,.004,B.x+ragged),sA=left(A.y).y*255.,sB=left(B.y).y*255.,dA=left(A.y).x,dB=left(B.y).x,d=mix(uRest,dA,inA);d=mix(d,min(d,dB),inB);
   float in1=max(inA,inB),was=max(0.,uRest-d),e=max(A.x,B.x)+ragged;vec3 C=A.x>B.x?A:B;
   float ridge=max(0.,uRest-(A.x>B.x?dA:dB))*exp(-abs(e+.003)/.0045)*(.35+c2);                       // what the blade pushed together where it turns round
   float smear=in1*max(0.,uRest-d)*(smoothstep(.56,.74,texture2D(tN,vec2(C.z*7.3,C.y*.22)).g)*.32+smoothstep(.62,.8,texture2D(tN,vec2(C.z*23.,C.y*.5+.4)).g)*.20)*(.4+.9*c1);
-  float rim=min(min(m.x,uSize.x-m.x),min(m.y*.8,uSize.y-m.y)),gather=exp(-max(rim,0.)/.055);float left0=1.;vec3 sum=vec3(0.);float all=0.;vec3 lean=vec3(0.);float wet=0.;
+  float rim=min(min(m.x,uSize.x-m.x),min(m.y*.8,uSize.y-m.y)),gather=exp(-max(rim,0.)/.055);float left0=1.;vec3 sum=vec3(0.);float all=0.;vec3 lean=vec3(0.);float wet=0.,clear=0.;
   if(uKind.y>.01){float t=d*(.30+1.25*smoothstep(.22,.78,c1*.62+c2*.38))*(.35+.65*d)+d*gather*.85+d*.35*smoothstep(.52,.75,c4)+ridge*1.5+smear;float k=(1.-exp(-2.5*t))*(.80+.28*c3);k=max(k,step(.86,c3)*min(1.,d*1.6)*.55);k=min(k,.95)*uKind.y;
     vec3 col=uDust*(.70+.42*c1+.24*(c3-.5)-.16*smoothstep(.55,.8,c4));sum+=col*k;all+=k;left0*=1.-k;}
-  if(uKind.x>.01){vec3 b=runs(m,d);if(b.z<.05)b=beads(m,.026,d*.8,uOdd);if(b.z<.05)b=beads(m+.31,.0125,d,uOdd+40.);if(b.z<.05)b=beads(m+.77,.0062,d*.9,uOdd+80.);float l=length(b.xy);
-    float up=smoothstep(-.85,.75,b.y),sh=mix(1.5,.16,up)*(1.-.45*smoothstep(.72,1.,l));sh+=2.4*smoothstep(.30,.08,length(b.xy-vec2(-.32,.42)));                    // a drop shows the world upside down: bright below, dark above, and one glint
-    float k=max(b.z*mix(.42,.86,l*l),(d*.10+gather*d*.12+smear*.35)*(.6+c1))*uKind.x;sum+=vec3(.78,.86,.90)*mix(.9,sh,b.z)*k;all+=k;left0*=1.-k;lean=b*uKind.x;wet=b.z*uKind.x;}
+  if(uKind.x>.01){vec3 b=runs(m,d);float sd=inB>.5&&(inA<.5||dB<dA)?sB:inA>.5?sA:0.;vec3 b1=still(m,mx,my,d,sd*13.+uOdd),b2=still(vec2(m.y,-m.x)*1.7+.37,vec2(mx.y,-mx.x)*1.7,vec2(my.y,-my.x)*1.7,d*.85,sd*7.+uOdd+3.);b2.xy=vec2(-b2.y,b2.x);if(b1.z<.05)b1=b2;if(b.z<.05)b=b1;
+    float veil=(d*.05+gather*d*.10+smear*.30)*(.6+c1),k=max(b.z*.94,veil)*uKind.x;sum+=vec3(.45,.50,.53)*k;all+=k;left0*=1.-k;lean=b*uKind.x;wet=b.z*uKind.x;clear=k/max(all,.001);}
   if(uKind.z>.01){d*=uSplat;gather*=uSplat;ridge*=uSplat;smear*=uSplat;float f=max(max(splat(o,.17,d*.75,1.,c2),splat(o,.075,d*.85,31.,c2)),splat(o,.026,d*.8,61.,c2)),fill=smoothstep(.30,.0,(c1*.6+c2*.4)-(d-.52)*1.25);f=max(f,fill*smoothstep(.45,.8,d));float t=d*(.25+.6*c1)+d*gather*.7+ridge*1.4+smear;float k=max(f*.985,(1.-exp(-1.5*t))*(.75+.3*c3))*uKind.z;
-    vec3 col=uMud*mix(1.35,.62+.75*c2+.3*(c3-.5),f);float over=1.-f*uKind.z;sum*=over;all*=over;sum+=col*k;all+=k;left0*=1.-k;wet=max(wet,f*.55*uKind.z);}
+    vec3 col=uMud*mix(1.35,.62+.75*c2+.3*(c3-.5),f);float over=1.-f*uKind.z;sum*=over;all*=over;sum+=col*k;all+=k;clear*=1.-k/max(all,.001);lean*=1.-f*uKind.z;left0*=1.-k;wet=max(wet,f*.55*uKind.z);}
   if(left0>.996)discard;diffuseColor.rgb=sum/max(all,.001);diffuseColor.a=1.-left0;
 `;
 export function makeFilm() {
-  const D = new Uint8Array(ANGLES), tex = new T.DataTexture(D, ANGLES, 1, T.RedFormat); tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true;
-  const u = { tN: { value: noisy() }, tD: { value: tex }, uSize: { value: new T.Vector2(1.3, .6) }, uFan: { value: new T.Vector4(.1, .7, 0, .5) }, uArc: { value: new T.Vector4(.06, 1.66, .08, 1) }, uRest: { value: 0 }, uRun: { value: 0 }, uSplat: { value: 1 }, uOdd: { value: 0 }, uDust: { value: new T.Color('#c39a62') }, uMud: { value: new T.Color('#4d331f') }, uKind: { value: new T.Vector3(0, 1, 0) } };
+  const D = new Uint8Array(ANGLES * 2), tex = new T.DataTexture(D, ANGLES, 1, T.RGFormat); tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true;
+  const u = { tN: { value: noisy() }, tD: { value: tex }, tB: { value: beaded() }, tL: lens.tex, uLens: lens.on, uView: lens.size, uSize: { value: new T.Vector2(1.3, .6) }, uFan: { value: new T.Vector4(.1, .7, 0, .5) }, uArc: { value: new T.Vector4(.06, 1.66, .08, 1) }, uRest: { value: 0 }, uRun: { value: 0 }, uSplat: { value: 1 }, uOdd: { value: 0 }, uDust: { value: new T.Color('#c39a62') }, uMud: { value: new T.Color('#4d331f') }, uKind: { value: new T.Vector3(0, 1, 0) } };
   const mat = new T.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .95, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv;').replace('void main() {', '#ifndef USE_UV\n#define PEPI_UV\n#endif\nvoid main() {'); s.fragmentShader = HEAD + s.fragmentShader.replace('#include <map_fragment>', BODY).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,wet);')
     // the light falls on it from outside, and from inside one sees it shine through: the normal looks outwards on both sides
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif\nif(lean.z>.05){vec3 a1=dFdx(-vViewPosition),a2=dFdy(-vViewPosition);vec2 b1=dFdx(m),b2=dFdy(m);float w=sign(b1.x*b2.y-b2.x*b1.y);normal=normalize(normal+(normalize(a1*b2.y-a2*b1.y)*lean.x+normalize(a2*b1.x-a1*b2.x)*lean.y)*w*.8);}'); }; mat.customProgramCacheKey = () => 'screenfilm';
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif\nif(lean.z>.05){vec3 t1=ay*mx.y-ax*my.y,t2=ax*my.x-ay*mx.x;float w=sign(mx.x*my.y-my.x*mx.y);normal=normalize(normal+(t1/max(length(t1),1e-9)*lean.x+t2/max(length(t2),1e-9)*lean.y)*w*.8);}')
+    // water is no colour, it is what lies behind it: a drop is a lens and shows the view out of the whole pane upside down, dark at its rim, with a little of the sky on top. It stays within the pane, so that no roof and no dashboard gets into it
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nvec3 gleam=reflectedLight.directSpecular;').replace('#include <dithering_fragment>', `#include <dithering_fragment>
+    if(clear>.01&&uLens>.5){vec2 j1=mx,j2=my;float det=j1.x*j2.y-j2.x*j1.y;vec2 to=clamp(m-lean.xy*uSize*vec2(.34,.55),uSize*vec2(.05,.10),uSize*vec2(.95,.93))-m,s=abs(det)>1e-12?vec2(to.x*j2.y-to.y*j2.x,to.y*j1.x-to.x*j1.y)/det:vec2(0.);vec2 here=gl_FragCoord.xy/uView,uv=clamp(here+s/uView,.01,.99);
+      float e=length(lean.xy);vec3 far=texture2D(tL,uv).rgb,own=texture2D(tL,here).rgb,wat=far*mix(1.12,.30,smoothstep(.62,.98,e))+far*.5*smoothstep(.30,.75,-lean.y)*smoothstep(1.,.7,e)+min(gleam*.22,vec3(.13));vec3 film=own*1.03+.012;gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(film,wat,smoothstep(.0,.5,lean.z)),clear);}`); }; mat.customProgramCacheKey = () => 'screenfilm';
   const o = new T.Mesh(new T.BufferGeometry(), mat); o.renderOrder = 6; o.userData.ghost = true; o.raycast = () => {}; return Object.assign(o, { u, tex, bytes: D, dirt: new Float32Array(ANGLES), rest: 0 });
 }
 export const fans = (W, H, right) => { const R = Math.min(H * .95, W * .485), a = .045, x0 = Math.min(W * .06 + R * .1, .2), x1 = Math.max(x0 + R * .8, Math.min(x0 + R * 1.12, W - .025 - R)); return { W, H, R, r0: R * .13, y: -.012, x: [x0, x1], a0: a, a1: Math.PI / 2 + Math.min(.16, (x0 - .02) / R), side: right ? -1 : 1 }; };

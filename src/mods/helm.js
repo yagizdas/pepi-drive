@@ -54,6 +54,6 @@ system({ name: 'helm', order: 39.4, frame() {
 } });
 G.helm = {
   on: e => e.state.helm !== 0, feel(e) { const k = e.state.helm; if (!k) return ONE; const f = feelOf(k), o = OWN[CARS[e.state.body].helm?.kind] || ONE; return e.feel1?.k === k ? e.feel1.v : (e.feel1 = { k, v: [clamp(f[0] / o[0], .3, 2.2), clamp(f[1] / o[1], .42, 1.25)] }).v; },
-  turns: e => ({ bus: 6, tiller: .7, stick: 1.1 })[kindOf(e)] || 3.4, grip: e => { const k = kindOf(e), s = e.state.helm; return k ? { kind: k, r: !s ? CARS[e.state.body].helm.r : s.k === 'helm' ? CARS[s.b]?.helm.r || .19 : HELMS[s.k].r } : null; },
+  turns: e => ({ bus: 4.2, tiller: .7, stick: 1.1 })[kindOf(e)] || 1.9 /* as far as two hands go round without letting go (handview.js) */, grip: e => { const k = kindOf(e), s = e.state.helm; return k ? { kind: k, r: !s ? CARS[e.state.body].helm.r : s.k === 'helm' ? CARS[s.b]?.helm.r || .19 : HELMS[s.k].r } : null; },
   busy: p => !!p.held && !!offer(p, p.look, get(p.held)),
 };

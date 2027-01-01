@@ -41,6 +41,8 @@ Road 6 (1 January 2027, PROTO 36): the same heights as road 5, but trees and bus
 - The water of a chunk is its own mesh, made from the ground triangles that lie under it (`water()` in world.js), with the depth in `aDeep`. The old sheet cut the ground at a flat angle, that was the twitching along the shore. Colour, duckweed and rings: `M.water` in art/nature.js.
 - Wind in leaves and cards: `WIND` in art/lands.js, one wind direction for the whole world. The strength may change, a frequency never: time times a changing frequency jumps, that was the odd movement in a storm.
 - Below a bridge the road's vertices get `aRoad.y` 2.2 (`under`), so that no asphalt and no lines are painted on the river bed.
+- The gravel beside the road follows the same number (`gone` in art/ground.js): none below a bridge and none in the crater.
+- **Rings of raindrops** in puddles and the marsh: `RINGS` in art/nature.js, four turned nets with a random place, size and moment for every drop.
 
 ## Weather comes in three strengths (1 January 2027)
 

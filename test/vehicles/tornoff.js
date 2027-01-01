@@ -1,0 +1,11 @@
+// node test/fast.mjs test/vehicles/tornoff.js     A long part that tears off with one end still inside the car stays behind when the car drives on, whichever car, end and side it was. (A bumper that became solid too early was held in the tail and went along for miles.)
+const { G } = P, me = G.me, T = G.T, W = G.wreck, bad = [], V3 = (...a) => new T.Vector3(...a); let tried = 0; G.starterCar = false; G.paused = true; G.easy = true; steps(30); G.mobs.auto = false;
+for (const body of ['sixteen', 'mallow', 'pantry']) for (const part of ['bumperB', 'bumperF', 'exhaust']) for (const deep of [.1, .3, .55]) for (const x0 of [-.4, .3]) {
+  for (const e of [...G.ents.values()]) if (e.kind === 'car' || /bumper|exhaust/.test(e.kind) && !e.mount) P.remove(e);
+  const c = G.cars[body], S = c.slots[part], z = 700, x = G.roadX(z), e = G.spawnCar(body, { pos: [x - G.origin.x, G.height(x, z) + .05, z - G.origin.z], wear: .1, fuel: 20 }); e.state.habits = []; me.pos.copy(e.p).add(V3(12, 1, 8)); steps(30); e.state.park = false; const b = e.rt.slots[part]; if (!b) continue; W.dangle(e, b, part, 1); if (!b.hang) continue;
+  const on = part === 'bumperF' ? -1 : 1, half = Math.max(...S.size) / 2, at = V3(x0, c.bumperY + .02, -on * (c.L / 2 + half - deep)).applyQuaternion(e.q).add(e.p), q = e.q.clone(); if (S.size[0] > S.size[2]) q.multiply(new T.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.PI / 2));
+  G.bonds.unhang(b, true); b.body.setTranslation(at, true); b.body.setRotation(q, true); b.body.setLinvel({ x: 0, y: 0, z: 0 }, true); b.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  const push = (v, n) => { for (let i = 0; i < n; i++) { const f = V3(0, 0, 1).applyQuaternion(e.q), l = e.body.linvel(), k = e.rt.M * .05; e.body.applyImpulse({ x: (f.x * v - l.x) * k, y: 0, z: (f.z * v - l.z) * k }, true); steps(1); } }; push(0, 12); push(3 * on, 60); push(12 * on, 200);
+  tried++; const far = b.p.distanceTo(e.p); if (far < 8) bad.push(`${body} ${part}, ${deep} m inside, at ${x0}: still ${far.toFixed(1)} m from the car`); if (b.limbo) bad.push(`${body} ${part}: never became solid again`);
+}
+if (tried < 40) bad.push('only ' + tried + ' tried'); if (bad.length) throw new Error(JSON.stringify({ tried, n: bad.length, bad: bad.slice(0, 6) })); return { tried };

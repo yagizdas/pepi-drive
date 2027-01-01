@@ -27,6 +27,14 @@ Every push to main goes live to players within minutes.
 - Use a branch, for one day at most.
 - Test it, merge it into main, delete the branch.
 
+## Say how far you are
+
+- During longer work, end some of your messages with a rough share of everything asked for, on a line of its own after an empty line: `60% done`.
+- Only at checkpoints (a bug solved, tests started, tests through), when you are writing something anyway. Not in every message, and no message only for this.
+- A rough guess is enough, do not measure or run anything for it. Count testing, notes and the push as well, not only the code.
+- It may go down: new work came in, a test failed, something takes longer than thought. Then say why in a few words: `45% done (two new bugs came in)`.
+- 100% only when nothing is left to do, not while tests still run or a push waits for a yes.
+
 ## Rules
 
 - If main breaks, git revert first, fix later.

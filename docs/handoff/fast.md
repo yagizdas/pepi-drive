@@ -20,5 +20,6 @@ Learned on the way:
 - A position remembered on a thing must slide along when the world slides (`on('rebase')`).
 - `state.key` on a car is `true`. Look for your own things by something only they have.
 - `core.js` switches off `mapNewSoftBodies` of the physics library: it searched all shapes for torn soft bodies after every step. If soft bodies ever come in, take that line out.
+- Runs in Chrome without a frame limit take the graphics card away from a game that is open on the same computer: three reports of "big lag spikes" on 1 January 2027 were exactly that. Look whether the game is open first, and compare the clock of a lag report with your own runs.
 - Loot (31 December, `comeback.js`): `serumDue` takes its draw always, or every shelf after it changes on the second visit. A place remembers the new car model it gave (`rec(id).car`), the shelf with the serum (`rec(id).serum`), and shelves that came up empty (as `out`).
 - A depot from `G.places.plan` has no `x` until it is built. Putting the player at such a spot makes them NaN, and then cars "go strange".
