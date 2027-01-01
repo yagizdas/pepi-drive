@@ -102,7 +102,7 @@ export function makeApe() {
     if (mode === 'lift') { const u = smooth(0, .75, t); hipY = lerp(.72, 1.00, u); pitch = -.98 * u; hx = .55 * u; hl.set(.30, lerp(.25, 2.12, u), lerp(.95, .05, u)); hr.set(-.30, hl.y, hl.z); jw = .25 * u; quick = 12; }
     if (mode === 'throw') { const u = smooth(0, .16, t); pitch = lerp(-1.08, .12, u); hl.set(.30, lerp(2.12, .75, u), lerp(-.05, 1.20, u)); hr.set(-.30, hl.y, hl.z); jw = .5; quick = 34; }
     if (mode === 'swipe') { const u = smooth(0, .28, t), w = smooth(.30, .44, t); pitch = -.35 * u + .2 * w; roll = .16 * u - .30 * w; hr.lerp(v.set(-.95, 1.05, .15), u).lerp(v.set(.55, .62, 1.05), w); jw = .4; quick = t > .28 ? 34 : 13; }
-    if (mode === 'stagger') { pitch = -.12 + Math.sin(t * 9) * .05; roll = Math.sin(t * 7) * .10; hx = .4; jw = .3; hipY = .86; }
+    if (mode === 'stagger') { pitch = -.12 + Math.sin(t * 4) * .03; roll = Math.sin(t * 3.2) * .07; hx = .4; jw = .3; hipY = .86; }
     if (mode === 'dead') { lie = smooth(0, .8, t); hipY = lerp(.9, .52, lie); pitch = .05; hx = .5 * lie; jw = .22; hl.lerp(v.set(.55, .60, .95), lie); hr.lerp(v.set(-.25, .30, 1.0), lie); fl.lerp(v.set(.42, .55, -.95), lie); fr.lerp(v.set(-.1, .25, -1.05), lie); quick = 7; }
     if (hurt > 0) { hx += .3 * hurt; roll += .08 * hurt; } if (look && !lie) { hy += clamp(look[0], -1, 1); hx += clamp(look[1], -.6, .6); }
     const q = 1 - Math.exp(-quick * dt); for (const [k, to] of [['hipY', hipY], ['hipZ', hipZ], ['pitch', pitch], ['roll', roll], ['headX', hx], ['headY', hy], ['jaw', jw], ['lie', lie]]) K[k] += (to - K[k]) * q; for (const k of ['hl', 'hr', 'fl', 'fr']) K[k].lerp(N[k], q);

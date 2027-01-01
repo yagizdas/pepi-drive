@@ -65,6 +65,7 @@ net/motorbike.mjs
 net/pad.mjs
 net/photos.mjs
 net/pings.mjs
+net/reload.mjs
 net/rig.mjs
 net/rocket.mjs
 net/signs.mjs

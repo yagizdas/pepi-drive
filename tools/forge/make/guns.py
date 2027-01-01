@@ -453,4 +453,59 @@ def ammobox_shell():
     done('ammobox_shell', 2200, 448, .0022)
 
 
+# ------------------------------------------------------------------ what goes into a gun, for the hands that load it (src/mods/reloads.js). One file, a part each, every one with its origin where it is taken hold of or seated; tips point forward
+@thing
+def gunbits():
+    br = brass(dirt=.2, scratch=.15); co = copper(dirt=.15, scratch=.15); dk = blued(rust=.08); st = bright(); red = plastic('hull', color='#a5301f', wear=.08, dirt=.2); gr = paint('tray', color='#5c5f59', rough=.45, metal=.5, wear=.5, worn='#b5b2a8', dirt=.4); ru = rubber(); sh = blued('sheet', wear=0, rust=0, dirt=.25); rd = plastic('spent hull', color='#a5301f', wear=0, dirt=.35)
+    def cartridge(x, y, z, r, l, neck, seg=12):
+        """a rifle cartridge standing on its base at y, tip at y + l"""
+        lathe([(0, y), (r * .94, y), (r, y + .0008), (r, y + .0022), (r * .84, y + .0030), (r * .84, y + .0040), (r, y + .0050), (r * .96, y + l * .56), (neck, y + l * .655), (neck, y + l * .74), (neck * .94, y + l * .742)], (x, 0, z), br, 'y', seg); lathe([(neck * .94, y + l * .735), (neck * .92, y + l * .80), (neck * .74, y + l * .90), (neck * .40, y + l * .97), (0, y + l)], (x, 0, z), co, 'y', seg)
+        with detail(): cyl(r * .42, .0003, (x, y - .0001, z), co, 'y', 12, 0); torus(r * .44, .0002, (x, y - .0001, z), BLACK(), 'y', 14, 4)
+    def stub(x, y, z, r, l, seg=12):
+        """one for a pistol: short, a round nose"""
+        lathe([(0, y), (r * .96, y), (r, y + .0006), (r, y + .0016), (r * .87, y + .0022), (r * .87, y + .0030), (r, y + .0038), (r * .98, y + l * .62)], (x, 0, z), br, 'y', seg); lathe([(r * .92, y + l * .61), (r * .90, y + l * .72), (r * .76, y + l * .86), (r * .44, y + l * .97), (0, y + l)], (x, 0, z), co, 'y', seg)
+        with detail(): cyl(r * .42, .0003, (x, y - .0001, z), co, 'y', 12, 0)
+    with part('round', 'off', hinge=(0, 0, 0)): cartridge(0, 0, 0, .0058, .064, .0036)
+    with part('pround', 'off', hinge=(.05, 0, 0)): stub(.05, 0, 0, .0054, .034)
+    def hull(x, l, fresh):
+        lathe([(0, 0), (.0100, 0), (.0112, .0006), (.0112, .0020), (.0103, .0026), (.0103, .0165), (.0100, .0172)], (x, 0, 0), br, 'y', 16); lathe([(.0100, .0165), (.0100, l - .003), (.0093, l - .0006), (.0084, l - .0012), (.0030, l - .0022), (0, l - .0030)] if fresh else [(.0100, .0165), (.0100, l - .004), (.0104, l), (.0093, l), (.0090, l - .004), (.0090, l - .020), (0, l - .020)], (x, 0, 0), red if fresh else rd, 'y', 16)
+        with detail():
+            cyl(.0030, .0003, (x, -.0001, 0), co, 'y', 12, 0); torus(.0031, .0003, (x, -.0001, 0), BLACK(), 'y', 14, 4); [torus(.0101, .0003, (x, y, 0), BLACK(), 'y', 18, 4) for y in (.0172, .0060)]
+            if fresh: [boxy((.0008, .0010, .0150), (x, l - .0016, 0), BLACK(), (0, a, 0), 0) for a in (0, 60, 120)]
+            else: cyl(.0024, .0004, (x, -.0002, 0), BLACK(), 'y', 10, 0)
+    with part('shell', 'off', hinge=(.10, 0, 0)): hull(.10, .062, True)
+    with part('hull', 'off', hinge=(.15, 0, 0)): hull(.15, .066, False)
+    # holds five cartridges, 12.8 mm apart, the lowest first; origin: base of the lowest
+    with part('strip', 'off', hinge=(.25, 0, 0)):
+        boxy((.0150, .0014, .068), (.25, -.0022, .0256), st, r=.0003, seg=1)
+        for a in (-1, 1): boxy((.0014, .0068, .068), (.25 + a * .0074, .0008, .0256), st, r=.0003, seg=1); boxy((.0030, .0012, .068), (.25 + a * .0062, .0034, .0256), st, r=.0002, seg=1)
+    # holds six cartridges in a ring of 14.8 mm, a knob behind; origin: in the middle, where their bases are
+    with part('loader', 'off', hinge=(.32, 0, 0)):
+        lathe([(0, .0040), (.0070, .0040), (.0070, .0005), (.0212, .0005), (.0224, -.0010), (.0224, -.0120), (.0205, -.0140), (.0100, -.0150), (.0085, -.0170), (.0110, -.0200), (.0118, -.0290), (.0100, -.0330), (0, -.0335)], (.32, 0, 0), ru, 'y', 24)
+        with detail(): [boxy((.0012, .0100, .0016), (.32 + .0224 * cos(a), -.0065, .0224 * sin(a)), BLACK(), (0, -math.degrees(a), 0), 0) for a in [i / 24 * TAU for i in range(24)]]; [boxy((.0010, .0080, .0012), (.32 + .0116 * cos(a), -.0250, .0116 * sin(a)), BLACK(), (0, -math.degrees(a), 0), 0) for a in [i / 14 * TAU for i in range(14)]]
+    with part('spent', 'off', hinge=(.45, 0, 0)):
+        lathe([(0, 0), (.0052, 0), (.0054, .0006), (.0054, .0016), (.0047, .0022), (.0047, .0030), (.0054, .0038), (.0053, .0212), (.0047, .0212), (.0046, .0100), (0, .0100)], (.45, 0, 0), br, 'y', 12)
+        with detail(): cyl(.0020, .0003, (.45, -.0001, 0), BLACK(), 'y', 10, 0)
+    # magazine of the heavy pistol, straight up; origin: between its lips
+    def lipped(x, w, d, z1, h, mat, one):
+        """the top of a magazine: walls, lips bent over the uppermost cartridge, open in front"""
+        for a in (-1, 1): strip([(-d / 2, z1 - h / 2), (d / 2, z1 - h / 2)], .0014, h, mat, 1, x=x + a * (w / 2 - .0007)); boxy((.0050, d * .62, .0014), (x + a * (w / 2 - .0026), -d * .12, z1 + .0006), mat, (0, a * 24, 0), .0003, 1)
+        boxy((w, .0016, h * .96), (x, -d / 2 + .0008, z1 - h / 2), mat, r=.0003, seg=1); boxy((w, .0016, h * .62), (x, d / 2 - .0008, z1 - h * .69), mat, r=.0003, seg=1); boxy((w - .002, d - .002, .003), (x, 0, z1 - h + .0015), BLACK(), r=0); one()
+    with part('pmag', 'off', hinge=(.52, 0, 0)):
+        lipped(.52, .0200, .0400, 0, .016, sh, lambda: (stub(.5225, -.0175, -.0046, .0054, .034, 10), stub(.5165, -.0175, -.0125, .0054, .034, 8)))
+        loft([(0, -.0140, 90, .0200, .0400, 9, .52), (0, -.100, 90, .0200, .0400, 9, .52)], dk, 16); boxy((.0250, .0480, .0070), (.52, .002, -.1030), dk, r=.0015, seg=1)
+        with detail():
+            for a in (-1, 1): [(cyl(.0022, .0004, (.52 + a * .01005, -.004 + (i % 2) * .008, -.024 - i * .0105), BLACK(), 'x', 10, 0), cyl(.0015, .0006, (.52 + a * .0101, -.004 + (i % 2) * .008, -.024 - i * .0105), br, 'x', 10, 0)) for i in range(7)]
+    with part('lips', 'off', hinge=(.60, 0, 0)): lipped(.60, .0260, .0780, 0, .020, sh, lambda: (cartridge(.6035, -.0360, -.0052, .0058, .070, .0036, 10), cartridge(.5955, -.0360, -.0140, .0058, .070, .0036, 8)))
+    # under the lid of a machine gun: where the belt runs across, and the bolt behind it
+    with part('tray', 'off', hinge=(.72, 0, 0)):
+        boxy((.0760, .2300, .0060), (.72, 0, -.0040), gr, r=.0006, seg=1)
+        for a in (-1, 1): boxy((.0050, .2300, .0110), (.72 + a * .0355, 0, .0010), gr, r=.0008, seg=1)
+        boxy((.0660, .0060, .0100), (.72, .0560, .0035), st, r=.0010, seg=1); boxy((.0660, .0045, .0070), (.72, -.0300, .0020), st, r=.0008, seg=1)
+        boxy((.0240, .0700, .0120), (.72, -.0720, .0040), st, r=.0020, seg=2); boxy((.0100, .0560, .0060), (.72, -.0700, .0110), dk, r=.0012, seg=1); cyl(.0060, .0640, (.72, .0870, .0035), st, 'y', 12, .0008)
+        for a in (-1, 1): strip([(-.022, .0010), (.005, .0052), (.040, .0070), (.052, .0040)], .0060, .0016, st, 3, x=.72 + a * .0200)
+        with detail(): boxy((.0300, .0780, .0006), (.72, .0130, -.0008), BLACK(), r=0); [screw((.72 + a * .0300, y, -.0006), 'z', .0032, dk) for a in (-1, 1) for y in (-.100, .100)]
+    done('gunbits', 3600, 512, .0016, cull=False)
+
+
 run()

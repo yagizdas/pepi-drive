@@ -261,7 +261,7 @@ const heardHere = [], heardThere = [], twin = (list, name, p) => { const t = now
 let playRaw = null;
 function hookSounds() {
   const s = G.sfx, play = s?.play; if (!play || play.net) return; playRaw = (...a) => play.apply(s, a);
-  s.play = (name, pos, vol, pitch) => { if (live() && pos && N(pos.x) && N(pos.z) && (vol ?? 1) > .03) { if (twin(heardThere, name, pos)) return; keep(heardHere, name, pos); if (!said && [...G.players.values()].some(p => p !== G.me && p.pos.distanceToSquared(pos) < 8100)) emit('~', name, pos, vol ?? 1, pitch ?? 1); } return play.call(s, name, pos, vol, pitch); }; s.play.net = 1;
+  s.play = (name, pos, vol, pitch) => { if (live() && !/^re_/.test(name) /* loading a gun: everybody plays that along with what they see (reloads.js) */ && pos && N(pos.x) && N(pos.z) && (vol ?? 1) > .03) { if (twin(heardThere, name, pos)) return; keep(heardHere, name, pos); if (!said && [...G.players.values()].some(p => p !== G.me && p.pos.distanceToSquared(pos) < 8100)) emit('~', name, pos, vol ?? 1, pitch ?? 1); } return play.call(s, name, pos, vol, pitch); }; s.play.net = 1;
 }
 on('~', (name, pos, vol, pitch) => { if (!said || !pos || twin(heardHere, name, pos)) return; keep(heardThere, name, pos); playRaw?.(name, pos, vol, pitch); });
 
