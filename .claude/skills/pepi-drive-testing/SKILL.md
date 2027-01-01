@@ -10,7 +10,7 @@ The game runs without a browser, faster than real time, with friends too (docs/h
 ## After a change
 
 1. **Think first, before any test runs.** What can this change really break, for somebody who plays? Then pick the tests that would notice exactly that. `PLAN=1 npm test` lists what the change can reach: that is a list to pick from, not an order. It names nearly everything as soon as a line changes that runs while the game loads. These tests draw nothing, so a change of looks, shaders or sound alone needs none of them, only a picture or a listen.
-2. Say the choice and the reason in one line: "Tests: tornoff, tear, bonds, because only parts that come off behave differently."
+2. The choice is yours: do not ask and do not wait for an answer, start right away. Note it with the reason in one line of what you write anyway: "Tests: tornoff, tear, bonds, because only parts that come off behave differently."
 3. Where they run:
    - **Up to 10**: here, by name: `JOBS=2 node test/fast.mjs test/<script> test/<script>`.
    - **More than 10**: on GitHub, `node tools/cloud.mjs` in the background. It always runs all of them, about four minutes, nothing goes live.
@@ -18,7 +18,7 @@ The game runs without a browser, faster than real time, with friends too (docs/h
 4. Say that it is done, what to try and what is still being tested. Then go on, nobody waits for GitHub. Push first, repair afterwards like a hotfix. Only what cannot be repaired later (old saves, what multiplayer sends) waits for the result before the push. GitHub once per finished piece of work, not after every small change: a new run stops the older one.
 5. Something failed: repair it, run only that test again, say in one line what it was. The whole list once more only at the very end.
 
-More than 10 are refused here. `HERE=1` lifts that: only when the person you work for asked for it, or when GitHub cannot be used (say so and ask first).
+More than 10 are refused here. `HERE=1` lifts that: only when the person you work for asked for it, or when GitHub cannot be used and the change really needs more than 10 (say so, no need to ask). Not while the game is open on this computer.
 
 A hotfix goes live after the tests of step 3 that run here. The tests never block a push.
 
