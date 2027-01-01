@@ -28,7 +28,7 @@ const OUT = Object.assign(dress(grimy(false), 'wall'), { shadowSide: T.DoubleSid
 export { PAVE, SAND };
 // walls with a `surf` and everything modelled in Blender: art/fabric.js. In rooms the same with the daylight of the room ('fabin', made in realise()), and once more for what moves about by itself (doors, shutters)
 const FAB = Object.assign(coat({ dust: DUST }), { shadowSide: T.DoubleSide }); wear({ fab: Object.assign(coat({ dust: DUST, thing: true }), { shadowSide: T.DoubleSide }) });
-const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP, motel: MOTEL, casino: CASINO };      // whose doors and switches: state.look
+export const FIT = { depot: DEPOT, filling: FILLING, workshop: WORKSHOP, motel: MOTEL, casino: CASINO };      // whose doors and switches: state.look
 const mats = { fab: FAB, out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: MAT.glass, glow: MAT.glow };
 
 /* ---------- the builder ---------- */
