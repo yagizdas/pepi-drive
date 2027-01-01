@@ -9,13 +9,18 @@ The game runs without a browser, faster than real time, with friends too (docs/h
 
 ## After a change
 
-1. On this computer one minute at most: `PLAN=1 npm test` says how many tests the change can reach. Up to about 20: `JOBS=2 npm test`. More: only the few that matter most, by name: `node test/fast.mjs test/<script>`.
-2. Say that it is done, what to try and what is still being tested. Then go on. Do not wait for step 3.
-3. More than 20 tests: `node tools/cloud.mjs` in the background. All tests on GitHub's computers in about four minutes, nothing goes live. It prints only what failed. Once per finished piece of work, not after every small change: a new run stops the older one. Push first, repair afterwards like a hotfix. Only what cannot be repaired later (old saves, what multiplayer sends) waits for the result before the push.
-   `npm test` refuses more than 20 tests here. `HERE=1` lifts that: only when the person you work for asked for it, or when GitHub cannot be used (say so and ask first).
-4. Something failed: repair it, run only that test again, say in one line what it was. The whole list once more only at the very end.
+1. **Think first, before any test runs.** What can this change really break, for somebody who plays? Then pick the tests that would notice exactly that. `PLAN=1 npm test` lists what the change can reach: that is a list to pick from, not an order. It names nearly everything as soon as a line changes that runs while the game loads. These tests draw nothing, so a change of looks, shaders or sound alone needs none of them, only a picture or a listen.
+2. Say the choice and the reason in one line: "Tests: tornoff, tear, bonds, because only parts that come off behave differently."
+3. Where they run:
+   - **Up to 10**: here, by name: `JOBS=2 node test/fast.mjs test/<script> test/<script>`.
+   - **More than 10**: on GitHub, `node tools/cloud.mjs` in the background. It always runs all of them, about four minutes, nothing goes live.
+   - **A big update** (multiplayer, physics, saves, core.js, a new system, or many areas at once): all of them, on GitHub.
+4. Say that it is done, what to try and what is still being tested. Then go on, nobody waits for GitHub. Push first, repair afterwards like a hotfix. Only what cannot be repaired later (old saves, what multiplayer sends) waits for the result before the push. GitHub once per finished piece of work, not after every small change: a new run stops the older one.
+5. Something failed: repair it, run only that test again, say in one line what it was. The whole list once more only at the very end.
 
-A hotfix goes live after step 1. The tests never block a push.
+More than 10 are refused here. `HERE=1` lifts that: only when the person you work for asked for it, or when GitHub cannot be used (say so and ask first).
+
+A hotfix goes live after the tests of step 3 that run here. The tests never block a push.
 
 ## Which test for what
 
