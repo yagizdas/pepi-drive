@@ -127,3 +127,10 @@
 - The floor of a depot is level, the road is not. Both driveways were flat boxes that reached 40 cm into the lane: downhill they stood there like a kerb of up to 2 m. Now `rimOf` in cargo.js says where the asphalt ends in front of the four corners (`state.rim`, synced, worked out anew on every load, so old trips are repaired too) and `driveways` in robots.js makes ramps to there. Drawn and solid are the same pieces.
 - No plan, position or ground height changed. Where the road falls 11 % the ramp is steep (about 35 degrees), but there is no wall.
 - Rule: `test/world/driveways.js` (nothing of a depot on the road, no kerb on the way in).
+
+## Depots modelled in Blender (1 January 2027)
+- `src/art/station.js` is only the skeleton now: solids, dice, furniture, signs, lamps. At its end it hands `P` (wings, hall, posts, sheets, boards, canopies, places on the roof ...) to three files that draw and nothing else: `src/art/depot/shell.js` (walls' dress, steel, roofs), `decor.js` (roof things, pipes, yard, room fronts), `fittings.js` (frames, doors, shutters, switch, valve, hatch). Their pieces come out of `tools/forge/make/site_depot*.py`; how that works: `tools/forge/README.md`, "Buildings".
+- The three may be changed freely. In station.js the order of solids and of every die is what saved trips count by: add at the end only, and never in the three files.
+- So a crash does what it did before: no more pieces, the same things come off. Check: `test/places/depotcrash.js` (cars into door, window, gate, wall, posts, barrier), `AGAINST=origin/main` shows the differences.
+- Doors with `state.look = 'depot'` (also switches, shutters, valves) take their model from fittings.js; without it the old ones. Torn off leaves keep the `look`.
+- Next building: give it its own folder beside `src/art/depot`, its own `look`, and the same split.

@@ -92,6 +92,18 @@ Bodies, doors, lids, bumpers, seats, lamps and mirrors of the cars: `car.py` (th
 - `make/oldies.py` is the box of parts of the round old cars and of the rocket (`from oldies import *`): trims, lamps, handles, doors, chairs, linings, `Board` for a dashboard out of one line, `frame(p, n)` to stand things on a surface.
 - `make/car_rocket.py` is not a car but the rocket's pieces (bell and engine, frame, tank rings, struts, shoes), each round its own origin. `src/art/rocket.js` puts them together to the measure of the car and keeps the fire and the sizes: change those there.
 
+## Buildings
+
+Pieces of buildings (posts, sheets, doors, windows, tanks ...) are modelled with `site_.py`, which has the shapes of `car.py` and a few of its own (`ribs`, `hbeam`, `angle`, `channel`, `bar`, `brick`). First one: the cargo depot, `make/site_depotshell.py`, `site_depotdecor.py`, `site_depotfit.py`.
+
+    node tools/forge/run.mjs tools/forge/make/site_depotfit.py          all parts of the file, some seconds, into src/art/moulds/depotfit.json
+
+- One `@part` function = one piece, `M(surface, colour, 'name')` says what it is made of. The name lets the game choose the colour (`tint`), then the colour here is only a shade.
+- No picture is baked: corners carry colour and shade, `src/art/fabric.js` lays plaster, brick, tin, steel, wood ... over it by the metre, with `wear` from 0 to 1. So a wall stays two triangles and still shows bricks where the plaster has come off. Never model what the surface shows anyway. The brick picture is made by `masonry.py`.
+- In a building: `b.mould('depotdecor/tank', x, y, z, { ry, s, tint, wear, fr })`, or `surf: 'plaster'` on `b.box`, `b.cyl`, `b.wall`. Everything ends up in the merged kits `fab` (outside) and `fabin` (rooms): one draw call each, however many pieces. Things that move on their own (doors, shutters) use `model()` of `src/art/moulds.js`.
+- What breaks: `fr` is the number of the solid a piece disappears with, and it is then also what the rubble looks like. Pieces never add solids, so a prettier building does not fall into more parts.
+- A building drawn anew: leave its `b.solid`s and its dice (`b.r`, `b.chance`, `b.loot` ...) in the same order, saved trips know broken pieces and taken things by their number. Draw at the end, without either.
+
 ## People
 The travellers beside the Pepis: `person.py` (the library), `make/people.py` (who they are), `src/art/crowd/<name>.json` (written, never edited), `src/art/crowd.js` (reads them; `ORDER` is what friends tell each other and what is kept as the choice: new ones go to the END).
 - `node tools/forge/run.mjs tools/forge/make/people.py rosa -q` (rough, half a minute; without -q the real one), then `node tools/forge/crowd.mjs out.png 10:fshbdc` (number = place in CAST, 10 and up are these).

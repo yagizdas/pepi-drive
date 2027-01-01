@@ -133,6 +133,7 @@ world/sidedepot.js
 world/sideroads.js
 world/train.js
 places/comeback.js
+places/depotcrash.js
 vehicles/leftrunning.js
 net/dropout.mjs
 vehicles/anycar.mjs SEED=1

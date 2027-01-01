@@ -1,0 +1,51 @@
+// What a building is made of. Pieces of buildings modelled in Blender (art/moulds.js) and walls that say `surf` wear this, in two kits: 'fab' outside, 'fabin' in rooms. One shader, so a wall of brick, tin and steel is one draw call.
+// Every corner carries aM: SURF[what it is] + how worn (0..1, kept under .9). The colour is that of the corner, so paint stays whatever the plan says. Pictures: src/tex/masonry.jpg (tools/forge/masonry.py) and those the rest of the game has.
+//   plaster  rendered brick wall, comes off where it is worn      brick      block  blocks of concrete      concrete  cast: floors, feet      sheet  painted tin, thin      steel  painted, thick      bare  galvanised
+//   wood  painted or oiled, the grain runs along the piece (see `grain`)      tile  glazed, 15 cm      plastic  also rubber      plain  nothing but dirt
+// A new surface: a name at the END of SURF, a branch in CODE. A picture is read with textureGrad there: texture2D in a branch reads for every pixel of everything.
+import * as T from 'three'; import { texU, GL, GRIT } from '../look.js';
+export const SURF = {}; ['plain', 'plaster', 'brick', 'block', 'concrete', 'sheet', 'steel', 'bare', 'wood', 'tile', 'plastic'].forEach((n, i) => { SURF[n] = i; });
+const PICS = ['masonry', 'stain', 'steel', 'chips', 'rusty', 'grain', 'road'];
+// q: where on a wall (metres), c: the colour so far, wr: how worn, gR gM: rough and metal, gDH: how the relief rises from one pixel to the next
+const CODE = {
+  plain: `c*=mix(vec3(1.),st,.5);gR=.9;`,
+  plaster: `vec3 w=textureGrad(t_masonry,q*.5,qx*.5,qy*.5).rgb;float n=lm(CT(t_stain,.075)),m=lm(CT(t_chips,.43)),pe=(n-.5)*.62+(lm(st0)-.5)*.22+(m-.834)*.12+smoothstep(1.1,.0,vPl.y)*.022*wr*2.-.098+.21*wr-.112*wr*wr,k=smoothstep(.0,.008,pe),rim=smoothstep(-.016,.0,pe)*(1.-k);
+    c*=mix(vec3(1.),st,.55)*mix(.80,1.14,w.b);c=mix(c,c*vec3(.60,.52,.45),run*.62);vec3 br=mix(vec3(.20,.082,.050),vec3(.34,.165,.105),w.g)*mix(.35,1.15,smoothstep(.2,.8,w.r));br=mix(vec3(.30,.27,.23)*.8,br,smoothstep(.34,.52,w.r));c=mix(c*(1.-rim*.35),br*mix(vec3(1.),st,.5),k);if(nr>0.)gDH=(RB(t_masonry,q*.5,qx*.5,qy*.5,mix(vec3(0.,0.,1.),vec3(1.,0.,0.),k))*mix(.006,.020,k)+CB(t_chips,.43,vec3(.33))*-.004*(1.-k))*nr;gR=.94;`,
+  brick: `vec3 w=textureGrad(t_masonry,q*.5,qx*.5,qy*.5).rgb;c=mix(vec3(.30,.27,.23)*.75,c*mix(.62,1.25,w.g)*mix(.5,1.1,w.r),smoothstep(.34,.52,w.r))*mix(vec3(1.),st,.6);c=mix(c,c*vec3(.55,.48,.42),run*.6);if(nr>0.)gDH=RB(t_masonry,q*.5,qx*.5,qy*.5,vec3(1.,0.,0.))*.020*nr;gR=.95;`,
+  block: `vec2 b=vec2(q.x/.40+floor(q.y/.20)*.5,q.y/.20),f=abs(fract(b)-.5),fw=fwB/vec2(.40,.20);float j=max(smoothstep(.5-.016-fw.x,.5-.008,f.x),smoothstep(.5-.03-fw.y,.5-.016,f.y)),id=fract(sin(dot(floor(b),vec2(12.99,78.23)))*43758.5);vec3 g=dt(CT(t_road,1.5));c*=mix(vec3(1.),st,.7)*mix(vec3(1.),g,.55)*mix(.88,1.08,id);c=mix(c,c*vec3(.60,.53,.47),run*.6);c*=1.-j*.42*smoothstep(.6,.1,fw.y);if(nr>0.)gDH=CB(t_road,1.5,vec3(0.,1.,0.))*.006*nr;gR=.96;`,
+  concrete: `vec3 g=dt(CT(t_road,1.3));float pit=smoothstep(.34,.25,lm(CT(t_stain,2.3)));c*=mix(vec3(1.),dt(CT(t_stain,.27)),.75)*mix(vec3(1.),g,.55)*(1.-pit*.35);c=mix(c,c*vec3(.58,.52,.46),run*.6);float oil=smoothstep(.58,.70,lm(CT(t_stain,.12)))*up;c*=1.-oil*.35*wr;if(nr>0.)gDH=CB(t_road,1.3,vec3(0.,1.,0.))*.005*nr;gR=.95-.3*oil*wr;`,
+  sheet: `float f=lm(CT(t_chips,.60))*.62+lm(st0)*.38,th=mix(.38,.69,wr),ch=smoothstep(th+.03,th-.02,f),rim=smoothstep(th+.11,th,f)*(1.-ch);c=mix(vec3(lm(c)),c,.9)*mix(vec3(1.),st,.5)*mix(.90,1.05,f);c=mix(c,c*vec3(.60,.42,.30),clamp(rim*.7+run*(.35+.4*wr),0.,1.));c=mix(c,rust(st0),ch);gR=mix(.55,.95,clamp(ch+rim*.5,0.,1.));gM=.10*(1.-ch);`,
+  steel: `float f=lm(CT(t_chips,.95))*.60+lm(st0)*.40,th=mix(.38,.68,wr),ch=smoothstep(th+.025,th-.015,f),rim=smoothstep(th+.09,th,f)*(1.-ch);c=mix(vec3(lm(c)),c,.92)*mix(vec3(1.),st,.45)*mix(.90,1.06,lm(dt(CT(t_steel,1.9))));c=mix(c,c*vec3(.62,.44,.32),rim*.7+run*.25);c=mix(c,rust(st0),ch);gR=mix(.50,.93,ch);gM=.15*(1.-ch);`,
+  bare: `vec3 s=CT(t_steel,1.5);float ru=smoothstep(.44,.62,lm(st0)*.7+smoothstep(.03,.25,s.r-s.b)*.16+wr*.55+run*.14-.16);c*=mix(vec3(1.),dt(s),.7)*mix(.75,1.1,lm(st))*.80;c=mix(c,rust(st0),ru);gR=mix(.50,.92,ru);gM=.55*(1.-ru);`,
+  wood: `vec2 g=vec2(vG.x*1.1,vG.y*.8),gx=dFx*vec2(1.1,.8),gy=dFy*vec2(1.1,.8);float h=textureGrad(t_grain,g,gx,gy).g,th=mix(.36,.70,wr),f=lm(CT(t_chips,.9))*.6+h*.4,ch=smoothstep(th+.05,th-.02,f);vec3 raw=vec3(.235,.175,.120)*mix(.45,1.35,smoothstep(.14,.82,h));c*=mix(.78,1.10,smoothstep(.1,.7,h))*mix(vec3(1.),st,.45);c=mix(c,raw,ch);c*=1.-.5*smoothstep(.24,.10,h);if(nr>0.)gDH=RB(t_grain,g,gx,gy,vec3(0.,1.,0.))*.006*nr*(.3+.7*ch);gR=mix(.62,.95,ch);`,
+  tile: `vec2 b=q/.15,f=abs(fract(b)-.5),fw=fwB/.15;float j=max(smoothstep(.5-.02-fw.x,.5-.008,f.x),smoothstep(.5-.02-fw.y,.5-.008,f.y))*smoothstep(.8,.15,max(fw.x,fw.y)),id=fract(sin(dot(floor(b),vec2(12.99,78.23)))*43758.5);c*=mix(.90,1.06,id)*mix(vec3(1.),st,.30);c=mix(c,c*vec3(.62,.55,.46),run*.35);c=mix(c,vec3(.20,.18,.15),j*.75);gR=mix(.22,.9,clamp(j+wr*.3,0.,1.));`,
+  plastic: `c*=mix(vec3(1.),st,.4);gR=.6;`,
+};
+const HEAD = `varying vec3 vPl,vPn;varying float vM;varying vec2 vG;uniform vec3 uDust;uniform vec4 uOpen[8];uniform float uBase;float gR=1.,gM=0.;vec2 gDH=vec2(0.);vec3 tw,dX,dY;
+  vec3 CT(sampler2D t,float s){vec3 o=vec3(0.);if(tw.x>.02)o+=textureGrad(t,vPl.zy*s,dX.zy*s,dY.zy*s).rgb*tw.x;if(tw.y>.02)o+=textureGrad(t,vPl.xz*s+.37,dX.xz*s,dY.xz*s).rgb*tw.y;if(tw.z>.02)o+=textureGrad(t,vPl.xy*s+.71,dX.xy*s,dY.xy*s).rgb*tw.z;return o;}
+  vec2 RB(sampler2D t,vec2 q,vec2 a,vec2 b,vec3 m){const float e=.0022;float h=dot(textureGrad(t,q,a,b).rgb,m);vec2 g=vec2(dot(textureGrad(t,q+vec2(e,0.),a,b).rgb,m)-h,dot(textureGrad(t,q+vec2(0.,e),a,b).rgb,m)-h)/e;return vec2(dot(g,a),dot(g,b));}
+  vec2 CB(sampler2D t,float s,vec3 m){return tw.y>.5?RB(t,vPl.xz*s+.37,dX.xz*s,dY.xz*s,m):tw.x>.5?RB(t,vPl.zy*s,dX.zy*s,dY.zy*s,m):RB(t,vPl.xy*s+.71,dX.xy*s,dY.xy*s,m);}
+  vec3 rust(vec3 s){vec3 r=cl(CT(t_rusty,1.5));return mix(vec3(.215,.098,.046),vec3(.100,.046,.029),smoothstep(.40,.62,lm(s)))*(.45+3.*lm(r));}
+`;
+const body = (inside, thing) => `{dX=dFdx(vPl);dY=dFdy(vPl);vec2 dFx=dFdx(vG),dFy=dFdy(vG);vec3 an=abs(normalize(vPn));tw=pow(an,vec3(6.));tw/=tw.x+tw.y+tw.z;float kd=floor(vM+.001),wr=clamp((vM-kd)/.9,0.,1.),nr=smoothstep(14.,5.,length(vViewPosition)),up=tw.y*step(0.,vPn.y),side=1.-tw.y;
+  bool zx=an.x>an.z;vec2 q=tw.y>.5?vPl.xz:zx?vPl.zy:vPl.xy,qx=tw.y>.5?dX.xz:zx?dX.zy:dX.xy,qy=tw.y>.5?dY.xz:zx?dY.zy:dY.xy,fwB=abs(qx)+abs(qy);vec3 c=diffuseColor.rgb,st0=CT(t_stain,.33),st=dt(st0);float run=smoothstep(.50,.72,textureGrad(t_stain,vec2(q.x*1.5,q.y*.09),qx*vec2(1.5,.09),qy*vec2(1.5,.09)).g)*side;
+  ${Object.keys(CODE).map(n => `if(kd==${SURF[n]}.){${CODE[n]}}`).join('\n  else ')}
+  ${thing ? 'float ds=smoothstep(.45,.95,vPn.y)*.3;c=mix(c,uDust*mix(vec3(1.),st,.5),ds);' : inside ? 'c=mix(c,c*vec3(.72,.63,.52),smoothstep(.55,.0,vPl.y-.12)*side*.5);' : 'float ds=(smoothstep(.45,.95,vPn.y)*.42+smoothstep(.8,.0,vPl.y)*.34*side)*(.45+.55*lm(st0)*1.6);c=mix(c,uDust*mix(vec3(1.),st,.5),clamp(ds,0.,.7));gR=mix(gR,1.,clamp(ds*1.6,0.,1.));gM*=1.-clamp(ds*1.5,0.,1.);'}diffuseColor.rgb=c;}`;
+const NORM = '#include <normal_fragment_maps>\nif(gDH!=vec2(0.)){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float d1=dot(sx,r1);normal=normalize(abs(d1)*normal-sign(d1)*(gDH.x*r1+gDH.y*r2));}';
+// thing: for what moves about by itself (doors, shutters): its own middle is its origin, so no dust that climbs up from the ground.   open, base: the daylight of the rooms (userData of the material for 'in'), DAY: the piece of shader for it, dust: the colour of the ground
+export function coat({ dust, day = '', open = null, base = null, thing = false }) {
+  const inside = !!open, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }); m.userData.look = thing ? 'fabthing' : inside ? 'fabin' : 'fab'; const none = { value: Array.from({ length: 8 }, () => new T.Vector4(0, -99, 0, 0)) };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, GRIT ? texU(...PICS) : {}, { uDust: dust, uOpen: open || none, uBase: base || { value: 0 } });
+    s.vertexShader = 'attribute float aM;attribute vec2 aG;varying vec3 vPl,vPn;varying float vM;varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl=position;vPn=normal;vM=aM;vG=aG;');
+    s.fragmentShader = PICS.map(n => `uniform sampler2D t_${n};`).join('') + GL + HEAD + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (GRIT ? body(inside, thing) : '')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gM;').replace('#include <normal_fragment_maps>', NORM);
+    if (inside) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', day);
+  }; m.customProgramCacheKey = () => thing ? 'fabricThing' : inside ? 'fabricIn' : 'fabricOut'; return m;
+}
+// Gives a finished geometry (with colours) what the shader wants. grain: 0 1 2, the axis boards run along; left out, the longest side
+const size = new T.Vector3(), P = new T.Vector3();
+export function weave(g, surf = 'plain', wear = .35, grain) {
+  if (!(surf in SURF)) throw new Error('no surface ' + surf); const p = g.attributes.position, N = g.attributes.normal, n = p.count, M = new Float32Array(n).fill(SURF[surf] + .9 * Math.min(.99, Math.max(0, wear))), G = new Float32Array(n * 2);
+  if (surf === 'wood') { g.computeBoundingBox(); g.boundingBox.getSize(size); const a = grain ?? (size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2), o = (size.x * 7.3 + size.y * 3.1 + size.z * 5.7) % 1, [b, c] = a === 0 ? [1, 2] : a === 1 ? [0, 2] : [0, 1]; for (let i = 0; i < n; i++) { P.fromBufferAttribute(p, i); G[i * 2] = P.getComponent(Math.abs(N.getComponent(i, b)) > .7 ? c : b) + o; G[i * 2 + 1] = P.getComponent(a) + o; } }
+  g.setAttribute('aM', new T.BufferAttribute(M, 1)); g.setAttribute('aG', new T.BufferAttribute(G, 2)); if (!g.index) { const I = new Uint16Array(n); for (let i = 0; i < n; i++) I[i] = i; g.setIndex(new T.BufferAttribute(I, 1)); } return g;
+}

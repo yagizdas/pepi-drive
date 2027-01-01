@@ -595,6 +595,8 @@ The ground of the lands (`src/tex/land-*.jpg`, packed by `tools/forge/lands.py`)
 
 The insides of the cars (`src/tex/hide.jpg`, `src/tex/rug.jpg`, packed by `tools/forge/fabrics.py`) are made of these CC0 1.0 pictures by Poly Haven: [Brown Leather](https://polyhaven.com/a/brown_leather), [Leather Red 03](https://polyhaven.com/a/leather_red_03), [Dirty Carpet](https://polyhaven.com/a/dirty_carpet), [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone), [Ribbed Corduroy](https://polyhaven.com/a/ribbed_corduroy), [Natural Walnut Veneer](https://polyhaven.com/a/natural_walnut_veneer).
 
+The brick and plaster of buildings (`src/tex/masonry.jpg`) is calculated by `tools/forge/masonry.py`, no photograph.
+
 Rocks, bark and old wood of the landscape (`src/tex/stone.jpg`, `src/tex/grain.jpg`, packed by `tools/forge/wilds.py`) are made of these CC0 1.0 pictures by Poly Haven: [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) by Dimitrios Savva and Rico Cilliers, [Cliff Side](https://polyhaven.com/a/cliff_side) by James Ray Cock, Jenelle van Heerden and Dario Barresi, [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel, [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) by Dimitrios Savva. The skin of the cactus is drawn by the script.
 
 Surfaces of the others were baked with these CC0 1.0 pictures by Poly Haven:
