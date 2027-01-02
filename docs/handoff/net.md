@@ -56,3 +56,4 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - The program (app/) refused every microphone up to 1.0.5. `app/main.js` now allows sound, never a camera; app 1.0.6 is the first version with it, older programs renew themselves once it is released.
 - Which microphone (2026-12-31): a list under Voice chat, kept in localStorage (`pepi-drive.mic`, id and name). Chrome takes `ideal` for the device as a hint only, so the chosen one is asked for with `exact`, and only if it is plugged in; otherwise the computer's own is used until it is back. Check: `node test/mics.mjs`.
 - Tests: `PART=sound|place|key|car|pass|house node test/net/voice.mjs`, `node test/net/voicelive.mjs` (two browsers, real connection). They use the Mac's `say` as the microphone. Chrome's audio sandbox must be off for that, or the file stays silent.
+- PROTO 45 (2027-01-02): `state.cut` of a zombie, which limbs are off (look.md).

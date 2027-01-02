@@ -273,22 +273,26 @@ shot('pocket', .3, .07, 1.2, () => { hiss(1700, 900, .16, .7, { q: .7, a: .03 })
 // guns: the recordings are in tapes.json, these stand in for them until those are unrolled
 const bang = (lo, len, w) => () => drive(5, () => { tone(lo * 3, lo, len * .5, 1); hiss(2400, 300, len * .5, 1, { q: .4 }); hiss(500, 120, len, w, { at: .04 }); });
 shot('gun_pistol', 1.1, .5, 22, bang(60, .5, .3), 2); shot('gun_snub', 1, .55, 22, bang(48, .6, .35), 2); shot('gun_sewing', .55, .36, 18, bang(70, .3, .2), 1); shot('gun_rifle', 1.6, .62, 30, bang(42, .9, .45), 1); shot('gun_carbine', .75, .52, 26, bang(55, .6, .3), 1); shot('gun_long', 2.2, .72, 36, bang(32, 1.4, .5), 1);
-// loading a gun, one noise for every step (mods/reloads.js says when)
+// the dead of the road and what comes off them: recordings (tapes.json), what is made here only stands in
+const gasp = (f, l) => () => shake(RR(18, 26), .6, () => mouth(f, f * .75, l * .8, .4, UH, { air: .9, a: .05 })), wet = l => () => { hiss(900, 260, l * .7, .8, { q: .7 }); tone(90, 45, .1, .8); };
+shot('dead_moan', 1.9, .30, 6, gasp(86, 1.9), 5); shot('dead_growl', 1.15, .36, 7, gasp(72, 1.1), 4); shot('dead_strike', .62, .38, 6, gasp(104, .6), 3); shot('dead_hurt', .56, .34, 5, gasp(122, .5), 4); shot('dead_die', 1.5, .36, 6, gasp(70, 1.4), 3);
+shot('gore_hit', .32, .30, 3, wet(.3), 4); shot('gore_tear', .8, .44, 5, wet(.7), 4); shot('gore_pop', .72, .50, 6, wet(.6), 3); shot('gore_flop', .3, .30, 3, wet(.3), 3);
+// loading a gun, one noise for every step (mods/reloads.js says when). The recordings are in tapes.json; what is made here only stands in for them
 shot('re_cloth', .3, .07, 1.2, () => { hiss(1500, 700, .22, .5, { a: .06, q: .6 }); }, 2);
-shot('re_out', .3, .17, 2, () => { ring(1900, 'bar', .025, .45); hiss(3400, 1700, .10, .55, { at: .02, q: .8 }); ring(620, 'bar', .05, .35, { at: .07 }); }, 2);
-shot('re_slip', .25, .11, 1.6, () => { hiss(2200, 3600, .10, .6, { a: .03, q: .9 }); ring(1500, 'bar', .025, .25, { at: .07 }); }, 2);
-shot('re_in', .35, .24, 2.6, () => { tone(190, 90, .07, .7); hiss(1700, 700, .05, .7); ring(740, 'bar', .06, .6); ring(1650, 'bar', .035, .5, { at: .045 }); }, 2);
-shot('re_up', .2, .13, 1.6, () => { ring(1350, 'bar', .03, .55); hiss(2600, 1800, .03, .4); }, 2);
-shot('re_back', .3, .19, 2.4, () => { hiss(1500, 2900, .10, .65, { a: .02, q: .8 }); ring(930, 'bar', .05, .6, { at: .085 }); tone(210, 130, .04, .4, { at: .085 }); }, 2);
-shot('re_home', .35, .25, 2.8, () => { hiss(3000, 1300, .045, .6); ring(820, 'bar', .07, .75, { at: .03 }); ring(2100, 'bar', .03, .4, { at: .035 }); tone(230, 110, .05, .55, { at: .03 }); }, 2);
-shot('re_shell', .25, .17, 2, () => { hiss(1500, 900, .06, .5); ring(1250, 'bar', .035, .5, { at: .045 }); tone(260, 150, .04, .4, { at: .045 }); }, 3);
-shot('re_open', .35, .17, 2, () => { ring(1500, 'bar', .03, .5); hiss(2400, 1400, .08, .35, { at: .02 }); ring(980, 'bar', .07, .5, { at: .09 }); }, 2);
-shot('re_shut', .35, .23, 2.4, () => { ring(1100, 'bar', .06, .7); ring(2300, 'bar', .03, .45, { at: .012 }); tone(220, 100, .05, .5); }, 2);
-shot('re_lid', .45, .24, 2.8, () => { tone(160, 80, .08, .7); ring(520, 'plate', .10, .5); ring(1150, 'bar', .04, .4, { at: .02 }); hiss(1600, 600, .06, .5); }, 2);
-shot('re_belt', .5, .12, 1.8, () => { for (let i = 0; i < 7; i++) ring(2300 + RR(-500, 700), 'bar', .03, RR(.25, .55), { at: i * .045 + RR(0, .02) }); }, 2);
-shot('re_rip', .45, .15, 1.9, () => { for (let i = 0; i < 5; i++) { ring(1400 + i * 90, 'bar', .025, .5, { at: .02 + i * .066 }); hiss(2000, 1200, .03, .35, { at: i * .066 }); } }, 2);
-shot('re_tap', .2, .12, 1.6, () => { ring(1900, 'bar', .04, .5); }, 2);
-shot('re_drop', .5, .2, 3, () => { tone(240, 110, .06, .6); ring(640, 'bar', .07, .6); hiss(1400, 600, .05, .5); ring(900, 'bar', .05, .35, { at: .13 }); }, 3);
+shot('re_out', .3, .23, 2, () => { ring(1900, 'bar', .025, .45); hiss(3400, 1700, .10, .55, { at: .02, q: .8 }); ring(620, 'bar', .05, .35, { at: .07 }); }, 2);
+shot('re_slip', .25, .15, 1.6, () => { hiss(2200, 3600, .10, .6, { a: .03, q: .9 }); ring(1500, 'bar', .025, .25, { at: .07 }); }, 2);
+shot('re_in', .35, .32, 2.6, () => { tone(190, 90, .07, .7); hiss(1700, 700, .05, .7); ring(740, 'bar', .06, .6); ring(1650, 'bar', .035, .5, { at: .045 }); }, 2);
+shot('re_up', .2, .18, 1.6, () => { ring(1350, 'bar', .03, .55); hiss(2600, 1800, .03, .4); }, 2);
+shot('re_back', .3, .26, 2.4, () => { hiss(1500, 2900, .10, .65, { a: .02, q: .8 }); ring(930, 'bar', .05, .6, { at: .085 }); tone(210, 130, .04, .4, { at: .085 }); }, 2);
+shot('re_home', .35, .34, 2.8, () => { hiss(3000, 1300, .045, .6); ring(820, 'bar', .07, .75, { at: .03 }); ring(2100, 'bar', .03, .4, { at: .035 }); tone(230, 110, .05, .55, { at: .03 }); }, 2);
+shot('re_shell', .25, .23, 2, () => { hiss(1500, 900, .06, .5); ring(1250, 'bar', .035, .5, { at: .045 }); tone(260, 150, .04, .4, { at: .045 }); }, 3);
+shot('re_open', .35, .23, 2, () => { ring(1500, 'bar', .03, .5); hiss(2400, 1400, .08, .35, { at: .02 }); ring(980, 'bar', .07, .5, { at: .09 }); }, 2);
+shot('re_shut', .35, .31, 2.4, () => { ring(1100, 'bar', .06, .7); ring(2300, 'bar', .03, .45, { at: .012 }); tone(220, 100, .05, .5); }, 2);
+shot('re_lid', .45, .32, 2.8, () => { tone(160, 80, .08, .7); ring(520, 'plate', .10, .5); ring(1150, 'bar', .04, .4, { at: .02 }); hiss(1600, 600, .06, .5); }, 2);
+shot('re_belt', .5, .16, 1.8, () => { for (let i = 0; i < 7; i++) ring(2300 + RR(-500, 700), 'bar', .03, RR(.25, .55), { at: i * .045 + RR(0, .02) }); }, 2);
+shot('re_rip', .45, .20, 1.9, () => { for (let i = 0; i < 5; i++) { ring(1400 + i * 90, 'bar', .025, .5, { at: .02 + i * .066 }); hiss(2000, 1200, .03, .35, { at: i * .066 }); } }, 2);
+shot('re_tap', .2, .16, 1.6, () => { ring(1900, 'bar', .04, .5); }, 2);
+shot('re_drop', .5, .27, 3, () => { tone(240, 110, .06, .6); ring(640, 'bar', .07, .6); hiss(1400, 600, .05, .5); ring(900, 'bar', .05, .35, { at: .13 }); }, 3);
 shot('gun_dry', .25, .12, 1.6, () => { ring(1700, 'bar', .03, .6); hiss(3000, 2000, .02, .5); }, 1); shot('gun_load', .7, .2, 2.4, () => { ring(1100, 'bar', .05, .6); hiss(2400, 1500, .06, .6, { at: .2 }); ring(800, 'bar', .06, .7, { at: .34 }); }, 1);
 
 /* ================================ things that keep going ================================
@@ -386,7 +390,7 @@ function motor(E, rpm, load, sick, r) {
   let mean = 0, s = 0; for (const x of b) mean += x / N; for (const x of b) s += (x - mean) ** 2; const hard = lerp(.75, 1.5, load) * .62 / (Math.sqrt(s / N) || 1); for (let i = 0; i < N; i++) b[i] = Math.tanh((b[i] - mean) * hard); return b;
 }
 // Recorded engines know the speed they were taped at: at = [low, high, and for some a third one near the top].
-Object.assign(TAPES, { '@four.top': TAPES['@rotary.hi'], '@dust': TAPES['@wind_high'], '@flat': TAPES['@wind_low'], '@snowhush': TAPES['@wind_high'], '@hollow': TAPES['@wind_whistle'], '@glassy': TAPES['@wind_whistle'], '@creaks': TAPES['@panels'], mob_wake: TAPES.zombie_growl, paver_thump: TAPES.bottom_out });
+Object.assign(TAPES, { '@four.top': TAPES['@rotary.hi'], '@dust': TAPES['@wind_high'], '@flat': TAPES['@wind_low'], '@snowhush': TAPES['@wind_high'], '@hollow': TAPES['@wind_whistle'], '@glassy': TAPES['@wind_whistle'], '@creaks': TAPES['@panels'], mob_wake: TAPES.zombie_growl, paver_thump: TAPES.bottom_out, re_cloth: TAPES.cloth });
 for (const [k, E] of Object.entries(ENGINE)) {
   const T1 = TAPES[`@${k}.lo`], T2 = TAPES[`@${k}.hi`], T3 = TAPES[`@${k}.top`], at = E.at = T1 && T2 ? [T1.rpm, T2.rpm] : [E.lo, E.hi]; if (T1 && T3) at.push(T3.rpm);
   const keys = ['lo.off', 'lo.on', 'hi.off', 'hi.on', 'sick'].map(s => `${k}.${s}`); keys.forEach((key, i) => { TRACK[key] = { loud: [.13, .16, .13, .18, .16][i], tape: T1 && T2 && `@${k}.${i === 2 || i === 3 ? 'hi' : 'lo'}`, on: i === 1 || i === 3, sick: i === 4 && E, raw: r => motor(E, i === 2 || i === 3 ? at[1] : at[0], i === 4 ? .7 : i % 2, i === 4 ? 1 : 0, r) }; });
@@ -574,7 +578,7 @@ let purse = 8; const rubs = new Map(), at3 = new T.Vector3(), partly = e => e.de
 on('impact', (e, f, other) => {                                        // the purse: eight at once, then 24 a second, so an avalanche stays an avalanche
   if (!G.sfxAuto.items || e.def.parts || is(e, 'car') || e.def.fixed || is(e, 'mob') && !is(e, 'limb') || e.born > G.time - .25) return; let k = louder(f); if (e.holder) k -= .15; if (k < .14 || purse < 1 && k < .8) return;
   if (G.time < (e.hush || 0) && k < (e.said || 0) * 1.35) return; e.hush = G.time + .12; e.said = k; purse--; const m = max(.1, e.def.mass), p = clamp(1.25 - Math.log10(m) * .22 - k * .08, .55, 1.5);
-  if (limb(e)) { play('body_thud', e.p, k * .7, 1.1); return; } const own = stuffOf(e); play(own, e.p, k, p); if (f > 5200 && m > 12 && !HARD[own]) play('crash_small', e.p, k * .6, p); if (is(e, 'box') && f > 700) play('clatter', e.p, k * .5, p);
+  if (limb(e)) { play(e.state?.k === 'dawdler' ? 'gore_flop' : 'body_thud', e.p, k * .7, 1.1); return; } const own = stuffOf(e); play(own, e.p, k, p); if (f > 5200 && m > 12 && !HARD[own]) play('crash_small', e.p, k * .6, p); if (is(e, 'box') && f > 700) play('clatter', e.p, k * .5, p);
   if (other && !other.def.parts && !is(other, 'car') && !limb(other)) { if (G.time > (other.hush || 0)) { other.hush = G.time + .12; other.said = k; play(stuffOf(other), other.p, k * .7, clamp(1.25 - Math.log10(max(.1, other.def.mass)) * .22, .55, 1.5)); } } else if (other && k > .3) play(k > .75 ? 'crash_small' : 'metal', e.p, k * .55, 1.1);
   if (k > .42 && m > .3 && !(e.state.at && G.time - e.born < 6)) emit('noise', e.p, clamp(k * .45), e);
 });

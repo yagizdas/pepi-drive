@@ -44,6 +44,7 @@ mobs/car.js
 mobs/creep.js
 mobs/drag.js
 mobs/phys.js
+mobs/tear.js
 needs/two.js
 net/apart.mjs
 net/batter.mjs

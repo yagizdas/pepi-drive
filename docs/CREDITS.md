@@ -606,6 +606,28 @@ Surfaces of the others were baked with these CC0 1.0 pictures by Poly Haven:
 | [rough_wood](https://polyhaven.com/a/rough_wood) | Rough Wood | Rob Tuytel |
 | [wood_table_001](https://polyhaven.com/a/wood_table_001) | Wood Table 001 | Dimitrios Savva, Rico Cilliers |
 
+## Loading a gun
+
+The fourteen sounds `re_*` were mixed from these, all CC0 1.0, from OpenGameArt:
+
+| Recording | Made by |
+|---|---|
+| [Handgun reload sound effect](https://opengameart.org/content/handgun-reload-sound-effect) | zer0_sol |
+| [Shotgun Reload Sound effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol |
+| [gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo |
+| [gun reload sound effects](https://opengameart.org/content/gun-reload-sound-effects) | BMacZero |
+
+## The dead
+
+`dead_*` and `gore_*`, mixed from recordings that are all CC0 1.0, from OpenGameArt:
+
+| Recording | Made by |
+|---|---|
+| [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) | artisticdude |
+| [Zombie moans](https://opengameart.org/content/zombie-moans) | Darsycho |
+| [Deep Bone Crack/Break SFX](https://opengameart.org/content/deep-bone-crackbreak-sfx) | Zane Little Music |
+| [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | EZduzziteh |
+
 ## People
 
 The eight travellers who are not Pepi (`src/art/crowd/`) were made in Blender with the human base mesh, body shapes, skins and eyes of [MakeHuman](http://www.makehumancommunity.org/) and MPFB, released by the MakeHuman team as CC0 1.0. Hair, hats, scarves, glasses and everything else on them is modelled for this game. Clothes, all CC0 1.0, recoloured:
@@ -616,6 +638,8 @@ The eight travellers who are not Pepi (`src/art/crowd/`) were made in Blender wi
 | [cortu_cargo_pants](http://www.makehumancommunity.org/node/2798) | Cortu |
 | toigo_ankle_boots_male, toigo_wool_pants | MargaretToigo (MRT) |
 | namuhekam_male_polo_shirt | Namuhekam |
+
+The two dead (`src/art/dead/`) are made the same way, in male_casualsuit03, female_casualsuit01, shoes02 and shoes04 (MakeHuman team). Their skin is [sohh_female_zombie_skin](http://www.makehumancommunity.org/node/2529) by sohh. All CC0 1.0.
 
 ## Font
 

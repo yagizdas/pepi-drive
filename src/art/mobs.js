@@ -1,6 +1,6 @@
 // The Sags: old upholstery that got up and wandered off. Seven original creatures, four tiers of scrap armour, their poses, and one
 // draw call per creature type: all skeletons of the whole herd live in a single small texture that the vertex shader reads.
-import * as T from 'three'; import { dressHerd } from '../look.js'; import { corpse, CORPSE_RIG, skitter, heaver, limpet, pilfer, napper, trundle } from './corpse.js';
+import * as T from 'three'; import { dressHerd } from '../look.js'; import { dead, materials } from './dead.js'; import { skitter, heaver, limpet, pilfer, napper, trundle } from './corpse.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit, PI, TAU, clamp, lerp, smooth, fbm } from '../lib.js'; import { weld } from '../quick.js';
 
@@ -31,12 +31,13 @@ const L = (s, l, r) => s > 0 ? l : r;
 
 /* ---------- the seven: bodies are in corpse.js ---------- */
 const SCULPT = {};
-for (const [k, f] of Object.entries({ dawdler: corpse, skitter, heaver, limpet, pilfer, napper, trundle })) SCULPT[k] = (part, eye) => f(part, eye, { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR, EXTRA, ALT });
-export const KINDS = Object.keys(SCULPT);
+for (const [k, f] of Object.entries({ skitter, heaver, limpet, pilfer, napper, trundle })) SCULPT[k] = (part, eye) => f(part, eye, { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR, EXTRA, ALT });
+export const KINDS = ['dawdler', ...Object.keys(SCULPT)];
+// those modelled in Blender (dead.js), each with a few looks
+const B = { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR }, DEAD = { dawdler: ['dawdler', 'waitress'].map(n => dead(n, B)) }; export const LOOKS = k => DEAD[k]?.length || 1;
 
 /* where joints turn, where armour sits: head and chest boxes are [centre], [size], [tilt]; feet are given for the left one */
 export const RIG = {
-  dawdler: { c: .87, pivot: [[0, .85, 0], [0, .95, 0], [0, 1.42, 0], [0, 1.4, .42], [.22, 1.37, 0], [.36, .95, .03], [-.22, 1.37, 0], [-.36, .95, .03], [.14, .84, 0], [.16, .42, .02], [-.14, .84, 0], [-.16, .42, .02], [0, 1.4, 0], [0, 0, 0]], head: [[0, 1.55, .46], [.47, .5, .47], [.1, 0, .08]], chest: [[0, 1.13, .01], [.66, .62, .62], [.04, 0, 0]], foot: [[.17, .15, .05], [.36, .36, .44]] },
   skitter: { c: .45, pivot: [[0, .5, -.1], [0, .5, 0], [0, .54, .36], [0, .5, .42], [.12, .5, .22], [.42, .93, .26], [-.12, .5, .22], [-.42, .93, .26], [.1, .46, -.34], [.4, 1, -.56], [-.1, .46, -.34], [-.4, 1, -.56], [0, .42, -.6], [0, 0, 0]], extra: HIPS, head: [[0, .6, .52], [.58, .32, .4], [.05, 0, -.05]], chest: [[0, .56, .1], [.44, .4, .5], [0, 0, 0]], foot: [[.5, .1, -.47], [.2, .24, .26]] },
   heaver: { c: 1.1, pivot: [[0, .78, 0], [0, .95, 0], [0, 1.78, .36], [0, 1.72, .4], [.74, 1.76, .02], [1.02, 1.12, .1], [-.74, 1.76, .02], [-1.02, 1.12, .1], [.26, .78, 0], [.31, .38, .03], [-.26, .78, 0], [-.31, .38, .03], [0, 1.4, -.4], [0, 0, 0]], head: [[0, 1.86, .54], [.52, .48, .48], [.06, 0, -.06]], chest: [[0, 1.42, .1], [1.32, .92, 1.02], [.08, 0, 0]], foot: [[.33, .16, .07], [.44, .38, .56]] },
   limpet: { c: .4, pivot: [[0, .3, 0], [0, .3, 0], [0, .42, .1], [0, .26, .2], [.24, .32, .2], [.54, .48, .46], [-.24, .32, .2], [-.54, .48, .46], [.24, .32, -.2], [.54, .48, -.46], [-.24, .32, -.2], [-.54, .48, -.46], [0, .57, -.1], [0, 0, 0]], head: [[0, .62, -.02], [.42, .4, .36], [-.25, 0, .1]], chest: [[0, .34, -.03], [.68, .3, .66], [0, 0, 0]], foot: [[.75, .1, -.62], [.22, .2, .24]] },
@@ -45,7 +46,7 @@ export const RIG = {
   trundle: { c: .62, pivot: [[0, .46, 0], [0, .62, 0], [0, .98, .14], [0, .95, .22], [.28, .88, .1], [.4, .78, .16], [-.28, .88, .1], [-.4, .78, .16], [.17, .38, .04], [.19, .24, .05], [-.17, .38, .04], [-.19, .24, .05], [0, .8, 0], [0, .56, 0]], head: [[0, 1.14, .19], [.44, .4, .44], [0, 0, -.07]], chest: [[0, .72, .04], [.76, .5, .74], [0, 0, 0]], foot: [[.2, .1, .08], [.3, .24, .34]] },
 };
 
-RIG.dawdler = CORPSE_RIG; RIG.limpet.pivot[HEAD] = [0, .35, .27]; RIG.limpet.pivot[JAW] = [0, .36, .37]; RIG.limpet.head = [[0, .39, .42], [.27, .33, .30], [-.1, 0, -.1]]; RIG.skitter.pivot[JAW] = [0, .55, .49]; RIG.skitter.head = [[0, .57, .54], [.29, .34, .31], [-.1, 0, .4]]; RIG.pilfer.head = [[0, 1.79, .06], [.33, .40, .36], [0, 0, .05]]; RIG.napper.head = [[0, 1.35, .10], [.36, .42, .40], [0, 0, .05]]; RIG.napper.pivot[JAW] = [0, 1.32, .06]; RIG.trundle.head = [[0, 1.12, .16], [.31, .36, .33], [0, 0, .05]]; RIG.trundle.pivot[JAW] = [0, 1.10, .11]; RIG.heaver.pivot[JAW] = [0, 1.84, .40];
+for (const k in DEAD) RIG[k] = DEAD[k][0].rig; RIG.limpet.pivot[HEAD] = [0, .35, .27]; RIG.limpet.pivot[JAW] = [0, .36, .37]; RIG.limpet.head = [[0, .39, .42], [.27, .33, .30], [-.1, 0, -.1]]; RIG.skitter.pivot[JAW] = [0, .55, .49]; RIG.skitter.head = [[0, .57, .54], [.29, .34, .31], [-.1, 0, .4]]; RIG.pilfer.head = [[0, 1.79, .06], [.33, .40, .36], [0, 0, .05]]; RIG.napper.head = [[0, 1.35, .10], [.36, .42, .40], [0, 0, .05]]; RIG.napper.pivot[JAW] = [0, 1.32, .06]; RIG.trundle.head = [[0, 1.12, .16], [.31, .36, .33], [0, 0, .05]]; RIG.trundle.pivot[JAW] = [0, 1.10, .11]; RIG.heaver.pivot[JAW] = [0, 1.84, .40];
 /* ---------- scrap armour: unit pieces, stretched over whoever wears them ---------- */
 export const TIERS = ['', 'tin', 'sign', 'fridge', 'safe'];
 const TIN = cloth('#5f8fa3', '#8a5a38', { f: 4, k: .8 }), CREAM = cloth('#ead9a8', '#b98a4e', { f: 5, k: .6 }), YEL = cloth('#f0b51e', '#b0781c', { f: 4, k: .5 }), WHITE = cloth('#eef0ea', '#c9cdc4', { f: 3, k: .5 }), STEEL = cloth('#33473f', '#1f2d29', { f: 4, k: .6 }), BRASS = '#d9a93f', CHROME = '#cfd3d2';
@@ -96,25 +97,26 @@ const M = Array.from({ length: BONES }, () => new T.Matrix4()), _m = new T.Matri
 export class Herd {
   constructor(scene, twin) {                                            // twin: another herd whose shapes are used again (peek.js)
     this.data = new Float32Array(BONES * 3 * ROWS * 4); this.tex = new T.DataTexture(this.data, BONES * 3, ROWS, T.RGBAFormat, T.FloatType); uBones.value = this.tex; this.kinds = {}; const mat = herdMaterial(), depth = shadowMaterial(T.MeshDepthMaterial, 'sagdepth'), dist = shadowMaterial(T.MeshDistanceMaterial, 'sagdist');
-    for (const k of KINDS) {
-      const src = twin?.kinds[k].g || weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) if (n !== 'row' && n !== 'tint') g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); g.instanceCount = 0;
-      const mesh = new T.Mesh(g, mat); mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, n: 0, tris: (src.index || src.attributes.position).count / 3 };
+    const own = twin ? null : materials(uBones, uNight);
+    for (const k of KINDS.flatMap(k => DEAD[k] ? DEAD[k].map((_, i) => i ? k + i : k) : [k])) {
+      const D = DEAD[k.replace(/\d+$/, '')]?.[+(k.match(/\d+$/)?.[0] || 0)], src = twin?.kinds[k].g || D?.g || weld(creature(SCULPT[k])), g = new T.InstancedBufferGeometry(); for (const n in src.attributes) if (n !== 'row' && n !== 'tint' && n !== 'cut') g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); const row = new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage), tint = new T.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('row', row); g.setAttribute('tint', tint); const cut = D && new T.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(T.DynamicDrawUsage); if (cut) g.setAttribute('cut', cut); g.instanceCount = 0;
+      const of = twin?.kinds[k].mesh, mesh = new T.Mesh(g, D ? of?.material || own.body(D.d) : mat); mesh.customDepthMaterial = D ? of?.customDepthMaterial || own.depth : depth; mesh.customDistanceMaterial = D ? of?.customDistanceMaterial || own.dist : dist; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; scene.add(mesh); this.kinds[k] = { mesh, g, row, tint, cut, rig: D?.rig || RIG[k], n: 0, tris: (src.index || src.attributes.position).count / 3 };
     }
   }
   use() { uBones.value = this.tex; }                                    // whose bones the shader reads: with two herds, set before each is drawn
   begin(night) { uNight.value = night; for (const k in this.kinds) this.kinds[k].n = 0; }
-  // root: where the feet are and how it is turned; pose: BONES x 7 numbers (rotation, offset, scale)
-  add(kind, row, root, pose, tint = white) {
-    const K = this.kinds[kind], R = RIG[kind], d = this.data; let o = row * BONES * 12;
+  // root: where the feet are and how it is turned; pose: BONES x 7 numbers (rotation, offset, scale); look: which of its bodies; cut: what has come off (dead.js), free(bone): where that is now, or nothing if it is gone
+  add(kind, row, root, pose, tint = white, look = 0, cut = 0, free = null) {
+    const K = this.kinds[look ? kind + look : kind], R = K.rig, d = this.data; let o = row * BONES * 12;
     for (let b = 0; b < BONES; b++) {
       const i = b * 7, p = R.pivot[b], s = pose[i + 6], par = b === EXTRA ? R.extra ?? CHEST : PARENT[b]; _r.makeRotationFromEuler(_e.set(pose[i], pose[i + 1], pose[i + 2])); const e = _r.elements; for (let j = 0; j < 11; j++) e[j] *= s;
       e[12] = p[0] + pose[i + 3] - (e[0] * p[0] + e[4] * p[1] + e[8] * p[2]); e[13] = p[1] + pose[i + 4] - (e[1] * p[0] + e[5] * p[1] + e[9] * p[2]); e[14] = p[2] + pose[i + 5] - (e[2] * p[0] + e[6] * p[1] + e[10] * p[2]);
-      const m = M[b].multiplyMatrices(par < 0 ? root : M[par], _r).elements; d[o++] = m[0]; d[o++] = m[4]; d[o++] = m[8]; d[o++] = m[12]; d[o++] = m[1]; d[o++] = m[5]; d[o++] = m[9]; d[o++] = m[13]; d[o++] = m[2]; d[o++] = m[6]; d[o++] = m[10]; d[o++] = m[14];
+      if (cut && b > 1 && b < 12 && !(b & 1) && cut >> (b >> 1) & 1) { const f = free?.(b); if (f) M[b].copy(f).multiply(_m.makeTranslation(-p[0], -p[1], -p[2])); else M[b].makeScale(0, 0, 0).setPosition(root.elements[12], root.elements[13], root.elements[14]); } else M[b].multiplyMatrices(par < 0 ? root : M[par], _r); const m = M[b].elements; d[o++] = m[0]; d[o++] = m[4]; d[o++] = m[8]; d[o++] = m[12]; d[o++] = m[1]; d[o++] = m[5]; d[o++] = m[9]; d[o++] = m[13]; d[o++] = m[2]; d[o++] = m[6]; d[o++] = m[10]; d[o++] = m[14];
     }
-    K.row.array[K.n] = row; tint.toArray(K.tint.array, K.n * 3); K.n++;
+    K.row.array[K.n] = row; tint.toArray(K.tint.array, K.n * 3); if (K.cut) K.cut.array[K.n] = cut; K.n++;
   }
   end() {
-    let any = false; for (const k in this.kinds) { const K = this.kinds[k]; K.g.instanceCount = K.n; K.mesh.visible = K.n > 0; if (K.n) { any = true; K.row.needsUpdate = K.tint.needsUpdate = true; } } if (any) this.tex.needsUpdate = true;
+    let any = false; for (const k in this.kinds) { const K = this.kinds[k]; K.g.instanceCount = K.n; K.mesh.visible = K.n > 0; if (K.n) { any = true; K.row.needsUpdate = K.tint.needsUpdate = true; if (K.cut) K.cut.needsUpdate = true; } } if (any) this.tex.needsUpdate = true;
   }
 }
 
@@ -180,7 +182,14 @@ const ACT = {
   knock(a) { ACT.cling(a); const k = up(sin(a.t * 6.3)); r(HEAD, -.5 + k * .8); r(ARML, -.9 * k, 0, .5 * k); r(ARMR, -.9 * up(sin(a.t * 6.3 + PI)), 0, -.5 * k); return 24; },
   leap: () => { off(HIPS, 0, .06); r(HEAD, -.4); r(JAW, .7); r(ARML, -1.1, 0, .5); r(ARMR, -1.1, 0, -.5); r(LEGL, .9, 0, .3); r(LEGR, .9, 0, -.3); r(HANDL, -.2); r(HANDR, -.2); return 22; },
 };
+// how each of the dead is bent out of shape (the numbers go with DEAD): on top of walking
+const BROKEN = [
+  a => { const s = sin(a.ph), g = a.go; more(HEAD, .04, -.15, .24 + sin(a.t * .8 + a.id) * .05); more(CHEST, .05, .10, -.05); more(ARML, .15, 0, -.04); more(LEGR, .12 * g, .25, 0); r(FOOTR, .10); off(HIPS, s * .05 * g, -.03 - Math.abs(cos(a.ph)) * .03 * g - up(s) * .05 * g); more(HIPS, .04, 0, up(s) * .12 * g); more(JAW, .12); },      // hit by a car: one leg only follows, the neck gives way
+  a => { const g = a.go, c = cos(a.ph); more(HEAD, -.04, .15, -.28 + sin(a.t * 6.5 + a.id) * .03 * up(sin(a.t * .9))); more(CHEST, .06, -.10, .05); more(ARMR, .12, 0, .05); more(HANDR, .10); off(HIPS, sin(a.ph) * .05 * g, -.03 - Math.abs(c) * .04 * g); more(LEGL, 0, -.20, 0); more(LEGR, 0, .12, 0); more(JAW, .10 + .08 * up(sin(a.t * 2.3))); },      // her head lies on one shoulder
+];
+// one leg: everything goes up and down on the other, the arms keep the balance
+const hop = a => { const k = a.cut & 16 ? -1 : 1, up_ = Math.abs(sin(a.ph)), g = a.go; off(HIPS, k * .07, up_ * .17 * g - .03, 0); r(HIPS, .10 * g, 0, -k * (.13 + .05 * sin(a.t * 1.7))); r(k > 0 ? LEGL : LEGR, -.25 * g + up_ * .45 * g); r(k > 0 ? FOOTL : FOOTR, (1 - up_) * .5 * g); more(CHEST, .08, 0, k * .16); more(ARML, 0, 0, .55 + .35 * up_ * g); more(ARMR, 0, 0, -.55 - .35 * up_ * g); };
 export function pose(a) {
-  rest(); (GAIT[a.kind] || GAIT.dawdler)(a); if (a.proud && a.mode !== 'windup') { r(CHEST, -.22, sin(a.ph) * .1); r(HEAD, -.28, 0, sin(a.ph) * .06); more(LEGL, sin(a.ph) < 0 ? -.35 * a.go : 0); more(LEGR, sin(a.ph) > 0 ? -.35 * a.go : 0); r(ARML, sin(a.ph) * .8 * a.go, 0, .22); r(ARMR, -sin(a.ph) * .8 * a.go, 0, -.22); }
+  rest(); (GAIT[a.kind] || GAIT.dawdler)(a); if (a.kind === 'dawdler') BROKEN[a.guise || 0]?.(a); if (a.cut & 48) hop(a); if (a.proud && a.mode !== 'windup') { r(CHEST, -.22, sin(a.ph) * .1); r(HEAD, -.28, 0, sin(a.ph) * .06); more(LEGL, sin(a.ph) < 0 ? -.35 * a.go : 0); more(LEGR, sin(a.ph) > 0 ? -.35 * a.go : 0); r(ARML, sin(a.ph) * .8 * a.go, 0, .22); r(ARMR, -sin(a.ph) * .8 * a.go, 0, -.22); }
   const f = ACT[a.mode]; return f ? f(a) : 16;
 }

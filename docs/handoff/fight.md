@@ -33,3 +33,4 @@ Zombies on the road: `populate` in mobs.js keeps groups 8 m from the middle, als
 - Checks: `test/mobs/blows.js` (strips of pictures), `test/net/strike.mjs` (two players).
 - The double barrel has a real hinge since 2 January 2027: round shoulders behind the barrels, a bar below them, solid between the barrels. Hinge in `guns.py` at y .092, z .026; the numbers of its pieces in reloads.js are counted from there, so change both together.
 - **Peaceful** on the developer screen (`G.dev.peace`, friends too: `devpeace`): all sags, gorillas and raiders go, nobody new comes (`G.mobs.auto` is false then, `foe` in surprises.js). Creatures brought by hand stay (`e.keep`). The machine still comes. Something new that attacks has to be added to `calm` in dev.js. Check: places/peace.js.
+Loading a gun sounds from the tapes `re_*` (out, slip, in, up, back, home, shell, open, shut, lid, belt, rip, tap, drop). A new gun picks from these names.

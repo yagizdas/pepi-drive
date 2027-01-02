@@ -19,7 +19,7 @@ Read docs/CONTRACT.md (Version 3 wins), then the note of each area in this folde
 
 **Buildings are files** (`src/art/places/*.json`, since 2 January 2027): houses, services and yards. Changing the code that once drew one (motel.js, homes*.js, services.js ...) changes nothing any more: change the file, by hand or with the editor. What is still code: the silo, what stands by the road (EVENTS), depot and haven; for those `src/art/arranged.json` holds what was changed by hand, read its lines before you change their layout. How: "Buildings are files" and "The editor for buildings" in stops.md.
 
-**Menu of road signs** (2027-01-01; H brings back the old one): signs.md.
+**Menu of road signs** (2027-01-01): signs.md.
 
 ## Characters, main screen, hammer (24 December, later)
 - Ten characters: `node tools/cast.mjs <folder with the models>` writes `src/art/cast.json`; `src/art/cast.js` and `people.js` draw them. The choice is stored as `who` in localStorage `pepi-drive.menu`.

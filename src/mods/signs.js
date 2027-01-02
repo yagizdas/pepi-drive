@@ -1,4 +1,4 @@
-// The sign menu: the main screen as a place. Signs stand along the road of the lobby (lobby.js); whoever picks something is driven to the sign it stands on. The plain menu (menu.js) is still there, H changes between the two (menu.js: swap).
+// The sign menu: the main screen as a place. Signs stand along the road of the lobby (lobby.js); whoever picks something is driven to the sign it stands on. The pages behind some of the signs are in menu.js.
 // Everything a sign does, it does through menu.js (G.menu.does), so both menus always say and do the same. What they look like: art/signs.js.
 //   G.signs = { on, at: the sign one stands at, go(name), leave(then) out onto the road, into the black, then then(), stay() back from there (what went wrong stands on the sign: M().note), lift() out of the black once the world runs smoothly, pass(dir) the wreck comes by }
 // Places: l = metres to the right of the middle of the road, z = along it. The camera looks along +z, where +x is on the left: x = MID - l.
@@ -9,7 +9,7 @@ import { CAST, PEPIS } from '../art/cast.js'; import { SMOOTH } from '../aa.js';
 import { MAT, clamp, damp, lerp, smooth, hash, pick, PI } from '../lib.js';
 
 const MID = 6, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, el = (tag, o = {}, ...c) => { const n = Object.assign(document.createElement(tag), o); n.append(...c); return n; };
-const UP = { controls: 'settings' }, M = () => G.menu.does, stops = {}, S = G.signs = { on: false, at: 'main', focus: [0, 0, 9], build, set, film, go, leave, stay, lift, settle, pass, get driving() { return !!trip; }, get black() { return dark.on; }, stops, right: false, sides };
+const UP = { controls: 'settings' }, M = () => G.menu.does, stops = {}, S = G.signs = { on: false, at: 'main', focus: [0, 0, 9], build, set, film, go, leave, stay, lift, settle, pass, get driving() { return !!trip; }, get black() { return dark.on; }, stops, };
 let scene = null, W = null, trip = null, sel = null, over = null, keys = false, loaded = false, typed = '', copied = 0, sure = '', sureT = 0, beam = null, cam = null, look = { x: 0, y: 0, has: false }, beat = 0, pageOf = 0, byPad = false, mark = null, drag = null; const queue = [];
 
 /* ================= the signs ================= */
@@ -75,7 +75,7 @@ function signs() {
   s = stop('more', { z: 156, side: -1, r: 6.6, w: 520, h: 480, cy: 3.2 });
   put(s, 'head', 'plate', [60, 0, 360, 92], -1, () => ({ fill: C.amber, rim: C.ink, data: 1, draw: (x, w, h) => say(x, 'AND ALSO', w / 2, h / 2 + 2, 74, { color: C.ink, weight: 900, align: 'center' }) }), null, { rim: 6, round: 22, seed: 61, holes: [[318, 24, 10]] });
   put(s, 'photos', 'right', [30, 102, 460, 70], .7, () => { const n = G.photos?.have?.size || 0; return teal(n ? 'Photos' : 'No photos yet', 'photo', n || '', { dim: !n }); }, () => M().album(), { seed: 62 }); put(s, 'news', 'right', [60, 181, 450, 70], -.6, () => teal('What’s new', 'news', M().version()), () => G.menu.page('news', true), { seed: 63, rust: [[390, 50, 46, .8]] }); put(s, 'bugs', 'right', [20, 260, 470, 70], .9, () => teal('Bug reports', 'bug', G.report?.list().length || ''), () => M().bugs(), { seed: 64, holes: [[330, 20, 9]] });
-  put(s, 'old', 'left', [40, 339, 440, 60], -.5, () => ({ ...cream('The old menu', 'old', 'H'), fill: C.old }), () => M().swap(), { seed: 65 }); put(s, 'back', 'left', [0, 408, 190, 60], -1.1, () => cream('Back'), back, { seed: 66 }); s.posts = [[150, 0, 30], [380, .01, 30]];
+  put(s, 'back', 'left', [0, 348, 190, 60], -1.1, () => cream('Back'), back, { seed: 66 }); s.posts = [[150, 0, 30], [380, .01, 30]];
 
   /* the board at a rest stop: every key there is */
   s = stop('controls', { z: 129, side: 1, r: 7.7, w: 880, h: 600, cy: 3.24, off: 1.15 });
@@ -104,13 +104,6 @@ async function copy(t) { try { await navigator.clipboard.writeText(t); } catch {
 /* ================= putting them up ================= */
 const place = p => [((p.x + p.w / 2 - p.s.w / 2) / PX), p.s.cy + ((p.s.h / 2 - (p.ty ?? p.y) - p.h / 2) / PX)];
 const sheetOf = ({ shape, w, h, seed, rust, holes, rim, round, sharp }) => sheet(Object.fromEntries(Object.entries({ shape, w, h, seed, rust, holes, rim, round, sharp }).filter(([, v]) => v !== undefined)));
-/* J in the menu (menu.js): which side the first sign stands on, the others take turns from there. Everything that points to another sign turns round with them */
-const TURNS = { main: ['friends', 'who', 'past', 'more', 'settings', 'quit'], settings: ['controls'] };
-function sides(right) {
-  if (!scene || right === S.right) return; S.right = right; trip = null; junk.stop(); S.person.x = 2 * MID - S.person.x; S.person.r *= -1;
-  for (const s of Object.values(stops)) { s.side *= -1; s.group.position.x = MID - s.side * s.r; for (const p of s.planks) { if (!TURNS[s.k]?.includes(p.id)) continue; if (p.row || p.id === 'quit') p.x = 570 - p.x - p.w; p.shape = p.shape === 'left' ? 'right' : 'left'; p.rust = p.rust?.map(([x, ...o]) => [p.w - x, ...o]); p.group.remove(p.sheet.group); const was = p.sheet; p.sheet = p.other || sheetOf(p); p.other = was; p.sheet.face.userData.plank = p; p.group.add(p.sheet.group); p.sig = ''; p.px = undefined; p.flip = 0; } if (loaded && S.on) sync(s, true); }
-  if (S.on) { cam = rest(S.at); land(); }
-}
 function build(sc, w) {
   scene = sc; W = w; signs(); beam = new T.SpotLight('#ffe3b8', 0, 60, .5, .75, 1.15); junk.light = new T.SpotLight('#ffe0ad', 0, 46, .42, .7, 1.1); beam.visible = junk.light.visible = false; scene.add(beam, beam.target, junk.light, junk.light.target);
   for (const s of Object.values(stops)) {
