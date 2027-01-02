@@ -37,12 +37,15 @@ Type `build` on the main screen of the game and press "Edit buildings". In Chrom
 
 1. Choose a building on the left. It stands there alone. "Another version" shows how else the game may build it.
 2. Hold the right mouse button to look around, fly with W A S D, Q and E.
-3. Click something to select it. Drag moves it, arrow keys nudge it, R turns it, Delete removes it. "Add something" puts a new piece where you look. Ctrl+Z undoes.
-4. Coloured boxes with a label are spawn areas: what may lie there and how likely. Click the label for the whole area, click one box again for a single spot. On the right you set the chance and what spawns. New ones are under "Add something", "Spawn areas" or "One certain item".
-5. Click a sign to change its words on the right.
-6. Pipes, machines, trim and other things built into the house can be removed, but not moved. Walls, floors and roofs stay.
+3. Click something to select it. Drag moves it, arrow keys nudge it, R turns it, T and F tip it over, Alt and dragging turns or tips it freely, Delete removes it. "Add something" puts a new piece where you look. Ctrl+click selects several, and they move together. Ctrl+C and Ctrl+V copy furniture, pictures and spawners to where the mouse points, also into another building. Ctrl+Z undoes.
+4. Coloured boxes with a label are spawn areas: what may lie there and how likely. Click the label for the whole area, click one box again for a single spot. On the right you set the chance, the size (it then lies somewhere within that distance) and what spawns. New ones are under "Add something": "Spawners" for something by chance, "Items" for exactly one thing.
+5. Click a sign to change its words on the right. They keep the size and colour of the old ones.
+6. Pipes, machines, trim and other things built into the house can be moved and removed, but not copied. Walls, floors and roofs stay.
+7. Lamps you put up give light and go with the switch in their room.
+8. "Play" (P) lets you walk through the building as players get it, with everything that spawns. Esc leads back, and nothing you did there stays.
+9. "Published versions" at the bottom left shows how the buildings were before. You only look, until you press "Use this version".
 
-Every change counts for every building of that kind and is saved in `src/art/arranged.json` at once. Commit and push that file, and a few minutes later everybody has it.
+Every change counts for every building of that kind and is saved in `src/art/arranged.json` at once. Commit and push that file, and a few minutes later everybody has it. The next person starts from your changes. Pull before you edit in a folder: the editor shows the list that lies there.
 
 ## Bug reports
 

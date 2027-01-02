@@ -16,7 +16,7 @@ const GLYPH = {
 };
 const S = 'filldecor/', GAP = 10, CREAM = '#efe4c8', INK = '#26221e', wide = t => [...t].reduce((s, c) => s + GLYPH[c][0] + GAP, -GAP) / 100, FAT = '"Arial Narrow",Impact,sans-serif';
 // a word in those letters: cx its middle, y its lower edge, h its height, lip: how much fatter (all in pixels)
-const word = (g, t, cx, y, h, c, lip = 0) => { g.fillStyle = g.strokeStyle = c; g.lineWidth = lip * 2; g.lineJoin = 'miter'; let x = cx - wide(t) * h / 2; for (const q of t) { g.beginPath(); for (const l of GLYPH[q].slice(1)) { l.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * h / 100, y - b * h / 100)); g.closePath(); } g.fill('evenodd'); if (lip) g.stroke(); x += (GLYPH[q][0] + GAP) * h / 100; } };
+const word = (g, t, cx, y, h, c, lip = 0) => { if (g.spell?.(t, cx, y, h, c, lip, wide(t) * h)) return; g.fillStyle = g.strokeStyle = c; g.lineWidth = lip * 2; g.lineJoin = 'miter'; let x = cx - wide(t) * h / 2; for (const q of t) { g.beginPath(); for (const l of GLYPH[q].slice(1)) { l.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * h / 100, y - b * h / 100)); g.closePath(); } g.fill('evenodd'); if (lip) g.stroke(); x += (GLYPH[q][0] + GAP) * h / 100; } };
 const say = (g, t, x, y, px, c, al = 'center', w) => { g.fillStyle = c; g.textAlign = al; g.textBaseline = 'middle'; g.font = `900 ${px}px ${FAT}`; g.fillText(t, x, y, w); };
 const pill = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 // years of sun and dust on paint: streaks from the upper edge, dirt below, chips
