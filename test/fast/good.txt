@@ -180,3 +180,4 @@ places/filed.js KINDS=2/2
 places/spawners.js KINDS=1/3
 places/spawners.js KINDS=2/3
 places/spawners.js KINDS=3/3
+items/pieces.js
