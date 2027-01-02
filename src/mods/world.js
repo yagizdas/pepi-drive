@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { G, STEP, LAYER, layers, system, define, spawn, remove, on, emit, touch, get, place, ray, rebase, WRAP } from '../core.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, kit, MAT, group } from '../lib.js';
-import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, LID, LIDAT, LIDN, SHAPES, shape, face, digits, names, popDepth, leafDepth, tile, downOf, bitsOf } from '../art/nature.js'; import { HIT } from '../art/wild/index.js';
+import { U, M, raw, puddle, makeSky, makeFront, makeFall, makeBolt, makeBoards, ROOFS, ROOFN, LID, LIDAT, LIDN, SHAPES, shape, face, digits, names, popDepth, leafDepth, tile, downOf, bitsOf, showShape } from '../art/nature.js'; import { HIT } from '../art/wild/index.js';
 import { dressLands, loadLands, zoneOf, poolAt, LAVA, FUSED, LANDS } from '../art/ground.js'; import { bakeFar, NEARBY, TREES, REACH, reach } from '../art/lands.js'; import { FRESH, AGAIN, NEARER, heights } from '../terrain.js'; import { HULKS, hulk } from '../art/hulks.js'; import { STREET } from '../art/streetlights.js';
  import { clad, felled } from '../art/cladding.js';
 
@@ -622,7 +622,7 @@ function lids(c) {
 /* is that place under a roof: in the machine, in a room, under a canopy or in a garage. Asked a few times a second by whoever weather sticks to */
 G.sheltered = p => { if (G.colossus?.inside(p)) return true; for (const q of G.places?.live?.values() || []) if (q.b?.slabs && q.far < 90) { q.root.updateMatrixWorld(); for (const s of q.b.slabs) if (s.dry) { dryS.copy(p).applyMatrix4(dryM.multiplyMatrices(q.root.matrixWorld, s.m).invert()); if (abs(dryS.x) < s.w / 2 && abs(dryS.z) < s.d / 2 && dryS.y > -1 && dryS.y < s.dry + .5) return true; } } return !!ray({ x: p.x, y: p.y + 2.6, z: p.z }, { x: 0, y: 1, z: 0 }, 9, LAYER.GROUND); };
 /* something of the roadside (a rail, a post, a tree, a wreck) goes for good: what one sees and what one drives into, together. false: that collider is something else */
-G.HIT = HIT; G.tread = fn => { for (const c of chunks.values()) if (c.tread?.length && c.ground) fn(c, c.ground.position); };      // what is pressed flat by wheels: mods/trample.js
+G.HIT = HIT; G.wildShow = showShape; G.tread = fn => { for (const c of chunks.values()) if (c.tread?.length && c.ground) fn(c, c.ground.position); };      // what is pressed flat by wheels: mods/trample.js
 G.clearAway = col => { for (const c of chunks.values()) if (c.body && c.body === col.parent()) { const i = c.yields?.frags.findIndex(f => f.col === col || f.more?.some(x => x.col === col)) ?? -1; if (i >= 0) { G.giveway.take(c.yields, i); return true; } const o = c.owned?.find(o => o.col === col); if (!o?.im) return false; for (const x of c.owned) if (x.im === o.im && x.n === o.n) { if (x.col.isValid()) G.phys.removeCollider(x.col, false); } c.owned = c.owned.filter(x => x.im !== o.im || x.n !== o.n); o.im.instanceMatrix.array.fill(0, o.n * 16, o.n * 16 + 16); o.im.instanceMatrix.needsUpdate = true; return true; } return false; };
 let shut = 0, shutT = 0; function indoors(c, roof) {
   if (!G.me) return; if (G.me.seat) { shutT = G.colossus?.inside(c) ? .8 : .5 - .28 * (G.draught?.() || 0); return; } if (!roof) roof = !!ray(c, { x: 0, y: 1, z: 0 }, 14, LAYER.CAR | LAYER.GROUND); if (!roof) { shutT = 0; return; } let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (ray(c, { x: Math.sin(a), y: .12, z: Math.cos(a) }, 16, LAYER.CAR | LAYER.GROUND)) n++; } shutT = .3 + .7 * smooth(1, 7, n);

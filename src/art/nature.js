@@ -428,10 +428,12 @@ export const SHAPES = {
 addLands(SHAPES, { limb, snag, rock, jag, rise, mixc });
 // what the files in art/wild draw with
 export const tools = { mould, rock, limb, twig, snag, blades, leaves, cactus, jag, skin, tube, strap, sheet, beam, angle, rise, mixc, v3, crease, cards, plainKit };
-addWild(SHAPES, tools);
+const WAS = { ...SHAPES }; addWild(SHAPES, tools);
 for (const n of HULKS) SHAPES[n] = ['hulk'];
 for (const n in STREET) SHAPES[n] = ['street', k => STREET[n].build(k)];
-const shapes = {}; export const shape = n => shapes[n] ||= (() => { if (n.endsWith('~')) { const o = SHAPES[n.slice(0, -1)], k = o[0] === 'bare' || o[0] === 'card' ? plainKit() : clad(), g0 = o.lo(k), g = weld(g0?.isBufferGeometry ? g0 : k.geo()); g.computeBoundingSphere(); return { geo: g, mat: shape(n.slice(0, -1)).mat, name: n }; } if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const [group, f, mat = group] = SHAPES[n]; if (typeof mat === 'function') return { geo: mat(), mat: group === 'card' && !TREES.includes(n) ? M.brush : M[group], name: n }; const k = group === 'bare' ? plainKit() : clad();  f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
+const shapes = {}; // everything there is of one shape, for looking at it: [what, geometry, material]. The last one is how it was before art/wild
+export const showShape = n => { const s = shape(n), o = SHAPES[n], l = [['new', s.geo, s.mat], ...bitsOf(n).map(b => ['bit', b.geo, downOf(n, b.geo)])]; if (o.lo) l.push(['lo', shape(n + '~').geo, s.mat]); if (WAS[n] && WAS[n] !== o) { SHAPES[n] = WAS[n]; delete shapes[n]; const w = shape(n); l.push(['old', w.geo, w.mat]); SHAPES[n] = o; shapes[n] = s; } return l; };
+export const shape = n => shapes[n] ||= (() => { if (n.endsWith('~')) { const o = SHAPES[n.slice(0, -1)], k = o[0] === 'bare' || o[0] === 'card' ? plainKit() : clad(), g0 = o.lo(k), g = weld(g0?.isBufferGeometry ? g0 : k.geo()); g.computeBoundingSphere(); return { geo: g, mat: shape(n.slice(0, -1)).mat, name: n }; } if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const [group, f, mat = group] = SHAPES[n]; if (typeof mat === 'function') return { geo: mat(), mat: group === 'card' && !TREES.includes(n) ? M.brush : M[group], name: n }; const k = group === 'bare' ? plainKit() : clad();  f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
 
 /* ---------- the sign shop: one sheet with every board in it ---------- */
 const SIGNS = {
