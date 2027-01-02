@@ -303,7 +303,8 @@ def sheets_lo():
 
 # ------------------------------------------------------------------ a heap: everything that came off and was worth too little to fetch
 def hill(x, z):
-    q = math.hypot(x / 2.42, z / 2.2); e = max(0., 1 - q * q); return 1.10 * e ** .8 * (1 + .5 * (noise(x * .9, z * .9, 6) - .5)) - max(0., q - 1) * 3
+    q = math.hypot(x / 2.42, z / 2.2); e = max(0., 1 - q * q); h = lambda a, b, r: math.exp(-((x - a) ** 2 + (z - b) ** 2) / r)
+    return e ** .7 * (.80 + .5 * (noise(x * .9, z * .9, 6) - .5) + .50 * h(.45, -.35, .45) + .34 * h(-.95, .25, .30) - .26 * h(-.15, .95, .22) - .22 * h(-.3, -.85, .2)) - max(0., q - 1) * 3      # two tops and a hollow on each side
 def on(x, z, yaw=0, tip=0, lift=0., roll=0, k=1.):
     """lying on the slope at x, z: yaw turns it, tip lifts its far end"""
     e = .3; N = unit(v3((hill(x - e, z) - hill(x + e, z), 2 * e, hill(x, z - e) - hill(x, z + e)))); a = unit(np.cross((0, 0, 1) if abs(N[2]) < .9 else (1, 0, 0), N)); a = unit(np.cross(N, (0, 0, 1))) if abs(N[2]) < .9 else a; b = np.cross(a, N); B = np.stack([a, N, b], 1); E = np.array((Euler([0, math.radians(yaw), 0]).to_matrix() @ Euler([math.radians(-tip), 0, math.radians(roll)]).to_matrix())); return put(v3((x, hill(x, z), z)) + N * lift, R=B @ E * k)
@@ -311,9 +312,9 @@ def door(c, seed):
     """the skin of a door with the frame of its window, lying on its back"""
     m = W('paint', c, seed); d = W('iron', '#4d3729'); f = lambda u, v: (lerp(-.50, .52, u) - .05 * v * (u < .4), .05 + .05 * sin(v * 2.8) + .012 * (rnd(seed, round(u * 9), round(v * 9)) - .5) - .06 * bump(u, .3, .25) * bump(v, .5, .4), lerp(.40, -.28, v) + .05 * u * (v < .1)); grid(f, 4, 3, m, (0, 1, 0), 24, True, d)
     pipe([(-.52, .05, -.26), (-.30, .05, -.66), (.36, .05, -.70), (.51, .05, -.27)], .026, m, 4, False); quads([([(.28, .125, .0), (.44, .125, .0), (.44, .125, .035), (.28, .125, .035)], (0, 1, 0))], W('iron', '#a59d8d'))
-def lidd(c, seed, w=1.25, l=1.15, two=True):
-    """a bonnet: a ridge along its middle, its front rolled down, a corner bent up"""
-    f = lambda u, v: ((u - .5) * w * (1 - .10 * v), .07 * (1 - (2 * u - 1) ** 2) + .05 * (abs(u - .5) < .05) - .14 * max(0, v - .8) * 5 * .6 + .22 * max(0, u - .6) * max(0, .5 - v) * 4 + .03 * (rnd(seed, round(u * 9), round(v * 9)) - .5), (.5 - v) * l * -1); grid(f, [0, .25, .5, .75, 1], [0, .33, .8, 1], W('paint', c, seed), (0, 1, 0), 24, True, W('iron', '#55392a'))
+def lidd(c, seed, w=1.25, l=1.15, buck=.2):
+    """a bonnet: a ridge along its middle, its front rolled down, a corner bent up, buckled across"""
+    f = lambda u, v: ((u - .5) * w * (1 - .10 * v), .07 * (1 - (2 * u - 1) ** 2) + .05 * (abs(u - .5) < .05) - .14 * max(0, v - .8) * 5 * .6 + .22 * max(0, u - .6) * max(0, .5 - v) * 4 + buck * bump(v, .42 + .16 * (u - .5), .36) * (1.1 - .5 * u) + .05 * (rnd(seed, round(u * 9), round(v * 9)) - .5), (.5 - v) * l * -(1 - .25 * buck)); grid(f, [0, .25, .5, .75, 1], [0, .22, .44, .8, 1], W('paint', c, seed), (0, 1, 0), 24, True, W('iron', '#55392a'))
 def wing(c, seed):
     """a front wing, lying with its outside up: the arch, the round upper edge, the hole for the lamp"""
     a = [(-.72, .14), (-.40, .14), (-.31, -.10), (-.08, -.23), (.16, -.12), (.27, .14), (.66, .14)]; top = [(-.72, -.24), (-.45, -.34), (-.25, -.385), (0, -.40), (.25, -.40), (.48, -.36), (.66, -.26)]; rows = [[(x, .15, z) for x, z in a], [(x, .17, z) for x, z in top], [(x * .98, .06, z - .07) for x, z in top], [(x * .96, -.10, z - .06) for x, z in top]]; grid(lambda u, v: rows[round(v * 3)][round(u * 6)], 6, 3, W('paint', c, seed), (0, 1, 0), 40, True, W('iron', '#4a3326')); quads([([(.668, .04 + .10 * sin(i / 7 * TAU), -.06 + .10 * cos(i / 7 * TAU)) for i in range(7)], (1, 0, 0))], W('plain', DUSK))
@@ -349,9 +350,18 @@ def girder(l, c):
     quads([([(0, -.075, -Z), (0, .075, -Z), (0, .075, Z), (0, -.075, Z)], (1, 0, 0))], m, True)
 def torn(w, l, kind, c, seed):
     grid(lambda u, v: ((u - .5) * w + .12 * (rnd(seed, u, v) - .5), .18 * (noise(u * 3 + seed, v * 3, seed) - .5) * w, (v - .5) * l + .14 * (rnd(seed, v, u, 1) - .5)), 3, 2, W(kind, c, seed), (0, 1, 0), 18, True)
-def fridge():
-    """an old one with round edges, on its back: the door a little open"""
-    c = W('paint', '#cfc7b2', 5, .2); d = W('plain', DUSK); brick_(-.30, .30, 0, .44, -.66, .66, c, 'y'); f = lambda u, v: (lerp(-.31, .31, u), .50 + .035 * (1 - (2 * u - 1) ** 2) + .05 * u, lerp(-.67, .67, v)); grid(f, [0, .15, .85, 1], 1, c, (0, 1, 0), 40); quads([([f(0, 0), f(0, 1), (-.30, .44, .66), (-.30, .44, -.66)], (-1, 0, 0)), ([f(1, 0), f(1, 1), (.30, .44, .66), (.30, .44, -.66)], (1, 0, 0)), ([f(0, 0), f(1, 0), (.30, .44, -.66), (-.30, .44, -.66)], (0, 0, -1)), ([f(0, 1), f(1, 1), (.30, .44, .66), (-.30, .44, .66)], (0, 0, 1))], d); brick_(.19, .22, .55, .60, -.30, -.04, W('iron', '#a8a092'), 'y')
+def crumple(w, l, kind, c, seed, a1=55, a2=-30, n=(3, 3), two=True):
+    """a piece of sheet metal as the grab let it fall: folded twice on slanting lines, dented, its edge torn"""
+    R = lambda *k: rnd(seed, *k); q1, q2 = R('a') * 3.1, R('a') * 3.1 + 1.1 + R('b'); o1, o2 = .22 * (R('c') - .5), .18 + .14 * R('d')
+    def f(u, v):
+        e = (u in (0, 1)) + (v in (0, 1)); k = 1 - .22 * R(u, v, 'k') * (e > 0) - .16 * (e > 1) * R(u, v, 'm'); p = v3(((u - .5) * w * k, .16 * min(w, l) * (R(u, v) - .5), (v - .5) * l * k))
+        for q, o, a in ((q1, o1, a1), (q2, o2, a2)):
+            d = v3((cos(q), 0, sin(q))); s = p.dot(d) - o * (w + l) / 2
+            if s > 0: p = p - d * s * (1 - cos(math.radians(a))) + v3((0, s * sin(math.radians(a)), 0))
+        return p
+    us = lambda m, t: [0] + [(i + .5 * (R(t, i) - .5)) / m for i in range(1, m)] + [1]; grid(f, us(n[0], 'u'), us(n[1], 'v'), W(kind, c, seed), (0, 1, 0), 20, two, W('iron', mix('#5a3c2b', c, .25)))
+def bentpipe():
+    pipe([(-.05, -.25, -.1), (0, .28, 0), (.07, .58, .02), (.30, .72, .10), (.72, .66, .20), (.84, .50, .22)], .048, W('iron', '#8a6a50', 3), 5, True, None, W('plain', DUSK))
 def washer():
     c = W('paint', '#b9b8ad', 6, .2); brick_(-.30, .30, 0, .78, -.27, .27, c, 'y')
     with put((0, .40, .27), (90, 0, 0)): ringy([(.20, 0), (.20, .035), (.15, .035), (.14, -.06 + .09)], 9, [W('iron', '#9d968a')] * 3, 30); disc(.14, .012, 9, W('plain', DUSK))
@@ -359,36 +369,43 @@ def washer():
 def flatdrum(c, seed):
     """a drum that something heavy rolled over, lying"""
     w = W('paint', c, seed, .3); q = lambda a, r, h: r * (1 - .10 * bump(h, .45, .5)); 
-    with put((0, .17, -.43), (90, 0, 0), 1, np.array(Euler([math.radians(90), 0, 0]).to_matrix()) @ np.diag([1.2, 1, .58])): ringy([(.285, 0), (.285, .27), (.31, .29), (.285, .31), (.285, .56), (.31, .58), (.285, .60), (.295, .86)], 9, [w] * 7, 24, 0, q); disc(.285, .845, 9, W('iron', '#6a4630')); disc(.285, 0, 9, w, -1)
+    with put((0, .17, -.43), (90, 0, 0), 1, np.array(Euler([math.radians(90), 0, 0]).to_matrix()) @ np.diag([1.2, 1, .58])): ringy([(.285, 0), (.285, .27), (.31, .29), (.285, .31), (.285, .56), (.31, .58), (.285, .60), (.295, .86)], 8, [w] * 7, 24, 0, q); disc(.285, .845, 8, W("iron", "#6a4630")); disc(.285, 0, 8, w, -1)
 def PARTS():
-    # below, from +x round over +z: fridge, bonnet, wheel, wing, corrugated iron, drum, engine, door
-    with on(1.72, -.02, 84, 2, -.20, 5): fridge()
-    with on(1.15, 1.10, 40, 3, .07): lidd('#b3aa8e', 3)
-    with on(-.02, 1.62, 20, 16, -.02, 6): worn_wheel(.335, .19, 11)
-    with on(-.98, 1.28, 215, 6, .10): wing('#a8523f', 4)
-    with on(-1.62, .30, 78, 2, .07): waves(1.25, 1.15, 11, .055, W('iron', '#92999a', 3), .06, two=True, k=2, rows=1)
-    with on(-1.38, -.95, 42, 0, -.03, 4): flatdrum('#b39a5e', 6)
-    with on(-.34, -1.60, 195, 8, .06, 12): engine()
-    with on(.86, -1.36, 150, 4, .07): door('#628a92', 7)
+    BIG = []
+    def at_(x, z, r, *a): BIG.append((x, z, r)); return on(x, z, *a)
+    # below, from +x round over +z: door, bonnet, wheel, wing, corrugated iron, drum, engine, door
+    with at_(1.50, .10, .55, 84, -38, .15, 8): door('#628a92', 7)
+    with at_(1.02, 1.12, .55, 46, 14, .02, 10): lidd('#b3aa8e', 3, 1.10, .95, .24)
+    with at_(.02, 1.55, .36, 20, 22, -.04, 10): worn_wheel(.335, .19, 9)
+    with at_(-1.02, 1.28, .48, 205, 16, .04, -8): wing('#a8523f', 4)
+    with at_(-1.72, .25, .42, 66, 18, .10, 14): waves(.85, 1.0, 8, .07, W('paint', '#9aa1a0', 3), .18, two=True, k=2, rows=2)
+    with at_(-1.36, -.95, .52, 34, 8, -.13, 6): flatdrum('#b39a5e', 6)
+    with at_(-.24, -1.50, .42, 195, 12, .02, 14): engine()
+    with at_(.92, -1.25, .55, 140, -42, .17, -8): door('#a59a80', 12)
     # above: what was thrown on last
-    with on(.28, .72, 160, 8, .10): lidd('#94493c', 9, 1.05, .9)
-    with on(.62, -.42, 130, 24, -.10, 10): washer()
-    with on(-.72, .18, 20, 4, .16): exhaust()
-    with on(-.35, -.62, 64, -4, .14): axle()
-    with on(1.02, .30, 62, 52, .20): radiator()
-    with on(-.05, .12, 24, 27, .30): girder(1.9, '#8a4a30')
-    with on(-.95, -.22, 10, 12, .0, 8): worn_wheel(.28, .15, 9)
-    with on(.35, 1.85, 82, 4, .07): bentbar()
-    with on(-.62, .86, 0, 24, .12): helm()
-    with on(1.92, .84, 0, 0, .0, 30): spring()
-    for i, (x, z) in enumerate(((1.62, -.98), (.18, -2.0), (-1.05, -1.72), (-2.05, -.42), (-1.85, 1.08), (.62, 2.02), (2.15, .48), (.05, -.98), (-.35, .62))): # splinters of sheet metal
-        with on(x, z, 360 * rnd(i, 'y'), 14 * rnd(i, 't'), .035): w_ = .22 + .2 * rnd(i, 'w'); q = lambda a, k: (cos(a) * w_ * k, .10 * (rnd(i, a) - .4), sin(a) * w_ * k * .8); quads([([q(a_ + .5 * rnd(i, a_), .7 + .6 * rnd(i, a_, 1)) for a_ in (0, 1.5, 3.1, 4.6)], (0, 1, 0))], W(('paint', 'iron')[i % 2], ('#628a92', '#8a5236', '#b3aa8e', '#93452f')[i % 4]), True)
+    with at_(.22, .55, .42, 170, 16, .05, -12): lidd('#94493c', 9, 1.0, .85, .30)
+    with at_(.62, -.45, .30, 130, 38, -.34, 16): washer()
+    with on(-.62, .10, 14, 6, .16): exhaust()
+    with on(.10, .02, 20, 30, .26): girder(1.8, '#8a4a30')
+    with on(.95, -.02, 112, 14, .06, 20): girder(1.15, '#6f5a48')
+    with at_(-1.02, -.20, .26, 10, 20, -.02, 14): worn_wheel(.28, .15, 9)
+    with on(.50, 1.72, 78, 6, .08): bentbar()
+    with on(-.62, .62, 200, 0, .0): bentpipe()
+    # between them and under them: crushed panels of every size, half sunk in
+    PAL_ = (('paint', '#5f8690'), ('paint', '#b3aa8e'), ('iron', '#8a5236'), ('paint', '#93452f'), ('paint', '#7f8a74'), ('iron', '#77706a'), ('paint', '#a68f60'), ('paint', '#8f9496'), ('iron', '#9a5f3c'), ('paint', '#6e4a38')); N_ = 46
+    for i in range(N_):
+        a = i * 2.39996 + .3 * rnd(i, 'pa'); q = .08 + .95 * ((i + .5) / N_) ** .56; x, z = cos(a) * 2.42 * q, sin(a) * 2.2 * q; kind, c = PAL_[(i * 3 + i // 10) % 10]; free = all(math.hypot(x - X, z - Z) > r + .12 for X, Z, r in BIG); w_ = .62 + .46 * rnd(i, 'w'); l_ = .55 + .50 * rnd(i, 'l')
+        if free and i % 5 < 2:      # stands out
+            with on(x, z, 360 * rnd(i, 'y'), 30 + 32 * rnd(i, 't'), .10, 44 * (rnd(i, 'r') - .5)): crumple(w_ * .85, l_ * .9, kind, c, i, 50 + 35 * rnd(i, 1), -35, (3, 2))
+        else:                       # lies over what is under it, its edges go in
+            with on(x, z, 360 * rnd(i, 'y'), (26 if free else 10) * (rnd(i, 't') - .5), .12 if free else .03, (26 if free else 10) * (rnd(i, 'r') - .5)): crumple(w_, l_, kind, c, i, -18 - 30 * rnd(i, 1), -14 - 26 * rnd(i, 2), (2, 2), q > .74)
 @part
 def heap():
-    n = 13; rs = (.34, .68, 1.13); soil = W('concrete', '#8a5c42', 5, .6); V = [(0.04, hill(.04, 0), 0)]
+    n = 15; rs = (.22, .48, .72, .90, 1.02); core = (W('concrete', '#6b452f', 5, .5), W('concrete', '#4a3226', 5, .5), W('iron', '#3b2c24', 5, .5), W('concrete', '#57392a', 5, .5)); V = [(0.04, hill(.04, 0) - .08, 0)]      # what lies inside: broken, dark, in pieces
     for i, f in enumerate(rs):
-        for j in range(n): a = j / n * TAU; q = f * (1 + .16 * (rnd('h', i, j) - .5)); x, z = cos(a) * 2.42 * q, sin(a) * 2.2 * q; V.append((x, -1.25 if i == 2 else hill(x, z) + .16 * (rnd('k', i, j) - .6), z))
-    mesh(V, [[0, 1 + (j + 1) % n, 1 + j] for j in range(n)] + [[1 + k * n + j, 1 + k * n + (j + 1) % n, 1 + (k + 1) * n + (j + 1) % n, 1 + (k + 1) * n + j] for k in range(2) for j in range(n)], soil, 24)
+        for j in range(n): a = (j + .5 * (i % 2)) / n * TAU; q = f * (1 + .24 * (rnd('h', i, j) - .5)); x, z = cos(a) * 2.42 * q, sin(a) * 2.2 * q; V.append((x, -1.25 if i == 4 else -.03 if i == 3 else hill(x, z) - .10 + .26 * (rnd('k', i, j) - .62), z))
+    F_ = [[0, 1 + (j + 1) % n, 1 + j] for j in range(n)] + [[1 + k * n + j, 1 + k * n + (j + 1) % n, 1 + (k + 1) * n + (j + 1) % n, 1 + (k + 1) * n + j] for k in range(4) for j in range(n)]
+    for m in range(4): mesh(V, [q for i, q in enumerate(F_) if int(rnd('m', i) * 4) == m], core[m], 8)
     PARTS()
 @part
 def heap_lo():
