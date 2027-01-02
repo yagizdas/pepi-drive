@@ -120,22 +120,6 @@ export class Herd {
   }
 }
 
-/* ---------- fluff, dust, bolts and goo: what comes out instead of anything unpleasant ---------- */
-const MAXP = 260;
-export class Fluff {
-  constructor(scene) { this.m = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), MAXP); this.m.frustumCulled = false; this.m.count = 0; this.m.visible = false; this.m.raycast = () => {}; this.m.setColorAt(0, white); this.m.instanceColor.setUsage(T.DynamicDrawUsage); this.m.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(this.m); this.list = Array.from({ length: MAXP }, () => ({ p: new T.Vector3(), v: new T.Vector3(), c: new T.Color(), t: 9, life: 1, r: .1, g: 0, s: 0, grow: 0, y: 0 })); this.i = 0; }
-  puff(p, kind, n, v, floor = -1e9) {
-    const [c, r, g, life, sp, grow] = { dust: ['#cdb08a', .075, -.2, 1.0, 1.5, 1.5], stuffing: ['#5e2a1e', .034, 7, 1.3, 2.4, 0], bolt: ['#9a948a', .022, 9.8, 1.4, 3.2, 0], goo: ['#3b130d', .045, 9.8, 1.0, 2.6, 0], sand: ['#c29a63', .09, 7, 1.0, 3.6, .3] }[kind];
-    for (let i = 0; i < n; i++) { const o = this.list[this.i = (this.i + 1) % MAXP]; o.p.copy(p); o.p.x += (Math.random() - .5) * .3; o.p.y += (Math.random() - .3) * .3; o.p.z += (Math.random() - .5) * .3; o.v.set((Math.random() - .5) * 2 * sp, Math.random() * sp, (Math.random() - .5) * 2 * sp); if (v) o.v.addScaledVector(v, .35 + Math.random() * .4); o.c.set(c).multiplyScalar(.8 + Math.random() * .35); o.t = 0; o.life = life * (.7 + Math.random() * .6); o.r = r * (.6 + Math.random() * .9); o.g = g; o.grow = grow; o.s = Math.random() * 9; o.y = floor; }
-    this.busy = true;
-  }
-  frame(dt, wind) {
-    if (!this.busy) return; let n = 0; for (const o of this.list) { if (o.t >= o.life) continue; o.t += dt; const k = o.t / o.life; if (k >= 1) continue; o.v.y -= o.g * dt; const f = Math.exp(-dt * (o.g < 5 ? 2.4 : .3)); o.v.multiplyScalar(f); if (o.g < 5 && wind) { o.v.x += wind.x * dt * .5; o.v.z += wind.z * dt * .5; } o.p.addScaledVector(o.v, dt); if (o.p.y < o.y + o.r && o.g > 1) { o.p.y = o.y + o.r; o.v.multiplyScalar(.5); o.v.y = Math.abs(o.v.y) * .4; } const r = o.r * (1 + o.grow * k) * (k > .55 ? 1 - (k - .55) / .45 : 1); this.m.setMatrixAt(n, _m.compose(o.p, _q.setFromEuler(_e.set(o.s + o.t * 3, o.s * 2 + o.t * 2, 0)), _s.setScalar(Math.max(.001, r)))); this.m.setColorAt(n++, o.c); }
-    this.m.count = n; this.m.visible = n > 0; this.busy = n > 0; if (n) { this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true; }
-  }
-  shift(dx, dz) { for (const o of this.list) { o.p.x -= dx; o.p.z -= dz; } }
-}
-
 /* ---------- poses ----------
    pose(a) writes BONES x 7 target numbers into P. a: { kind, mode, t, ph, go, run, id, what, proud }: seconds in this mode, stride phase, 0..1 walking, 0..1 hurry */
 export const P = new Float32Array(BONES * 7);

@@ -6,7 +6,7 @@ import { drop, stand } from '../player.js';
 import { hang, unhang } from '../bonds.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, weighted } from '../lib.js';
 import { Blood, bloodDice } from '../art/blood.js';
-import { Herd, Fluff, KINDS, RIG, LOOKS, SCRAP, TIERS, scrapMesh, pose, P, BONES, ROWS, HIPS, CHEST, HEAD, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR } from '../art/mobs.js';
+import { Herd, KINDS, RIG, LOOKS, SCRAP, TIERS, scrapMesh, pose, P, BONES, ROWS, HIPS, CHEST, HEAD, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR } from '../art/mobs.js';
 
 /* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch, before SHARE; cap: how many are awake at once for one player;
    bold: what night does to their number, eyesight and speed. The rest is the mix of types. Between rows everything is blended.
@@ -55,7 +55,7 @@ const HEFT = { tin: 1.2, sign: 2.6, fridge: 6, safe: 11 }, SLOTS = ['head', 'che
 const LYING = new T.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), LOOSE = new Set(['flop', 'dead']), BUSY = new Set(['windup', 'strike', 'stagger', 'wake', 'dig', 'curl', 'dizzy', 'cheer', 'shrug', 'cower', 'warm', 'notice', 'pry', 'freeze', 'heave', 'sleep', 'idle', 'yank']);
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), c = V(), d = V(), UP = V(0, 1, 0), ONE = V(1, 1, 1), q = new T.Quaternion(), q2 = new T.Quaternion(), m4 = new T.Matrix4(), s4 = new T.Matrix4(), tint = new T.Color(), R3 = Math.random;
-const sags = [], cars = new Map(), torches = [], fires = [], missiles = [], scraps = [], cells = new Map(), rows = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); let herd, fluff, blood, ticks = 0, mine = false, stir = 0, last = 0;
+const sags = [], cars = new Map(), torches = [], fires = [], missiles = [], scraps = [], cells = new Map(), rows = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); let herd, blood, ticks = 0, mine = false, stir = 0, last = 0;
 const night = () => clamp(G.weather?.night || 0), wet = () => clamp(G.weather?.rain || 0), dusty = () => clamp(G.weather?.dust || 0), floorAt = p => G.height(p.x + G.origin.x, p.z + G.origin.z), flat = (p, o) => Math.hypot(p.x - o.x, p.z - o.z);
 const DEAD_SAYS = { mobMoan: 'deadMoan', mobYelp: 'deadHurt', mobWake: 'deadGrowl', mobDeflate: 'deadDie', mobThud: 'goreHit', mobHuff: 'deadGrowl', mobCheer: 'deadStrike' };      // the two from Blender have recordings of their own; the woman a higher voice
 const TONE = { heaver: .70, napper: .86 }; const sound = (m, name, vol = .7, pitch = 1) => RIG[m.kind].soft ? G.sfx.play(DEAD_SAYS[name] || name, m.e.p, vol, pitch * (.92 + (m.e.id * 37 % 17) / 100) * (name === 'mobThud' ? 1 : TONE[m.kind] || (m.guise === 1 ? 1.24 : 1))) : G.sfx.play(name, m.e.p, vol, pitch * (.92 + (m.e.id * 37 % 17) / 100) * (m.kind === 'heaver' ? .8 : 1));
@@ -99,8 +99,8 @@ function balance(m, dt, lim = LEGS[m.kind] * (1 - .92 * m.wob), kp = 95, kd = 14
 function curlUp(m) { ball(m, .5); grip(m, .9); a.copy(m.e.p); a.y += .5 - m.c + .04; q.setFromAxisAngle(UP, m.yaw); place(m.e, a, q); go(m, 'roll'); m.bit = false; m.hum = G.sfx.loop('mobRoll', () => m.e.p); }
 function unroll(m) { capsule(m); const B = m.e.body; grip(m); m.hum?.stop?.(); m.hum = null; m.cool = 3; lift(m, m.e.p.y - .5 + m.c); }
 const lies = c => { const e = c.parent()?.userData; return !c.isSensor() && (!e || !!e.def?.fixed); };      // what blood can stay on: the ground, a building
-const WET = { stuffing: 1.4, goo: 3 };                                  // what runs out of them is blood; only dust, sand and bolts are still thrown by art/mobs.js
-function puff(m, kind, n, v) { const k = WET[kind], fl = m.floor > -1e8 ? m.floor : m.e.p.y - m.c; if (k) return blood?.spray(m.e.p, v, Math.ceil(n * k), 2.2 + Math.min(2.5, n * .12), fl); if (G.puff && (kind === 'dust' || kind === 'sand')) { for (let i = 0; i < n; i++) G.puff(P1.copy(m.e.p).add(P2.set((bloodDice() - .5) * .5, (bloodDice() - .3) * .3, (bloodDice() - .5) * .5)), (bloodDice() - .5) * 2 + (v?.x || 0) * .4, bloodDice() * (kind === 'sand' ? 2.2 : .8), (bloodDice() - .5) * 2 + (v?.z || 0) * .4, kind === 'sand' ? '#b08d5c' : '#bda27c', .22 + bloodDice() * .2, .8 + bloodDice() * .6, 2.6, .26); return; } fluff?.puff(m.e.p, kind, n, v, m.floor > -1e8 ? m.floor : m.e.p.y - m.c); }
+const WET = { stuffing: 1.4, goo: 3 };                                  // what runs out of them is blood; dust and sand are soft clouds (G.puff). Never solid balls
+function puff(m, kind, n, v) { const k = WET[kind], fl = m.floor > -1e8 ? m.floor : m.e.p.y - m.c; if (k) return blood?.spray(m.e.p, v, Math.ceil(n * k), 2.2 + Math.min(2.5, n * .12), fl); if (G.puff && (kind === 'dust' || kind === 'sand')) { for (let i = 0; i < n; i++) G.puff(P1.copy(m.e.p).add(P2.set((bloodDice() - .5) * .5, (bloodDice() - .3) * .3, (bloodDice() - .5) * .5)), (bloodDice() - .5) * 2 + (v?.x || 0) * .4, bloodDice() * (kind === 'sand' ? 2.2 : .8), (bloodDice() - .5) * 2 + (v?.z || 0) * .4, kind === 'sand' ? '#b08d5c' : '#bda27c', .22 + bloodDice() * .2, .8 + bloodDice() * .6, 2.6, .26); return; } }
 
 /* ---------- being hit ---------- */
 function harm(m, n, dir, slot) {
@@ -389,7 +389,7 @@ on('noise', (p, loud, by) => {
 on('step', (p, run) => { if (!G.host) return; for (const m of sags) if (m.kind === 'napper') { const l = flat(p.pos, m.e.p); if (l > 11) continue; const n = (run ? .3 : p.duck > .25 ? .012 : .1) * (1 - l / 11); if (m.mode === 'sleep') { m.doze += n; if (m.doze >= 1) { m.hear = V().copy(p.pos); m.hearT = 6; } } else if (n > .03) { m.hear = V().copy(p.pos); m.hearT = Math.max(m.hearT, 2.5); } } });
 on('throw', (p, e) => { if (G.host && e?.body) missiles.push({ e, by: p, t: 0 }); }); on('grab', (p, e) => { if (e?.kind.startsWith('scrap_')) e.kept = true; });
 on('remove', e => { for (const m of sags) if (m.snag && (m.snag.car === e || m.snag.part === e || m.e === e)) { free(m); } if (e.sag) stiffen(e.sag, true); cars.delete(e.id); });
-on('rebase', (dx, dz, k) => { const mv = v => { if (v) { v.x -= dx; v.z -= dz; } }; for (const m of sags) { if (k?.has(m.e)) continue; mv(m.home); mv(m.hear); mv(m.was); mv(m.dazzle); if (m.face && m.face !== m.who?.pos && !cars.has(m.face.id)) m.face = null; m.gx -= dx; m.gz -= dz; } if (!k?.me) { fluff?.shift(dx, dz); blood?.shift(dx, dz); } });
+on('rebase', (dx, dz, k) => { const mv = v => { if (v) { v.x -= dx; v.z -= dz; } }; for (const m of sags) { if (k?.has(m.e)) continue; mv(m.home); mv(m.hear); mv(m.was); mv(m.dazzle); if (m.face && m.face !== m.who?.pos && !cars.has(m.face.id)) m.face = null; m.gx -= dx; m.gz -= dz; } if (!k?.me) { blood?.shift(dx, dz); } });
 function flying(dt) { for (let i = missiles.length - 1; i >= 0; i--) { const x = missiles[i], e = x.e; x.t += dt; if (e.gone || e.mount || e.holder || x.t > 4) { missiles.splice(i, 1); continue; } const v = e.body.linvel(), sp = Math.hypot(v.x, v.y, v.z); if (sp < 4) continue; for (const m of sags) { const dx = e.p.x - m.e.p.x, dz = e.p.z - m.e.p.z; if (dx * dx + dz * dz < (m.k.r + .42) ** 2 && Math.abs(e.p.y - m.e.p.y) < m.c + .25) { { const j = e.body.mass() * sp; struck(m, Math.min(80, 2.6 * j ** .6), a.set(v.x, 0, v.z).normalize().clone(), x.by, e, j); } missiles.splice(i, 1); break; } } } }
 
 on('sit', (p, e) => { if (e.def.parts || is(e, 'car')) p.ride = e.id; });
@@ -414,7 +414,7 @@ function show(m, dt) {
 }
 
 system({ name: 'mobs', order: 40,
-  init() { herd = new Herd(G.scene); fluff = new Fluff(G.scene); blood = new Blood(G.scene, (p, d, far) => G.phys.castRayAndGetNormal(new G.R.Ray(p, d), far, true, undefined, layers(0xffff, LAYER.GROUND), undefined, undefined, lies)); api.herd = herd; api.fluff = fluff; api.blood = blood; },
+  init() { herd = new Herd(G.scene); blood = new Blood(G.scene, (p, d, far) => G.phys.castRayAndGetNormal(new G.R.Ray(p, d), far, true, undefined, layers(0xffff, LAYER.GROUND), undefined, undefined, lies)); api.herd = herd; api.blood = blood; },
   fixed(dt) {
     const t0 = performance.now(); ticks++; if (ticks % 12 === 1) scan();
     if (G.host) { for (const r of cars.values()) { const v = r.e.body?.linvel(); if (!v) continue; const j = Math.hypot(v.x - r.v.x, v.y - r.v.y, v.z - r.v.z); r.jolt = j; r.g = damp(r.g, Math.hypot(v.x - r.v.x, v.z - r.v.z) / dt, 9, dt); r.v.set(v.x, v.y, v.z); r.sp = Math.hypot(v.x, v.z); }
@@ -422,5 +422,5 @@ system({ name: 'mobs', order: 40,
     api.ms.fixed = lerp(api.ms.fixed, performance.now() - t0, .05);
   },
   after() { if (G.host) for (const m of sags) { const s = m.e.state.cling, r = s && cars.get(s.to), e = m.e; if (!r || !e.body) continue; q.fromArray(s.q); a.fromArray(s.at).add(b.set(0, m.c, 0).applyQuaternion(q)).applyQuaternion(r.e.q).add(r.e.p); q.premultiply(r.e.q); e.p.copy(a); e.q.copy(q); e.body.setTranslation(a, true); e.body.setRotation(q, true); } },
-  frame(dt) { const t0 = performance.now(); herd.begin(night()); for (const m of sags) show(m, dt); herd.end(); fluff.frame(dt, G.weather?.wind); blood.frame(dt); api.ms.frame = lerp(api.ms.frame, performance.now() - t0, .05); },
+  frame(dt) { const t0 = performance.now(); herd.begin(night()); for (const m of sags) show(m, dt); herd.end(); blood.frame(dt); api.ms.frame = lerp(api.ms.frame, performance.now() - t0, .05); },
 });

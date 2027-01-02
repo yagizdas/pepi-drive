@@ -118,3 +118,5 @@ Rooms and the machine were boxes that keep drops out, all other roofs let them t
 
 ## Hands under TAA (2 January 2027)
 - "The arms twitch and bounce after running or jumping": bones and palms were smooth, the picture was not. TAA took everything nearer than .95 m as glued to the eye, but the hands lag, swing and land on their own, so their old picture was fetched from the wrong place. `G.steady()` now also says how each hand, or the thing held, moved as seen from the eye (`mine`, two entries), and the shader takes the nearer one (`uMine`, `uGrip` in aa.js). After stopping: .37 px of shaking before, .14 now, without TAA .11.
+
+**Particles** (user, 2 January 2027: "never add these blob like particles"): no lit balls or polyhedra for dust, foam, blood or debris, not in test scenes and stand-ins either, it looks like a toy at once. Dust and smoke are soft clouds (`G.puff` in vehicles.js, `mist` in breaks.js; `puff` in cargo.js goes through `G.puff`), sparks are glowing specks, blood is liquid (art/blood.js).
