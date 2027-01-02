@@ -101,11 +101,13 @@
 - Loot: `tv` has its own weight in TABLES.junk and roadside (mods/items.js), or five would take all evening.
 - Checks: `test/places/limo.js`, `node test/net/limo.mjs` (two players). Developer menu: "Show pit".
 
-## Army post and old battlefield (2026-12-31)
-- `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the turret, rifle bullets, crates), both at the end of art/services.js. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+## Army post and roadblock (2026-12-31, new on 2027-01-02)
+- `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the roadblock: the turret, rifle bullets, crates). How both look: art/dugout.js, mould set `dugout`. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+- `warfield` was a battlefield until 2027-01-02 (user: take it out). The roadblock keeps its key, `r`, `off` and the turret as the first thing put down, so a taken turret stays taken. In a trip that had already been there everything lies where it lay, the turret about 40 m off the road. `r` and `off` also decide where the railway may run: leave them.
+- Each half of the road is shut once, 16 m apart. A straight way of 2.9 m stays open in the middle because rivals only follow the road; near `p.road` they take it slowly (rivals.js). Keep both.
 - `YARDS.crushring` (the Gulper at the start of its run over five flat cars), one about every 27 to 34 km from 12.5 km on. The flat cars are scenery, one solid box each and no `b.car`: five real wrecks would cost a hundred thousand triangles each.
 - `b.car(x, z, ry, wreck, { body, whole: 1 })`: always there, nothing missing, nothing welded on.
-- Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()` (see `crater`).
+- Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()`.
 - To look at places past 20 km add `&edge=90` to QUERY.
 
 ## Street lights, hanging lamps, seats, lids (2026-12-29)
@@ -169,7 +171,7 @@
 - One file each in `src/art/`, its set is `tools/forge/make/site_<name>.py`, baked to `src/art/moulds/<name>.json`: carparts, clinic, grinder (the machine: crusher), bank, silo, diner, museum, starhouse (observatory), testcentre (simulator), lighthouse, tankhouse (water tower), greenhouse, manuals (reading room), radiohouse (radio station), drivein, light (laundry, coach stop, tyre shop, rest home, bunker, upside down house, TV pit, ambulance). `scrapland` has the heaps and stacks of the scrap land. One line of each stays in homes*.js or services.js.
 - **Order**: solids, dice and things come in the same order as before, or saved trips break. New ones only at the end; `b.late` in homes.js runs after everything saved trips count.
 - **Nothing that could be taken is painted in** (user). Chairs, tools, books are things of the game. Only what a house is about stays fixed: poker table, grinder, hospital bed, telescope, pumps.
-- Still the old look: park of doors, dugout, field of craters, lone garage, crushing ring.
+- Since the evening also doorpark (park of doors), dugout (army post and roadblock), lockup (lone garage), crushring. Every kind of place has been done.
 - Crash: `test/places/housecrash.js` drives into any house from every side; pieces should stay near the number from before.
 
 ## Things in the rooms (2 January 2027)
@@ -188,6 +190,8 @@
 - Saved trips know things by number. A visited place remembers its file and a check number of the lists (`numbered` in places.js); if that no longer fits, this one place is as new. Moving things and adding them at the end resets nothing.
 - An edit is one of the old lines (arranged.js), carried out once on a fresh building; then the lines that are different are written (`fold` in src/art/fold.js). src/mods/arrangefiles.js keeps them: in the browser, in the folder, undo, duplicates.
 - A new building: draw it in code like the others, bake it once, then it is a file. The tool knows a throw and a piece by the spot in the code that makes it and by the round of the loop (tools/loops.mjs), so a chair is one line whatever the dice say about it.
+- Where every throw hangs on the ones before it (the park of doors: which frame comes next), the file keeps them as they fell and there are several files: `node tools/bakeplace.mjs doorpark,doorpark+2,doorpark+3`, the list `STAY` in tools/bakeplace.page.js.
+- Modelled anew in code after 2 January 2027? Then bake that kind again with AGAIN=1, or nobody sees it. Look first whether somebody changed its file by hand (`git log src/art/places/<kind>.json`): that is lost.
 - Checks: `test/places/filed.js` (every file in every situation, edits), `node test/places/arrangefiles.mjs <out>` (the editor in Chrome).
 
 ## The editor for buildings (user, 2 January 2027: "not while on the game", "select the houses and edit them and save them")
@@ -196,6 +200,7 @@
 - **Before changing how something that is still code is laid out: look in `src/art/arranged.json` for lines with its name (`in`).** They are what people changed by hand, and they are laid over your code. Keep them working: a line finds its piece by name and spot (half a metre), so if you move or rebuild that piece, change the line too, or write the change into the code and take the line out. Never just drop one.
 - Take out, move, turn, add: models on walls, signs, furniture, loose things, machines, seats, lamps and other moving parts (`rig:`), doors, shop machines (`shop:`).
 - Take out, move, turn, stretch and copy: what is merged into the building (`part:`), by its mould's name or its shape, with its size. `b.raw` notes which pieces belong together (`part`, `kin`). Walls, floors, roofs and the ground are locked (`fixed` in arranged.js, by size and by name in SHELL): they hold each other up. A moved piece takes its solids, lamps and ladders along (`haul`); labels and moving parts on it are selected with it (`kins` in arrange.js).
+- The shell is walls, floors and roofs only; everything else can go (user). `LOOSE` in arranged.js frees things as big as a wall (crane, boat, aerial, rug). A new building: one object, one mould, one `b.mould` call.
 - Copies of what has no name of its own (merged pieces, signs, props, machines, seats): `of` is the spot of the original in the same kind of building. `twins` in arranged.js takes them before anything is changed and puts them up after everything, at the end of the lists. A house whose dice left the original out has no copy either. Check: `test/places/copies.js`.
 - Stretching: `grow: [x, y, z]` along the piece's own sides, solids included. Not for furniture and loose things: their bodies have one size.
 - An item (`put:`) with `tilt` lies exactly in that pose (`posed` in places.js), one without lies as `G.items.lying` and `strewn` say.
