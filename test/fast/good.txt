@@ -173,3 +173,6 @@ places/arranged.js KINDS=5/8
 places/arranged.js KINDS=6/8
 places/arranged.js KINDS=7/8
 places/arranged.js KINDS=8/8
+places/spawners.js KINDS=1/3
+places/spawners.js KINDS=2/3
+places/spawners.js KINDS=3/3

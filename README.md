@@ -38,6 +38,8 @@ Type `build` on the main screen of the game and press "Edit buildings". In Chrom
 1. Choose a building on the left. It stands there alone. "Another version" shows how else the game may build it.
 2. Hold the right mouse button to look around, fly with W A S D, Q and E.
 3. Click something to select it. Drag moves it, arrow keys nudge it, R turns it, Delete removes it. "Add something" puts a new piece where you look. Ctrl+Z undoes.
+4. Coloured boxes with a label are spawn areas: what may lie there and how likely. Click the label for the whole area, click one box again for a single spot. On the right you set the chance and what spawns. New ones are under "Add something", "Spawn areas" or "One certain item".
+5. Click a sign to change its words on the right.
 
 Every change counts for every building of that kind and is saved in `src/art/arranged.json` at once. Commit and push that file, and a few minutes later everybody has it.
 

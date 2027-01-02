@@ -182,9 +182,12 @@
 `npm run edit` (tools/edit.mjs), then "Edit buildings" on the main screen: src/mods/arrange.js, a page of its own (`?studio=motel&v=5`) without menu, trip or saves. List in `src/art/arranged.json`, rules in `src/art/arranged.js`.
 - In the published game the word `build` on the main screen shows the button (user). There the changes are kept in the browser (`draft`) and written into the project folder somebody chose; the Windows program can only save the file. Nobody's trip changes before the file is published. Check: `node test/places/arrangeweb.mjs <out>`.
 - Take out, move, turn, add: models on walls, signs, furniture, loose things, machines, seats, hanging lamps. Not walls, trim and other pieces merged into the building, doors and shop machines (`b.serves`).
+- Spawn areas: in the editor nothing that comes by chance is brought (`G.places.arranged.bare`), only its place is shown. `b.zones` has every call of `b.loot`, also those that stay empty in this house; a spot keeps its dice (`roll`, `seed`), so a changed chance changes nothing else. Shown is the real chance (k and the table's `nothing`); once somebody sets it, the spot never comes up empty on top of that (`exact`). Cars: 38 % on the new roads (`carOdds`), cargo in front: `freightOdds`.
+- `sow(p)` changes spawners before `promise(p)`, so the promised fuel and meal move to another spot; only if there is none left do they lie on a removed one. Tables for hand-made spawners (engineparts, petrol ...) are at the end of SHELVES in places.js.
+- Signs: `text` in a line replaces the words or a drawn picture, on both sides of a board. Letters that are models (the big one of the drive-in) cannot be changed.
 - Nothing leaves the lists of a place, it is only marked `cut`: saved trips know pieces by number. Whoever draws or spawns from a new list has to pass over `cut` (isOut() does it for everything with a key). New pieces go to the end.
 - Found again by kind and spot (half a metre), or by being the only one. If a building is laid out anew, old lines may find nothing: harmless.
 - What stands on a moved piece of furniture comes along. What was promised (fuel, meal) and things put there on purpose (keys) are never lost.
 - Furniture already standing in a saved trip stays as it is until that place is unloaded.
 - The depot's building is not in the editor: it needs its crane.
-- Checks: `test/places/arranged.js` (everything out, every kind of place), `node test/places/arrange.mjs <out>` (the editor in Chrome).
+- Checks: `test/places/arranged.js` (everything out, every kind of place), `test/places/spawners.js` (0 %, 100 %, other kinds, new ones), `node test/places/arrange.mjs <out>` (the editor in Chrome).

@@ -41,7 +41,7 @@ const mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), dim = (c, k) =>
 const fade = (c, h, lo = .74) => { const a = dim(c, lo), b = new T.Color(c); return p => p.y < h * .5 ? a : b; };           // darker feet, lighter heads
 export function plot(seed, ctx = {}) {
   const r = rng(seed), S = [new T.Matrix4()], kits = {}, m4 = new T.Matrix4(), _p = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler(), _s = new T.Vector3(1, 1, 1);
-  const b = { r, seed, ctx: { ground: () => 0, road: () => 0, fuel: 1, km: 0, next: 5, sand: '#b98d5c', ...ctx }, mat: 'out', kits, solids: [], doors: [], spots: [], lamps: [], ladders: [], things: [], props: [], seats: [], cars: [], opens: [], signs: [], gates: [], big: [], models: [], serves: [], base: .035 };
+  const b = { r, seed, ctx: { ground: () => 0, road: () => 0, fuel: 1, km: 0, next: 5, sand: '#b98d5c', ...ctx }, mat: 'out', kits, solids: [], doors: [], spots: [], zones: [], lamps: [], ladders: [], things: [], props: [], seats: [], cars: [], opens: [], signs: [], gates: [], big: [], models: [], serves: [], base: .035 };
   const at = (x, y, z, o = {}) => m4.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), _s.set(1, 1, 1)).premultiply(S.at(-1));
   const spot = (x, y, z, o) => { at(x, y, z, o).decompose(_p, _q, _s); return { p: _p.toArray(), q: _q.toArray() }; };
   b.spot = spot; b.chance = k => r() < k; b.pick = l => pick(r, l); b.jit = (n = 1) => (r() - .5) * 2 * n;
@@ -84,7 +84,8 @@ export function plot(seed, ctx = {}) {
   b.prop = (t, x, y, z, o = {}) => { b.props.push({ t, state: o.state || {}, ...spot(x, y, z, o) }); return b; };
   b.seat = (t, x, y, z, o = {}) => { b.seats.push({ t, ...spot(x, y, z, o) }); return b; };
   b.car = (x, z, ry, wreck = .7, o = {}) => { b.cars.push({ wreck, body: 'any', ...o, ...spot(x, o.y || 0, z, { ry }) }); return b; };
-  b.loot = (table, x, y, z, k = 1, front) => { const roll = r(), s = Math.floor(r() * 1e9); if (roll < k) b.spots.push({ table, seed: s, p: spot(x, y + .06, z).p, front: front && spot(...front).p }); return b; };
+  // zones: every spot where something may lie, also those that stay empty in this house: the editor shows them (art/arranged.js)
+  b.loot = (table, x, y, z, k = 1, front) => { const roll = r(), s = { table, what: 'loot:' + table, k, roll, seed: Math.floor(r() * 1e9), p: spot(x, y + .06, z).p, front: front && spot(...front).p }; b.zones.push(s); if (roll < k) b.spots.push(s); return b; };
   // one certain thing instead of a table: kind, and what it is like. inside: the piece of furniture (its number) it lies in
   b.put = (kind, x, y, z, state = {}, o = {}) => { b.spots.push({ table: '=' + kind, state, seed: 1, p: spot(x, y + .06, z).p, ry: o.ry || 0, inside: o.inside }); return b; };
   b.lamp = (x, y, z, o = {}) => { b.lamps.push({ color: '#ffd9a0', power: 14, far: 12, mode: 'on', ...o, p: spot(x, y, z).p }); return b; };
@@ -163,7 +164,7 @@ export function plot(seed, ctx = {}) {
     b.furn.push({ f: k, a: args, p: _p.toArray(), q: _q.toArray(), in: b.mat === 'in' ? 1 : 0 }); return b;
   };
   // real furniture (art/real.js): loose, and its drawers and doors open. o: { y, loot: table or list of tables (one for each place inside, round and round), k: how often, only: which places inside }
-  f.real = (name, x, z, ry = 0, o = {}) => { const s = spot(x, o.y ?? F, z, { ry, rx: o.rx, rz: o.rz }), D = REAL[name]; b.furn.push({ f: 'real', a: [name, o.a || 0], ...s, in: b.mat === 'in' ? 1 : 0, ajar: o.ajar }); const n = b.furn.length - 1; if (o.loot) b.group(x, o.y ?? F, z, ry, () => { const l = [].concat(o.loot); (o.only ? o.only.map(i => D.hold[i]) : D.hold).forEach((h, i) => { const t = l[i % l.length], k = b.spots.length, m = h[3] && D.moves?.[h[3]] || h[3] && MOVES[name]?.[h[3]]; if (t) b.loot(t, h[0] + (m ? m.mid[0] : 0) + b.jit(.03), h[1] + (m ? m.mid[1] : 0) - .06, h[2] + (m ? m.mid[2] : 0) + b.jit(.03), o.k ?? .6); if (b.spots.length > k) b.spots.at(-1).inside = n + 1; }); }, { rx: o.rx, rz: o.rz }); return b; };
+  f.real = (name, x, z, ry = 0, o = {}) => { const s = spot(x, o.y ?? F, z, { ry, rx: o.rx, rz: o.rz }), D = REAL[name]; b.furn.push({ f: 'real', a: [name, o.a || 0], ...s, in: b.mat === 'in' ? 1 : 0, ajar: o.ajar }); const n = b.furn.length - 1; if (o.loot) b.group(x, o.y ?? F, z, ry, () => { const l = [].concat(o.loot); (o.only ? o.only.map(i => D.hold[i]) : D.hold).forEach((h, i) => { const t = l[i % l.length], m = h[3] && D.moves?.[h[3]] || h[3] && MOVES[name]?.[h[3]]; if (t) { b.loot(t, h[0] + (m ? m.mid[0] : 0) + b.jit(.03), h[1] + (m ? m.mid[1] : 0) - .06, h[2] + (m ? m.mid[2] : 0) + b.jit(.03), o.k ?? .6); b.zones.at(-1).inside = n + 1; } }); }, { rx: o.rx, rz: o.rz }); return b; };
   return b;
 }
 // the piece of furniture a recipe describes: { group, solids }, origin at its foot
