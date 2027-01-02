@@ -9,7 +9,7 @@ const CELL = 4, m4 = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quatern
 const wide = e => { const B = e.body, n = B.numColliders(); if (e.wideN === n) return e.wide; let w = .5; q.copy(e.q).invert(); for (let i = 0; i < n; i++) { const C = B.collider(i), a = C.translation(), h = C.halfExtents?.(); p.set(a.x - e.p.x, a.y - e.p.y, a.z - e.p.z).applyQuaternion(q); w = Math.max(w, Math.abs(p.x) + (h ? Math.min(h.x, .3) : .1)); } e.wideN = n; return e.wide = Math.min(w, 1.8); };
 const grid = c => c.treadGrid ||= (() => { const g = new Map(); for (const t of c.tread) { const k = Math.floor(t.x / CELL) * 4096 + Math.floor(t.z / CELL); if (!g.has(k)) g.set(k, []); g.get(k).push(t); } return g; })();
 function press(c, t, dx, dz, k) {                                       // it lies down the way the car went, flatter the faster that was
-  t.down = 1; m4.fromArray(t.im.instanceMatrix.array, t.n * 16); m4.decompose(p, q, s); if (s.x < 1e-4) return; t.q0 = q.clone(); t.s0 = s.clone(); t.p0 = p.clone(); t.t = 0; ax.set(dz, 0, -dx).normalize(); t.q1 = q2.setFromAxisAngle(ax, 1.05 + .3 * k).clone().multiply(q); falling.add(t);
+  t.down = 1; m4.fromArray(t.im.instanceMatrix.array, t.n * 16); m4.decompose(p, q, s); if (s.x < 1e-4) return; t.q0 = q.clone(); t.s0 = s.clone(); t.p0 = p.clone(); t.t = 0; ax.set(dz, 0, -dx).normalize(); t.q1 = q2.setFromAxisAngle(ax, t.H.lean ?? 1.05 + .3 * k).clone().multiply(q); falling.add(t);
 }
 system({ name: 'trample', order: 89,
   fixed() {

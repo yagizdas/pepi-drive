@@ -43,7 +43,7 @@ const BIOMES = {
     kinds: { dust: 5, storm: 3, heat: 2 }, hum: 'glassy',
     grow: [['shards', 11, 9, 110, 1.3, .6, 2, { solid: [.5, 2] }], ['strike', 5, 10, 90, 1.1, .8, 1.7, { solid: [.25, 3] }], ['puddleglass', 9, 6, 60, 1.2, .6, 1.8], ['goldrock', 8, 8, 120, 1.4, .5, 1.8, { solid: [.8, .7] }], ['tuft', 34, 4.8, 50, 1.4, .7, 1.4]] },
 };
-SHAPES.panelfar = ['panel', k => { k.as('iron', .2).box(.12, 2, .12, '#8f8b82', 0, 1, 0); k.as('cell', .12).box(3.5, .05, 7.3, (p, n) => n.y > .5 ? '#19325f' : '#a9a69c', 0, 2.22, 0); }];
+
 const OLD9 = Object.keys(BIOMES).length; Object.assign(BIOMES, FRESH);
 const IDS = Object.keys(BIOMES), B = IDS.map(id => { const b = BIOMES[id], c = h => new T.Color(h); return { ...b, id, c1: c(b.g[0]), c2: c(b.g[1]), c3: c(b.rock), top: raw(b.sky[0]), mid: raw(b.sky[1]), hor: raw(b.sky[2]), farc: raw(b.far[3]) }; });
 const N = Object.fromEntries(IDS.map((id, i) => [id, i])), order = [{ a: N.scrub, z0: -Infinity, z1: 0 }]; let bag = [], land4 = false, close = false, dense = false;
