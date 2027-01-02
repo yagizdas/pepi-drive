@@ -21,6 +21,8 @@ def most(n, l):
 
 def mean_of(name): return PP._mean3(next(iter(sorted(glob.glob(f'{WEAR}/**/{name}/*iffuse*.png', recursive=True) + glob.glob(f'{MH}/**/{name}/*iffuse*.png', recursive=True)))))
 
+def has(d): return {k: v for k, v in d.items() if os.path.exists(f"{MH}/targets/{k.replace('*-', 'l-')}.target.gz") or print('no target', k)}
+
 class Dead(Person):
     def _uv(s, n, warp, size): return super()._uv(n, 0., size)                                      # the travellers are painted, he is photographed: no brush strokes
     def mat(s, f, normal=None):
@@ -52,7 +54,7 @@ class Dead(Person):
             seen |= part
             if len(part) < 90: bmesh.ops.delete(b, geom=list(part), context='VERTS')
         b.verts.ensure_lookup_table(); [bmesh.ops.smooth_vert(b, verts=[v for v in b.verts if v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True) for _ in range(3)]; b.to_mesh(o.data); b.free(); return o
-    def rot(s, tint=(.80, .80, .66), own=.35, fine=1.9):
+    def rot(s, tint=(.80, .80, .66), own=.35, fine=1.9, nose=0.):
         """the skin: a photographed dead one. own: how much of the folds of his own age shows"""
         was, e, H, J = s.mat, s.eye, s.H, s.J; D = glob.glob(f'{WEAR}/**/sohh_female_zombie_skin', recursive=True)[0]; mouth_ = (0, e[1] - .078, H['front'] - .012)
         def mat(f, normal=None):
@@ -62,6 +64,7 @@ class Dead(Person):
                 hsv = n.new('ShaderNodeSeparateColor', mode='HSV'); n.put(hsv.inputs[0], c); scalp = n.mul(n.step(hsv.outputs[1], .30, .48), n.step(place(n).outputs[2], e[1] + .030, e[1] + .060)); back = n.mul(n.step(place(n).outputs[1], -H['z'] - .02, -H['z'] + .01), n.step(place(n).outputs[2], H['chin'] - .03, H['chin'] + .01)); c = n.mix(n.mul(n.math('MAXIMUM', scalp, back), .85), c, n.mix(1., c, (.30, .30, .36), 'MULTIPLY'))      # the stubble is not yellow
                 sock = most(n, [ball(n, k * abs(J['eyeL'][0]), e[1], J['eyeL'][2] + .004, .030, .35, .25) for k in (1, -1)]); c = n.mix(n.mul(sock, .78), c, n.mix(1., c, (.22, .13, .12), 'MULTIPLY'))
                 m = ball(n, mouth_[0], mouth_[1] - .008, mouth_[2], .060, .30, .7); run = n.step(n.noise(.008, 5.5, 5., .6, (1, 1, .12)), .46, .58); chin = n.mul(run, ball(n, 0, mouth_[1] - .055, mouth_[2] - .02, .085, .3, .3)); c = n.mix(n.mul(n.math('MAXIMUM', m, chin), .88), c, n.mix(n.noise(.012, 2.), lin('#1d0403'), lin('#4f0b08')))
+                if nose: c = n.mix(n.mul(ball(n, 0, e[1] - .046, H['front'] + .004, .026, .3, .5), nose), c, n.mix(1., c, (.42, .46, .44), 'MULTIPLY'))      # the photographed one has a red nose
                 hands = n.step(n.add(place(n).outputs[2], n.mul(n.sub(n.noise(.035, 6., 7., .7), .5), .22)), J['handL'][1] + .05, J['handL'][1] - .07); hands = n.mul(hands, n.step(n.math('ABSOLUTE', place(n).outputs[0]), .13, .16)); c = n.mix(n.mul(hands, .80), c, n.mix(n.noise(.014, 3.), lin('#1f0706'), lin('#451210')))
                 dirt = n.step(n.noise(.03, 12.1, 8., .75), .52, .70); c = n.mix(n.mul(dirt, .55), c, n.mix(1., c, (.40, .31, .22), 'MULTIPLY')); return c, .6, n.add(n.mul(n.lum(n.image(D + '/sohh_Zombie_Female_bump.png', uv, True, box=False).outputs[0]), .9), n.mul(l, .5))
             return was(g_, normal)
@@ -103,6 +106,24 @@ def waitress():
     top = lambda P: P[:, 1] > hip + .045; low = lambda P: ~top(P); shirt = torn(.09, 5., .50, lambda p: .5 * math.exp(-((p[0] + .04) ** 2 + (p[1] - hip - .18) ** 2) / .005) * (p[2] > 0), lambda p: .35 * (p[0] < -.12 and p[1] > sh - .05)); shorts = torn(.07, 2., .62)
     s.rag('female_casualsuit01', 2200, shirt, only=top, flat='#46584f', sat=.9, wet=[(0, sh + .0, .10, .11), (-.04, hip + .20, .12, .11), (-.12, sh + .02, .04, .07)]); s.rag('female_casualsuit01', 1500, shorts, only=low, tint=(.62, .60, .55), sat=.7, wet=[(-.05, hip - .02, .12, .08)])
     s.rag('shoes02', 420, None, only=lambda P: P[:, 0] > 0, tint=(.5, .42, .38), sat=.5); s.skinTris = (4200, 2400); s.teeth(); s.rot(tint=(.84, .82, .70), own=.25); s.mane('#3a2a1c', 230, (-.05, 1.5), .70, (.16, .29), (.007, .014), out=.10, seed=9, tris=5200, seg=7); s.write('#46584f', 2048, 1024, 80)
+
+
+
+@person
+def heaver():
+    """the heavy one: twice a man, arms down to the knees"""
+    big = {'torso/torso-scale-horiz-incr': 1., 'torso/torso-vshape-incr': .9, 'torso/torso-scale-depth-incr': .7, 'armslegs/*-upperarm-scale-horiz-incr': 1., 'armslegs/*-upperarm-scale-depth-incr': .8, 'armslegs/*-lowerarm-scale-horiz-incr': 1., 'armslegs/*-lowerarm-scale-depth-incr': .8, 'armslegs/*-upperarm-scale-vert-incr': .8, 'armslegs/*-lowerarm-scale-vert-incr': .9, 'neck/neck-scale-horiz-incr': 1., 'neck/neck-scale-depth-incr': .8, 'stomach/stomach-tone-decr': .6}
+    s = Dead('Heaver', sex=1, age=.42, muscle=1., weight=.86, heft=1.35, skin='old_caucasian_male', tone='#9c8f74', head=.84, hands=1.42, curl=36, shape={**{k: v for k, v in GAUNT.items() if 'neck' not in k and 'fat' not in k and 'volume' not in k}, **has(big)}); s.ray((0, 0, 1)); J = s.J; sh, el, hip, kn = J['upperL'][1], J['foreL'][1], J['hips'][1], J['shinL'][1]
+    suit = torn(.11, 4., .56, lambda p: 1.2 * max(0, kn - .17 - p[1]) / .05, lambda p: .35 * math.exp(-((p[1] - kn) ** 2) / .004) * (p[2] > .02) * (p[0] > 0), lambda p: .30 * (p[1] > hip + .24) * (p[0] < 0))
+    s.rag('male_worksuit01', 3400, suit, only=lambda P: abs(P[:, 0]) < .30, tint=(.47, .40, .32), sat=.55, wet=[(0, sh - .10, .16, .17), (.08, hip + .10, .16, .15), (-.12, kn + .08, .08, .12)]); s.rag('shoes04', 640, None, tint=(.34, .28, .22), sat=.4); s.skinTris = (4600, 1900); s.teeth(); s.rot(tint=(.86, .74, .58), own=.5, nose=.9); s.write('#5b5648', 2048, 1024, 80)
+
+
+@person
+def napper():
+    """the fat one that lies in the sand and waits: a shirt that has become too small"""
+    s = Dead('Napper', sex=1, age=.36, muscle=.25, weight=1., heft=1.75, skin='middleage_caucasian_male', tone='#a3a186', head=1.0, hands=1.08, curl=40, shape={**{k: v * .5 for k, v in GAUNT.items() if 'fat' not in k and 'neck' not in k}, **has({'stomach/stomach-pregnant-incr': .55, 'neck/neck-double-incr': .9})}); s.ray((0, 0, 1)); J = s.J; sh, el, hip, kn = J['upperL'][1], J['foreL'][1], J['hips'][1], J['shinL'][1]
+    shirt = torn(.10, 6., .56, lambda p: 1.1 * max(0, hip + .24 - p[1]) / .04 * (p[2] > -.05)); pants = torn(.08, 3., .60, lambda p: 1.1 * max(0, kn - .10 - p[1]) / .05)
+    s.rag('male_casualsuit04', 2200, shirt, only=lambda P: P[:, 1] > hip + .09, flat='#7d7768', sat=.9, wet=[(.05, sh - .02, .16, .16), (-.10, hip + .26, .20, .13)]); s.rag('male_casualsuit04', 1900, pants, only=lambda P: P[:, 1] <= hip + .09, tint=(.56, .52, .46), sat=.6, wet=[(.10, hip - .06, .12, .11)]); s.skinTris = (4600, 2000); s.teeth(); s.rot(tint=(.86, .80, .66), own=.35, nose=.9); s.mane('#4a3625', 260, (.05, .95), 1.1, (.03, .075), (.005, .009), tris=2600, seg=4, seed=8); s.write('#7d7768', 2048, 1024, 80)
 
 
 run()

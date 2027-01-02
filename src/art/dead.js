@@ -5,7 +5,8 @@ import * as T from 'three'; import { inflateSync } from 'three/examples/jsm/libs
 import DATA from './dead/index.js';
 import { PI, TAU, clamp, smooth, fbm } from '../lib.js';
 
-const SIZE = 1.07, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const SIZES = { heaver: 1.34, napper: .94 }, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const WIDE = { heaver: { c: 1.1, chest: [.92, .74, .62], z: .03 }, napper: { c: .78, chest: [.60, .50, .58], z: .06 } };       // where the middle is, and how big a plate has to be for their chest
 export const LIMBS = { 1: 'head', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR' }, limbOf = bone => bone < 12 ? bone >> 1 : 0;
 const flat = (r, g, b, srgb) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
 async function picture(b64, srgb) { const t = new T.Texture(await createImageBitmap(new Blob([bytes(b64)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })); t.flipY = false; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
@@ -36,6 +37,7 @@ function stump(out, at, along, r, limb, bone, long, edge) {
 }
 
 export function dead(name, B) {
+  const SIZE = SIZES[name] || 1.07;
   const d = DATA[name], raw = inflateSync(bytes(d.d)), n = d.n; let o = 0; const col = () => { const a = new Int32Array(n); let s = 0; for (let k = 0; k < n; k++) { const z = raw[o + k] | raw[o + n + k] << 8; s += z >>> 1 ^ -(z & 1); a[k] = s; } o += n * 2; return a; }, Q = Array.from({ length: 11 }, col), J = Object.fromEntries(Object.entries(d.joint).map(([k, p]) => [k, p.map(x => x * SIZE)]));
   const MAP = [B.HIPS, B.CHEST, B.HEAD, B.ARML, B.HANDL, B.ARMR, B.HANDR, B.LEGL, B.FOOTL, B.LEGR, B.FOOTR, B.HANDL, B.HANDR, B.FOOTL, B.FOOTR], FIRST = [B.CHEST, B.HEAD, B.ARML, B.ARMR, B.LEGL, B.LEGR], out = { P: [], N: [], C: [], U: [], S: [], R: [], L: [], I: [] };
   const at = (k, j) => Q[j][k] / 8000 * SIZE, eyes = [J.eyeL, J.eyeR], lip = J.lip, two = k => {                 // [bone, other bone, how much of the other]; the chin hangs on the jaw
@@ -52,5 +54,5 @@ export function dead(name, B) {
     const b = a.clone().negate(), r = Math.min(r0 * 1.3, edgeOf(a)(0)[0]) || r0; stump(out, mid.toArray(), a, r, l, trunk, r * .9, edgeOf(a)); stump(out, mid.toArray(), b, r * .92, l, limb, r * .7, edgeOf(b)); } const all = out.P.length / 3; while (out.U.length < all * 2) out.U.push(0, 0); while (out.L.length < all) out.L.push(0);
   const g = new T.BufferGeometry(); for (const [k, s, a] of [['position', 3, out.P], ['normal', 3, out.N], ['color', 3, out.C], ['uv', 2, out.U], ['sk', 4, out.S], ['raw', 1, out.R], ['lum', 1, out.L]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), s)); g.setIndex(out.I);
   const e = J.eyeL, pivot = [J.hips, [0, J.hips[1] + .09, J.hips[2]], J.head, [0, lip[1] + .035, e[2] - .065], J.upperL, J.foreL, J.upperR, J.foreR, J.thighL, J.shinL, J.thighR, J.shinR, [0, J.upperL[1], 0], [0, 0, 0]], f = J.footL;
-  return { d, g, rig: { c: .9, soft: true, pivot, head: [[0, e[1] + .012, e[2] - .065], [.27, .33, .30], [0, 0, .04]], chest: [[0, (J.hips[1] + J.upperL[1]) / 2 + .06, 0], [.44, .48, .34], [.04, 0, 0]], foot: [[f[0], .115, f[2] + .05], [.17, .26, .32]] } };
+  const k = SIZE / 1.07, W = WIDE[name] || { c: .9, chest: [.44, .48, .34] }, big = a => a.map(x => x * k); return { d, g, rig: { soft: true, pivot, c: W.c, head: [[0, e[1] + .012 * k, e[2] - .065 * k], big([.27, .33, .30]), [0, 0, .04]], chest: [[0, (J.hips[1] + J.upperL[1]) / 2 + .06, W.z || 0], W.chest, [.04, 0, 0]], foot: [[f[0], .115 * k, f[2] + .05 * k], big([.17, .26, .32])] } };
 }

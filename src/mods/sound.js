@@ -276,6 +276,10 @@ shot('gun_pistol', 1.1, .5, 22, bang(60, .5, .3), 2); shot('gun_snub', 1, .55, 2
 // the dead of the road and what comes off them: recordings (tapes.json), what is made here only stands in
 const gasp = (f, l) => () => shake(RR(18, 26), .6, () => mouth(f, f * .75, l * .8, .4, UH, { air: .9, a: .05 })), wet = l => () => { hiss(900, 260, l * .7, .8, { q: .7 }); tone(90, 45, .1, .8); };
 shot('dead_moan', 1.9, .30, 6, gasp(86, 1.9), 5); shot('dead_growl', 1.15, .36, 7, gasp(72, 1.1), 4); shot('dead_strike', .62, .38, 6, gasp(104, .6), 3); shot('dead_hurt', .56, .34, 5, gasp(122, .5), 4); shot('dead_die', 1.5, .36, 6, gasp(70, 1.4), 3);
+// blows (mods/thump.js says which ones together): what the weapon says, then what it hit
+const knocks = (f, l) => () => { tone(f * 1.6, f * .7, l * .3, 1); hiss(1800, 500, l * .2, .7, { q: .6 }); };
+shot('mel_wood', .3, .34, 4, knocks(260, .3), 3); shot('mel_iron', .55, .30, 5, knocks(520, .4), 3); shot('mel_blade', .45, .32, 4, knocks(340, .4), 3); shot('mel_heavy', .75, .44, 7, knocks(70, .6), 3); shot('mel_hollow', .6, .40, 6, knocks(110, .5), 3); shot('mel_pan', 1, .34, 8, () => ring(RR(560, 600), 'plate', .9, .7), 3); shot('mel_thud', .45, .42, 4, knocks(80, .4), 3); shot('mel_slap', .26, .34, 4, knocks(420, .2), 3); shot('mel_whip', .3, .32, 4, knocks(700, .2), 3);
+shot('on_flesh', .36, .42, 4, wet(.3), 4); shot('on_bone', .5, .46, 5, wet(.4), 4); shot('on_cut', .4, .40, 4, wet(.35), 3); shot('on_stone', .6, .40, 5, knocks(95, .5), 3); shot('on_board', .45, .38, 5, knocks(150, .4), 3); shot('on_sheet', .65, .38, 6, knocks(200, .5), 3); shot('on_dirt', .36, .32, 3, knocks(80, .3), 3);
 shot('gore_hit', .32, .30, 3, wet(.3), 4); shot('gore_tear', .8, .44, 5, wet(.7), 4); shot('gore_pop', .72, .50, 6, wet(.6), 3); shot('gore_flop', .3, .30, 3, wet(.3), 3);
 // loading a gun, one noise for every step (mods/reloads.js says when). The recordings are in tapes.json; what is made here only stands in for them
 shot('re_cloth', .3, .07, 1.2, () => { hiss(1500, 700, .22, .5, { a: .06, q: .6 }); }, 2);
@@ -576,9 +580,9 @@ export const stuffOf = e => e.stuff ||= e.def.sound || (SHOT[e.def.snd] && e.def
 const louder = f => clamp(.1 + .27 * Math.log10(max(1, f / 70)), 0, 1.25), HARD = { splat: 1, soft: 1, thud: 1, rubber: 1 }, RUB = { wood: 'drag_wood', knock: 'drag_soft', soft: 'drag_soft', rubber: 'drag_soft', splat: 'drag_soft', thud: 'drag_soft', plastic: 'drag_wood', stone: 'drag_wood' };
 let purse = 8; const rubs = new Map(), at3 = new T.Vector3(), partly = e => e.def.part || is(e, 'part') || e.hang, limb = e => is(e, 'mob') || is(e, 'flesh');
 on('impact', (e, f, other) => {                                        // the purse: eight at once, then 24 a second, so an avalanche stays an avalanche
-  if (!G.sfxAuto.items || e.def.parts || is(e, 'car') || e.def.fixed || is(e, 'mob') && !is(e, 'limb') || e.born > G.time - .25) return; let k = louder(f); if (e.holder) k -= .15; if (k < .14 || purse < 1 && k < .8) return;
+  if (!G.sfxAuto.items || e.def.parts || is(e, 'car') || e.def.fixed || is(e, 'mob') && !is(e, 'limb') || e.born > G.time - .25 || e.holder && G.players.get(e.holder)?.swing /* a blow has sounds of its own (thump.js) */) return; let k = louder(f); if (e.holder) k -= .15; if (k < .14 || purse < 1 && k < .8) return;
   if (G.time < (e.hush || 0) && k < (e.said || 0) * 1.35) return; e.hush = G.time + .12; e.said = k; purse--; const m = max(.1, e.def.mass), p = clamp(1.25 - Math.log10(m) * .22 - k * .08, .55, 1.5);
-  if (limb(e)) { play(e.state?.k === 'dawdler' ? 'gore_flop' : 'body_thud', e.p, k * .7, 1.1); return; } const own = stuffOf(e); play(own, e.p, k, p); if (f > 5200 && m > 12 && !HARD[own]) play('crash_small', e.p, k * .6, p); if (is(e, 'box') && f > 700) play('clatter', e.p, k * .5, p);
+  if (limb(e)) { play(/dawdler|heaver|napper/.test(e.state?.k) ? 'gore_flop' : 'body_thud', e.p, k * .7, 1.1); return; } const own = stuffOf(e); play(own, e.p, k, p); if (f > 5200 && m > 12 && !HARD[own]) play('crash_small', e.p, k * .6, p); if (is(e, 'box') && f > 700) play('clatter', e.p, k * .5, p);
   if (other && !other.def.parts && !is(other, 'car') && !limb(other)) { if (G.time > (other.hush || 0)) { other.hush = G.time + .12; other.said = k; play(stuffOf(other), other.p, k * .7, clamp(1.25 - Math.log10(max(.1, other.def.mass)) * .22, .55, 1.5)); } } else if (other && k > .3) play(k > .75 ? 'crash_small' : 'metal', e.p, k * .55, 1.1);
   if (k > .42 && m > .3 && !(e.state.at && G.time - e.born < 6)) emit('noise', e.p, clamp(k * .45), e);
 });

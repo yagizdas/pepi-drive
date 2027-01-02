@@ -34,7 +34,7 @@ const SCULPT = {};
 for (const [k, f] of Object.entries({ skitter, heaver, limpet, pilfer, napper, trundle })) SCULPT[k] = (part, eye) => f(part, eye, { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR, EXTRA, ALT });
 export const KINDS = ['dawdler', ...Object.keys(SCULPT)];
 // those modelled in Blender (dead.js), each with a few looks
-const B = { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR }, DEAD = { dawdler: ['dawdler', 'waitress'].map(n => dead(n, B)) }; export const LOOKS = k => DEAD[k]?.length || 1;
+const B = { HIPS, CHEST, HEAD, JAW, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR }, DEAD = Object.fromEntries(Object.entries({ dawdler: ['dawdler', 'waitress'], heaver: ['heaver'], napper: ['napper'] }).map(([k, l]) => [k, l.map(n => dead(n, B))])); export const LOOKS = k => DEAD[k]?.length || 1;
 
 /* where joints turn, where armour sits: head and chest boxes are [centre], [size], [tilt]; feet are given for the left one */
 export const RIG = {
@@ -46,7 +46,7 @@ export const RIG = {
   trundle: { c: .62, pivot: [[0, .46, 0], [0, .62, 0], [0, .98, .14], [0, .95, .22], [.28, .88, .1], [.4, .78, .16], [-.28, .88, .1], [-.4, .78, .16], [.17, .38, .04], [.19, .24, .05], [-.17, .38, .04], [-.19, .24, .05], [0, .8, 0], [0, .56, 0]], head: [[0, 1.14, .19], [.44, .4, .44], [0, 0, -.07]], chest: [[0, .72, .04], [.76, .5, .74], [0, 0, 0]], foot: [[.2, .1, .08], [.3, .24, .34]] },
 };
 
-for (const k in DEAD) RIG[k] = DEAD[k][0].rig; RIG.limpet.pivot[HEAD] = [0, .35, .27]; RIG.limpet.pivot[JAW] = [0, .36, .37]; RIG.limpet.head = [[0, .39, .42], [.27, .33, .30], [-.1, 0, -.1]]; RIG.skitter.pivot[JAW] = [0, .55, .49]; RIG.skitter.head = [[0, .57, .54], [.29, .34, .31], [-.1, 0, .4]]; RIG.pilfer.head = [[0, 1.79, .06], [.33, .40, .36], [0, 0, .05]]; RIG.napper.head = [[0, 1.35, .10], [.36, .42, .40], [0, 0, .05]]; RIG.napper.pivot[JAW] = [0, 1.32, .06]; RIG.trundle.head = [[0, 1.12, .16], [.31, .36, .33], [0, 0, .05]]; RIG.trundle.pivot[JAW] = [0, 1.10, .11]; RIG.heaver.pivot[JAW] = [0, 1.84, .40];
+for (const k in DEAD) RIG[k] = DEAD[k][0].rig; RIG.limpet.pivot[HEAD] = [0, .35, .27]; RIG.limpet.pivot[JAW] = [0, .36, .37]; RIG.limpet.head = [[0, .39, .42], [.27, .33, .30], [-.1, 0, -.1]]; RIG.skitter.pivot[JAW] = [0, .55, .49]; RIG.skitter.head = [[0, .57, .54], [.29, .34, .31], [-.1, 0, .4]]; RIG.pilfer.head = [[0, 1.79, .06], [.33, .40, .36], [0, 0, .05]]; RIG.trundle.head = [[0, 1.12, .16], [.31, .36, .33], [0, 0, .05]]; RIG.trundle.pivot[JAW] = [0, 1.10, .11];
 /* ---------- scrap armour: unit pieces, stretched over whoever wears them ---------- */
 export const TIERS = ['', 'tin', 'sign', 'fridge', 'safe'];
 const TIN = cloth('#5f8fa3', '#8a5a38', { f: 4, k: .8 }), CREAM = cloth('#ead9a8', '#b98a4e', { f: 5, k: .6 }), YEL = cloth('#f0b51e', '#b0781c', { f: 4, k: .5 }), WHITE = cloth('#eef0ea', '#c9cdc4', { f: 3, k: .5 }), STEEL = cloth('#33473f', '#1f2d29', { f: 4, k: .6 }), BRASS = '#d9a93f', CHROME = '#cfd3d2';

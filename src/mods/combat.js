@@ -5,7 +5,7 @@ import { G, LAYER, layers, system, on, emit, get, is, act } from '../core.js';
 import { input } from '../input.js';
 import { drop } from '../player.js';
 import { clamp, damp, smooth, kit, PI } from '../lib.js';
-import { dress } from '../look.js'; import { CAST } from '../art/cast.js'; import { ownLeg } from '../art/ownlimbs.js';
+import { thump, madeOf } from './thump.js'; import { dress } from '../look.js'; import { CAST } from '../art/cast.js'; import { ownLeg } from '../art/ownlimbs.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v = V(), w = V(), n0 = V(), rand = Math.random;
 /* everybody a blow along d reaches, nearest first: [{ e, at, far }]. reach is measured from the eyes to their skin, cone is the cosine of the half angle. */
@@ -19,7 +19,7 @@ function targets(p, d, reach, cone = .72, max = 2) {
 }
 /* a shove you can see: metres per second for somebody of 70 kg */
 function fling(e, d, dv) { const b = e.body; if (!b || e.gone || e.state.cling || !b.isDynamic?.()) return; const m = b.mass(), k = dv * Math.min(1.5, (70 / m) ** .6), l = b.linvel(), f = Math.hypot(d.x, d.z) || 1; b.setLinvel({ x: l.x + d.x / f * k, y: l.y + k * .12, z: l.z + d.z / f * k }, true); if (e.sag) e.sag.cool = Math.max(e.sag.cool || 0, .4); }
-function blow(p, t, n, d, J, dv, thing = null) { const look = p.look; p.look = { e: t.e, p: t.at }; emit('hit', t.e, n, d.clone(), p, thing, J); p.look = look; fling(t.e, d, dv); }
+function blow(p, t, n, d, J, dv, thing = null) { const look = p.look; p.look = { e: t.e, p: t.at }; emit('hit', t.e, n, d.clone(), p, thing, J); p.look = look; G.sfx.play('on_flesh', t.at, clamp(.3 + J / 80), 1.1); fling(t.e, d, dv); }
 
 /* ---------- the kick: right click, with empty hands or something to hit with. Little harm, much distance ---------- */
 function kick(p, a) {
@@ -38,9 +38,9 @@ function leg() { const k = kit(), m = dress(new T.MeshStandardMaterial({ vertexC
 function dressLeg() { const who = CAST[G.who] ? G.who : 0; if (who === K.who) return; K.who = who; ownLeg(who).then(o => { if (K.who !== who) return; K.own = o; K.leg.clear(); K.leg.add(o.root); G.newcomer?.(o.root); }, () => {}); }
 function hitMark(kill) { const e = mark.el; mark.t = 0; e.className = kill ? 'kill' : ''; e.style.opacity = 1; }
 on('hit', (t, n, dir, by, thing) => { if (by !== G.me || !t || t.gone || !(t.sag || t.ape || t.kind === 'raider' || t.eye) || t === G.me) return; if ((t.state?.hp ?? 1) <= 0 && t.sag?.mode === 'dead') return; mark.seen.push({ t, at: G.time }); if (G.time - felt > .7) feel(thing); });
-let felt = -9; const feel = thing => { const h = thing?.def.melee?.heavy || 0; hitMark(false); G.swingStop?.(.045 + h * .05); jolt(.5 + h * .7, (rand() - .5) * .6); };
+let felt = -9; const feel = thing => { const M = thing?.def.melee, h = M?.heavy || 0, last = M && G.swingAt?.() === 2; hitMark(false); G.swingStop?.(.05 + h * .07 + (last ? .035 : 0)); jolt(.6 + h * .9 + (last ? .4 : 0), (rand() - .5) * (.6 + h * .8)); };      // it sticks for a moment: a slipper hardly, a sledge long
 // a guest need not wait for the host to feel what he can see: who stands there gets hit
-function foresee(reach, cone, thing) { const p = G.me; if (G.host || !targets(p, p.dir, reach, cone, 1).length) return; feel(thing); felt = G.time; }
+function foresee(reach, cone, thing) { const p = G.me; if (G.host) return; const t = targets(p, p.dir, reach, cone, 1)[0]; if (!t) return; feel(thing); if (thing?.def.melee) { const M = thing.def.melee, last = G.swingAt() === 2; thump(t.at, thing.kind, madeOf(t.e), .25 + M.dmg * (last ? 1.35 : 1) / 60, last); } felt = G.time; }
 const start = () => { K.t = 0; emit('strike', G.me, 0); act(G.pockets.bag(G.me), 'kick', G.me.dir.toArray().map(x => +x.toFixed(3))); jolt(-.45, .25); foresee(1.75, .7); };
 system({ name: 'combatHands', order: 6, frame(dt) {                      // before the player's own system, so the mouse is still fresh
     const p = G.me; if (!p) return; const e = get(p.held), free = !input.owner && !p.mouseWait; if (free && canKick(p, e) && input.pressed('Mouse2')) wantKick = .25; wantKick -= dt; if (wantKick > 0 && K.t > .62) { wantKick = 0; if (canKick(p, e) && G.pockets?.bag(p)) start(); }

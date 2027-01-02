@@ -37,6 +37,7 @@ items/guns.js
 items/melee.js
 items/melee2.js
 items/steady.js
+items/thump.js
 limbo/four.js
 limbo/well.mjs
 mobs/blows.js

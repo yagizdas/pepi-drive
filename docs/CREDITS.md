@@ -644,3 +644,17 @@ The two dead (`src/art/dead/`) are made the same way, in male_casualsuit03, fema
 ## Font
 
 Signs and menu: Sofia Sans Extra Condensed (Lettersoup, The Sofia Sans Project Authors), SIL Open Font License 1.1, `src/font/FONT-LICENSE.txt`.
+
+## Blows
+
+`mel_*` and `on_*` in `src/tapes.json` are mixed from these recordings from OpenGameArt and from the bone and squish sounds above, all CC0 1.0. Dust, crumbs and the deep push are made by computation.
+
+| Recording | Author |
+| --- | --- |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck |
+| [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | BMacZero |
+| [Hit sounds](https://opengameart.org/content/hit-sounds) | pauliuw |
+| [Impact](https://opengameart.org/content/impact) | qubodup |
+| [Punch](https://opengameart.org/content/punch) | qubodup |
+| [37 hits/punches](https://opengameart.org/content/37-hitspunches) | qubodup |
+| [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions) | qubodup |

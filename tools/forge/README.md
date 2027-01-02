@@ -105,7 +105,7 @@ Pieces of buildings (posts, sheets, doors, windows, tanks ...) are modelled with
 - A building drawn anew: leave its `b.solid`s and its dice (`b.r`, `b.chance`, `b.loot` ...) in the same order, saved trips know broken pieces and taken things by their number. Draw at the end, without either.
 
 ## People
-The dead on the road: `make/dead.py` with the same library, `node tools/forge/run.mjs tools/forge/make/dead.py dawdler` (or `waitress`, half a minute). Needs the skins packs 02 and 03 of MakeHuman too.
+The dead on the road: `make/dead.py` with the same library, `node tools/forge/run.mjs tools/forge/make/dead.py dawdler` (or `waitress`, `heaver`, `napper`, half a minute each). Needs the skins packs 02 and 03 of MakeHuman too.
 
 The travellers beside the Pepis: `person.py` (the library), `make/people.py` (who they are), `src/art/crowd/<name>.json` (written, never edited), `src/art/crowd.js` (reads them; `ORDER` is what friends tell each other and what is kept as the choice: new ones go to the END).
 - `node tools/forge/run.mjs tools/forge/make/people.py rosa -q` (rough, half a minute; without -q the real one), then `node tools/forge/crowd.mjs out.png 10:fshbdc` (number = place in CAST, 10 and up are these).

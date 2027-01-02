@@ -188,7 +188,7 @@ const curb = s => { const top = s.p[1] + s.h / 2; if (top < .02 || top > .3 || s
 function* walls(p) { yield* A.prepare(p.b); detail(p); }
 function detail(p) {
   p.real = A.realise(p.b); p.root.add(p.real.group); G.newcomer?.(p.real.group); ghost(p, false); const R = G.R, a = p.root.position, b = p.body = G.phys.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(a.x, a.y, a.z).setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }));
-  const cols = p.b.solids.map(s => G.phys.createCollider((curb(s) || R.ColliderDesc.cuboid(Math.max(.01, s.w / 2), Math.max(.01, s.h / 2), Math.max(.01, s.d / 2))).setTranslation(...s.p).setRotation({ x: s.q[0], y: s.q[1], z: s.q[2], w: s.q[3] }).setFriction(.8).setRestitution(.05).setCollisionGroups(layers(LAYER.GROUND, 0xffff)), b)); p.b.solids.forEach((s, i) => { s.col = cols[i]; if (s.cut) cols[i].setEnabled(false); }); p.stage = 1;
+  const cols = p.b.solids.map(s => G.phys.createCollider((curb(s) || R.ColliderDesc.cuboid(Math.max(.01, s.w / 2), Math.max(.01, s.h / 2), Math.max(.01, s.d / 2))).setTranslation(...s.p).setRotation({ x: s.q[0], y: s.q[1], z: s.q[2], w: s.q[3] }).setFriction(.8).setRestitution(.05).setCollisionGroups(layers(LAYER.GROUND, 0xffff)), b)); p.b.solids.forEach((s, i) => { s.col = cols[i]; cols[i].made = G.giveway?.kindOf(s) || 'stone'; if (s.cut) cols[i].setEnabled(false); }); p.stage = 1;
   p.yields = G.giveway?.site({ id: p.id, body: b, ground: (x, z) => p.b.ctx.ground?.(x, z) || 0, frags: p.b.solids.map((s, i) => frag(p, s, s.cut ? null : p.real.ranges[i], cols[i])) });
 }
 // One wall, post or board as mods/giveway.js wants it: how to make it vanish from the merged meshes and what it looked like.
