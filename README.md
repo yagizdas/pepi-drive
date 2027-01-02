@@ -43,9 +43,10 @@ Type `build` on the main screen of the game and press "Edit buildings". In Chrom
 6. Pipes, machines, trim and other things built into the house can be moved, copied and removed. Drag an orange knob to stretch a single one, a hose up to the ceiling for example; signs and pictures too. Walls, floors and roofs stay. Doors and moving parts cannot be copied.
 7. Lamps you put up give light and go with the switch in their room.
 8. "Play" (P) lets you walk through the building as players get it, with everything that spawns. Esc leads back, and nothing you did there stays.
-9. "Published versions" at the bottom left shows how the buildings were before. You only look, until you press "Use this version".
+9. "Duplicate this building" makes a second motel (or laundry, or diner) that you can change on its own. By the road the game then uses both. Rooms of the motel can be chosen and duplicated in the same way.
+10. "Published versions" at the bottom left shows how the buildings were before. You only look, until you press "Use this version".
 
-Every change counts for every building of that kind and is saved in `src/art/arranged.json` at once. Commit and push that file, and a few minutes later everybody has it. The next person starts from your changes. Pull before you edit in a folder: the editor shows the list that lies there.
+Every change is saved at once in the file of that building, `src/art/places/<name>.json` (what stands by the road and a few special places: `src/art/arranged.json`). Commit and push, and a few minutes later everybody has it. The next person starts from your changes. Pull before you edit in a folder: the editor shows the files that lie there.
 
 ## Bug reports
 

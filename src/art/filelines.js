@@ -1,0 +1,7 @@
+// The lines of a building's file (art/filed.js), without anything of the game: for the editor and for tools/edit.mjs.
+//   over(lines, changes, after) => the file with them: Map(id => new line | null). after: Map(id => the id it comes behind, '' for the very first), for a line that was out and comes back: the order of a file is what saved trips number things by. New ones go to the end
+//   laid(changes, more) => the same as one after the other, Map(file => Map(id => line | null))      text(lines) => the file, one piece a line      named(name): may a file be called that
+export const over = (lines, ch, after) => { if (!ch?.size) return lines; const left = new Map(ch), l = []; for (const L of lines) { if (!left.has(L.id)) { l.push(L); continue; } const n = left.get(L.id); left.delete(L.id); if (n) l.push(n); } for (const [id, n] of left) if (n) { const a = after?.get(id), i = a === undefined ? -1 : a === '' ? 0 : l.findIndex(L => L.id === a) + 1; i > 0 || a === '' ? l.splice(i, 0, n) : l.push(n); } return l; };
+export const laid = (ch, more) => { const m = new Map(ch); for (const [f, l] of more) { const o = new Map(m.get(f)); for (const [id, L] of l) o.set(id, L); m.set(f, o); } return m; };
+export const text = lines => '[\n' + lines.map(l => JSON.stringify(l)).join(',\n') + '\n]\n';
+export const named = n => typeof n === 'string' && /^[a-z][a-z0-9]{0,30}(\.[a-z][a-z0-9]{0,30})?(\+\d{1,3})?$/i.test(n);

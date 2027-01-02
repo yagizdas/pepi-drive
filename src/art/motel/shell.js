@@ -8,7 +8,7 @@ export function draw(b, P) {
   // every piece belongs to a solid s and leaves with it; it is put up in the measures of that solid: x 0 its middle, y 0 its foot, z 0 its middle
   const on = (s, f) => b.group(s.x, s.y, s.z, s.ry, f), piece = (s, n, x, y, z, o) => b.mould((n.includes('/') ? '' : 'motelshell/') + n, x, y, z, { ...o, fr: s.fr }), still = (n, x, y, z, o) => b.mould('motelshell/' + n, x, y, z, { ...o, fr: -1 });
   b.solids[P.walk.fr].bare = true;      // no drift of sand over the slab and the asphalt before it: the sand of the ground is in its picture
-  walls(); roof(); porch(); rooms(); floors(); tower(); ground(); far();
+  walls(); roof(); porch(); rooms(); floors(); tower(); b.earth('motel', { zf, W, mast: [P.mast.x, P.mast.z] }); far();
 
   /* ---------- walls: what part of one is free, in its own measures and over the floor ---------- */
   // rows of [x0, x1, y0, y1, open on the left, open on the right] between lo and hi: beside an opening a little short of it, under its frame; proud: what stands out further than that frame ends where it begins
@@ -115,22 +115,23 @@ export function draw(b, P) {
   }
   /* ---------- the mast of the board: turned like it ---------- */
   function tower() { const s = P.mast; b.group(s.x, s.y, s.z, P.board.ry, () => piece(s, 'mast', 0, 0, 0, { tint: { steel: GREY, line: CREAM, trim: ACC, two: TWO, three: THREE }, wear: { steel: .42, sheet: .36, bare: .3 } })); b.mould('fillshell/pad', s.x, s.y, s.z, { ry: P.board.ry, wear: .6, fr: -1 }); }
-  /* ---------- the ground: one skin from the slab to the road. What it looks like: filling/court.js ---------- */
-  function ground() {
-    const X = 11.6, z0 = zf + 1.7, { road, off, roadW } = b.ctx, end = x => { const r = road(x); return (Math.abs(r - off) < 5 ? r : off) - roadW / 2 + .6; }, NX = 19, NZ = 15, pos = [], col = [], Y = [], I = [], C = new T.Color('#5d574e');
-    const cars = [[-4.9, .9], [-2.2, .6], [.4, 1], [3.1, .5], [5.6, .85]].map(([x, k], i) => [x + .3 * (rnd(i, 81) - .5), 3.0 + .8 * rnd(i, 82), .55 + .3 * rnd(i, 83), k]);      // where they stood and dripped
-    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
-      const x = -X + 2 * X * i / NX, ze = end(x), z = lerp(z0, ze, Math.pow(j / NZ, 1.12)), ax = Math.abs(x), n1 = vnoise(x * .31 + seed, z * .31, 5), n2 = vnoise(x * .9 + seed, z * .9, 8), zr = ze - z;
-      let rim = Math.max(0, X - ax - 2.2 * vnoise(z * .34 + seed, Math.sign(x), 3)); if (ax > W / 2 + .1) rim = Math.min(rim, (z - z0 + .3) * .9 - .8 * n1 * sm(0, 1.5, z - z0));
-      let sand = sm(2.3, .6, rim) * (.75 + .5 * n1); sand = Math.max(sand, sm(2.4, .4, zr) * (.35 + .45 * n1), sm(.74, 1, n1) * .6, sm(.7, 0, z - z0) * (.15 + .42 * n2), sm(1.2, .35, Math.hypot(x - P.mast.x, z - P.mast.z)) * (.45 + .35 * n2)); sand *= 1 - .5 * sm(2.5, 1, Math.abs(z - 8.2)) * sm(1.5, 3, rim);
-      let oil = 0; for (const [a, c, r, k] of cars) oil = Math.max(oil, k * .74 * sm(r * 1.5, 0, Math.hypot(x - a, z - c)));
-      pos.push(x, Math.max(-.6, P.ground(x, z)) + .045, z); col.push(C.r, C.g, C.b, sm(0, 2.2, rim)); Y.push(sand, oil, clamp(sm(6, 0, z - z0) * .35 + n2 * .35), seed % 97); if (i && j) { const o = pos.length / 3 - 1, u = o - NX - 1; I.push(u - 1, o - 1, o, u - 1, o, u); }
-    }
-    const g = new T.BufferGeometry(); for (const [k, l, n] of [['position', pos, 3], ['color', col, 4], ['aY', Y, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(l, n)); g.setIndex(I); g.computeVertexNormals(); b.raw(g, 0, 0, 0, { m: 'carpark' });
-  }
   /* ---------- hundreds of metres away: plain boxes (the walls are there already) ---------- */
   function far() {
     for (const s of P.plates) b.far(s.w, .2, s.d, '#a99d88', s.x, s.y, s.z); const q = P.porch, m = P.mast; b.far(q.w, .26, q.d, ACC, q.x, q.y - .05, q.z); b.far(q.w - .2, .12, 1.8, '#9a9180', 0, 0, P.walk.z); for (const r of P.rims) b.far(r.w, .2, r.d, ACC, r.x, r.y, r.z);
     b.far(.24, 5.2, .1, CREAM, m.x, 0, m.z); // the board: decor.js
   }
+}
+/* ---------- the ground: one skin from the slab to the road. What it looks like: filling/court.js ---------- */
+export function ground(b, { zf, W, mast: [mx, mz] }) {
+  const seed = Math.floor(b.seed || 0) % 9973, rnd = (i, j = 0) => hash(i, j, seed);
+  const X = 11.6, z0 = zf + 1.7, { road, off, roadW } = b.ctx, end = x => { const r = road(x); return (Math.abs(r - off) < 5 ? r : off) - roadW / 2 + .6; }, NX = 19, NZ = 15, pos = [], col = [], Y = [], I = [], C = new T.Color('#5d574e');
+  const cars = [[-4.9, .9], [-2.2, .6], [.4, 1], [3.1, .5], [5.6, .85]].map(([x, k], i) => [x + .3 * (rnd(i, 81) - .5), 3.0 + .8 * rnd(i, 82), .55 + .3 * rnd(i, 83), k]);      // where they stood and dripped
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const x = -X + 2 * X * i / NX, ze = end(x), z = lerp(z0, ze, Math.pow(j / NZ, 1.12)), ax = Math.abs(x), n1 = vnoise(x * .31 + seed, z * .31, 5), n2 = vnoise(x * .9 + seed, z * .9, 8), zr = ze - z;
+    let rim = Math.max(0, X - ax - 2.2 * vnoise(z * .34 + seed, Math.sign(x), 3)); if (ax > W / 2 + .1) rim = Math.min(rim, (z - z0 + .3) * .9 - .8 * n1 * sm(0, 1.5, z - z0));
+    let sand = sm(2.3, .6, rim) * (.75 + .5 * n1); sand = Math.max(sand, sm(2.4, .4, zr) * (.35 + .45 * n1), sm(.74, 1, n1) * .6, sm(.7, 0, z - z0) * (.15 + .42 * n2), sm(1.2, .35, Math.hypot(x - mx, z - mz)) * (.45 + .35 * n2)); sand *= 1 - .5 * sm(2.5, 1, Math.abs(z - 8.2)) * sm(1.5, 3, rim);
+    let oil = 0; for (const [a, c, r, k] of cars) oil = Math.max(oil, k * .74 * sm(r * 1.5, 0, Math.hypot(x - a, z - c)));
+    pos.push(x, Math.max(-.6, b.ctx.ground(x, z)) + .045, z); col.push(C.r, C.g, C.b, sm(0, 2.2, rim)); Y.push(sand, oil, clamp(sm(6, 0, z - z0) * .35 + n2 * .35), seed % 97); if (i && j) { const o = pos.length / 3 - 1, u = o - NX - 1; I.push(u - 1, o - 1, o, u - 1, o, u); }
+  }
+  const g = new T.BufferGeometry(); for (const [k, l, n] of [['position', pos, 3], ['color', col, 4], ['aY', Y, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(l, n)); g.setIndex(I); g.computeVertexNormals(); b.raw(g, 0, 0, 0, { m: 'carpark' });
 }

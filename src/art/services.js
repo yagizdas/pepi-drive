@@ -14,7 +14,7 @@ import { silo } from './silo.js';
 import { casino } from './casino.js'; import * as LIGHT from './light.js';
 
 export const SERVICES = {}, YARDS = {};      // YARDS: places with a list of their own in places.js, for the four services take turns
-const place = (id, o, build) => { (o.yard ? YARDS : SERVICES)[id] = { id, r: 16, off: 18, w: 1, ...o, build: b => { if (o.skin) b.skin = o.skin; build(b); hail(b, id); settleIn(b); return b; } }; };
+const place = (id, o, build) => { const d = (o.yard ? YARDS : SERVICES)[id] = { id, r: 16, off: 18, w: 1, ...o, inner: build, build: b => { if (o.skin) b.skin = o.skin; d.inner(b); hail(b, id); settleIn(b); return b; } }; };
 const bulbs = (b, pts, c = ['#ffce73', '#ff8a5c']) => pts.forEach(([x, y, z], i) => { if (b.r() < .12) b.ball(.045, '#4a3f36', x, y, z, { seg: 8, rows: 6 }); else b.ball(.05, c[i % c.length], x, y, z, { m: 'glow', seg: 8, rows: 6 }); });      // one in eight has burnt out
 const cross = (b, x, y, z, s, c, o = {}) => b.group(x, y, z, o.ry || 0, () => { b.box(s * .32, s, .05, c, 0, 0, 0, { m: o.m || 'glow' }); b.box(s, s * .32, .05, c, 0, s * .34, .001, { m: o.m || 'glow' }); });
 // a strip light under the ceiling, or a lamp on a cord. Both belong to a switch

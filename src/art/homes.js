@@ -6,7 +6,7 @@ import { dye, clamp, lerp, PI, TAU } from '../lib.js';
 import { C, F, PROP, place, apron, mast, BUILDINGS } from './buildings.js';
 import * as R3 from './real.js'; import * as L from './light.js';
 
-const dim = (c, k) => new T.Color(c).multiplyScalar(k), hex = c => '#' + new T.Color(c).getHexString(), shuffle = (b, l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(b.r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+const dim = (c, k) => new T.Color(c).multiplyScalar(k), hex = c => '#' + new T.Color(c).getHexString(), shuffle = (b, l) => { if (b.deal) return b.deal(l); l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(b.r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
 /* ---------- cloth ---------- */
 const wavy = (w, d, h, f, c, folds = 0) => { const g = new T.PlaneGeometry(w, d, 14, 12).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w, z = p.getZ(i) / d, e = Math.max(Math.abs(x), Math.abs(z)) * 2; p.setY(i, h * (1 + .35 * Math.sin(x * f + z * 7) + .3 * Math.sin(z * f * 1.3 - x * 5)) * (1 - clamp((e - .75) * 4)) + folds * Math.abs(Math.sin(x * 9))); } g.computeVertexNormals(); return dye(g.toNonIndexed(), c); };
@@ -78,7 +78,7 @@ function befall(b) {
   if (s === 'leak') { const [x, z] = b.spill || [2, 3]; b.fuelAt = [x, b.ctx.ground(x, z), z]; b.lamp(x, b.fuelAt[1] + 1.3, z, { mode: 'siren', color: '#ff8a34', power: 30, far: 17, fire: 1 }); }
   if (s === 'burning') { b.fireAt = inn.slice(0, 3).map(p => [p[0], F, p[1]]); for (const p of b.fireAt) b.lamp(p[0], F + 1.2, p[2], { mode: 'siren', color: '#ff8a34', power: 20, far: 12, fire: 1 }); }
 }
-const home = (id, o, sits, build) => { place(id, { ...o, w: BUILDINGS[id].w, fuel: BUILDINGS[id].fuel, sits }, b => { b.base = .08; build(b); for (const o of b.opens) o[3] *= 1.7; befall(b); b.late?.(); }); };      // late: what was added since, behind everything that saved trips count
+const home = (id, o, sits, build) => { const d = place(id, { ...o, w: BUILDINGS[id].w, fuel: BUILDINGS[id].fuel, sits }, build); d.outer = b => { b.base = .08; d.inner(b); for (const o of b.opens) o[3] *= 1.7; befall(b); b.late?.(); }; };      // late: what was added since, behind everything that saved trips count
 
 // THE MOTEL: motel.js
 // THE FILLING STATION: filling.js
