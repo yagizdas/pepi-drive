@@ -4,7 +4,7 @@ import { C, F, EVENTS } from './buildings.js';
 import { real, aj, dim, curtain, litter, lightswitch, cable } from './homes.js';
 import { PI, TAU } from '../lib.js';
 
-const again = (id, build, o = {}) => Object.assign(EVENTS[id], o, { build: EVENTS[id].skin ? b => { b.skin = EVENTS[id].skin; build(b); } : build });
+export const again = (id, build, o = {}) => Object.assign(EVENTS[id], o, { build: EVENTS[id].skin ? b => { b.skin = EVENTS[id].skin; build(b); } : build });
 // a box with round corners seen from the side: rt above, rb below
 const round = (w, h, rt, rb = rt, y = 0, P = T.Shape) => { const s = new P(), X = w / 2; s.moveTo(-X + rb, y); s.lineTo(X - rb, y); s.quadraticCurveTo(X, y, X, y + rb); s.lineTo(X, y + h - rt); s.quadraticCurveTo(X, y + h, X - rt, y + h); s.lineTo(-X + rt, y + h); s.quadraticCurveTo(-X, y + h, -X, y + h - rt); s.lineTo(-X, y + rb); s.quadraticCurveTo(-X, y, -X + rb, y); return s; };
 const thick = (s, d, z) => new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, z), hole = (x, y, w, h, r) => { const p = round(w, h, r, r, y, T.Path); for (const c of p.curves) for (const k of ['v0', 'v1', 'v2']) if (c[k]) c[k] = new T.Vector2(c[k].x + x, c[k].y); return p; };
