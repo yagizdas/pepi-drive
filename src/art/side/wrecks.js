@@ -57,9 +57,14 @@ again('vans', b => {
   [[-22.4, 6.9], [-22.9, 5.9]].forEach(([x, D], i) => { const q = b.zones[i]; follow(b, x, D, () => { q.p = b.spot(0, .06, 0).p; }); });
 });
 
-/* ---------- fifty-four shopping trolleys on their way somewhere ---------- */
+/* ---------- fifty-four shopping trolleys: pushed into one another in rows as in front of a shop, a few got away ---------- */
+const ROWS = [[19, -11, 7.3, 0], [14, -4.6, 7.5, .05], [10, 1.6, 7.25, -.04]], STEP = .27;      // how many, where the last one stands along the road, how far from its middle, askew
+const LOOSE = [[-13.6, 7.9, .5], [-5.4, 8.7, -1.9], [.6, 8.6, 2.5, 1], [5.6, 7.9, .9], [6.9, 7.2, -.35], [7.6, 8.5, 1.7, 1], [9.4, 7.5, .2], [11.6, 7.2, -.12], [14.6, 7.7, -.5, 1], [17.2, 7.2, .1], [21, 7.4, -.2]];      // the last number: it lies on its side
 again('trolleys', b => {
-  const { all } = old(b, 'trolleys'), n = 54, f = b.ctx.flow; for (let i = 0; i < n; i++) { const x = (i - n / 2) * .92 * f, D = 7.2 + Math.sin(i * .35) * .3, h = q => b.ctx.ground(x + q, b.ctx.road(x + q) - D), rx = -Math.atan2(h(.36 * f) - h(-.36 * f), .72); follow(b, x, D, () => put(b, 'trolley', 0, 0, 0, all[i].fr, { ry: f * H2 + (hash(i, 1, 3) - .5) * .12, rx, tint: { grip: [C.red, C.red, C.red, C.teal, C.red, C.mustard][Math.floor(hash(i, 5, 2) * 6)] }, wear: .2 + .25 * hash(i, 8, 1) })); if (i % 6 === 0) follow(b, x + 2.3 * f, D, () => b.far(5.4, .45, .5, C.steel, 0, .55, 0)); }
+  const { all } = old(b, 'trolleys'), n = 54, f = b.ctx.flow, L = []; for (const [k, x, d, a] of ROWS) for (let i = 0; i < k; i++) L.push([x + i * STEP, d + Math.sin(a) * i * STEP, a, 0, i ? 'trolley_row' : 'trolley', i < k - 1 ? STEP : .9]); for (const [x, d, a, lies] of LOOSE) L.push([x, d, a, lies, 'trolley', .9]);
+  L.forEach(([x0, D, a, lies, name, long], i) => { const x = x0 * f, h = q => b.ctx.ground(x + q, b.ctx.road(x + q) - D), rx = lies ? 0 : -Math.atan2(h(.36 * f) - h(-.36 * f), .72), ry = f * H2 + f * a, fr = all[i].fr; follow(b, x, D, () => { put(b, name, 0, lies ? .262 : 0, 0, fr, { ry, rx, rz: lies ? H2 : 0, tint: { grip: i < 43 ? [C.red, C.teal, C.red][i < 19 ? 0 : i < 33 ? 1 : 2] : [C.red, C.teal, C.mustard][i % 3] }, wear: .2 + .25 * hash(i, 8, 1) });
+    const s = b.solids[fr], c = long < .5 ? -.3 : 0, [w, H, d] = lies ? [1, .5, .9] : [.5, 1, long]; Object.assign(s, { w, h: H, d }, b.spot(Math.sin(ry) * c - (lies ? Math.cos(ry) * .5 : 0), H / 2, Math.cos(ry) * c + (lies ? Math.sin(ry) * .5 : 0), { ry })); }); });
+  for (const [k, x, d] of ROWS) follow(b, (x + k * STEP / 2) * f, d, () => b.far(k * STEP + .5, .45, .5, C.steel, 0, .55, 0));
   const s = all[n]; put(b, 'pennant', s.x, b.ctx.ground(s.x, s.z), s.z, s.fr);
 });
 

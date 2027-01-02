@@ -105,15 +105,15 @@ def van_c(): """a delivery van that has lost a wheel"""; van('c')
 
 
 # ------------------------------------------------------------------ shopping trolley. It is pushed towards +z
-def trolley_(fine):
+def trolley_(fine, flap=True):
     W = M('bare', '#b4b6b4'); H = M('plastic', '#ffffff', 'grip'); B = M('plastic', '#242322'); w0, w1 = .262, .215      # half as wide at the handle and in front
     top = lambda s, t: v3((s * lerp(w0, w1, t), lerp(.985, .945, t), lerp(-.40, .47, t))); bot = lambda s, t: v3((s * lerp(.235, .19, t), lerp(.53, .59, t), lerp(-.33, .36, t))); sd = lambda s: (s, .1, 0)
     def strip(a, b, w, d, along): along = v3(along) * w / 2; quads([([v3(a) - along, v3(b) - along, v3(b) + along, v3(a) + along], d)], W, two=True)
     def wire(a, b, w, d, along): prism(a, b, w * .5, W, 4) if fine else strip(a, b, w, d, along)
     for s in (-1, 1):
-        n = 9 if fine else 5
-        for i in range(n): t = (i + .35) / (n - .3); wire(bot(s, t), top(s, t), .012 if fine else .015, sd(s), (0, 0, 1))
-        for a, b in ((.5, .5), (.25, .25), (.75, .75)) if fine else ((.5, .5),): wire(lerp(bot(s, 0), top(s, 0), a), lerp(bot(s, 1), top(s, 1), b), .012, sd(s), (0, 1, 0))
+        n = 9 if fine else 11
+        for i in range(n): t = (i + .35) / (n - .3); wire(bot(s, t), top(s, t), .012 if fine else .009, sd(s), (0, 0, 1))
+        for a, b in ((.5, .5), (.25, .25), (.75, .75)) if fine else ((.34, .34), (.68, .68)): wire(lerp(bot(s, 0), top(s, 0), a), lerp(bot(s, 1), top(s, 1), b), .012 if fine else .009, sd(s), (0, 1, 0))
         wire(top(s, 0), top(s, 1), .024, sd(s), (0, 1, 0))
         prism((s * .25, .13, -.37), (s * .20, .13, .38), .017, W, 6) if fine else prism((s * .25, .13, -.37), (s * .20, .13, .38), .018, W, 3)
         prism((s * .245, .13, -.30), (s * .262, 1.0, -.44), .015, W, 6) if fine else prism((s * .245, .13, -.30), (s * .262, 1.0, -.44), .017, W, 3)
@@ -122,19 +122,24 @@ def trolley_(fine):
             n = 10 if fine else 5; r = .06; c = lambda i, o: (s * (x + o), .06 + math.sin((i + .5) / n * TAU) * r - (.011 if not fine else 0), z + math.cos((i + .5) / n * TAU) * r)
             quads([([c(i, -.014), c(i + 1, -.014), c(i + 1, .016), c(i, .016)], (0, math.sin((i + 1) / n * TAU), math.cos((i + 1) / n * TAU))) for i in range(n)] + [([c(i, .016) for i in range(n)], (s, 0, 0))] + ([([c(i, -.014) for i in range(n)], (-s, 0, 0))] if fine else []), B)
             if fine: brick((.045, .05, .05), (s * (x - .005), .115, z), W)
-    n = 7 if fine else 3
-    for i in range(n): u = (i + .5) / n * 2 - 1; wire((u * .19, .59, .36), (u * .215, .945, .47), .012 if fine else .016, (0, 0, 1), (1, 0, 0))
-    for k, w in ((0, .02), (.5, .012), (1, .024)) if fine else ((1, .024),): wire(lerp(bot(-1, 1), top(-1, 1), k), lerp(bot(1, 1), top(1, 1), k), w, (0, 0, 1), (0, 1, 0))
+    n = 7 if fine else 6
+    for i in range(n): u = (i + .5) / n * 2 - 1; wire((u * .19, .59, .36), (u * .215, .945, .47), .012 if fine else .009, (0, 0, 1), (1, 0, 0))
+    for k, w in ((0, .02), (.5, .012), (1, .024)) if fine else ((0, .014), (.5, .009), (1, .02)): wire(lerp(bot(-1, 1), top(-1, 1), k), lerp(bot(1, 1), top(1, 1), k), w, (0, 0, 1), (0, 1, 0))
     if fine:
         for i in range(7): u = (i + .5) / 7 * 2 - 1; prism((u * .235, .53, -.33), (u * .19, .59, .36), .006, W, 4)
         for i in range(4): t = (i + .5) / 4; prism(bot(-1, t), bot(1, t), .006, W, 4)
         for i in range(7): u = (i + .5) / 7 * 2 - 1; prism((u * .235, .53, -.33), (u * .262, .985, -.40), .006, W, 4)
         prism((-.24, .13, -.30), (.24, .13, -.30), .014, W, 6)
-    else: quads([([bot(-1, 0), bot(1, 0), bot(1, 1), bot(-1, 1)], (0, 1, 0))], W)
-    quads([([(-.15, .74, -.377), (.15, .74, -.377), (.16, .93, -.408), (-.16, .93, -.408)], (0, 0, -1))], H, two=fine)
+    else:
+        for i in range(6): u = (i + .5) / 6 * 2 - 1; strip((u * .235, .53, -.33), (u * .19, .59, .36), .009, (0, 1, 0), (1, 0, 0))
+        for i in range(4): t = i / 3; strip(bot(-1, t), bot(1, t), .009, (0, 1, 0), (0, 0, 1))
+        prism((-.24, .13, -.30), (.24, .13, -.30), .014, W, 3)
+    if flap: quads([([(-.15, .74, -.377), (.15, .74, -.377), (.16, .93, -.408), (-.16, .93, -.408)], (0, 0, -1))], H, two=True)
     prism((-.285, 1.005, -.455), (.285, 1.005, -.455), .022, H, 8 if fine else 4, caps=fine)
 @part
 def trolley(): """for a line of them, seen from the road: few triangles"""; trolley_(0)
+@part
+def trolley_row(): """the same, pushed into the next one"""; trolley_(0, False)
 @part
 def trolley_near(): """the one that is yours"""; trolley_(1)
 
