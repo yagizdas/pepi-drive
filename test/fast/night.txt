@@ -170,3 +170,12 @@ places/saveload.mjs AT=1700,5200 SEED=ROLL+1
 places/saveload.mjs AT=9000,14000 SEED=ROLL+2
 places/saveload.mjs AT=21000,28000 SEED=ROLL+3
 places/saveload.mjs AT=35000,47000 SEED=ROLL+4
+world/clash.js QUERY=?seed=7&edge=900000
+world/wild.js QUERY=?seed=7&edge=900000&lands=scrub,canyon
+world/wild.js QUERY=?seed=7&edge=900000&lands=salt,glass
+world/wild.js QUERY=?seed=7&edge=900000&lands=scrap,orchard
+world/wild.js QUERY=?seed=7&edge=900000&lands=solar,forest
+world/wild.js QUERY=?seed=7&edge=900000&lands=marsh,snow
+world/wild.js QUERY=?seed=7&edge=900000&lands=burnt,lava,seabed
+world/yards.js QUERY=?seed=12&edge=900000
+world/yards.js QUERY=?seed=5&edge=900000

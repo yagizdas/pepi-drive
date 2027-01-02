@@ -181,3 +181,6 @@ places/spawners.js KINDS=1/3
 places/spawners.js KINDS=2/3
 places/spawners.js KINDS=3/3
 items/pieces.js
+world/yards.js QUERY=?seed=7&edge=900000
+world/clash.js QUERY=?seed=7&edge=900000
+world/wild.js QUERY=?seed=7&edge=900000&lands=scrub,canyon
