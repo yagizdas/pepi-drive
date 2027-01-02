@@ -16,6 +16,7 @@ function find(name) {                                                   // [{ su
   if (raw.has(name)) return raw.get(name); const i = name.indexOf('/'), d = DATA[name.slice(0, i)], part = name.slice(i + 1), l = []; if (d) for (const m of d.m) if (m.p === part) { const g = read(m, d.q); l.push({ surf: m.k, tint: m.n, ...g }); if (m.h) l.push({ surf: m.k, tint: m.n, ...turned(g) }); }
   raw.set(name, l); return l;
 }
+export const pieces = name => { const l = find(name); if (!l.length) throw new Error('no mould ' + name); return l; };
 export const thaw = () => { for (const k in DATA) for (const m of DATA[k].m) find(k + '/' + m.p); };      // all of them unpacked while the game loads (mods/depotsand.js): the first building of its kind does not have to
 export const has = name => find(name).length > 0, box = name => { const b = new T.Box3(), v = new T.Vector3(); for (const g of find(name)) for (let i = 0; i < g.P.length; i += 3) b.expandByPoint(v.set(g.P[i], g.P[i + 1], g.P[i + 2])); return b; };
 const col = new T.Color();

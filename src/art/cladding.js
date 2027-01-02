@@ -2,7 +2,7 @@
 //   rock, sand (layered)  how much moss     bark  how much whitewash     wood  how much tar     cactus  how much cork     iron, paint  how much rust     fir  how much snow
 // One shader for all of it, so a crate of five materials is still one draw call. A picture is only read where it shows: textureGrad may stand in a branch, texture2D there would read everything everywhere.
 //   const k = clad(); k.as('wood', .3).box(...)     like kit() of lib.js, but everything after as() is made of that. Pictures: src/tex/stone.jpg and grain.jpg, packed by tools/forge/wilds.py.
-import * as T from 'three'; import { texU, GRIT } from '../look.js'; import { TAU, clamp, hash, kit, dye } from '../lib.js';
+import * as T from 'three'; import { texU, GRIT } from '../look.js'; import { TAU, clamp, hash, kit, dye } from '../lib.js'; import { pieces } from './moulds.js';
 const { abs, max, min, round, hypot } = Math;
 export const AS = {}; ['rock', 'sand', 'bark', 'wood', 'cactus', 'leaf', 'grass', 'iron', 'paint', 'concrete', 'salt', 'glaze', 'snow', 'plain', 'cell', 'ring', 'fir', 'wicker'].forEach((n, i) => { AS[n] = i; });
 
@@ -83,3 +83,23 @@ export const cladNorm = GRIT ? '#include <normal_fragment_maps>\nif(gDH!=vec2(0.
 // blades and leaves: light from above whichever side one sees
 export const leafNorm = GRIT ? 'if(vS.z>5.&&vS.z<7.)normal=normalize(vNormal);' : '';
 export const cladEmis = 'totalEmissiveRadiance+=gEm;';
+
+// A piece from Blender (art/moulds) in a kit of this kind: what its surface was called says what it is made of. Wood, bark and cactus need to know which way their grain runs: along the longest side of every loose piece
+export function mould(k, name, o = {}) {
+  const { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, wear = 0, tint = {} } = o, m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), typeof s === 'number' ? new T.Vector3(s, s, s) : new T.Vector3(...s)), c = new T.Color();
+  for (const g of pieces(name)) {
+    const kind = g.tint in AS ? g.tint : g.surf in AS ? g.surf : 'plain', n = g.I.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n * 3), t = tint[kind] !== undefined ? c.set(tint[kind]) : null, w = typeof wear === 'number' ? wear : wear[kind] ?? 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const q = g.I[i] * 3 + j; P[i * 3 + j] = g.P[q]; N[i * 3 + j] = g.N[q]; C[i * 3 + j] = g.C[q] * (t ? [t.r, t.g, t.b][j] : 1); }
+    if (['wood', 'bark', 'cactus', 'wicker'].includes(kind)) grain(P, S, kind);
+    for (let i = 0; i < n; i++) S[i * 3 + 2] = AS[kind] + .05 + clamp(typeof w === 'function' ? w(p3.fromArray(P, i * 3), n3.fromArray(N, i * 3)) : w) * .85;
+    const b = new T.BufferGeometry(); for (const [a, v] of [['position', P], ['normal', N], ['color', C]]) b.setAttribute(a, new T.BufferAttribute(v, 3)); if (!k.plain) b.setAttribute('aS', new T.BufferAttribute(S, 3)); k.raw(b.applyMatrix4(m));
+  } return k;
+}
+function grain(P, S, kind) {
+  const n = P.length / 3, key = i => Math.round(P[i * 3] * 2000) + ',' + Math.round(P[i * 3 + 1] * 2000) + ',' + Math.round(P[i * 3 + 2] * 2000), up = new Map(), find = a => { let r = a; while (up.get(r) !== r) r = up.get(r); while (up.get(a) !== r) { const q = up.get(a); up.set(a, r); a = q; } return r; };
+  for (let i = 0; i < n; i += 3) { const a = [key(i), key(i + 1), key(i + 2)]; for (const q of a) if (!up.has(q)) up.set(q, q); up.set(find(a[1]), find(a[0])); up.set(find(a[2]), find(a[0])); } const L = new Map(); for (let i = 0; i < n; i += 3) { const r = find(key(i)); if (!L.has(r)) L.set(r, []); L.get(r).push(i); }
+  for (const l of L.values()) {                                         // the longest way through it, found by walking from the far end to the far end
+    const v = [0, 0, 0]; for (const i of l) for (let j = 0; j < 9; j++) v[j % 3] += P[i * 3 + j] / l.length / 3; const mid = new T.Vector3(...v), far = q => { let b = null, d = -1; for (const i of l) for (let j = 0; j < 3; j++) { p3.fromArray(P, (i + j) * 3); const e = p3.distanceToSquared(q); if (e > d) { d = e; b = p3.clone(); } } return b; }, A = far(mid), B = far(A), ax = B.clone().sub(A), len = ax.length() || 1; ax.divideScalar(len); if (ax.y < 0) ax.negate();
+    const u = new T.Vector3(abs(ax.y) > .9 ? 1 : 0, abs(ax.y) > .9 ? 0 : 1, 0).cross(ax).normalize(), w = u.clone().cross(ax); let r = 0, m = 0; for (const i of l) for (let j = 0; j < 3; j++) { p3.fromArray(P, (i + j) * 3).sub(mid); r += hypot(p3.dot(u), p3.dot(w)); m++; } r = max(.01, r / m); const t = kind === 'wicker' ? 16 : around(r), dense = clamp(t / (TAU * r), .6, 3), at = len * 7.13 % 1;
+    for (const i of l) { const a = [0, 1, 2].map(j => { p3.fromArray(P, (i + j) * 3).sub(mid); return [Math.atan2(p3.dot(w), p3.dot(u)) / TAU, p3.dot(ax)]; }); for (const q of a.slice(1)) q[0] -= Math.round(q[0] - a[0][0]); a.forEach(([x, y], j) => { S[(i + j) * 3] = x * t; S[(i + j) * 3 + 1] = y * dense + at; }); } }
+}

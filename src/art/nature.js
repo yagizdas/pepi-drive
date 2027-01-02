@@ -1,6 +1,6 @@
 // The look of the wasteland: one noise tile, a few shared materials, the sky, falling weather, plants, rocks, junk and the sign shop.
 // Shapes and pictures only. Where things stand, what the ground does and what the weather is up to: src/mods/world.js.
-import * as T from 'three'; import { groundDecl, groundU, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { clad, crease, around, cladU, cladVS, felledVS, cladDecl, cladGLSL, cladNorm, leafNorm, cladEmis } from './cladding.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { PRESS, landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex, plainKit, WIND, SWAYLEAF } from './lands.js';
+import * as T from 'three'; import { groundDecl, groundU, hulkU, hulkDecl, hulkGLSL } from '../look.js'; import { HULKS, hulk } from './hulks.js'; import { clad, mould, crease, around, cladU, cladVS, felledVS, cladDecl, cladGLSL, cladNorm, leafNorm, cladEmis } from './cladding.js'; import { STREET, streetU, streetDecl, streetGLSL } from './streetlights.js'; import { PRESS, landU, groundHead, groundColor } from './ground.js'; import { addLands, landMats, cardDepth, landTex, plainKit, TREES, WIND, SWAYLEAF, THIN, cards } from './lands.js'; import { addWild } from './wild/index.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bale, heap, coil, crane } from './scrapland.js';
 import { PI, TAU, clamp, lerp, smooth, rng, hash, vnoise, MAT } from '../lib.js'; import { weld } from '../quick.js';
@@ -126,8 +126,8 @@ export const M = {
   hulk: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'hulk', tex: hulkU, vs: 'varying vec3 vHn;', vbegin: 'vHn=normal;', decl: hulkDecl, color: hulkGLSL + TOPS, pop: '1.3' }),
   // street lights: chipped paint, bare iron, tarred wood, concrete. What a corner is made of stands in its colour's fourth number (art/streetlights.js)
   street: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'street', tex: streetU, vs: 'varying vec3 vSn;', vbegin: 'vSn=normal;', decl: streetDecl, color: streetGLSL + TOPS, pop: '1.3' }),
-  small: made('small', {}, ['rock', 'bark', 'iron', 'paint', 'concrete', 'glaze', 'plain', 'cell', 'wicker'], { pop: '4.', vbegin: SWAY + 'transformed*=smoothstep(170.,130.,cdist);' }),
-  leaf: made('leaf', { side: T.DoubleSide }, ['leaf', 'grass', 'bark', 'plain'], { pop: '4.', norm: cladNorm + leafNorm, vs: WIND, vbegin: SWAY + SWAYLEAF + 'transformed*=smoothstep(170.,130.,cdist);' }),
+  small: made('small', {}, ['rock', 'bark', 'iron', 'paint', 'concrete', 'glaze', 'plain', 'cell', 'wicker'], { pop: '4.', vbegin: SWAY + THIN('small') }),
+  leaf: made('leaf', { side: T.DoubleSide }, ['leaf', 'grass', 'bark', 'plain'], { pop: '4.', norm: cladNorm + leafNorm, vs: WIND, vbegin: SWAY + SWAYLEAF + THIN('leaf') }),
   fir: made('fir', { side: T.DoubleSide }, ['fir', 'bark'], { pop: '1.3' }),
   // sun-followers: everything above the hinge at y 2.1 turns about the z axis with the sun
   panel: patch(new T.MeshPhongMaterial({ vertexColors: true, specular: '#8899bb', shininess: 40 }), { key: 'panel', tex: cladU, decl: cladDecl, color: cladGLSL(['cell', 'iron']) + TOPS, norm: cladNorm, emis: cladEmis, vs: cladVS.vs + 'uniform float uTilt;', vbegin: cladVS.vbegin + 'if(position.y>1.9){float ta=uTilt+sin((modelMatrix*vec4(instanceMatrix[3].xyz,1.)).z*.7)*.05,tc=cos(ta),ts=sin(ta);vec2 q=transformed.xy-vec2(0.,2.1);transformed.xy=vec2(q.x*tc+q.y*ts,q.y*tc-q.x*ts)+vec2(0.,2.1);}' }),
@@ -159,6 +159,8 @@ export const M = {
 };
 // The same skins for what a car has knocked over (felled in cladding.js, giveway.js): no instance any more, and it lies where it lies, whatever the machine does
 const down = (key, o, kinds) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), { key: 'down' + key, inst: false, tex: cladU, decl: cladDecl, color: cladGLSL(kinds) + TOPS, norm: cladNorm, emis: cladEmis, ...felledVS }), DOWN = { solid: down('solid', {}, null), fir: down('fir', { side: T.DoubleSide }, ['fir', 'bark']), street: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'downstreet', inst: false, tex: streetU, vs: 'attribute vec4 aTp;attribute vec3 aTn;varying vec3 vSn,vLp;', vbegin: 'vSn=aTn;vLp=aTp.xyz;', decl: streetDecl + 'varying vec3 vLp;', color: streetGLSL + TOPS }), shard: M.shard };
+// what a shape falls into: { geo, mat, box } of every bit, in the measures of the shape
+const bitsMade = {}; export const bitsOf = n => bitsMade[n] ||= (SHAPES[n].bits || []).map(f => { const k = SHAPES[n][0] === 'bare' || SHAPES[n][0] === 'card' ? plainKit() : clad(), g0 = f(k), geo = g0?.isBufferGeometry ? g0 : k.geo(); geo.computeBoundingBox(); return { geo, box: geo.boundingBox }; });
 export const downOf = (name, geo) => geo?.attributes.aCard ? M.card : !geo || geo.attributes.aS ? DOWN[SHAPES[name][2] || SHAPES[name][0]] || DOWN.solid : MAT.matte, downs = () => Object.values(DOWN);
 // shadows of things that are not there yet must not be there either
 Object.assign(M, landMats(patch, U));
@@ -424,9 +426,12 @@ export const SHAPES = {
   })(),
 };
 addLands(SHAPES, { limb, snag, rock, jag, rise, mixc });
+// what the files in art/wild draw with
+export const tools = { mould, rock, limb, twig, snag, blades, leaves, cactus, jag, skin, tube, strap, sheet, beam, angle, rise, mixc, v3, crease, cards, plainKit };
+addWild(SHAPES, tools);
 for (const n of HULKS) SHAPES[n] = ['hulk'];
 for (const n in STREET) SHAPES[n] = ['street', k => STREET[n].build(k)];
-const shapes = {}; export const shape = n => shapes[n] ||= (() => { if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const [group, f, mat = group] = SHAPES[n]; if (typeof mat === 'function') return { geo: mat(), mat: M[group], name: n }; const k = group === 'bare' ? plainKit() : clad();  f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
+const shapes = {}; export const shape = n => shapes[n] ||= (() => { if (n.endsWith('~')) { const o = SHAPES[n.slice(0, -1)], k = o[0] === 'bare' || o[0] === 'card' ? plainKit() : clad(), g0 = o.lo(k), g = weld(g0?.isBufferGeometry ? g0 : k.geo()); g.computeBoundingSphere(); return { geo: g, mat: shape(n.slice(0, -1)).mat, name: n }; } if (SHAPES[n][0] === 'hulk') { const g = weld(hulk(n).geo); g.computeBoundingSphere(); return { geo: g, mat: M.hulk, name: n }; } const [group, f, mat = group] = SHAPES[n]; if (typeof mat === 'function') return { geo: mat(), mat: group === 'card' && !TREES.includes(n) ? M.brush : M[group], name: n }; const k = group === 'bare' ? plainKit() : clad();  f(k); const g = weld(k.geo()); g.computeBoundingSphere(); return { geo: g, mat: M[mat], name: n }; })();
 
 /* ---------- the sign shop: one sheet with every board in it ---------- */
 const SIGNS = {

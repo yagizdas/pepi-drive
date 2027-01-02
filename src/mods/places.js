@@ -35,7 +35,7 @@ const CALM = { gap: [1.5, 3], legs: { 1: 4, 2: 12, 3: 4 }, most: 9.5, lone: .9, 
 const DENSE = { ...PACE, gaps: [[.3, 1.3, 2.2], [.5, 2.2, 3.3], [.2, 3.3, 4.4]], depot: { first: [1, 1.5], every: [3.4, 6.6], near: 3, far: 7, clear: .7 }, courts: { first: 2600, every: 5500, used: .9 }, yards: { grinder: { first: 3200, every: 9000, id: 'g', salt: 9357 }, silo: { first: 17000, every: 30000, id: 'o', salt: 9471 }, tvpit: { first: 6500, every: 24000, id: 'w', salt: 9613 }, dugout: { first: 5200, every: 24000, id: 'u', salt: 9721 }, warfield: { first: 9500, every: 22000, id: 'v', salt: 9857 }, lockup: { first: 21000, every: 70000, id: 'h', salt: 9973 }, crushring: { first: 12500, every: 27000, id: 'j', salt: 10093 } }, events: { gap: [1.1, 2.9], clear: .32 }, stops: { ...PACE.stops, every: 1500, used: .85 }, serve: { ...PACE.serve, every: 2500 } };
 // Trips saved before the depots moved closer together keep the road they have (G.save.road = 1).
 const OLD = { gaps: [[.16, 1.9, 3], [.46, 3.1, 5.3], [.38, 5.3, 8]], nothing: { from: 8.5, to: 12, every: 40, after: 12, chance: .3 }, depot: { first: [1, 1.5], every: [6, 9.4] }, fuel: { sure: 11.5, also: .6, free: 6 }, events: { gap: [.9, 2.5], clear: .32 } };
-const road = () => [1, 3, 4, 5, 6].includes(G.save?.road) ? G.save.road : 2, pace = () => road() > 2 ? PACE : DENSE;
+const road = () => [1, 3, 4, 5, 6, 7].includes(G.save?.road) ? G.save.road : 2, pace = () => road() > 2 ? PACE : DENSE;
 
 /* ---------- the plan: a list that grows forward and never changes ---------- */
 const plan = []; let gen = null;

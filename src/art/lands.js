@@ -8,7 +8,7 @@ import { PI, TAU, clamp, lerp, rng, kit as kit0 } from '../lib.js'; import { wel
 
 const { sin, cos, abs, hypot, floor, max, min, atan2 } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // limb() of nature.js says how bark lies on a branch (tx) and what things are made of (as): cards and M.bare have no use for either
-export const plainKit = () => { const k = kit0(), add = k.add; k.add = (g, ...o) => { g.deleteAttribute('tx'); return add(g, ...o); }; k.as = () => k; return k; }, kit = plainKit;
+export const plainKit = () => { const k = kit0(), add = k.add; k.add = (g, ...o) => { g.deleteAttribute('tx'); return add(g, ...o); }; k.as = () => k; k.plain = true; return k; }, kit = plainKit;
 export const NEARBY = 74, TREES = ['spruce', 'oak', 'birch', 'snowfir', 'chartree', 'charpine', 'mosstree'];
 
 /* ---------- the sheet of leaves, painted here: 4 x 3 pictures. red: light, green: snow on it. Colour comes from the model ---------- */
@@ -34,7 +34,7 @@ function sheet() {
 
 /* ---------- building with cards ---------- */
 const wood = g => { const n = g.attributes.position.count, a = new Float32Array(n * 2).fill(-1); if (g.index) g = g.toNonIndexed(); const m = g.attributes.position.count; g.setAttribute('aCard', new T.BufferAttribute(m === n ? a : new Float32Array(m * 2).fill(-1), 2)); return g; };
-function cards() {
+export function cards() {
   const P = [], N = [], C = [], U = [], c0 = new T.Color(), a = V(), b = V(), c = V(), d = V();
   return {
     // a card from its root o along `out` (length l), as wide as w, turned by roll. soft: the middle the light goes round, so that a crown is lit as one round thing. fold: bent down at its end
@@ -130,11 +130,18 @@ const SWAYCARD = TURN + '{float hh=clamp(position.y*.1,0.,1.5);vec3 wo=blow(ro,u
 const FACE = '\n#ifdef USE_INSTANCING\nvec3 rgt=normalize(vec3(cameraPosition.z-ro.z,0.,ro.x-cameraPosition.x)+1e-4);mat3 im3=mat3(instanceMatrix);float s2=max(dot(im3[1],im3[1]),1e-4);{vec3 fw=vec3(rgt.z,0.,-rgt.x),n0=objectNormal;objectNormal=transpose(im3)*(rgt*n0.x+vec3(0.,n0.y,0.)-fw*n0.z);vNormal=normalize(normalMatrix*(im3*objectNormal));transformed=transpose(im3)*(rgt*position.x+vec3(0.,position.y,0.))/sqrt(s2);}\n#endif\n';
 const WET = 'diffuseColor.rgb*=1.-.35*uWet*(1.-uFreeze);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.85,.92),smoothstep(.1,.75,normalize(vWn).y)*smoothstep(.25,.7,uSnow)*.85);';
 const GRAIN = 'float gq=texture2D(uN,vec2(vLp.x+vLp.z,vLp.y*.22)*1.3).g*.6+texture2D(uN,vec2(vLp.x-vLp.z,vLp.y)*.37).r*.4;';
+// Small things thin out with the distance instead of ending at one line: each has a distance of its own, most of them soon, a few much later, bigger ones later than small ones. [nearest, farthest] metres at size 1.
+// The same sum in the shader and in reach(), by which world.js sorts them: then only those anybody can still see are drawn at all
+export const REACH = { small: [110, 340], leaf: [120, 380], brush: [130, 420] };
+export const reach = (kind, m, i) => { const [a, b] = REACH[kind], h = (floor(m[i + 12] * 4) % 1024 * .618034 + floor(m[i + 14] * 4) % 1024 * .754878) % 1, f = h < 0 ? h + 1 : h; return (a + (b - a) * f * f) * clamp(hypot(m[i], m[i + 1], m[i + 2]), .6, 1.7); };
+export const THIN = kind => `\n#ifdef USE_INSTANCING\n{vec2 tq=floor(instanceMatrix[3].xz*4.);tq-=1024.*trunc(tq/1024.);float th=tq.x*.618034+tq.y*.754878;th-=trunc(th);if(th<0.)th+=1.;float tr=(${REACH[kind][0].toFixed(1)}+${(REACH[kind][1] - REACH[kind][0]).toFixed(1)}*th*th)*clamp(length(instanceMatrix[0].xyz),.6,1.7);transformed*=smoothstep(tr,tr*.84,cdist);}\n#endif\n`;
+const leafy = (key, far) => ({ key, tex: landTex, pop: '3.', vs: 'attribute vec2 aCard;varying vec2 vCu;' + WIND, vbegin: FROM + `vCu=aCard;${SWAYCARD}${far}`,
+    decl: 'varying vec2 vCu;uniform sampler2D t_card;', color: `if(vCu.x>=0.){vec4 t=texture2D(t_card,vCu);float lod=max(0.,log2(max(length(dFdx(vCu)),length(dFdy(vCu)))*1024.));if(t.a*(1.+lod*.10)<.42)discard;t.rgb/=max(t.a,.02);diffuseColor.rgb=mix(diffuseColor.rgb*(.25+1.35*t.r),vec3(.72,.78,.86)*(.55+.45*t.r),min(t.g*1.2,1.));}else{${GRAIN}diffuseColor.rgb*=.55+.9*gq;}${WET}`,
+    norm: 'normal=normalize(vNormal);', emis: 'if(vCu.x>=0.){float bk=pow(max(dot(normalize(vWp-cameraPosition),uSun),0.),3.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.05,.5)*bk*.8*(1.-uNight)*max(uSun.y,0.);}' });
 export const landMats = (patch, U) => ({
   // leaves on cards. The hole is cut with a hard edge; further off the edge is let out a little, or thin things would melt away
-  card: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'card', tex: landTex, pop: '3.', vs: 'attribute vec2 aCard;varying vec2 vCu;' + WIND, vbegin: FROM + `vCu=aCard;${SWAYCARD}transformed*=step(cdist,${NEARBY}.);`,
-    decl: 'varying vec2 vCu;uniform sampler2D t_card;', color: `if(vCu.x>=0.){vec4 t=texture2D(t_card,vCu);float lod=max(0.,log2(max(length(dFdx(vCu)),length(dFdy(vCu)))*1024.));if(t.a*(1.+lod*.10)<.42)discard;t.rgb/=max(t.a,.02);diffuseColor.rgb=mix(diffuseColor.rgb*(.25+1.35*t.r),vec3(.72,.78,.86)*(.55+.45*t.r),min(t.g*1.2,1.));}else{${GRAIN}diffuseColor.rgb*=.55+.9*gq;}${WET}`,
-    norm: 'normal=normalize(vNormal);', emis: 'if(vCu.x>=0.){float bk=pow(max(dot(normalize(vWp-cameraPosition),uSun),0.),3.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.05,.5)*bk*.8*(1.-uNight)*max(uSun.y,0.);}' }),
+  card: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), leafy('card', `transformed*=step(cdist,${NEARBY}.);`)),
+  brush: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), leafy('brush', THIN('brush'))),
   far: patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'far', tex: landTex, pop: '3.', vs: 'attribute vec2 aCard;varying vec2 vCu;', vbegin: FROM + FACE + `vCu=aCard;transformed*=step(${NEARBY}.,cdist);`,
     decl: 'varying vec2 vCu;uniform sampler2D t_far;', color: `{vec4 t=texture2D(t_far,vCu);float lod=max(0.,log2(length(dFdy(vCu))*512.));if(t.a*(1.+lod*.25)<.45)discard;diffuseColor.rgb*=t.rgb/max(t.a,.02);}${WET}`, norm: 'normal=normalize(vNormal);' }),
   bare: patch(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'bare', pop: '1.3', color: GRAIN + 'diffuseColor.rgb*=.6+.8*gq;' + WET }),
