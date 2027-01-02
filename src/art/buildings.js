@@ -33,7 +33,7 @@ const mats = { fab: FAB, out: OUT, metal: METAL, pave: PAVE, sand: SAND, glass: 
 
 /* ---------- the builder ---------- */
 // asphalt and sand have a fourth colour, how much of it there is: worn edges let the ground through (KIND.pave and KIND.sand in look.js)
-const FLAT = { pave: -2, sand: -1 };
+export const FLAT = { pave: -2, sand: -1 };
 // a kind of ground that only one place has: a kit with a material of its own. order: what lies under what (pave -2, sand -1)
 export const lay = (kit, m, order) => { mats[kit] = m; FLAT[kit] = order; };
  export const alpha = (g, f = () => 1) => { const c = g.attributes.color; if (c.itemSize === 4) return g; const n = c.count, a = new Float32Array(n * 4), P = g.attributes.position; for (let i = 0; i < n; i++) { a.set([c.getX(i), c.getY(i), c.getZ(i), f(P.getX(i), P.getZ(i))], i * 4); } g.setAttribute('color', new T.BufferAttribute(a, 4)); return g; };
@@ -47,12 +47,14 @@ export function plot(seed, ctx = {}) {
   b.spot = spot; b.chance = k => r() < k; b.pick = l => pick(r, l); b.jit = (n = 1) => (r() - .5) * 2 * n;
   // surf: what it is made of (art/fabric.js), with wear 0..1 and, for boards, grain: the axis they run along
   const made = o => { const m = o.m || b.mat; return o.surf && (m === 'in' || m === 'out' || m === 'metal') ? m === 'in' ? 'fabin' : 'fab' : m; }, far = g => { const q = g.index ? g.toNonIndexed() : g.clone(); for (const k of ['aM', 'aG']) q.deleteAttribute(k); return q; };
-  b.raw = (g, x = 0, y = 0, z = 0, o = {}) => { const m = made(o); if (m[0] === 'f' && !g.attributes.aM) weave(g, o.surf, o.wear, o.grain); g.applyMatrix4(at(x, y, z, o)); if (o.fr !== undefined) g.fr = o.fr; if (FLAT[m]) alpha(g); (b.kits[m] ||= []).push(g); if (o.big) b.big.push(g.attributes.aM ? far(g) : g); return b; };
+  // part: pieces of one mould, kin: of one group or one piece of furniture. Only the editor asks (art/arranged.js)
+  let kins = 0, parts = 0; b.kin = b.part = 0; const kin = f => { const was = b.kin; b.kin = ++kins; const q = f(); b.kin = was; return q; };
+  b.raw = (g, x = 0, y = 0, z = 0, o = {}) => { const m = made(o); g.part = b.part; g.kin = b.kin; if (m[0] === 'f' && !g.attributes.aM) weave(g, o.surf, o.wear, o.grain); g.applyMatrix4(at(x, y, z, o)); if (o.fr !== undefined) g.fr = o.fr; if (FLAT[m]) alpha(g); (b.kits[m] ||= []).push(g); if (o.big) b.big.push(g.attributes.aM ? Object.assign(far(g), { of: g }) : g); return b; };
   // a piece modelled in Blender (art/moulds.js). fr: number of the solid it breaks with (b.solids.length just before that solid is made); left out, it stays whatever breaks, or, in a place with b.near, leaves with the solid that its middle is next to (-1: stays). far: a plain box seen only from far away, where pieces are not drawn
-  b.mould = (name, x = 0, y = 0, z = 0, o = {}) => { const c = cast(name, o); for (const k in c) { const g = c[k]; g.name = name; if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); b.raw(g, x, y, z, { rx: o.rx, ry: o.ry, rz: o.rz, fr: o.fr ?? (b.near ? undefined : -1), m: k === 'fab' ? o.m || b.mat : k, surf: k === 'fab' ? 'plain' : undefined }); } return b; };
+  b.mould = (name, x = 0, y = 0, z = 0, o = {}) => { const c = cast(name, o); b.part = ++parts; for (const k in c) { const g = c[k]; g.name = name; if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); b.raw(g, x, y, z, { rx: o.rx, ry: o.ry, rz: o.rz, fr: o.fr ?? (b.near ? undefined : -1), m: k === 'fab' ? o.m || b.mat : k, surf: k === 'fab' ? 'plain' : undefined }); } b.part = 0; return b; };
   b.far = (w, h, d, c, x, y, z, o = {}) => { const g = dye(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), c); g.applyMatrix4(at(x, y, z, o)); b.big.push(g); return b; };
   b.add = (g, c, x, y, z, o = {}) => { if (o.s) g.scale(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s)); return b.raw(dye(g, c), x, y, z, o); };
-  b.group = (x, y, z, ry, f, o = {}) => { S.push(at(x, y, z, { ry, ...o }).clone()); const r = f(); S.pop(); return r; };
+  b.group = (x, y, z, ry, f, o = {}) => { S.push(at(x, y, z, { ry, ...o }).clone()); const r = kin(f); S.pop(); return r; };
   b.in = f => { const w = b.mat; b.mat = 'in'; f(); b.mat = w; };
   b.solid = (w, h, d, x, y, z, o = {}) => { const s = spot(x, y, z, o); _p.set(0, h / 2, 0).applyQuaternion(_q).toArray(s.p2 = []); b.solids.push({ w, h, d, p: s.p.map((v, i) => v + s.p2[i]), q: s.q, k: o.k, c: typeof o.c === 'function' ? '#b3a284' : o.c, m: o.m, bare: o.bare }); return b; };
   // the foot of a round house, for the sand that lies against it. The boxes of its floor are bare: 1
@@ -159,10 +161,11 @@ export function plot(seed, ctx = {}) {
   for (const k in FREE) f[k] = (...a) => {
     const raw = f.raw[k], was = [b.kits, b.solids, b.big, b.signs.length, b.things.length, b.seats.length, b.skin], [x, y, z, o, args] = FREE[k](a), last = args[args.length - 1], opt = last && typeof last === 'object' ? last : null, on = opt?.on; let extra = false; const full = a.findIndex(q => q && typeof q === 'object' && q.on);
     if (on) { a[full] = { ...a[full], on: h => { const n = Object.values(b.kits).reduce((t, l) => t + l.length, 0); on(h); if (Object.values(b.kits).reduce((t, l) => t + l.length, 0) > n) extra = true; } }; delete opt.on; }
-    b.kits = {}; b.solids = []; b.big = []; raw(...a); const mine = [b.kits, b.solids, b.big]; [b.kits, b.solids, b.big] = was; at(x, y, z, o).decompose(_p, _q, _s); const up = 1 - 2 * (_q.x * _q.x + _q.z * _q.z);
+    b.kits = {}; b.solids = []; b.big = []; kin(() => raw(...a)); const mine = [b.kits, b.solids, b.big]; [b.kits, b.solids, b.big] = was; at(x, y, z, o).decompose(_p, _q, _s); const up = 1 - 2 * (_q.x * _q.x + _q.z * _q.z);
     if (extra || b.signs.length > was[3] || b.things.length > was[4] || b.seats.length > was[5] || up < -.2 || args.some(q => typeof q === 'function' || q?.isColor)) { const n = b.solids.length; for (const m in mine[0]) for (const g of mine[0][m]) { if (g.fr >= 0) g.fr += n; (b.kits[m] ||= []).push(g); } b.solids.push(...mine[1]); b.big.push(...mine[2]); return b; }
     b.furn.push({ f: k, a: args, p: _p.toArray(), q: _q.toArray(), in: b.mat === 'in' ? 1 : 0 }); return b;
   };
+  for (const k of ['counter', 'reel', 'rack']) if (f[k]) { const f0 = f[k]; f[k] = (...a) => kin(() => f0(...a)); }
   // real furniture (art/real.js): loose, and its drawers and doors open. o: { y, loot: table or list of tables (one for each place inside, round and round), k: how often, only: which places inside }
   f.real = (name, x, z, ry = 0, o = {}) => { const s = spot(x, o.y ?? F, z, { ry, rx: o.rx, rz: o.rz }), D = REAL[name]; b.furn.push({ f: 'real', a: [name, o.a || 0], ...s, in: b.mat === 'in' ? 1 : 0, ajar: o.ajar }); const n = b.furn.length - 1; if (o.loot) b.group(x, o.y ?? F, z, ry, () => { const l = [].concat(o.loot); (o.only ? o.only.map(i => D.hold[i]) : D.hold).forEach((h, i) => { const t = l[i % l.length], m = h[3] && D.moves?.[h[3]] || h[3] && MOVES[name]?.[h[3]]; if (t) { b.loot(t, h[0] + (m ? m.mid[0] : 0) + b.jit(.03), h[1] + (m ? m.mid[1] : 0) - .06, h[2] + (m ? m.mid[2] : 0) + b.jit(.03), o.k ?? .6); b.zones.at(-1).inside = n + 1; } }); }, { rx: o.rx, rz: o.rz }); return b; };
   return b;

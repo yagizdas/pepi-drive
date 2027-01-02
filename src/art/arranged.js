@@ -6,19 +6,40 @@
 // Nothing is taken out of the lists of a place: saved trips know furniture by its number. It is only marked (`cut`), and whoever draws or brings it passes it over. New ones go to the end.
 //   CUTS  the list      pieces(b) => all that can be changed: { what, key: its name in a saved trip (things of their own), d: its entry in b, m: where (frame of the place), box }
 //   found(l, c) => those of l that c means      shift(b, x, by, turn)      sow(p), before the promises, and trim(p), after them: called once for every place, before anything of it is drawn
-import * as T from 'three'; import LIST from './arranged.json'; import { SIZE } from './models.js'; import { REAL, sizeOf } from './real.js'; import { alters } from './arrangedfile.js'; import { hash } from '../lib.js';
+import * as T from 'three'; import LIST from './arranged.json'; import { SIZE } from './models.js'; import { REAL, sizeOf } from './real.js'; import { FLAT } from './buildings.js'; import { alters } from './arrangedfile.js'; import { hash } from '../lib.js';
+// 'part:workdecor/compressor', 'part:box': what is merged into the building, by its name in art/moulds or else its shape; size: how big it is, so that a pipe is not taken for the board beside it. Can only be taken out
+// 'rig:', 'door:', 'shop:': moving parts, doors, machines
 export const CUTS = [...(globalThis.PEPI_ARRANGE?.list || LIST)];
 const REACH = .5, ONE = new T.Vector3(1, 1, 1), UP = new T.Vector3(0, 1, 0), LIGHT = /lamp|light|lantern|chandelier|fluorescent/i, at = d => new T.Matrix4().compose(new T.Vector3(...d.p), new T.Quaternion(...d.q), ONE), v = new T.Vector3(), q = new T.Quaternion();
 const around = (w, h, d) => new T.Box3(new T.Vector3(-w / 2, 0, -d / 2), new T.Vector3(w / 2, h, d / 2));
 const CHANCE = /^(loot|put|car|cargo):/, spotsOf = b => [...new Set([...b.zones, ...b.spots])], cube = new T.Box3(new T.Vector3(-.15, -.05, -.15), new T.Vector3(.15, .25, .15));
-export function pieces(b) {
+function list(b) {
   const l = [], own = (list, k, what) => list?.forEach((d, i) => { const n = d && what(d); if (n) l.push({ what: n, key: k + i, d, m: at(d), box: null }); });
   for (const d of b.models) { const n = d.name.split('#')[0]; l.push({ what: 'model:' + n, d, m: d.m, box: around(...SIZE[n]) }); }
   for (const d of b.signs) l.push({ what: 'sign:' + (typeof (d.said ?? d.text) === 'string' ? (d.said ?? d.text).replace(/\s+/g, ' ').slice(0, 60) : 'picture'), d, m: d.m, box: new T.Box3(new T.Vector3(-d.w / 2, 0, 0), new T.Vector3(d.w / 2, d.h, .05)) });
-  own(b.furn, 'm', d => 'furn:' + (d.f === 'real' ? d.a[0] : d.f)); own(b.props, 'p', d => 'prop:' + d.t); own(b.things, 'f', d => 'thing:' + d.t); own(b.seats, 'b', d => 'seat:' + d.t); own(b.hangs, 'h', d => 'hang:' + d.state.m); own(b.rigs, 'r', d => d.t === 'lamp' && 'rig:lamp');
+  own(b.furn, 'm', d => 'furn:' + (d.f === 'real' ? d.a[0] : d.f)); own(b.props, 'p', d => 'prop:' + d.t); own(b.things, 'f', d => 'thing:' + d.t); own(b.seats, 'b', d => 'seat:' + d.t); own(b.hangs, 'h', d => 'hang:' + d.state.m); own(b.rigs, 'r', d => 'rig:' + d.t); own(b.doors, 'd', d => !d.gone && 'door:' + d.style); own(b.serves, 'v', d => 'shop:' + d.kind);
   // area: not a thing but a place where one may turn up
   for (const s of spotsOf(b)) { const what = s.what || 'put:' + s.table.slice(1); l.push({ what, d: s, m: new T.Matrix4().makeTranslation(...s.p), box: cube, ...(what[0] === 'p' && s.table[0] === '=' && !(s.k < 1) ? { key: 'l' + b.spots.indexOf(s) } : { area: 1 }) }); }
   b.cars.forEach((d, i) => { if (!d.due) l.push({ what: 'car:' + (d.of ?? d.body), key: 'c' + i, d, m: at(d), box: around(1.9, 1.4, 4.4), area: 1 }); }); if (b.freight) l.push({ what: 'cargo:front', d: b.freight, m: at(b.freight), box: around(14, .9, 5), area: 1 }); return l;
+}
+// What is merged into the building. fixed: walls, floors, roofs and the ground, which the editor does not let go. want(what): only those
+// SHELL: curved or small pieces of walls, floors and roofs, which their size does not give away
+const SHELL = /\/(w_[a-d]|w_win|i_(up|g|win)|g_[abc]|shell[ABC]|inner[AB]|bay|corbel|dome(_i|_in)?|sector(_i)?|ceil|slab|floor(_[bd])?|roof|tinroof|underroof|hutroof|deck|stage|loft|walk|walkend|porch|porchend|landing|brick|tin[34]|foundation|curb_[io])$/;
+const SHAPE = { BoxGeometry: 'box', CylinderGeometry: 'bar', TubeGeometry: 'pipe', TorusGeometry: 'ring', SphereGeometry: 'ball', LatheGeometry: 'turned' }, size = new T.Vector3(), face = (x, y, z) => { const [a, b, c] = [x, y, z].sort((a, b) => a - b); return [a, b, c, b * c]; }, whole = s => { const [, w, l] = face(s.w, s.h, s.d); return s.k !== 'glass' && (s.ci !== undefined || w > 2); };
+function parts(b, want) {
+  const m = new Map(), l = []; for (const k in b.kits) for (const g of b.kits[k]) { const what = 'part:' + (g.name || SHAPE[g.type] || 'shape'); if (want && !want(what)) continue; const id = g.part || g; let x = m.get(id); if (!x) { m.set(id, x = { what, d: { geos: [] }, part: 1, kin: g.kin || 0, all: new T.Box3(), flat: k in FLAT, fr: g.fr }); l.push(x); } x.d.geos.push(g); g.boundingBox || g.computeBoundingBox(); x.all.union(g.boundingBox); }
+  for (const x of l) { const c = x.all.getCenter(new T.Vector3()); x.all.getSize(size); x.size = size.toArray().map(n => +n.toFixed(2)); x.m = new T.Matrix4().makeTranslation(c.x, c.y, c.z); x.box = x.all.clone().translate(c.clone().negate()); const [, w, , A] = face(...x.size), s = b.solids[x.fr]; x.fixed = x.flat || w > 2.3 || SHELL.test(x.what) || !!s && whole(s) && A > face(s.w, s.h, s.d)[3] * .4; } return l;
+}
+export const pieces = b => [...list(b), ...parts(b)];
+// Out of the building, and so is what one bumped into: every solid that is no bigger than the piece. Lamps go dark, ladders cannot be climbed
+function hew(p, x) {
+  const { b } = p, gone = new Set(x.d.geos), B = x.all.clone().expandByScalar(.1), s = new T.Box3(), h = new T.Vector3(); for (const k in b.kits) { b.kits[k] = b.kits[k].filter(g => !gone.has(g)); if (!b.kits[k].length) delete b.kits[k]; } b.big = b.big.filter(g => !gone.has(g.of || g));
+  for (const d of b.solids) if (!d.cut && !whole(d)) { s.setFromCenterAndSize(v.set(0, 0, 0), h.set(d.w, d.h, d.d)).applyMatrix4(at(d)); if (B.containsBox(s)) d.cut = true; }
+  for (const l of b.ladders) if (x.all.max.y - x.all.min.y > l.h * .6 && B.containsPoint(v.set(l.p[0], l.p[1] + l.h / 2, l.p[2]))) l.cut = true; if (LIGHT.test(x.what) || /bulb|tube/.test(x.what)) for (const l of b.lamps) if (B.containsPoint(v.set(...l.p))) Object.assign(l, { bulb: 0, mode: 'off', power: 0 });
+}
+function strip(p, mine) {
+  const names = new Set(mine.map(c => c.what)), l = parts(p.b, w => names.has(w)), out = new Set(); for (const c of mine) { if (c.all) { for (const x of l) if (x.what === c.what && !x.flat) out.add(x); continue; } const reach = Math.hypot(c.at[0], c.at[2]) > 18 ? 8 /* a sign far out by the road follows its bends and the ground */ : c.what.includes('/') ? REACH : .3; let best = null, bd = 1e9; for (const x of l) { if (x.what !== c.what || out.has(x)) continue; const d = far(x, c), off = (c.size || x.size).map((n, i) => Math.abs(n - x.size[i])), k = d + Math.max(...off); if (d < reach && k < bd && off.every((o, i) => o < .08 + x.size[i] * .2)) { bd = k; best = x; } } if (best) out.add(best); }
+  for (const x of out) hew(p, x);
 }
 const far = (x, c) => { v.setFromMatrixPosition(x.m); return Math.hypot(v.x - c.at[0], (v.y - c.at[1]) * .35, v.z - c.at[2]); };      // outside, things stand on the ground, and that is not as high everywhere
 export function found(l, c) { const same = l.filter(x => x.what === c.what); if (c.all) return same; let best = null, bd = REACH; for (const x of same) { const d = far(x, c); if (d < bd) { bd = d; best = x; } } return best ? [best] : c.only && same.length === 1 ? same : []; }
@@ -51,11 +72,11 @@ function plant(p, c) {
   const s = { table: tableOf(c.what), what: c.what, k, roll: roll(p, c), seed: Math.floor(roll(p, c, 1) * 1e9), p: [c.at[0], c.at[1] + .06, c.at[2]], ry: c.turn || 0, exact: 1, mine: 1, gone: 1, added: c }; b.zones.push(s); if (s.roll < k) b.spots.push(s);
 }
 const here = (p, by) => p.b ? CUTS.filter(c => c.in === p.type && CHANCE.test(c.what) === by) : [];
-export function sow(p) { const mine = here(p, true); if (!mine.length) return; const l = pieces(p.b).filter(x => CHANCE.test(x.what)); for (const [c, x] of mine.filter(c => !c.add).flatMap(c => found(l, c).map(x => [c, x]))) chance(p, x, c); for (const c of mine) if (c.add) plant(p, c); }
+export function sow(p) { const mine = here(p, true); if (!mine.length) return; const l = list(p.b).filter(x => CHANCE.test(x.what)); for (const [c, x] of mine.filter(c => !c.add).flatMap(c => found(l, c).map(x => [c, x]))) chance(p, x, c); for (const c of mine) if (c.add) plant(p, c); }
 // Other words, on both sides of a board
 function say(l, x, c) { for (const y of l) if (y.what === x.what && (y === x || far(y, { at: new T.Vector3().setFromMatrixPosition(x.m).toArray() }) < .2)) { y.d.said ??= y.d.text; y.d.text = c.text; } }
 export function trim(p) {
   p.b?.spots.forEach((s, i) => { if (s.off && s.table[0] !== '!') gone(p, 'l' + i); });      // what the place has promised lies there all the same
-  const mine = here(p, false); if (!mine.length) return; const l = pieces(p.b).filter(x => !CHANCE.test(x.what)), todo = mine.filter(c => !c.add).flatMap(c => found(l, c).map(x => [c, x])), named = new Set(todo.map(t => t[1]));
+  const all = here(p, false), mine = all.filter(c => !c.what.startsWith('part:')); if (mine.length < all.length) strip(p, all.filter(c => c.what.startsWith('part:'))); if (!mine.length) return; const l = list(p.b).filter(x => !CHANCE.test(x.what)), todo = mine.filter(c => !c.add).flatMap(c => found(l, c).map(x => [c, x])), named = new Set(todo.map(t => t[1]));
   for (const [c, x] of todo) { if (!c.all) x.d.edit = c; if (c.text && x.what.startsWith('sign:')) say(l, x, c); if (c.by) shift(p.b, x, c, l, named); } for (const [c, x] of todo) if (!alters(c) && !x.d.cut) out(p, x); for (const c of mine) if (c.add) add(p.b, c);
 }
