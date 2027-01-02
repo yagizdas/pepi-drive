@@ -31,6 +31,7 @@ The user: "p2p multiplayer kept breaking". All in `src/mods/net.js`. Not known w
 - PROTO 42 (2027-01-02): the same for the radio station and the drive-in.
 - PROTO 43 (2027-01-02): park of doors, army post, lone garage and crushing ring modelled anew; a roadblock where the battlefield was.
 - PROTO 44 (2027-01-02): buildings come from files (src/art/places/), so their dice fall differently and there can be a second one of a kind.
+- PROTO 47 (2027-01-02): road 7, new things in the lands that stop a car or break, new roadside places, other pieces when something breaks (lands.md, stops.md, stuff.md).
 - PROTO 15 (2026-12-27): the ending has another shape (the damper in the cold exhaust, a chamber behind it, motorbikes one rides instead of the bomb one carries).
 - PROTO 19 (2026-12-28): two endings side by side, the host's choice for everybody ("Two endings" in colossus.md).
 - PROTO 22 (2026-12-28): one ending again; two fans, the reactor round the corner, the Foreman instead of the motorbikes in there (colossus.md).

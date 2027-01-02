@@ -16,6 +16,7 @@ Thirteen lands. Where to change what:
 A guest gets the save in `hi`, before its ground is built. PROTO went up to 32 because an older game would build other ground.
 
 Road 6 (1 January 2027, PROTO 36): the same heights as road 5, but trees and bushes come up to the road. `NEARER` in terrain.js has the orchard's rows from 7 m on; everywhere else `dress()` in world.js moves part of the plants closer (`close`, noise along the road, at least 4.9 m plus the size of the plant from the middle). Road 5 is untouched, down to the last plant.
+Road 7 (2 January 2027, PROTO 47): the same ground as road 6. What grows beside the road goes on, thinner and thinner, up to some 330 m instead of ending at its last metre; hard things never stand in one another, in a pylon or in a pole (`plots` in world.js, test/world/clash.js). Older trips keep what stands where.
 
 ## Ground picture
 - One texture array (14 layers, 768 px), one sampler. A pixel reads at most two kinds of ground of one land (`pick`), and a second land only where two meet. Do not add a third.
@@ -29,6 +30,13 @@ Road 6 (1 January 2027, PROTO 36): the same heights as road 5, but trees and bus
 - Terrain grid as before (`U0`, `U2` in world.js). Relief smaller than that is only in the normals.
 
 ## Plants
+**What stands in the lands is modelled in Blender** (user, 2 January 2027): `src/art/wild/<group>.js` (dry, white, scrap, farm, wood, cold, sea), models from `tools/forge/make/site_wild*.py`, dead cars from `tools/forge/hulks.mjs`. One file gives:
+- the shape, `S.x.lo` (the same thing for far away, a tenth of the triangles; world.js draws it as a second mesh) and `S.x.bits` (what it breaks into);
+- `hit`: `solid` (its bodies, in parts), `gives` (k, F newtons, kg, snd, puff: a cactus breaks, a tree falls), `soft` (bushes and reeds: pressed flat behind the car, mods/trample.js, everybody draws it for himself). A rock or a dead car has only `solid`. What is rooted stays standing when the rest breaks off (`foot` in giveway.js).
+- Small plants do not end at one distance, they get fewer (`THIN` in art/lands.js).
+- Anything newly breakable goes LAST in the lists of `dress()`, or the numbers of what is broken in saved trips are wrong.
+- Rails and fences are laid from post to post (`span`, `LINES`), so they join in bends and on slopes.
+Tests: test/world/wild.js drives into one of everything (`QUERY='?seed=7&edge=900000&lands=salt,glass'`), test/world/clash.js.
 - `grow` entries: name, how many, nearest and farthest metres from the road, clumping, sizes, options (`grid`, `edge`, `solid` [radius, height], `still`, `float`, `wet`, `pad`: metres it keeps from houses and tracks, `lie`: tilts with the ground, `smoke`).
 - Trees have three sides: near (up to about 74 m, `NEARBY`), and beyond that crossed flat pictures baked from the near tree at the start (`bakeFar`). Both share one list of matrices. Only near ones cast shadows.
 
