@@ -89,6 +89,7 @@ place('warfield', { yard: 1, r: 30, off: 36 }, b => roadblock(b));
 /* ---------- a garage that stands all by itself. Somebody shut it well and never came back: the Sixteen (cardata.js), and the only place where it stands ---------- */
 place('lockup', { yard: 1, r: 13, off: 19 }, b => lockup(b));      // art/lockup.js
 /* ---------- the old show ring: earth ramps and a row of cars somebody drove over every Saturday, seats for forty, a string of lamps, and the truck that did it still standing at the start of its run ---------- */
+const slope = (b, side, w, c, x, y, z, o = {}) => { const g = new T.ExtrudeGeometry(new T.Shape(side.map(p => new T.Vector2(...p))), { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2).rotateY(-PI / 2); return b.add(g, c, x, y, z, { m: 'metal', ...o }); };      // a body seen from its side: [z, y]
 const flatcar = (b, x, z, ry, paint) => b.group(x, b.ctx.ground(x, z), z, ry, () => {
   const c = p => new T.Color(paint).lerp(new T.Color(RUST), clamp(.30 + .5 * Math.sin(p.x * 4.1 + p.y * 6) * Math.sin(p.z * 2.7 + x))), dk = '#14110f', k = b.jit(.06);
   slope(b, [[-2.02, .20], [-2.06, .55], [-1.05, .66], [-.72, .60 + k], [.30, .56], [.78, .64], [1.92, .50], [2.04, .22]], 1.66, c, 0, 0, 0); b.group(0, 0, -.18, b.jit(.05), () => { slope(b, [[-.86, .56], [-.60, .80 + k], [-.05, .69], [.52, .78 - k], [.92, .54]], 1.40, c, 0, 0, 0); b.box(1.42, .05, 1.0, dk, 0, .62, 0); }, { rz: b.jit(.05) });
