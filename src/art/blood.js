@@ -2,7 +2,9 @@
 //   new Blood(scene, ray)   ray(from, dir, far) => { timeOfImpact, normal } | null: what stays where it is (floors, walls)
 //   spray(at, dir, n, force, floor)   spurt(where, seconds, size): out of something that moves, where() => { p, d } | null   pool(at, size, floor, seconds): a puddle that slowly grows
 import * as T from 'three'; import { PI, TAU, clamp, smooth, fbm, vnoise } from '../lib.js';
-const DROPS = 520, STAINS = 260, KINDS = 8, ACROSS = 4, N = 128, DRY = 70, R = Math.random, a = new T.Vector3(), b = new T.Vector3(), q = new T.Quaternion(), q2 = new T.Quaternion(), s = new T.Vector3(), m4 = new T.Matrix4(), UP = new T.Vector3(0, 1, 0), DOWN = new T.Vector3(0, -1, 0);
+const DROPS = 520, STAINS = 260, KINDS = 8, ACROSS = 4, N = 128, DRY = 70, a = new T.Vector3(), b = new T.Vector3(), q = new T.Quaternion(), q2 = new T.Quaternion(), s = new T.Vector3(), m4 = new T.Matrix4(), UP = new T.Vector3(0, 1, 0), DOWN = new T.Vector3(0, -1, 0);
+
+let dice = 20270102; const R = () => { dice = dice + 0x6d2b79f5 | 0; let t = Math.imul(dice ^ dice >>> 15, 1 | dice); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };      // dice of its own: looks must not change what happens in the game
 
 /* ---------- eight shapes in one picture: 0 round splash, 1 splash thrown forward, 2 puddle, 3 what runs down a wall, and 4-7 the same once more, no two alike. rg: which way the surface leans, b: how deep, a: wet or not ---------- */
 function shapes() {
@@ -20,6 +22,7 @@ function shapes() {
   const t = new T.DataTexture(D, N * ACROSS, N * 2); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
+export { R as bloodDice };
 export class Blood {
   constructor(scene, ray) {
     this.ray = ray; const drop = new T.SphereGeometry(1, 8, 6); { const P = drop.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < 0) { const k = 1 + y * .75; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); P.setY(i, y * 1.7); } } drop.computeVertexNormals(); }                                         // round in front, a tail behind

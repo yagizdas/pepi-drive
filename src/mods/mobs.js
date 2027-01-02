@@ -5,7 +5,7 @@ import { G, STEP, LAYER, layers, system, define, spawn, remove, get, on, emit, m
 import { drop, stand } from '../player.js';
 import { hang, unhang } from '../bonds.js';
 import { PI, TAU, clamp, lerp, smooth, damp, rng, hash, vnoise, weighted } from '../lib.js';
-import { Blood } from '../art/blood.js';
+import { Blood, bloodDice } from '../art/blood.js';
 import { Herd, Fluff, KINDS, RIG, LOOKS, SCRAP, TIERS, scrapMesh, pose, P, BONES, ROWS, HIPS, CHEST, HEAD, ARML, HANDL, ARMR, HANDR, LEGL, FOOTL, LEGR, FOOTR } from '../art/mobs.js';
 
 /* ---------- the whole difficulty curve. crowd: sags per km of a busy stretch, before SHARE; cap: how many are awake at once for one player;
@@ -100,7 +100,7 @@ function curlUp(m) { ball(m, .5); grip(m, .9); a.copy(m.e.p); a.y += .5 - m.c + 
 function unroll(m) { capsule(m); const B = m.e.body; grip(m); m.hum?.stop?.(); m.hum = null; m.cool = 3; lift(m, m.e.p.y - .5 + m.c); }
 const lies = c => { const e = c.parent()?.userData; return !c.isSensor() && (!e || !!e.def?.fixed); };      // what blood can stay on: the ground, a building
 const WET = { stuffing: 1.4, goo: 3 };                                  // what runs out of them is blood; only dust, sand and bolts are still thrown by art/mobs.js
-function puff(m, kind, n, v) { const k = WET[kind], fl = m.floor > -1e8 ? m.floor : m.e.p.y - m.c; if (k) return blood?.spray(m.e.p, v, Math.ceil(n * k), 2.2 + Math.min(2.5, n * .12), fl); if (G.puff && (kind === 'dust' || kind === 'sand')) { for (let i = 0; i < n; i++) G.puff(P1.copy(m.e.p).add(P2.set((R3() - .5) * .5, (R3() - .3) * .3, (R3() - .5) * .5)), (R3() - .5) * 2 + (v?.x || 0) * .4, R3() * (kind === 'sand' ? 2.2 : .8), (R3() - .5) * 2 + (v?.z || 0) * .4, kind === 'sand' ? '#b08d5c' : '#bda27c', .22 + R3() * .2, .8 + R3() * .6, 2.6, .26); return; } fluff?.puff(m.e.p, kind, n, v, m.floor > -1e8 ? m.floor : m.e.p.y - m.c); }
+function puff(m, kind, n, v) { const k = WET[kind], fl = m.floor > -1e8 ? m.floor : m.e.p.y - m.c; if (k) return blood?.spray(m.e.p, v, Math.ceil(n * k), 2.2 + Math.min(2.5, n * .12), fl); if (G.puff && (kind === 'dust' || kind === 'sand')) { for (let i = 0; i < n; i++) G.puff(P1.copy(m.e.p).add(P2.set((bloodDice() - .5) * .5, (bloodDice() - .3) * .3, (bloodDice() - .5) * .5)), (bloodDice() - .5) * 2 + (v?.x || 0) * .4, bloodDice() * (kind === 'sand' ? 2.2 : .8), (bloodDice() - .5) * 2 + (v?.z || 0) * .4, kind === 'sand' ? '#b08d5c' : '#bda27c', .22 + bloodDice() * .2, .8 + bloodDice() * .6, 2.6, .26); return; } fluff?.puff(m.e.p, kind, n, v, m.floor > -1e8 ? m.floor : m.e.p.y - m.c); }
 
 /* ---------- being hit ---------- */
 function harm(m, n, dir, slot) {
@@ -131,7 +131,7 @@ function tear(m, n, D, p, was) {                                        // after
   const dead = m.mode === 'dead'; if (!RIG[m.kind].soft) return; if (n > 90 && dead && was !== 'dead' && !p) { let k = 1 + Math.floor(R3() * 3); for (const i of LIMB.slice().sort(() => R3() - .5)) if (k-- > 0) sever(m, i, D, 5 + R3() * 3); return; }
   const i = limbAt(m, p); if (!i || n < 13) return; const odds = i === HEAD ? dead ? clamp((n - 8) / 42, .2, 1) : 0 : i <= ARMR ? clamp((n - 6) / 55, .12, .9) : dead ? clamp((n - 6) / 70, .1, .8) : m.e.state.cut & 48 ? 0 : clamp((n - 10) / 75, .08, .7); if (R3() < odds) sever(m, i, D, clamp(n / 14, 2, 6));
 }
-function stiffen(m, all = false) { const o = bitsOf.get(m.e.id), cut = m.e.state.cut || 0; if (!o) return; m.stiff = true; for (const k in o) if (all || !(cut >> (k >> 1) & 1)) remove(o[k]); if (all || !cut) bitsOf.delete(m.e.id); const i = dolls.indexOf(m); if (i >= 0) dolls.splice(i, 1); }
+function stiffen(m, all = false) { const o = bitsOf.get(m.e.id), cut = m.e.state.cut || 0; m.doll = false; if (!o) return; m.stiff = true; for (const k in o) if (all || !(cut >> (k >> 1) & 1)) remove(o[k]); if (all || !cut) bitsOf.delete(m.e.id); const i = dolls.indexOf(m); if (i >= 0) dolls.splice(i, 1); }
 const pulled = m => { const o = bitsOf.get(m.e.id); for (const p of G.players.values()) if (p.tug && (p.tug.root === m.e || (o && p.tug.root?.state.of === m.e.id))) return p; return null; };
 const slotAt = (m, by) => { const L = by?.look; if (L?.e === m.e && L.p) { const h = (L.p.y - m.e.p.y + m.c) / (2 * m.c); return h > .72 ? 'head' : h < .25 ? 'foot' : 'chest'; } const r = R3(); return r < .4 ? 'head' : r < .85 ? 'chest' : 'foot'; };
 /* J: the push in newton seconds. A blow with a body behind it has already pushed (contacts did); one without gets its push here. */
@@ -153,7 +153,7 @@ function rammed(m, car, rel, told) {
 }
 /* A car that only creeps does not knock anybody over, it pushes at the knees: the feet stay where they are, balance goes, the faster the push the sooner, and down they go, away from the bumper. The big ones hold out longest.
    Whoever lies in front of it is not shoved along the road: the car goes over them, and every wheel that does so is felt by both. */
-const touching = m => m.felt && G.time - m.felt < .2 ? cars.get(m.feltBy) : null;
+const touching = m => { if (!m.felt) return null; if (G.time - m.felt < .2) return cars.get(m.feltBy); if (m.mode !== 'stagger' || G.time - m.felt > .6) return null; const r = cars.get(m.feltBy); if (r && r.sp > .4 && gapTo(m, r.e) < .15) { m.felt = G.time; return r; } return null; };      // a car that keeps on pushing evenly is too soft for a contact to be told
 function pressed(m, r, dt) {
   const e = m.e, k = m.k, x = e.p.x - r.e.p.x, z = e.p.z - r.e.p.z, push = (r.v.x * x + r.v.z * z) / (Math.hypot(x, z) || 1); if (push < .6) return false;
   if (!m.planted) grip(m, .5); m.planted = G.time + .3; m.wob = Math.min(1, m.wob + dt * (1.15 + push * 2.4 * Math.sqrt(80 / k.mass))); if (m.wob > .25 && m.mode !== 'stagger' && m.mode !== 'rise') { free(m); sound(m, 'mobYelp', .7, 1.1); go(m, 'stagger'); } if (m.wob < .97) return false;
@@ -314,7 +314,7 @@ function bleed(m, pos, rot, mine, dt) {
   const e = m.e, s = e.state, now = s.cut || 0, fl = m.floor > -1e8 ? m.floor : e.p.y - m.c; if (m.bled === undefined) m.bled = now; const fresh = now & ~m.bled; m.bled = now; if (fresh) for (const i of LIMB) if (fresh >> (i >> 1) & 1) {
     const R = RIG[m.kind].pivot, at = V(R[i][0], R[i][1] - m.c, R[i][2]), out = i === HEAD ? V(0, 1, 0) : V(R[i][0] > 0 ? .8 : -.8, i > ARMR ? -.9 : .15, .1).normalize(), A0 = { p: V(), d: V() }, B0 = { p: V(), d: V() };
     blood.spurt(() => e.gone ? null : (A0.p.copy(at).applyQuaternion(e.mesh.quaternion).add(e.mesh.position), A0.d.copy(out).applyQuaternion(e.mesh.quaternion), A0), i === HEAD ? 4.5 : 3.2, i === HEAD ? 1.3 : .9, fl); const o = mine?.[i]; if (o) blood.spurt(() => o.gone ? null : (B0.p.copy(o.mesh.position), B0.d.set(0, 1, 0).applyQuaternion(o.mesh.quaternion), B0), 1.8, .5, fl); }
-  if (m.mode === 'dead' && !m.pooled && (m.lying = (m.lying || 0) + dt) > 1.7) { m.pooled = true; blood.pool(pos, .42 + R3() * .22, fl, 9); }
+  if (m.mode === 'dead' && !m.pooled && (m.lying = (m.lying || 0) + dt) > 1.7) { m.pooled = true; blood.pool(pos, .42 + bloodDice() * .22, fl, 9); }
 }
 function bonk(m, j) { sound(m, 'mobBonk', 1); puff(m, 'dust', 8); emit('noise', m.e.p, .3, m.e); unroll(m); m.grace = .5; go(m, 'dizzy'); }
 function bowl(m, v, dt) {
