@@ -38,7 +38,7 @@ function site({ id, body, frags, ground }) {
 }
 function close(s) { if (!s) return; if (sites.get(s.id) === s) sites.delete(s.id); for (const f of s.frags) if (f?.col) byCol.delete(f.col.handle); for (const m of s.bent) { m.parent?.remove(m); } if (G.host) { for (const e of [...rubble]) if (e.state.s === s.id) remove(e); if (s.stump && !s.stump.gone) remove(s.stump); } s.stump = null; }
 function out(s, i, v) {                                                // takes the fragment itself away; v: it lies bent instead
-  const f = s.frags[i]; if (!f || s.gone.has(i)) return; s.gone.set(i, v || 0); f.keepsake?.(); f.hide(); for (const x of [f, ...(f.more || [])]) if (x.col) { byCol.delete(x.col.handle); if (s.body.isValid?.() !== false) G.phys.removeCollider(x.col, true); x.col = null; }
+  const f = s.frags[i]; if (!f || s.gone.has(i)) return; s.gone.set(i, v || 0); f.keepsake?.(); f.hide?.(); for (const x of [f, ...(f.more || [])]) if (x.col) { byCol.delete(x.col.handle); if (s.body.isValid?.() !== false) G.phys.removeCollider(x.col, true); x.col = null; }
   if (v && f.geo) { const g = look(f, true); if (!g) return; a.set(0, -f.h / 2, 0).applyQuaternion(f.q).add(f.p); q.setFromAxisAngle(b.set(Math.cos(v[0]), 0, -Math.sin(v[0])), v[1]); const h = new T.Group(); h.position.copy(f.p).sub(a).applyQuaternion(q).add(a); h.quaternion.copy(q).multiply(f.q); h.add(g); f.home?.add(h); s.bent.push(h); }
 }
 // it goes without a sound and without pieces: the machine has come past (exhaust.js). The host tells everybody

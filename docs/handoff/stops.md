@@ -195,7 +195,10 @@
 - Checks: `test/places/filed.js` (every file in every situation, edits), `node test/places/arrangefiles.mjs <out>` (the editor in Chrome).
 
 ## The small places beside the road (user, 2 January 2027)
-Party, satellite, ticket booth, pile-up and the others are modelled in Blender too: `src/art/side/{wrecks,rest,odd,posts,signs}.js`, models from `tools/forge/make/site_side*.py`. They are still code, not files: `again(id, build)` draws a place anew and runs the old build without its looks, so numbers and dice stay as they were. One thing is one `b.mould` call, so the editor can take it away by itself. No new texts on them.
+Party, satellite, ticket booth, pile-up and the others are modelled in Blender too: `src/art/side/{wrecks,rest,odd,posts,signs}.js`, models from `tools/forge/make/site_side*.py`. They are files like the buildings and open in the editor. The code (`again(id, build)`) is only what they were baked from. No new texts on them.
+- What goes with the bends of the road has `bend: [x, z]` in its line (turned with the road around that spot) or `bend: [x]` (only moved), on a slope `lean`. The file holds it as on a straight level road; `carried` in filed.js brings it to this one, `put` in fold.js brings an edit back.
+- `$next` in a text is how far it is to the next services.
+- The bake tool builds each of them in a bend and on a slope, by code and from the file, and says what stands elsewhere (`check`). Places whose looks hang on the seed (court) differ there by nature.
 
 ## The editor for buildings (user, 2 January 2027: "not while on the game", "select the houses and edit them and save them")
 `npm run edit` (tools/edit.mjs), then "Edit buildings" on the main screen: src/mods/arrange.js, a page of its own (`?studio=motel&v=5`) without menu, trip or saves. For buildings that are files it changes those; for the rest there is a list, `src/art/arranged.json`, rules in `src/art/arranged.js`.
