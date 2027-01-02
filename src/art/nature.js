@@ -429,7 +429,7 @@ addLands(SHAPES, { limb, snag, rock, jag, rise, mixc });
 // what the files in art/wild draw with
 export const tools = { mould, rock, limb, twig, snag, blades, leaves, cactus, jag, skin, tube, strap, sheet, beam, angle, rise, mixc, v3, crease, cards, plainKit };
 const WAS = { ...SHAPES }; addWild(SHAPES, tools);
-for (const n of HULKS) SHAPES[n] = ['hulk'];
+for (const n of HULKS) { SHAPES[n] = ['hulk']; SHAPES[n].lo = () => hulk(n).lo; }
 for (const n in STREET) SHAPES[n] = ['street', k => STREET[n].build(k)];
 const shapes = {}; // everything there is of one shape, for looking at it: [what, geometry, material]. The last one is how it was before art/wild
 export const showShape = n => { const s = shape(n), o = SHAPES[n], l = [['new', s.geo, s.mat], ...bitsOf(n).map(b => ['bit', b.geo, downOf(n, b.geo)])]; if (o.lo) l.push(['lo', shape(n + '~').geo, s.mat]); if (WAS[n] && WAS[n] !== o) { SHAPES[n] = WAS[n]; delete shapes[n]; const w = shape(n); l.push(['old', w.geo, w.mat]); SHAPES[n] = o; shapes[n] = s; } return l; };
