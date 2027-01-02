@@ -31,10 +31,12 @@ function list(b) {
 // What is merged into the building. fixed: walls, floors, roofs and the ground, which the editor does not let go. want(what): only those
 // SHELL: curved or small pieces of walls, floors and roofs, which their size does not give away
 const SHELL = /\/(w_[a-d]|w_win|i_(up|g|win)|g_[abc]|shell[ABC]|inner[AB]|bay|corbel|dome(_i|_in)?|sector(_i)?|ceil|slab|floor(_[bd])?|roof|tinroof|underroof|hutroof|deck|stage|loft|walk|walkend|porch|porchend|landing|brick|tin[34]|foundation|curb_[io])$/;
+// LOOSE: as big as a wall, but a thing of its own that may go
+const LOOSE = /\/(aerial|crane|boat(_side)?|fin|cabinet|ribs_|strut|board|wing|rug|folds|canopy|tyre)$/;
 const SHAPE = { BoxGeometry: 'box', CylinderGeometry: 'bar', TubeGeometry: 'pipe', TorusGeometry: 'ring', SphereGeometry: 'ball', LatheGeometry: 'turned' }, size = new T.Vector3(), face = (x, y, z) => { const [a, b, c] = [x, y, z].sort((a, b) => a - b); return [a, b, c, b * c]; }, whole = s => { const [, w, l] = face(s.w, s.h, s.d); return s.k !== 'glass' && (s.ci !== undefined || w > 2); };
 function parts(b, want) {
   const m = new Map(), l = []; for (const k in b.kits) for (const g of b.kits[k]) { const what = 'part:' + (g.name || SHAPE[g.type] || 'shape'); if (want && !want(what)) continue; const id = g.part || g; let x = m.get(id); if (!x) { m.set(id, x = { what, d: { geos: [] }, part: 1, kin: g.kin || 0, all: new T.Box3(), flat: k in FLAT, fr: g.fr }); Object.assign(x.d, g.moved); l.push(x); } x.d.geos.push(g); g.boundingBox || g.computeBoundingBox(); x.all.union(g.boundingBox); }
-  for (const x of l) { const c = x.all.getCenter(new T.Vector3()); x.all.getSize(size); x.size = size.toArray().map(n => +n.toFixed(2)); x.m = new T.Matrix4().makeTranslation(c.x, c.y, c.z); x.box = x.all.clone().translate(c.clone().negate()); const [, w, , A] = face(...x.size), s = b.solids[x.fr]; x.fixed = x.flat || w > 2.3 || SHELL.test(x.what) || !!s && whole(s) && A > face(s.w, s.h, s.d)[3] * .4; } return l;
+  for (const x of l) { const c = x.all.getCenter(new T.Vector3()); x.all.getSize(size); x.size = size.toArray().map(n => +n.toFixed(2)); x.m = new T.Matrix4().makeTranslation(c.x, c.y, c.z); x.box = x.all.clone().translate(c.clone().negate()); const [, w, , A] = face(...x.size), s = b.solids[x.fr]; x.fixed = !LOOSE.test(x.what) && (x.flat || w > 2.3 || SHELL.test(x.what) || !!s && whole(s) && A > face(s.w, s.h, s.d)[3] * .4); } return l;
 }
 // Letters that stand in one row, each a mould: { what, word, m: the middle of its foot, at its face, W, H, D, d: { geos, faces: the pictures on them }, boards: bigger signs behind }
 const LETTER = /^part:[^/]+\/l_(.)$/;
