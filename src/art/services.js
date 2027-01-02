@@ -11,6 +11,8 @@ import { carparts } from './carparts.js';
 import { clinic } from './clinic.js';
 import { grinder } from './grinder.js';
 import { silo } from './silo.js';
+import { lockup } from './lockup.js';
+import { crushring } from './crushring.js';
 import { casino } from './casino.js'; import * as LIGHT from './light.js';
 
 export const SERVICES = {}, YARDS = {};      // YARDS: places with a list of their own in places.js, for the four services take turns
@@ -128,25 +130,7 @@ place('warfield', { yard: 1, r: 30, off: 36 }, b => {
 });
 
 /* ---------- a garage that stands all by itself. Somebody shut it well and never came back: the Sixteen (cardata.js), and the only place where it stands ---------- */
-place('lockup', { yard: 1, r: 13, off: 19 }, b => {
-  const W = 5.8, D = 7.4, zf = -1.2, zc = zf - D / 2, zb = zf - D, H = 2.85, wall = '#a08e6e', tin = '#6d7772', dk = '#3b3f3c', trim = '#b9ab88'; b.skin = 'tin'; apron(b, 8.4, zf, '#54504d'); b.base = .08;
-  const holes = { f: [{ x: 0, w: 3.7, h: 2.42, open: true, trim }], r: [{ x: -1.9, w: 1.5, h: .62, y: 1.75, glass: true, nx: 2, trim, boards: 2 }], l: [{ x: 2.1, door: 'metal', c: '#5f6a66', trim }] };
-  b.room({ z: zc, w: W, d: D, h: H, c: wall, ci: '#a39b86', fl: '#716b63', fl2: '#69645c', cl: '#83775f', top: dk, base: '#77726a', lip: .3, lipC: dk, holes }); skin(b, 0, zc, W, D, holes, { low: '#4a4b48', lowH: .5, tin, H: H + .03 });
-  // the shutter, rolled up most of the way; it has hung there crooked ever since
-  b.cyl(.17, .17, 3.9, dim(tin, .8), -1.95, F + 2.52, zf + .24, { rz: -PI / 2, m: 'metal', seg: 14 }); for (let i = 0; i < 4; i++) b.box(3.62, .072, .03, dim(tin, .82 + (i % 2) * .16), 0, F + 2.42 - i * .078, zf + .13, { m: 'metal', rz: -.012, big: false }); b.box(3.66, .05, .06, dk, 0, F + 2.13, zf + .13, { m: 'metal', rz: -.012 }); b.pipe([[1.5, F + 2.14, zf + .16], [1.51, F + 1.6, zf + .17], [1.5, F + 1.25, zf + .16]], .008, '#8c7a52', {});
-  b.sign('16', .62, .62, 2.36, F + 1.62, zf + .15, { bg: '#2c3130', fg: '#d9cda8', board: dk }); b.sign('PRIVATE', 1.2, .3, -2.36, F + 1.7, zf + .15, { bg: '#7a2c26', fg: '#e6dcc0', board: dk, rz: .05 }); wallLamp(b, 0, F + 2.62, zf + .06); gutter(b, -W / 2 - .08, zf - .3, F + H, -1);
-  // outside: a row of stones to the road, weeds, drums, tyres
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (2.5 + i * .22), z = zf + 1.8 + i * 1.6; b.ball(.17 + b.r() * .08, dim('#9a8f7a', .85 + b.r() * .3), x, b.ctx.ground(x, z) + .05, z, { s: [1.1, .7, 1], seg: 8, rows: 6 }); } for (const [x, z] of [[-3.4, zf - 1.5], [3.5, zf - 4.5], [-3.6, zb + .5], [2.9, zf + .4]]) b.furnish.plant(x, 0, z, .8 + b.r() * .5, '#7d7a48', null);
-  real(b, 'Barrel_01', 3.5, zf - .7, .4, { y: .03 }); real(b, 'Barrel_01', 3.55, zf - 1.4, 2, { y: .03 }); b.furnish.tyres(-3.55, zf - 5.1, 4, 0); real(b, 'plastic_crate_01', 3.5, zf - 2.4, .3, { y: .03, loot: 'drink', k: .5 });
-  // the car, nose to the road, and the sheet that lay over it
-  b.car(0, zc + .15, 0, .06, { body: 'sixteen', whole: 1 }); stains(b, 0, zc, 1.6, 4);
-  b.in(() => {
-    for (const s of [-1, 1]) b.box(.05, .008, D - 1, '#c9b36a', s * 1.35, F + .012, zc, { big: false }); for (let i = 0; i < 3; i++) b.box(W - .4, .14, .1, dk, 0, F + H - .16, zf - 1.2 - i * 2.4, { m: 'metal' });
-    b.group(-2.05, F, zb + 1.0, .5, () => { for (let i = 0; i < 7; i++) b.ball(.34, dim('#b9b09a', .86 + i * .03), b.jit(.22), .06 + i * .035, b.jit(.30), { s: [1.25 - i * .1, .26, 1.05 - i * .06], seg: 14, rows: 8, ry: i }); });
-    real(b, 'steel_frame_shelves_01', 1.1, zb + .48, 0, { loot: ['tools', 'electric', 'tools', 'junk', 'electric', 'tools'], k: .7 }); real(b, 'metal_tool_chest', 2.42, zf - 5.3, -PI / 2, { loot: ['tools', 'tools', 'electric'], k: .8, ajar: aj(b) }); b.put('fuelCan', 2.4, F + .02, zf - 3.4); b.put('fuelCan', 2.42, F + .02, zf - 3.9); b.put('wrench', -2.4, F + .02, zf - 2.9); b.loot('tools', -2.4, F + .05, zf - 4.4, .8); b.loot('rare', 1.1, F + 1.0, zb + .5, .6);
-    light(b, 0, zc, 'hall', { h: H, tube: 1, flip: true }); lightswitch(b, W / 2 - .21, zf - .55, -PI / 2, 'hall', true); b.sign('1001', .5, .2, -W / 2 + .215, F + 1.75, zc, { ry: PI / 2, bg: null, fg: '#7a2c26' });
-  });
-});
+place('lockup', { yard: 1, r: 13, off: 19 }, b => lockup(b));      // art/lockup.js
 /* ---------- the old show ring: earth ramps and a row of cars somebody drove over every Saturday, seats for forty, a string of lamps, and the truck that did it still standing at the start of its run ---------- */
 const flatcar = (b, x, z, ry, paint) => b.group(x, b.ctx.ground(x, z), z, ry, () => {
   const c = p => new T.Color(paint).lerp(new T.Color(RUST), clamp(.30 + .5 * Math.sin(p.x * 4.1 + p.y * 6) * Math.sin(p.z * 2.7 + x))), dk = '#14110f', k = b.jit(.06);
@@ -154,21 +138,4 @@ const flatcar = (b, x, z, ry, paint) => b.group(x, b.ctx.ground(x, z), z, ry, ()
   b.box(1.70, .05, .05, '#8f8a7c', 0, .40, 2.03, { m: 'metal', rz: b.jit(.08) }); b.box(1.70, .05, .05, '#8f8a7c', 0, .38, -2.05, { m: 'metal', rz: b.jit(.08) }); for (const s of [-1, 1]) for (const Z of [-1.28, 1.26]) { b.cyl(.30, .30, .19, '#1b1a19', s * .84, .19, Z + b.jit(.05), { rz: s * (PI / 2 - .55), seg: 14 }); b.cyl(.15, .15, .20, '#7c776c', s * .85, .195, Z, { rz: s * (PI / 2 - .55), m: 'metal', seg: 10 }); }
   for (let i = 0; i < 4; i++) b.box(.2 + b.r() * .4, .015, .1 + b.r() * .3, c({ x: i, y: 1, z: i }), b.jit(1.1), .02, b.jit(2.4), { ry: b.r() * 6, rx: b.jit(.2), m: 'metal' }); b.solid(1.64, .60, 4.0, 0, .02, 0, { k: 'steel', c: paint }); b.solid(1.36, .16, 1.4, 0, .62, -.18, { k: 'steel', c: paint });
 });
-place('crushring', { yard: 1, r: 24, off: 30 }, b => {
-  const Gd = (x, z) => b.ctx.ground(x, z), dirt = p => dim('#75603f', .82 + .16 * Math.sin(p.x * 2.3 + p.z * 1.7) * Math.sin(p.z * 3.1)), Z0 = -2.5, wood = '#8d6d48';
-  // the row, and a ramp of earth at both ends of it
-  ['#7a8f86', '#a8703a', '#5f6f8a', '#9a9078', '#8a4438'].forEach((c, i) => flatcar(b, -3.9 + i * 1.95, Z0 + b.jit(.25), b.jit(.07) + (i % 2 ? PI : 0), c));
-  for (const s of [-1, 1]) b.group(s * 5.0, Gd(s * 7, Z0), Z0, s * PI / 2, () => { slope(b, [[0, -.2], [0, .62], [.5, .60], [4.6, .02], [4.8, -.2]], 4.4, dirt, 0, 0, 0, { m: 'sand' }); for (const k of [-1, 1]) for (let i = 0; i < 6; i++) b.ball(.5, dirt({ x: i, z: k }), k * 2.15, -.06, .4 + i * .72, { s: [1.25, 1.05 - i * .16, 1.7], ry: b.jit(.5), seg: 10, rows: 6, m: 'sand' }); b.solid(4.4, .5, 4.72, 0, .06, 2.44, { k: 'sand', c: '#75603f', rx: .1385 }); });
-  b.car(-13.2, Z0, PI / 2, .35, { body: 'gulper', whole: 1 });
-  // where people sat
-  b.group(1, Gd(1, -13), -13, 0, () => { for (let i = 0; i < 4; i++) { b.block(11.4, .05, .34, dim(wood, .85 + b.r() * .25), 0, .42 + i * .40, -i * .72, { k: 'wood' }); b.box(11.4, .04, .24, dim(wood, .7 + b.r() * .2), 0, .20 + i * .40, -.36 - i * .72); } for (const x of [-5.4, -1.8, 1.8, 5.4]) { b.beam([x, .03, .25], [x, 1.62, -2.35], .08, POLE); for (let i = 0; i < 4; i++) b.box(.07, .42 + i * .40, .07, POLE, x, 0, -i * .72); b.box(.07, 2.6, .07, POLE, x, 0, -2.45); } b.beam([-5.4, 2.55, -2.45], [5.4, 2.55, -2.45], .06, POLE); b.loot('food', -3.1, .50, 0, .7); b.loot('clothes', 2.2, .90, -.72, .6); b.loot('junk', 4.2, .50, 0, .7); });
-  // a ring of half buried tyres towards the road, posts with lamps between them
-  for (let i = 0; i < 15; i++) { const a = -1.15 + i * 2.3 / 14; if (i === 7) continue; const x = Math.sin(a) * 17, z = -3 + Math.cos(a) * 13; b.torus(.27, .115, i % 2 ? '#d8cfb8' : '#1d1c1b', x, Gd(x, z) + .08, z, { ry: a, seg: 16 }); }
-  const P4 = [[-14, 6.5], [-5, 10.6], [5, 10.6], [14, 6.5]], hang = []; for (const [x, z] of P4) { b.block(.14, 4.4, .14, POLE, x, Gd(x, z), z, { k: 'wood', rz: b.jit(.02) }); hang.push([x, Gd(x, z) + 4.3, z]); }
-  for (let i = 0; i < 3; i++) { const [p, q] = [hang[i], hang[i + 1]], at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t - 1.0 * 4 * t * (1 - t) * .7, p[2] + (q[2] - p[2]) * t]; b.pipe(Array.from({ length: 9 }, (_, k) => at(k / 8)), .009, '#1f1d1b', {}); bulbs(b, Array.from({ length: 8 }, (_, k) => { const [x, y, z] = at((k + .5) / 8); return [x, y - .06, z]; })); } b.lamp(0, 3.6, 9.6, { mode: 'dusk', color: '#ffc98a', power: 26, far: 17 }); b.lamp(1, 3.0, -12.5, { mode: 'dusk', color: '#ffc98a', power: 16, far: 11, bulb: .06 });
-  // the way in: a board over it, a box where one paid
-  for (const s of [-1, 1]) b.block(.18, 4.9, .18, POLE, s * 3.1, Gd(s * 3.1, 13.4), 13.4, { k: 'wood' }); b.sign('CAR CRUSHING', 6.6, .95, 0, Gd(0, 13.4) + 3.75, 13.53, { bg: '#1f7f7a', fg: '#efe6cc', board: '#ee7a22', lit: true }); b.sign('SATURDAYS AT FOUR', 6.6, .42, 0, Gd(0, 13.4) + 3.22, 13.53, { bg: '#efe6cc', fg: '#4a1420', board: '#ee7a22' });
-  b.group(5.1, Gd(5.1, 12.2), 12.2, 0, () => { b.block(1.5, 1.0, 1.1, '#ee7a22', 0, 0, 0, { k: 'wood' }); b.box(1.7, .06, 1.3, wood, 0, 1.0, 0); for (const s of [-1, 1]) for (const t of [-1, 1]) b.box(.07, 1.2, .07, POLE, s * .7, 1.0, t * .5); b.block(1.9, .06, 1.6, dim('#1f7f7a', .9), 0, 2.2, 0, { k: 'wood', rx: .08 }); b.sign('TICKETS 2\nNO MONEY BACK\nIF IT WAS YOUR CAR', 1.35, .72, 0, .16, .57, { bg: '#efe6cc', fg: '#4a1420' }); b.loot('coins', -.3, 1.08, .1, .8); });
-  // what it drinks, and what it breaks
-  for (const [x, z] of [[-15.5, 2.2], [-16.2, 2.7], [-15.3, 3.1]]) real(b, 'Barrel_01', x, z, b.r() * 6, { y: Gd(x, z) }); for (const [x, z] of [[-14.2, 2.4], [-13.7, 2.9], [-14.6, 3.2]]) b.put('fuelCan', x, Gd(x, z) + .3, z); real(b, 'wooden_military_crate', -16.6, .9, .2, { y: Gd(-16.6, .9), loot: ['tools', 'parts', 'tools'], k: .8 }); b.loot('parts', -11.6, Gd(-11.6, 2.6), 2.6, .8); b.loot('junk', 8.8, Gd(8.8, 2.2), 2.2, .8);
-});
+place('crushring', { yard: 1, r: 24, off: 30 }, b => crushring(b, flatcar));      // art/crushring.js
