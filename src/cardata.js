@@ -336,7 +336,7 @@ export const CARS = {
     dash: { at: [.44, .99, 1.82], tilt: .4, dials: ['speed', 'rpm', 'fuel', 'temp', 'volt'], w: .64 }, helm: { at: [.44, .92, 1.58], tilt: .55, r: .21, kind: 'thin' }, lever: [.02, .88, 1.62], tank: 130, oil: 9, cool: 16,
   }),
   // 14. A small armoured scout car of an old war: slanting plates as thick as a thumb, four seats, engine behind. Lies in one rare place (yard 'dugout') and nowhere else. armour: a tenth of every blow gets through. shut: nobody leans out and nothing gets at who sits inside; they look through slits.
-  //     turret: the ring on its roof is empty, the turret lies somewhere else (yard 'warfield', mods/turret.js). gunner: the seat that then goes up into it, and where its eyes are
+  //     turret: the ring on its roof is empty, the turret lies somewhere else (yard 'warfield', the roadblock in art/dugout.js). gunner: the seat that then goes up into it, and where its eyes are
   weevil: car('weevil', {
     name: 'Weevil', from: 1e9, whip: true, slits: { at: [.38, 1.485, .814], axis: [0, .511, .86] }, sos: [.02, 1.82, .44], armour: .10, shut: true, without: ['mirror', 'turret'], turret: [0, 2.12, -.14], gunner: { i: 2, at: [0, 2.36, -.14] }, era: 'old', look: 'a small four-wheeled scout car of slanting steel plates, slits to look through, an empty ring on the roof', paint: '#77784f',
     L: 4.2, W: 1.92, H: 1.88, clear: .40, belt: 1.24, cabin: [-.88, .96], hoodY: 1.06, tailY: 1.18, rake: [.14, .36], tuck: .46, track: 1.62, wheelR: .45, axles: [['F', 1.42], ['B', -1.42]], wheel: 'wheelScout',

@@ -101,11 +101,13 @@
 - Loot: `tv` has its own weight in TABLES.junk and roadside (mods/items.js), or five would take all evening.
 - Checks: `test/places/limo.js`, `node test/net/limo.mjs` (two players). Developer menu: "Show pit".
 
-## Army post and old battlefield (2026-12-31)
-- `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the turret, rifle bullets, crates), both at the end of art/services.js. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+## Army post and roadblock (2026-12-31, new on 2027-01-02)
+- `YARDS.dugout` (the Weevil, whole but without its turret) and `YARDS.warfield` (the roadblock: the turret, rifle bullets, crates). How both look: art/dugout.js, mould set `dugout`. About one each in 22 to 24 km. New yards go at the END of `YARDS` and `PACE.yards`: a later kind keeps clear of the ones before it, so old roads stay as they are.
+- `warfield` was a battlefield until 2027-01-02 (user: take it out). The roadblock keeps its key, `r`, `off` and the turret as the first thing put down, so a taken turret stays taken. In a trip that had already been there everything lies where it lay, the turret about 40 m off the road. `r` and `off` also decide where the railway may run: leave them.
+- Each half of the road is shut once, 16 m apart. A straight way of 2.9 m stays open in the middle because rivals only follow the road; near `p.road` they take it slowly (rivals.js). Keep both.
 - `YARDS.crushring` (the Gulper at the start of its run over five flat cars), one about every 27 to 34 km from 12.5 km on. The flat cars are scenery, one solid box each and no `b.car`: five real wrecks would cost a hundred thousand triangles each.
 - `b.car(x, z, ry, wreck, { body, whole: 1 })`: always there, nothing missing, nothing welded on.
-- Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()` (see `crater`).
+- Dust is painted over everything that faces up. A dark patch on the ground needs `m: 'sand'` with `alpha()`.
 - To look at places past 20 km add `&edge=90` to QUERY.
 
 ## Street lights, hanging lamps, seats, lids (2026-12-29)
@@ -169,7 +171,7 @@
 - One file each in `src/art/`, its set is `tools/forge/make/site_<name>.py`, baked to `src/art/moulds/<name>.json`: carparts, clinic, grinder (the machine: crusher), bank, silo, diner, museum, starhouse (observatory), testcentre (simulator), lighthouse, tankhouse (water tower), greenhouse, manuals (reading room), radiohouse (radio station), drivein, light (laundry, coach stop, tyre shop, rest home, bunker, upside down house, TV pit, ambulance). `scrapland` has the heaps and stacks of the scrap land. One line of each stays in homes*.js or services.js.
 - **Order**: solids, dice and things come in the same order as before, or saved trips break. New ones only at the end; `b.late` in homes.js runs after everything saved trips count.
 - **Nothing that could be taken is painted in** (user). Chairs, tools, books are things of the game. Only what a house is about stays fixed: poker table, grinder, hospital bed, telescope, pumps.
-- Still the old look: park of doors, dugout, field of craters, lone garage, crushing ring.
+- Still the old look: park of doors, lone garage, crushing ring.
 - Crash: `test/places/housecrash.js` drives into any house from every side; pieces should stay near the number from before.
 
 ## Things in the rooms (2 January 2027)

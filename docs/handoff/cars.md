@@ -159,7 +159,7 @@ User: "totally amazing ideas please do them".
 - `weevil` in cardata.js: `shut` (nobody leans out, is thrown out or gets hit inside; parts hold 2.4 times as much), `turret` (where the ring is: a slot of that name), `gunner` (seat number and where its eyes go once the turret is on). `without` keeps mirror and turret off a new one.
 - `turret` is a part (`TURRETS`) and works like the gunner's seat: `holds()` in mods/gunseat.js. The host gives every new one a `heavygun` once (`state.armed`), and that gun never comes off.
 - Meshes named `cover` in the body lie over the ring and go away while a turret is on.
-- Neither is in the shops or in LEFT of places.js: the car stands in the yard `dugout`, the turret lies in `warfield` (see stops.md).
+- Neither is in the shops or in LEFT of places.js: the car stands in the yard `dugout`, the turret lies at the roadblock, yard `warfield` (see stops.md).
 
 ## Reports of 31 December 2026
 - **A heavy car on a light one**: `bear` in carwreck.js adds up what lies and rolls on the roof, `sink` in softcar.js presses the roof down to the belt line when that is more than it carries (`BEAR`, `HARD`). Wheels on another car are springs that build up slowly and press on that car too; they used to be thrown up.
